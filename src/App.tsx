@@ -1,0 +1,149 @@
+import React, { Suspense } from "react"
+import { Routes, Route } from "react-router-dom";
+import SidebarLayout from "@/components/layout/SidebarLayout";
+
+// ---------- Lazy-loaded pages (code-split) ----------
+
+// Auth
+const LoginPage = React.lazy(() => import("./pages/auth/LoginPage"));
+const ForgotPasswordPage = React.lazy(() => import("./pages/auth/ForgotPasswordPage"));
+const VerifyEmailPage = React.lazy(() => import("./pages/auth/VerifyEmailPage"));
+const ChangePasswordPage = React.lazy(() => import("./pages/auth/ChangePasswordPage"));
+
+// Dashboard
+const DashboardPage = React.lazy(() => import("./pages/dashboard/DashboardPage"));
+
+// Projects
+const ProjectsPage = React.lazy(() => import("./pages/projects/ProjectsPage"));
+const ProjectDetailPage = React.lazy(() => import("./pages/projects/ProjectDetailPage"));
+const ProjectCreatePage = React.lazy(() => import("./pages/projects/ProjectCreatePage"));
+const WorkDairyPage = React.lazy(() => import("./pages/projects/WorkDairyPage"));
+
+// Scope
+const ScopeDetailPage = React.lazy(() => import("./pages/scope/ScopeDetailPage"));
+
+// Invoices
+const InvoicesPage = React.lazy(() => import("./pages/invoices/InvoicesPage"));
+const InvoiceCreatePage = React.lazy(() => import("./pages/invoices/InvoiceCreatePage"));
+const InvoiceRdsToRdsPage = React.lazy(() => import("./pages/invoices/InvoiceRdsToRdsPage"));
+const InvoiceDetailPage = React.lazy(() => import("./pages/invoices/InvoiceDetailPage"));
+
+// Staff
+const StaffDashboardPage = React.lazy(() => import("./pages/staff/StaffDashboardPage"));
+const StaffActivityPage = React.lazy(() => import("./pages/staff/StaffActivityPage"));
+const StaffProjectListPage = React.lazy(() => import("./pages/staff/StaffProjectListPage"));
+const StaffProjectDetailPage = React.lazy(() => import("./pages/staff/StaffProjectDetailPage"));
+const StaffScopeDetailPage = React.lazy(() => import("./pages/staff/StaffScopeDetailPage"));
+
+// Employees & Team
+const RolePermissionPage = React.lazy(() => import("./pages/employees/RolePermissionPage"));
+const EmployeesPage = React.lazy(() => import("./pages/employees/EmployeesPage"));
+const TeamPage = React.lazy(() => import("./pages/team/TeamPage"));
+
+// Customers
+const CustomersPage = React.lazy(() => import("./pages/customers/CustomersPage"));
+const CustomerCreatePage = React.lazy(() => import("./pages/customers/CustomerCreatePage"));
+const CustomerDetailPage = React.lazy(() => import("./pages/customers/CustomerDetailPage"));
+
+// Assets
+const AssetsPage = React.lazy(() => import("./pages/assets/AssetsPage"));
+const HrAssetDetailPage = React.lazy(() => import("./pages/assets/HrAssetDetailPage"));
+const AssetCreatePage = React.lazy(() => import("./pages/assets/AssetCreatePage"));
+
+// Vendors
+const VendorsPage = React.lazy(() => import("./pages/vendors/VendorsPage"));
+const VendorDetailPage = React.lazy(() => import("./pages/vendors/VendorDetailPage"));
+const VendorCreatePage = React.lazy(() => import("./pages/vendors/VendorCreatePage"));
+
+// Purchase Orders
+const PurchaseOrdersPage = React.lazy(() => import("./pages/purchase-orders/PurchaseOrdersPage"));
+const PurchaseOrderCreatePage = React.lazy(() => import("./pages/purchase-orders/PurchaseOrderCreatePage"));
+
+// Companies
+const CompaniesPage = React.lazy(() => import("./pages/companies/CompaniesPage"));
+const CompanyDetailPage = React.lazy(() => import("./pages/companies/CompanyDetailPage"));
+const CompanyEditPage = React.lazy(() => import("./pages/companies/CompanyEditPage"));
+const CompanyCreatePage = React.lazy(() => import("./pages/companies/CompanyCreatePage"));
+
+// Analytics, Reports, Profile
+const AnalyticsPage = React.lazy(() => import("./pages/analytics/AnalyticsPage"));
+const ReportsPage = React.lazy(() => import("./pages/reports/ReportsPage"));
+const BanksPage = React.lazy(() => import("./pages/banks/BanksPage"));
+const ProfilePage = React.lazy(() => import("./pages/profile/ProfilePage"));
+
+// ---------- Loading fallback ----------
+
+function PageLoader() {
+  return (
+    <div className="flex items-center justify-center h-screen w-full">
+      <div className="flex flex-col items-center gap-3">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-slate-800" />
+        <p className="text-sm text-slate-500">Loading…</p>
+      </div>
+    </div>
+  )
+}
+
+// ---------- App ----------
+
+export function App() {
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/change-password" element={<ChangePasswordPage />} />
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/projects" element={<ProjectsPage />} />
+        <Route path="/project/:id" element={<ProjectDetailPage />} />
+        <Route path='/create/newproject' element={<ProjectCreatePage />} />
+        <Route path="/scopeDetails" element={<ScopeDetailPage />} />
+        <Route path="/role" element={<RolePermissionPage />} />
+        <Route path="/employees" element={<EmployeesPage />} />
+        <Route path="/team" element={<TeamPage />} />
+        <Route path="/customers" element={<CustomersPage />} />
+        <Route path="/customers/add" element={<CustomerCreatePage />} />
+        <Route path="/customers/:id" element={<CustomerDetailPage />} />
+        <Route path="/project/:id/workdiary" element={<WorkDairyPage />} />
+        <Route path="/invoice/:id" element={<InvoiceDetailPage />} />
+
+        <Route element={<SidebarLayout />}>
+          <Route path="/asset-registry" element={<AssetsPage />} />
+          <Route path="/asset-registry/add" element={<AssetCreatePage />} />
+          <Route path="/assets/hr/*" element={<HrAssetDetailPage />} />
+          <Route path="/vendors" element={<VendorsPage />} />
+          <Route path="/vendor-create" element={<VendorCreatePage />} />
+          <Route path="/vendors/:id" element={<VendorDetailPage />} />
+          <Route path="/purchase-orders" element={<PurchaseOrdersPage />} />
+          <Route path="/purchase-orders/create" element={<PurchaseOrderCreatePage />} />
+          <Route path="/purchase-orders/create/:vendorId" element={<PurchaseOrderCreatePage />} />
+          <Route path="/purchase-orders/view/:id" element={<PurchaseOrderCreatePage />} />
+          <Route path="/purchase-orders/edit/:id" element={<PurchaseOrderCreatePage />} />
+          <Route path="/banks" element={<BanksPage />} />
+          <Route path="/companies" element={<CompaniesPage />} />
+          <Route path="/companies/:id" element={<CompanyDetailPage />} />
+          <Route path="/companies/:id/edit" element={<CompanyEditPage />} />
+          <Route path="/create-company" element={<CompanyCreatePage />} />
+          {/* Analytics & Reports */}
+          <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/reports" element={<ReportsPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+        </Route>
+
+        {/* ----------------  staff  ---------------------- */}
+        <Route path="/staff/dashboard" element={<StaffDashboardPage />} />
+        <Route path="/staff/activity" element={<StaffActivityPage />} />
+        <Route path="/staff/projects" element={<StaffProjectListPage />} />
+        <Route path="/staff/project/:id" element={<StaffProjectDetailPage />} />
+        <Route path="/staff/scope/:id" element={<StaffScopeDetailPage />} />
+        <Route path="/invoices" element={<InvoicesPage />} />
+        <Route path="/invoice/create/:project_id" element={<InvoiceCreatePage />} />
+        <Route path="/invoice/create-rds-to-rds" element={<InvoiceRdsToRdsPage />} />
+
+      </Routes>
+    </Suspense>
+  )
+}
+
+export default App

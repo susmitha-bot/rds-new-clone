@@ -1,0 +1,364 @@
+"use client"
+
+import * as React from "react"
+import {
+    flexRender,
+    getCoreRowModel,
+    getFilteredRowModel,
+    getPaginationRowModel,
+    getSortedRowModel,
+    getFacetedRowModel,
+    getFacetedUniqueValues,
+    useReactTable,
+    type ColumnDef,
+    type SortingState,
+    type ColumnFiltersState,
+    type VisibilityState,
+} from "@tanstack/react-table"
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table"
+import { Button } from "@/components/ui/button"
+import {
+    DropdownMenu,
+    DropdownMenuCheckboxItem,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+    IconLayoutColumns,
+    IconChevronLeft,
+    IconChevronRight,
+    IconChevronsLeft,
+    IconChevronsRight,
+    IconEye,
+    IconDownload,
+    IconBan,
+    IconDots,
+    IconPencil,
+    IconTruckDelivery,
+    IconCheck,
+    IconX,
+    IconPaperclip
+} from "@tabler/icons-react"
+import { type PurchaseOrder } from "./purchase-order-types"
+import { DataTableFilterHub } from "../common/data-table-filter-hub"
+import { useNavigate, useSearchParams } from "react-router-dom"
+import { StatusBadge } from "@/components/ui/status-badge"
+
+interface PurchaseOrderTableProps {
+    data: PurchaseOrder[]
+    onDelete: (id: string) => void
+    onView: (po: PurchaseOrder) => void
+    onStatusChange: (id: string, status: PurchaseOrder['status']) => void
+}
+
+export function PurchaseOrderTable({ data, onDelete, onView, onStatusChange }: PurchaseOrderTableProps) {
+    const [sorting, setSorting] = React.useState<SortingState>([])
+    const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
+    const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+    const [pagination, setPagination] = React.useState({
+        pageIndex: 0,
+        pageSize: 10,
+    })
+    const navigate = useNavigate()
+    const [searchParams] = useSearchParams()
+
+    const columns: ColumnDef<PurchaseOrder>[] = [
+        {
+            accessorKey: "id",
+            header: "PO Number",
+            cell: ({ row }) => (
+                <div className="flex items-center gap-2">
+                    <div className="text-[11px] font-bold text-foreground tracking-tight">
+                        {row.getValue("id")}
+                    </div>
+                    {row.original.quoteFile && (
+                        <IconPaperclip className="h-3 w-3 text-primary opacity-70" title="Quote Attached" />
+                    )}
+                </div>
+            ),
+            enableHiding: false,
+        },
+        {
+            accessorKey: "clientDetails.name",
+            header: "Vendor / Client",
+            cell: ({ row }) => {
+                const ventureId = row.original.ventureId
+                return (
+                    <div className="flex flex-col gap-0.5">
+                        <span className="font-bold text-[12px] text-foreground/90 leading-tight block truncate max-w-[200px]">
+                            {row.original.clientDetails.name}
+                        </span>
+                        <div className="text-[9px] text-muted-foreground font-mono bg-muted/50 w-fit px-1 rounded uppercase tracking-tighter">
+                            {ventureId}
+                        </div>
+                    </div>
+                )
+            },
+        },
+        {
+            accessorKey: "date",
+            header: "Issue Date",
+            cell: ({ row }) => <div className="font-medium text-[11px] text-muted-foreground">{row.getValue("date")}</div>,
+        },
+        {
+            accessorKey: "totalAmount",
+            header: "Total Amount",
+            cell: ({ row }) => {
+                const amount = parseFloat(row.getValue("totalAmount"))
+                const formatted = new Intl.NumberFormat("en-IN", {
+                    style: "currency",
+                    currency: "INR",
+                    maximumFractionDigits: 0,
+                }).format(amount)
+                return <div className="font-bold text-[11px] text-foreground font-mono tracking-tight">{formatted}</div>
+            },
+        },
+        {
+            accessorKey: "status",
+            header: "Status",
+            filterFn: (row, id, value) => value.includes(row.getValue(id)),
+            cell: ({ row }) => {
+                const status = row.getValue("status") as string
+                const isAdmin = searchParams.get('admin') === 'true';
+
+                if (isAdmin && status === 'Waiting for Approval') {
+                    return (
+                        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onStatusChange(row.original.id, 'Approved');
+                                }}
+                                className="h-6 w-6 rounded-full   hover:bg-[#79BDB8]/20 text-[#79BDB8] hover:text-[#79BDB8]"
+                                title="Approve"
+                            >
+                                <IconCheck className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    onStatusChange(row.original.id, 'Rejected');
+                                }}
+                                className="h-6 w-6 rounded-full  hover:bg-red-100/60 text-red-300 hover:text-red-400 "
+                                title="Reject"
+                            >
+                                <IconX className="h-3.5 w-3.5" />
+                            </Button>
+                        </div>
+                    );
+                }
+
+                return (
+                    <StatusBadge status={status} />
+                )
+            }
+        },
+        {
+            id: "actions",
+            enableHiding: false,
+            cell: ({ row }) => (
+                <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors">
+                                <IconDots className="h-4 w-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-40 shadow-xl border-muted-foreground/10">
+                            {row.original.status === 'Approved' && (
+                                <DropdownMenuItem onClick={() => onStatusChange(row.original.id, 'Purchased')} className="gap-2 text-xs font-semibold cursor-pointer ">
+                                    <IconTruckDelivery className="h-3.5 w-3.5" /> Mark as Purchased
+                                </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem onClick={() => navigate(`/purchase-orders/edit/${encodeURIComponent(row.original.id)}`)} className="gap-2 text-xs font-medium cursor-pointer">
+                                <IconPencil className="h-3.5 w-3.5" /> Edit
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onView(row.original)} className="gap-2 text-xs font-medium cursor-pointer">
+                                <IconEye className="h-3.5 w-3.5" /> View Details
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => console.log('Export PDF')} className="gap-2 text-xs font-medium cursor-pointer">
+                                <IconDownload className="h-3.5 w-3.5" /> Export PDF
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => onDelete(row.original.id)} className="gap-2 text-xs font-medium cursor-pointer text-red-400/70 focus:text-red-400">
+                                <IconBan className="h-3.5 w-3.5 text-red-400/70" /> Cancel PO
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+            ),
+        },
+    ]
+
+
+
+    const table = useReactTable({
+        data,
+        columns,
+        onSortingChange: setSorting,
+        onColumnFiltersChange: setColumnFilters,
+        getCoreRowModel: getCoreRowModel(),
+        getPaginationRowModel: getPaginationRowModel(),
+        getSortedRowModel: getSortedRowModel(),
+        getFilteredRowModel: getFilteredRowModel(),
+        onColumnVisibilityChange: setColumnVisibility,
+        onPaginationChange: setPagination,
+        getFacetedRowModel: getFacetedRowModel(),
+        getFacetedUniqueValues: getFacetedUniqueValues(),
+        state: {
+            sorting,
+            columnFilters,
+            columnVisibility,
+            pagination,
+        },
+    })
+
+    const filterCategories = [
+        {
+            id: "status",
+            title: "Status",
+            options: ["Waiting for Approval", "Approved", "Rejected", "Purchased"].map(s => ({ label: s, value: s }))
+        }
+    ]
+
+    return (
+        <div className="space-y-4 w-full">
+            <div className="w-full">
+                <div className="flex items-center justify-between w-full px-2 border-muted-foreground/5 shrink-0">
+                    <div className="flex items-center gap-3">
+                        <h2 className="text-[11px] font-bold tracking-[0.2em] text-muted-foreground uppercase">
+                            Orders
+                        </h2>
+                        <div className="h-4 w-px bg-muted-foreground/10" />
+                        <span className="text-[11px] text-muted-foreground/60 font-medium">
+                            {data.length} Orders Total
+                        </span>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                        <DataTableFilterHub
+                            table={table}
+                            categories={filterCategories}
+                            hideLabel={true}
+                        />
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="outline" size="icon" className="h-9 w-9 text-primary hover:text-primary transition-all rounded-lg border-muted-foreground/10">
+                                    <IconLayoutColumns className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48 shadow-xl border-muted-foreground/10">
+                                {table
+                                    .getAllColumns()
+                                    .filter((column) => column.getCanHide())
+                                    .map((column) => (
+                                        <DropdownMenuCheckboxItem
+                                            key={column.id}
+                                            className="capitalize text-xs py-2 font-medium"
+                                            checked={column.getIsVisible()}
+                                            onCheckedChange={(value) => column.toggleVisibility(!!value)}
+                                        >
+                                            {column.id === 'clientDetails_name' ? 'venture / Client' : column.id.replace(/([A-Z])/g, ' $1')}
+                                        </DropdownMenuCheckboxItem>
+                                    ))}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                </div>
+
+                <div className="overflow-hidden bg-white mt-4">
+                    <Table>
+                        <TableHeader className="bg-slate-300/30">
+                            {table.getHeaderGroups().map((headerGroup) => (
+                                <TableRow key={headerGroup.id} className="hover:bg-transparent border-b-2 border-slate-400/20">
+                                    {headerGroup.headers.map((header) => (
+                                        <TableHead key={header.id} className="py-3 text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest leading-tight border-none">
+                                            {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                                        </TableHead>
+                                    ))}
+                                </TableRow>
+                            ))}
+                        </TableHeader>
+                        <TableBody>
+                            {table.getRowModel().rows?.length ? (
+                                table.getRowModel().rows.map((row) => (
+                                    <TableRow
+                                        key={row.id}
+                                        className="group transition-colors hover:bg-muted/5 border-b-muted-foreground/10 last:border-0 cursor-pointer"
+                                        onClick={() => onView(row.original)}
+                                    >
+                                        {row.getVisibleCells().map((cell) => (
+                                            <TableCell key={cell.id} className="py-2.5 border-none">
+                                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                            </TableCell>
+                                        ))}
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground/60 italic text-xs">
+                                        No purchase orders found.
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </div>
+
+                <div className="flex items-center justify-between px-4 mt-6">
+                    <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
+                        Displaying {table.getFilteredRowModel().rows.length} of {data.length} records
+                    </div>
+                    <div className="flex items-center gap-6">
+                        <div className="items-center gap-3 lg:flex hidden">
+                            <Label htmlFor="rows-per-page" className="text-[11px] font-bold text-muted-foreground/70 uppercase">Per page</Label>
+                            <Select
+                                value={`${table.getState().pagination.pageSize}`}
+                                onValueChange={(value) => table.setPageSize(Number(value))}
+                            >
+                                <SelectTrigger size="sm" className="h-8 w-16 text-[11px] font-semibold border-muted-foreground/10 shadow-none" id="rows-per-page">
+                                    <SelectValue placeholder={table.getState().pagination.pageSize} />
+                                </SelectTrigger>
+                                <SelectContent side="top">
+                                    {[10, 20, 30, 40, 50].map((pageSize) => (
+                                        <SelectItem key={pageSize} value={`${pageSize}`} className="text-xs">{pageSize}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
+                                <IconChevronsLeft className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
+                                <IconChevronLeft className="h-3.5 w-3.5" />
+                            </Button>
+                            <div className="px-3 text-[11px] font-bold text-muted-foreground">
+                                {table.getState().pagination.pageIndex + 1} / {table.getPageCount()}
+                            </div>
+                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
+                                <IconChevronRight className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()}>
+                                <IconChevronsRight className="h-3.5 w-3.5" />
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    )
+}

@@ -1,0 +1,1250 @@
+"use client"
+
+import { useState } from "react"
+import { Separator } from "@/components/ui/separator"
+import {
+  Download, FileSpreadsheet, X, ZoomIn, ZoomOut, Maximize, Printer, Upload, Loader2,
+  MoreVertical, XCircle, AlertCircle
+} from "lucide-react"
+import { Document, Page, pdfjs } from 'react-pdf'
+import 'react-pdf/dist/Page/AnnotationLayer.css'
+import 'react-pdf/dist/Page/TextLayer.css'
+
+import { AppSidebar } from "@/components/layout/app-sidebar"
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { useNavigate } from "react-router-dom"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+
+import UaeInvoicePreview from "@/components/invoices/UaeInvoicePreview"
+import IndiaInvoicePreview from "@/components/invoices/IndiaInvoicePreview"
+import { initialBanks } from "@/pages/banks/data"
+import { StatusBadge } from "@/components/ui/status-badge"
+import RdsToRdsInvoicePreview from "@/components/invoices/RdsToRdsInvoicePreview"
+import { InvoiceDataTable } from "@/components/invoices/InvoiceDataTable"
+import type { ColumnDef } from "@tanstack/react-table"
+
+// Configure PDF worker
+pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
+
+
+const fmtCurrencyBase = (val: number, currency: string) => {
+  const cur = currency === "AED" ? "AED" : currency === "AUD" ? "AUD" : currency === "INR" ? "INR" : "USD";
+  const locale = cur === 'AUD' ? 'en-AU' : cur === 'INR' ? 'en-IN' : cur === 'USD' ? 'en-US' : 'en-AE';
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: cur,
+    maximumFractionDigits: 0,
+  }).format(val).replace('A$', '$')
+}
+
+const InvoiceDashboard = () => {
+  const navigate = useNavigate()
+
+  /* 
+    State for Active Tab 
+    - Controls which tab is currently viewed
+    - Used to conditionally render the header action button (Create vs Upload)
+  */
+  const [activeTab, setActiveTab] = useState("issued")
+
+  // State for Viewing Issued Invoice Details
+  const [viewInvoice, setViewInvoice] = useState<any>(null)
+  const [isViewInvoiceOpen, setIsViewInvoiceOpen] = useState(false)
+  const [zoom, setZoom] = useState(0.8);
+
+  const zoomIn = () => setZoom((z) => Math.min(z + 0.1, 1.5));
+  const zoomOut = () => setZoom((z) => Math.max(z - 0.1, 0.4));
+
+  // Logic to fit the A4 height into the current screen
+  const fitScreen = () => {
+    const availableHeight = window.innerHeight - 150;
+    const a4HeightPx = 1122; // approx 297mm in px at 96dpi
+    setZoom(Number((availableHeight / a4HeightPx).toFixed(2)));
+  };
+
+  const [pendingRequests] = useState([
+    { id: "REQ-001", pm: "Michael Vance", client: "Kapitol Group", project_id: 'p25', project: "MLC Sports Precinct", amount: 655.60, currency: "AUD", branch: "AUS", date: "2024-01-23", progress: "20%" },
+    { id: "REQ-002", pm: "Sarah Chen", client: "BYD Automotive", project_id: 'p27', project: "BYD Car Showroom", amount: 18000, currency: "EUR", branch: "IND", date: "2024-01-24", progress: "15%" },
+    { id: "REQ-003", pm: "Arun Raj", client: "ALEC Engineering", project_id: 'p29', project: "Wynn Al Marjan", amount: 9555, currency: "AED", branch: "UAE", date: "2024-01-25", progress: "Progress #26" },
+  ])
+
+  const [issuedInvoices, setIssuedInvoices] = useState([
+    { id: "RDS-KPT-MLC-001", client: "Kapitol Group", project: "MLC Sports Precinct", claimedAmount: 12500, deductionAmount: 0, deductionPercent: 0, receivedAmount: 12500, currency: "AUD", issuedDate: "2024-01-10", dueDate: "2024-02-10", status: "Paid" },
+    { id: "RDS-MPX-WSA-002", client: "Multiplex", project: "Western Sydney Airport", claimedAmount: 45000, deductionAmount: 4500, deductionPercent: 10, receivedAmount: 0, currency: "AUD", issuedDate: "2023-12-01", dueDate: "2024-01-01", status: "Overdue" },
+    { id: "RDS-ALC-ONE-003", client: "ALEC", project: "One Za'abeel", claimedAmount: 32000, deductionAmount: 3200, deductionPercent: 10, receivedAmount: 15000, currency: "AED", issuedDate: "2024-01-15", dueDate: "2024-02-15", status: "Issued" },
+    { id: "RDS-EMR-DHE-004", client: "Emaar Properties", project: "Dubai Hills Estate", claimedAmount: 85000, deductionAmount: 5000, deductionPercent: 5.8, receivedAmount: 0, currency: "AED", issuedDate: "2024-02-01", dueDate: "2024-03-01", status: "Pending" },
+    { id: "RDS-LND-MLQ-005", client: "Lendlease", project: "Melbourne Quarter", claimedAmount: 112000, deductionAmount: 0, deductionPercent: 0, receivedAmount: 50000, currency: "AUD", issuedDate: "2024-01-20", dueDate: "2024-02-20", status: "Partially Paid" },
+    { id: "RDS-DLF-CCG-006", client: "DLF Limited", project: "Cyber City Gurugram", claimedAmount: 250000, deductionAmount: 25000, deductionPercent: 10, receivedAmount: 0, currency: "INR", issuedDate: "2023-11-15", dueDate: "2023-12-15", status: "Rejected" },
+  ] as { id: string; client: string; project: string; claimedAmount: number; deductionAmount: number; deductionPercent: number; receivedAmount: number; currency: string; issuedDate: string; dueDate: string; status: string }[])
+
+  const indianInvoices = issuedInvoices
+    .filter(inv => inv.currency === "AUD")
+    .map(inv => ({
+      ...inv,
+      id: `IND-${inv.id}`,
+      claimedAmount: Math.round(inv.claimedAmount * 0.85),
+      receivedAmount: Math.round(inv.receivedAmount * 0.85),
+      deductionAmount: Math.round(inv.deductionAmount * 0.85),
+      currency: "INR" // Showing in INR as requested/implied for Indian invoices
+    }))
+
+  const [rdsToRdsInvoices] = useState([
+    { id: "RDS-UAE-INT-001", client: "RDS UAE", project: "Inter-company Transfer", amount: 5000, currency: "AED", issuedDate: "2024-02-01", dueDate: "2024-03-01", status: "Issued" },
+  ])
+
+  const [receivedInvoices, setReceivedInvoices] = useState([
+    { id: "REC-001", client: "Adobe Systems", project: "Software License", amount: 2400, currency: "USD", date: "2024-01-15", status: "Paid", file: "adobe_inv.pdf", fileName: "adobe_inv.pdf" },
+  ])
+
+  // ── Action Menu ──────────────────────────────────────────────────────────
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+
+  // ── Payment Modal ─────────────────────────────────────────────────────────
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
+  const [paymentTargetId, setPaymentTargetId] = useState<string | null>(null)
+  const [paymentType, setPaymentType] = useState<"Paid" | "Partially Paid">("Paid")
+  const [paymentForm, setPaymentForm] = useState({
+    transactionId: "",
+    bankName: "",
+    paymentAmount: "",
+    currency: "AUD",
+    paymentDate: new Date().toISOString().split('T')[0],
+  })
+
+  // ── Cancel Modal ──────────────────────────────────────────────────────────
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false)
+  const [cancelTargetId, setCancelTargetId] = useState<string | null>(null)
+  const [cancelReason, setCancelReason] = useState("")
+
+  const openPaymentModal = (id: string, type: "Paid" | "Partially Paid") => {
+    setPaymentTargetId(id)
+    setPaymentType(type)
+    const inv = issuedInvoices.find(i => i.id === id) || rdsToRdsInvoices.find(i => i.id === id) || receivedInvoices.find(i => i.id === id)
+    setPaymentForm({ transactionId: "", bankName: "", paymentAmount: "", currency: inv?.currency || "AUD", paymentDate: new Date().toISOString().split('T')[0] })
+    setIsPaymentModalOpen(true)
+    setOpenMenuId(null)
+  }
+
+  const openCancelModal = (id: string) => {
+    setCancelTargetId(id)
+    setCancelReason("")
+    setIsCancelModalOpen(true)
+    setOpenMenuId(null)
+  }
+
+  const handlePaymentSubmit = () => {
+    if (!paymentTargetId) return
+    const paymentVal = parseFloat(paymentForm.paymentAmount) || 0
+
+    setIssuedInvoices(prev =>
+      prev.map(inv => {
+        if (inv.id === paymentTargetId) {
+          const newReceived = inv.receivedAmount + paymentVal;
+          // check if fully paid based on net receivable
+          const netReceivable = inv.claimedAmount - inv.deductionAmount
+          const newStatus = paymentType === "Paid" || newReceived >= netReceivable ? "Paid" : "Partially Paid"
+
+          return {
+            ...inv,
+            receivedAmount: newReceived,
+            currency: paymentForm.currency,
+            status: newStatus
+          }
+        }
+        return inv
+      })
+    )
+    setIsPaymentModalOpen(false)
+  }
+
+  const handleCancelSubmit = () => {
+    if (!cancelTargetId) return
+    setIssuedInvoices(prev =>
+      prev.map(inv => inv.id === cancelTargetId ? { ...inv, status: "Rejected" } : inv)
+    )
+    setIsCancelModalOpen(false)
+  }
+
+  // Upload Modal State
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
+  const [uploadFormData, setUploadFormData] = useState({
+    date: "",
+    client: "",
+    project: "",
+    status: "Pending",
+    amount: "",
+    currency: "INR",
+    file: null as File | null
+  })
+
+  const handleUpload = () => {
+    // Create Blob URL for preview if file exists
+    let fileUrl = "invoice.pdf"
+    if (uploadFormData.file) {
+      fileUrl = URL.createObjectURL(uploadFormData.file)
+    }
+
+    const newInvoice = {
+      id: `REC-00${receivedInvoices.length + 2}`,
+      client: uploadFormData.client,
+      project: uploadFormData.project,
+      amount: Number(uploadFormData.amount),
+      currency: uploadFormData.currency,
+      date: uploadFormData.date,
+      status: uploadFormData.status,
+      file: fileUrl,
+      // Store original name if needed, or derived from file
+      fileName: uploadFormData.file ? uploadFormData.file.name : "invoice.pdf"
+    }
+    setReceivedInvoices([...receivedInvoices, newInvoice])
+    setIsUploadModalOpen(false)
+    setUploadFormData({ date: "", client: "", project: "", status: "Pending", amount: "", currency: "INR", file: null })
+  }
+
+  const [previewFile, setPreviewFile] = useState<string | null>(null)
+  const [numPages, setNumPages] = useState<number>(0)
+
+  // Selection state for RDS to RDS creation (simplified)
+  const [isSelectingInvoices, setIsSelectingInvoices] = useState(false)
+  // We don't need selectedInvoiceIds state anymore because the table handles it internally,
+  // but we still need a way to pass the selected rows to the next screen.
+
+  const handleContinueToCreateRds = (selectedRows: any[]) => {
+    setIsSelectingInvoices(false)
+    // Here we'd typically store selectedRows in a global state or pass via navigation state
+    navigate("/invoice/create-rds-to-rds", { state: { selectedInvoices: selectedRows } })
+  }
+
+  function onDocumentLoadSuccess({ numPages }: { numPages: number }) {
+    setNumPages(numPages);
+  }
+
+  function onDocumentLoadError(error: Error) {
+    console.error('Error loading PDF:', error);
+  }
+
+  // Custom filter functions
+  const amountFilterFn = (row: any, columnId: string, filterValue: [number, number]) => {
+    const amount = row.getValue(columnId) as number
+    if (filterValue?.length === 2) {
+      return amount >= filterValue[0] && amount <= filterValue[1]
+    }
+    return true
+  }
+
+  const dateFilterFn = (row: any, columnId: string, filterValue: { from?: Date; to?: Date }) => {
+    const cellValue = row.getValue(columnId) as string;
+    if (!cellValue) return true;
+
+    // Simple parse (assumes mm/dd/yyyy or yyyy-mm-dd format in data, adapt if needed)
+    // The data seems to use yyyy-mm-dd
+    const cellDate = new Date(cellValue);
+
+    if (filterValue?.from && filterValue?.to) {
+      // Normalize dates to start/end of day to ensure inclusive range matching
+      const from = new Date(filterValue.from);
+      from.setHours(0, 0, 0, 0);
+      const to = new Date(filterValue.to);
+      to.setHours(23, 59, 59, 999);
+      return cellDate >= from && cellDate <= to;
+    }
+    if (filterValue?.from) {
+      const from = new Date(filterValue.from);
+      from.setHours(0, 0, 0, 0);
+      return cellDate >= from;
+    }
+    if (filterValue?.to) {
+      const to = new Date(filterValue.to);
+      to.setHours(23, 59, 59, 999);
+      return cellDate <= to;
+    }
+    return true;
+  }
+
+  // --- COLUMN DEFINITIONS ---
+
+  const requestColumns: ColumnDef<any>[] = [
+    {
+      accessorKey: "date",
+      header: "Request Date",
+      cell: ({ row }) => <span className="text-xs text-slate-500">{row.original.date}</span>,
+    },
+    {
+      accessorKey: "client",
+      header: "Client / Project",
+      cell: ({ row }) => (
+        <div
+          className="flex flex-col cursor-pointer"
+          onClick={() => navigate(`/invoice/create/${row.original.project_id}`)}
+        >
+          <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client}</span>
+          <span className="text-[11px] text-slate-500 font-medium">{row.original.project}</span>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "branch",
+      header: "Branch",
+      cell: ({ row }) => (
+        <div className="flex justify-center">
+          <Badge className="bg-slate-100 text-slate-600 border-slate-200 text-[9px] px-2">{row.original.branch}</Badge>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "amount",
+      header: () => <div className="text-right">Claim Value</div>,
+      cell: ({ row }) => (
+        <div className="text-right">
+          <span className="text-sm font-black text-slate-900">{row.original.amount.toLocaleString()} {row.original.currency}</span>
+          <p className="text-[10px] text-teal-600 font-bold">{row.original.progress} progress</p>
+        </div>
+      ),
+    },
+  ]
+
+  const issuedColumns: ColumnDef<any>[] = [
+    {
+      id: "select",
+      header: ({ table }) => (
+        <Checkbox
+          checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && "indeterminate")}
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all"
+          className="translate-y-[2px]"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(value) => row.toggleSelected(!!value)}
+          aria-label="Select row"
+          className="translate-y-[2px]"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    },
+    {
+      accessorKey: "issuedDate",
+      header: () => <div className="hidden">Issued Date</div>,
+      cell: () => null,
+      filterFn: dateFilterFn,
+      enableHiding: false,
+    },
+    {
+      accessorKey: "id",
+      header: "Invoice",
+      cell: ({ row }) => {
+        const inv = row.original
+        return (
+          <div className="flex flex-col">
+            <span
+              className="text-xs font-bold text-slate-900 cursor-pointer hover:text-teal-600 hover:underline"
+              onClick={() => navigate(`/invoice/${inv.id.replace('IND-', '')}`)}
+            >
+              {inv.id}
+            </span>
+            <span className="text-[10px] text-slate-400">Issued: {inv.issuedDate}</span>
+            <span className="text-[10px] text-slate-400">Due: {inv.dueDate}</span>
+          </div>
+        )
+      }
+    },
+    {
+      accessorKey: "client",
+      header: "Project / Client",
+      cell: ({ row }) => (
+        <div
+          className="flex flex-col cursor-pointer"
+          onClick={() => { setViewInvoice(row.original); setPreviewFile(null); setIsViewInvoiceOpen(true); }}
+        >
+          <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client}</span>
+          <span className="text-[11px] text-slate-500 font-medium">{row.original.project}</span>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "status",
+      header: () => <div className="text-center">Status</div>,
+      cell: ({ row }) => (
+        <div className="flex justify-center">
+          <StatusBadge status={row.original.status} />
+        </div>
+      ),
+    },
+    {
+      accessorKey: "claimedAmount",
+      header: "Claimed Amount",
+      cell: ({ row }) => <span className="text-xs font-bold text-slate-900">{fmtCurrencyBase(row.original.claimedAmount, row.original.currency)}</span>,
+      filterFn: amountFilterFn,
+    },
+    {
+      accessorKey: "deductionAmount",
+      header: "Deduction",
+      cell: ({ row }) => (
+        <span className="text-xs font-semibold text-slate-600">
+          {row.original.deductionAmount > 0
+            ? `${fmtCurrencyBase(row.original.deductionAmount, row.original.currency)} (${row.original.deductionPercent}%)`
+            : "—"}
+        </span>
+      ),
+    },
+    {
+      accessorFn: (row) => row.claimedAmount - row.deductionAmount,
+      id: "netReceivable",
+      header: "Net Receivable",
+      cell: ({ row }) => {
+        const net = row.original.claimedAmount - row.original.deductionAmount
+        return <span className="text-xs font-bold text-slate-900">{fmtCurrencyBase(net, row.original.currency)}</span>
+      },
+      filterFn: amountFilterFn,
+    },
+    {
+      accessorKey: "receivedAmount",
+      header: "Received",
+      cell: ({ row }) => <span className="text-xs font-semibold text-slate-600">{fmtCurrencyBase(row.original.receivedAmount, row.original.currency)}</span>,
+      filterFn: amountFilterFn,
+    },
+    {
+      accessorFn: (row) => Math.max((row.claimedAmount - row.deductionAmount) - row.receivedAmount, 0),
+      id: "outstanding",
+      header: "Outstanding",
+      cell: ({ row }) => {
+        const net = row.original.claimedAmount - row.original.deductionAmount
+        const outstanding = Math.max(net - row.original.receivedAmount, 0)
+        return <span className="text-xs font-black text-slate-900 underline decoration-slate-200">{fmtCurrencyBase(outstanding, row.original.currency)}</span>
+      },
+      filterFn: amountFilterFn,
+    },
+    {
+      id: "actions",
+      enableHiding: false,
+      header: () => <div className="text-right">Actions</div>,
+      cell: ({ row }) => {
+        const inv = row.original
+        return (
+          <div className="flex items-center justify-end gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={inv.status === 'Paid' || inv.status === 'Rejected'}
+              onClick={() => openPaymentModal(inv.id, 'Paid')}
+              className="text-[11px] font-bold text-emerald-600/80 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+            >
+              Mark as Paid
+            </Button>
+            <div className="relative">
+              <Popover
+                open={openMenuId === inv.id}
+                onOpenChange={(open) => setOpenMenuId(open ? inv.id : null)}
+              >
+                <PopoverTrigger asChild>
+                  <button className="p-2 hover:bg-slate-100 rounded transition-all text-slate-400">
+                    <MoreVertical className="h-4 w-4" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-48 p-0 overflow-hidden rounded-xl shadow-xl z-50 border-slate-200">
+                  <div className="px-3 py-2 text-[9px] font-black uppercase text-slate-400 tracking-widest border-b border-slate-100">Actions</div>
+                  <button className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+                    <Download className="h-3.5 w-3.5" /> Download Invoice
+                  </button>
+                  <div className="border-t border-slate-100" />
+                  <button
+                    disabled={inv.status === 'Rejected'}
+                    onClick={() => openCancelModal(inv.id)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-40"
+                  >
+                    <XCircle className="h-3.5 w-3.5" /> Cancel (Rejected)
+                  </button>
+                </PopoverContent>
+              </Popover>
+            </div>
+          </div>
+        )
+      }
+    },
+  ]
+
+  const indianInvoicesColumns: ColumnDef<any>[] = [
+    ...issuedColumns
+  ]
+
+  const rdsToRdsColumns: ColumnDef<any>[] = [
+    {
+      id: "select",
+      header: ({ table }) => (
+        <Checkbox
+          checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && "indeterminate")}
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all"
+          className="translate-y-[2px]"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(value) => row.toggleSelected(!!value)}
+          aria-label="Select row"
+          className="translate-y-[2px]"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    },
+    {
+      accessorKey: "id",
+      header: "Invoice ID",
+      cell: ({ row }) => <span className="text-xs font-bold text-slate-900">{row.original.id}</span>,
+    },
+    {
+      accessorKey: "client",
+      header: "Client / Project",
+      cell: ({ row }) => (
+        <div
+          className="flex flex-col cursor-pointer"
+          onClick={() => { setViewInvoice(row.original); setPreviewFile(null); setIsViewInvoiceOpen(true); }}
+        >
+          <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client}</span>
+          <span className="text-[11px] text-slate-500 font-medium">{row.original.project}</span>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "amount",
+      header: "Amount",
+      cell: ({ row }) => <span className="text-xs font-bold text-slate-900">{fmtCurrencyBase(row.original.amount, row.original.currency)}</span>,
+      filterFn: amountFilterFn,
+    },
+    {
+      accessorKey: "issuedDate",
+      header: "Issued Date",
+      cell: ({ row }) => <span className="text-xs text-slate-500">{row.original.issuedDate}</span>,
+      filterFn: dateFilterFn,
+    },
+    {
+      accessorKey: "dueDate",
+      header: "Due Date",
+      cell: ({ row }) => <span className="text-xs text-slate-500">{row.original.dueDate}</span>,
+    },
+    {
+      accessorKey: "status",
+      header: () => <div className="text-center">Status</div>,
+      cell: ({ row }) => (
+        <div className="flex justify-center">
+          <StatusBadge status={row.original.status} />
+        </div>
+      ),
+    },
+    {
+      id: "actions",
+      enableHiding: false,
+      header: () => <div className="text-right">Actions</div>,
+      cell: () => (
+        <div className="flex items-center justify-end gap-1">
+          <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-900">
+            <MoreVertical className="h-4 w-4" />
+          </Button>
+        </div>
+      ),
+    },
+  ]
+
+  const receivedColumns: ColumnDef<any>[] = [
+    {
+      id: "select",
+      header: ({ table }) => (
+        <Checkbox
+          checked={table.getIsAllPageRowsSelected() || (table.getIsSomePageRowsSelected() && "indeterminate")}
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all"
+          className="translate-y-[2px]"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(value) => row.toggleSelected(!!value)}
+          aria-label="Select row"
+          className="translate-y-[2px]"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    },
+    {
+      accessorKey: "id",
+      header: "Invoice ID",
+      cell: ({ row }) => <span className="text-xs font-bold text-slate-900">{row.original.id}</span>,
+    },
+    {
+      accessorKey: "date",
+      header: "Date",
+      cell: ({ row }) => <span className="text-xs text-slate-500">{row.original.date}</span>,
+      filterFn: dateFilterFn,
+    },
+    {
+      accessorKey: "client",
+      header: "Client / Project",
+      cell: ({ row }) => (
+        <div
+          className="flex flex-col cursor-pointer"
+          onClick={() => { setViewInvoice(row.original); setPreviewFile(row.original.file || null); setIsViewInvoiceOpen(true); }}
+        >
+          <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client}</span>
+          <span className="text-[11px] text-slate-500 font-medium">{row.original.project}</span>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "amount",
+      header: "Amount",
+      cell: ({ row }) => <span className="text-xs font-bold text-slate-900">{fmtCurrencyBase(row.original.amount, row.original.currency)}</span>,
+      filterFn: amountFilterFn,
+    },
+    {
+      accessorKey: "status",
+      header: () => <div className="text-center">Status</div>,
+      cell: ({ row }) => (
+        <div className="flex justify-center">
+          <StatusBadge status={row.original.status} />
+        </div>
+      ),
+    },
+    {
+      id: "actions",
+      enableHiding: false,
+      header: () => <div className="text-right">Actions</div>,
+      cell: ({ row }) => (
+        <div className="flex items-center justify-end">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-slate-400 hover:text-primary transition-colors"
+            onClick={() => {
+              setPreviewFile(row.original.file)
+              setViewInvoice(row.original)
+              setIsViewInvoiceOpen(true)
+            }}
+          >
+            <Download className="h-4 w-4" />
+          </Button>
+        </div>
+      ),
+    },
+  ]
+
+  const statusFilterCategories = [
+    {
+      id: "status",
+      title: "Status",
+      type: "select" as const,
+      options: [
+        { label: "Paid", value: "Paid" },
+        { label: "Pending", value: "Pending" },
+        { label: "Overdue", value: "Overdue" },
+        { label: "Partially Paid", value: "Partially Paid" },
+        { label: "Rejected", value: "Rejected" },
+        { label: "Issued", value: "Issued" },
+      ],
+    },
+    {
+      id: "issuedDate",
+      title: "Issued Date",
+      type: "date" as const,
+    },
+    {
+      id: "claimedAmount",
+      title: "Claim Amount",
+      type: "amount" as const,
+      min: 0,
+      max: 1000000,
+      step: 100,
+    },
+    {
+      id: "receivedAmount",
+      title: "Received Amount",
+      type: "amount" as const,
+      min: 0,
+      max: 1000000,
+      step: 100,
+    },
+    {
+      id: "netReceivable",
+      title: "Net Receivable",
+      type: "amount" as const,
+      min: 0,
+      max: 1000000,
+      step: 100,
+    },
+    {
+      id: "outstanding",
+      title: "Outstanding Amount",
+      type: "amount" as const,
+      min: 0,
+      max: 1000000,
+      step: 100,
+    },
+  ]
+
+  return (
+
+    <SidebarProvider>
+      <AppSidebar variant="inset" />
+      <SidebarInset>
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+          <div className="flex w-full items-center gap-2">
+            <SidebarTrigger className="-ml-1" />
+            <Separator
+              orientation="vertical"
+              className="mx-2 data-[orientation=vertical]:h-4"
+            />
+            <h1 className="text-base font-semibold"> Invoices</h1>
+          </div>
+        </header>
+
+
+        <main className="flex-1 bg-white p-6 space-y-6">
+          <div className="flex justify-between items-end">
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Finance Operations</h1>
+              <p className="text-sm text-slate-500">Review PM claims and generate cross-border tax invoices</p>
+            </div>
+            {!isSelectingInvoices && (
+              <div className="flex gap-3">
+                {activeTab === "received" ? (
+                  <Button onClick={() => setIsUploadModalOpen(true)} className="bg-slate-900 text-white font-bold text-xs shadow-sm">
+                    <Upload className="h-4 w-4 mr-2" /> Upload Invoice
+                  </Button>
+                ) : activeTab === "rds-to-rds" ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setActiveTab("indian-invoices");
+                      setIsSelectingInvoices(true);
+                    }}
+                    className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm"
+                  >
+                    <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create InVoice
+                  </Button>
+                ) : (
+                  <Button variant="outline" className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm">
+                    <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create InVoice
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+
+          <Tabs defaultValue="issued" value={activeTab} onValueChange={setActiveTab} className="w-full">
+            {!isSelectingInvoices && (
+              <TabsList className="bg-slate-200/50 p-1 w-full justify-start h-auto flex flex-wrap gap-1 max-w-5xl">
+                <TabsTrigger value="issued" className="text-xs font-bold px-6">ISSUED INVOICES ({issuedInvoices.length})</TabsTrigger>
+                <TabsTrigger value="indian-invoices" className="text-xs font-bold px-6 uppercase">Indian Invoices ({indianInvoices.length})</TabsTrigger>
+                <TabsTrigger value="requests" className="text-xs font-bold px-6">PM REQUESTS ({pendingRequests.length})</TabsTrigger>
+                <TabsTrigger value="rds-to-rds" className="text-xs font-bold px-6">RDS TO RDS ({rdsToRdsInvoices.length})</TabsTrigger>
+                <TabsTrigger value="received" className="text-xs font-bold px-6">RECEIVED INVOICES ({receivedInvoices.length})</TabsTrigger>
+              </TabsList>
+            )}
+
+            <TabsContent value="requests" className="mt-4">
+              <InvoiceDataTable
+                columns={requestColumns}
+                data={pendingRequests}
+                placeholder="No PM requests found."
+              />
+            </TabsContent>
+
+            <TabsContent value="issued" className="mt-4">
+              <InvoiceDataTable
+                columns={issuedColumns}
+                data={issuedInvoices}
+                filterCategories={statusFilterCategories}
+                placeholder="No issued invoices found."
+                enableRowSelection={true}
+                onPrint={(rows) => console.log('Print', rows)}
+              />
+            </TabsContent>
+
+            <TabsContent value="indian-invoices" className="mt-4">
+              {isSelectingInvoices && (
+                <div className="mb-4 flex items-center justify-between p-3 bg-teal-50 border border-teal-100 rounded-lg animate-in fade-in slide-in-from-top-2">
+                  <div className="flex items-center gap-3">
+                    <div className="bg-teal-100 p-2 rounded-full">
+                      <AlertCircle className="h-4 w-4 text-teal-600" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-teal-900">Select invoices to combine</p>
+                      <p className="text-[11px] text-teal-600 font-medium">Select invoices below then click Continue</p>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setIsSelectingInvoices(false);
+                        setActiveTab("rds-to-rds");
+                      }}
+                      className="text-xs font-bold text-slate-500 hover:text-slate-700 hover:bg-white"
+                    >
+                      Cancel
+                    </Button>
+                    {/* The Continue button logically belongs on the table when items are selected.
+                        We repurpose the table's "Print Selected" slot to be "Continue" when in selection mode. */}
+                  </div>
+                </div>
+              )}
+              <InvoiceDataTable
+                columns={indianInvoicesColumns}
+                data={indianInvoices}
+                filterCategories={statusFilterCategories}
+                placeholder="No Indian invoices found."
+                enableRowSelection={isSelectingInvoices}
+                onPrint={isSelectingInvoices ? handleContinueToCreateRds : undefined}
+                customActionLabel={isSelectingInvoices ? "Continue with Selected" : undefined}
+              />
+            </TabsContent>
+
+            <TabsContent value="rds-to-rds" className="mt-4">
+              <InvoiceDataTable
+                columns={rdsToRdsColumns}
+                data={rdsToRdsInvoices}
+                filterCategories={statusFilterCategories}
+                placeholder="No RDS to RDS invoices found."
+                enableRowSelection={true}
+                onPrint={(rows) => console.log('Print', rows)}
+              />
+            </TabsContent>
+
+            <TabsContent value="received" className="mt-4">
+              <InvoiceDataTable
+                columns={receivedColumns}
+                data={receivedInvoices}
+                filterCategories={statusFilterCategories}
+                placeholder="No received invoices found."
+                enableRowSelection={true}
+                onPrint={(rows) => console.log('Print', rows)}
+              />
+            </TabsContent>
+          </Tabs>
+
+          {/* CUSTOM FULLSCREEN INVOICE MODAL */}
+          {
+            isViewInvoiceOpen && (
+              <div className="fixed inset-0 z-100 flex flex-col bg-slate-900/90 backdrop-blur-sm animate-in fade-in duration-200 overflow-hidden">
+
+                {/* MODAL HEADER */}
+                <nav className="flex h-16 items-center justify-between px-6 bg-white border-b shadow-sm">
+                  <div className="flex items-center gap-4">
+                    {/* <div className="h-10 w-10 bg-teal-50 rounded-lg flex items-center justify-center">
+                    <Receipt className="h-5 w-5 text-teal-600" />
+                  </div> */}
+                    <div>
+                      <h2 className="text-sm font-bold text-slate-900 leading-none">{viewInvoice?.id}</h2>
+                      <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mt-1">Tax Invoice Preview</p>
+                    </div>
+                  </div>
+
+                  {/* VIEW CONTROLS */}
+                  <div className="flex items-center bg-slate-100 rounded-full px-2 py-1 border">
+                    <Button variant="ghost" size="icon" onClick={zoomOut} className="h-8 w-8 rounded-full"><ZoomOut className="h-4 w-4" /></Button>
+                    <span className="text-[11px] font-mono font-bold w-12 text-center text-slate-600">
+                      {Math.round(zoom * 100)}%
+                    </span>
+                    <Button variant="ghost" size="icon" onClick={zoomIn} className="h-8 w-8 rounded-full"><ZoomIn className="h-4 w-4" /></Button>
+                    <Separator orientation="vertical" className="mx-2 h-4" />
+                    <Button variant="ghost" size="sm" onClick={fitScreen} className="text-[10px] font-bold uppercase h-8"><Maximize className="h-3 w-3 mr-1" /> Fit</Button>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <Button
+                      className="bg-slate-700 hover:bg-slate-900 text-white font-bold text-xs pr-2"
+                      onClick={() => window.print()}
+                    >
+                      <Printer className="h-4 w-4 mr-2" /> PRINT
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setIsViewInvoiceOpen(false)}
+                      className="rounded-full hover:bg-slate-200 hover:text-black border-slate-200"
+                    >
+                      <Download className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setIsViewInvoiceOpen(false)}
+                      className="rounded-full hover:bg-rose-50 hover:text-rose-600 border-slate-200"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </nav>
+
+                {/* VIEWPORT AREA */}
+                <div className="flex-1 overflow-auto p-12 flex justify-center custom-scrollbar">
+                  <div
+                    className="relative transition-all duration-200 ease-out origin-top mb-20 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.5)]"
+                    style={{
+                      transform: `scale(${zoom})`,
+                    }}
+                  >
+                    {
+                      previewFile ? (
+                        previewFile.endsWith('.pdf') || previewFile.startsWith('blob:') ? (
+                          <div className="bg-slate-50 p-8 min-h-[297mm] shadow-lg flex justify-center">
+                            <Document
+                              file={previewFile.startsWith('blob:') ? previewFile : `/assets/invoices/${previewFile}`}
+                              onLoadSuccess={onDocumentLoadSuccess}
+                              onLoadError={onDocumentLoadError}
+                              className="flex flex-col gap-8 items-center"
+                              loading={
+                                <div className="flex items-center justify-center h-[297mm] w-[210mm] bg-white shadow-lg">
+                                  <Loader2 className="h-10 w-10 animate-spin text-slate-400" />
+                                </div>
+                              }
+                              error={
+                                <div className="flex flex-col items-center justify-center h-[297mm] w-[210mm] bg-white shadow-lg text-rose-500">
+                                  <p className="font-bold">Failed to load PDF</p>
+                                  <p className="text-sm">Please try downloading the file.</p>
+                                </div>
+                              }
+                            >
+                              {Array.from(new Array(numPages), (_, index) => (
+                                <Page
+                                  key={`page_${index + 1}`}
+                                  pageNumber={index + 1}
+                                  scale={1}
+                                  renderTextLayer={false}
+                                  renderAnnotationLayer={false}
+                                  className="shadow-md bg-white"
+                                  width={794}
+                                />
+                              ))}
+                            </Document>
+                          </div>
+                        ) : (
+                          <div className="w-[210mm] h-[297mm] bg-white shadow-lg flex flex-col items-center justify-center text-slate-400">
+                            <FileSpreadsheet className="h-16 w-16 mb-4 opacity-50" />
+                            <p className="font-bold text-lg">Excel Preview Not Supported</p>
+                            <p className="text-sm">Please download the file to view.</p>
+                          </div>
+                        )
+                      ) : (
+                        rdsToRdsInvoices.some(r => r.id === viewInvoice?.id)
+                          ? <RdsToRdsInvoicePreview />
+                          : (viewInvoice?.currency === "INR"
+                            ? <IndiaInvoicePreview />
+                            : <UaeInvoicePreview />)
+                      )
+                    }
+                  </div>
+                </div>
+              </div>
+            )
+          }
+        </main>
+      </SidebarInset>
+
+      {/* UPLOAD MODAL */}
+      {
+        isUploadModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
+            <div className="bg-white rounded-xl shadow-2xl w-[500px] overflow-hidden animate-in fade-in zoom-in duration-200">
+              <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <h3 className="font-bold text-slate-800">Upload Received Invoice</h3>
+                <Button variant="ghost" size="icon" onClick={() => setIsUploadModalOpen(false)} className="h-8 w-8 rounded-full hover:bg-slate-200">
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+              <div className="p-6 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase text-slate-500">Date</label>
+                    <input
+                      type="date"
+                      className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
+                      value={uploadFormData.date}
+                      onChange={(e) => setUploadFormData({ ...uploadFormData, date: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase text-slate-500">Status</label>
+                    <select
+                      className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
+                      value={uploadFormData.status}
+                      onChange={(e) => setUploadFormData({ ...uploadFormData, status: e.target.value })}
+                    >
+                      <option value="Pending">Pending</option>
+                      <option value="Paid">Paid</option>
+                      <option value="Processing">Processing</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase text-slate-500">Client / Vendor</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Adobe Systems"
+                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
+                    value={uploadFormData.client}
+                    onChange={(e) => setUploadFormData({ ...uploadFormData, client: e.target.value })}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase text-slate-500">Project / Description</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Software License Renewal"
+                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
+                    value={uploadFormData.project}
+                    onChange={(e) => setUploadFormData({ ...uploadFormData, project: e.target.value })}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase text-slate-500">Amount</label>
+                    <input
+                      type="number"
+                      placeholder="0.00"
+                      className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
+                      value={uploadFormData.amount}
+                      onChange={(e) => setUploadFormData({ ...uploadFormData, amount: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-bold uppercase text-slate-500">Currency</label>
+                    <select
+                      className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
+                      value={uploadFormData.currency}
+                      onChange={(e) => setUploadFormData({ ...uploadFormData, currency: e.target.value })}
+                    >
+                      <option value="INR">INR</option>
+                      <option value="USD">USD</option>
+                      <option value="AED">AED</option>
+                      <option value="AUD">AUD</option>
+                      <option value="EUR">EUR</option>
+                      <option value="GBP">GBP</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase text-slate-500">Invoice Document</label>
+                  <div className="border-2 border-dashed border-slate-200 rounded-lg p-6 flex flex-col items-center justify-center bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer relative">
+                    <input
+                      type="file"
+                      className="absolute inset-0 opacity-0 cursor-pointer"
+                      accept=".pdf,.xls,.xlsx"
+                      onChange={(e) => setUploadFormData({ ...uploadFormData, file: e.target.files ? e.target.files[0] : null })}
+                    />
+                    <div className="bg-white p-3 rounded-full shadow-sm mb-2">
+                      <Upload className="h-5 w-5 text-slate-400" />
+                    </div>
+                    <span className="text-xs font-bold text-slate-600">
+                      {uploadFormData.file ? uploadFormData.file.name : "Click to upload PDF or Excel"}
+                    </span>
+                    <span className="text-[10px] text-slate-400 mt-1">max size 10MB</span>
+                  </div>
+                </div>
+              </div>
+              <div className="px-6 py-4 bg-slate-50 flex justify-end gap-2 border-t border-slate-100">
+                <Button variant="outline" size="sm" onClick={() => setIsUploadModalOpen(false)}>Cancel</Button>
+                <Button size="sm" className="bg-slate-900 text-white" onClick={handleUpload}>Save Invoice</Button>
+              </div>
+            </div>
+          </div>
+        )
+      }
+
+      {/* ── PAYMENT MODAL ──────────────────────────────────────────────── */}
+      {
+        isPaymentModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm" onClick={() => setIsPaymentModalOpen(false)}>
+            <div className="bg-white rounded-2xl shadow-2xl w-[480px] overflow-hidden animate-in fade-in zoom-in-95 duration-200" onClick={(e) => e.stopPropagation()}>
+              {/* Header */}
+              <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <div>
+                  <h3 className="font-bold text-slate-800 text-sm">
+                    Record Payment {paymentTargetId ? `(${paymentTargetId})` : ''}
+                  </h3>
+                  <p className="text-[10px] text-slate-500 mt-0.5 font-bold uppercase tracking-widest">
+                    Outstanding: {
+                      (() => {
+                        const inv = issuedInvoices.find(i => i.id === paymentTargetId);
+                        if (!inv) return '0.00';
+                        const netReceivable = inv.claimedAmount - inv.deductionAmount;
+                        const outstanding = Math.max(netReceivable - inv.receivedAmount, 0);
+                        const cur = inv.currency === "AED" ? "AED" : inv.currency === "AUD" ? "AUD" : inv.currency === "INR" ? "INR" : "USD";
+                        const locale = cur === 'AUD' ? 'en-AU' : cur === 'INR' ? 'en-IN' : cur === 'USD' ? 'en-US' : 'en-AE';
+                        return new Intl.NumberFormat(locale, {
+                          style: "currency",
+                          currency: cur,
+                          maximumFractionDigits: 0,
+                        }).format(outstanding).replace('A$', '$');
+                      })()
+                    }
+                  </p>
+                </div>
+                <button onClick={() => setIsPaymentModalOpen(false)} className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-slate-200 text-slate-500 transition-colors">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {/* Payment Type Selection */}
+              <div className="px-6 pt-5 pb-1 flex gap-6">
+                <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="paymentType"
+                    value="Paid"
+                    checked={paymentType === 'Paid'}
+                    onChange={() => setPaymentType('Paid')}
+                    className="accent-emerald-600 w-4 h-4"
+                  />
+                  Fully Paid
+                </label>
+                <label className="flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="paymentType"
+                    value="Partially Paid"
+                    checked={paymentType === 'Partially Paid'}
+                    onChange={() => setPaymentType('Partially Paid')}
+                    className="accent-blue-600/70 w-4 h-4"
+                  />
+                  Partially Paid
+                </label>
+              </div>
+              {/* Form */}
+              <div className="p-6 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Transaction ID</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. TXN-20240110"
+                      className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 outline-none focus:border-slate-400 focus:bg-white transition-colors"
+                      value={paymentForm.transactionId}
+                      onChange={(e) => setPaymentForm({ ...paymentForm, transactionId: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Bank Name</label>
+                    <Select
+                      value={paymentForm.bankName}
+                      onValueChange={(value) => setPaymentForm({ ...paymentForm, bankName: value })}
+                    >
+                      <SelectTrigger className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg h-[34px] px-3 outline-none focus:ring-1 focus:ring-slate-400 focus:bg-white transition-colors">
+                        <SelectValue placeholder="Select a bank" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {initialBanks.map(b => (
+                          <SelectItem key={b.id} value={b.name} className="text-xs">
+                            {b.name} - {b.accountNumber} ({b.branch})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Payment Amount</label>
+                    <div className="relative flex items-center">
+                      <Select
+                        value={paymentForm.currency}
+                        onValueChange={(value) => setPaymentForm({ ...paymentForm, currency: value })}
+                      >
+                        <SelectTrigger className="absolute left-0 w-[72px] text-[11px] font-bold border-none bg-transparent shadow-none focus:ring-0 pl-3">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="AUD" className="text-xs font-bold">AUD</SelectItem>
+                          <SelectItem value="USD" className="text-xs font-bold">USD</SelectItem>
+                          <SelectItem value="EUR" className="text-xs font-bold">EUR</SelectItem>
+                          <SelectItem value="AED" className="text-xs font-bold">AED</SelectItem>
+                          <SelectItem value="INR" className="text-xs font-bold">INR</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <input
+                        type="number"
+                        placeholder="0.00"
+                        className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg pl-[80px] pr-3 py-2 outline-none focus:border-slate-400 focus:bg-white transition-colors h-[34px]"
+                        value={paymentForm.paymentAmount}
+                        onChange={(e) => setPaymentForm({ ...paymentForm, paymentAmount: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Payment Date</label>
+                    <input
+                      type="date"
+                      className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 outline-none focus:border-slate-400 focus:bg-white transition-colors"
+                      value={paymentForm.paymentDate}
+                      onChange={(e) => setPaymentForm({ ...paymentForm, paymentDate: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="px-6 py-4 bg-slate-50 flex justify-end gap-2 border-t border-slate-100">
+                <Button variant="outline" size="sm" onClick={() => setIsPaymentModalOpen(false)}>Cancel</Button>
+                <Button size="sm" className={`text-white font-bold text-xs ${paymentType === 'Paid' ? 'bg-emerald-600/70 hover:bg-emerald-700/70' : 'bg-blue-600/70 hover:bg-blue-700/70'}`} onClick={handlePaymentSubmit}>
+                  Confirm Payment
+                </Button>
+              </div>
+            </div>
+          </div>
+        )
+      }
+
+      {/* ── CANCEL / REJECTED MODAL ──────────────────────────────────── */}
+      {
+        isCancelModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm" onClick={() => setIsCancelModalOpen(false)}>
+            <div className="bg-white rounded-2xl shadow-2xl w-[440px] overflow-hidden animate-in fade-in zoom-in-95 duration-200" onClick={(e) => e.stopPropagation()}>
+              <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-rose-50">
+                <div>
+                  <h3 className="font-bold text-rose-800 text-sm">Cancel Invoice</h3>
+                  <p className="text-[10px] text-rose-400 mt-0.5 font-medium uppercase tracking-widest">Status → Rejected</p>
+                </div>
+                <button onClick={() => setIsCancelModalOpen(false)} className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-rose-100 text-rose-500 transition-colors">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="p-6 space-y-3">
+                <div className="space-y-1.5">
+                  <label className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Reason for Cancellation</label>
+                  <textarea
+                    rows={4}
+                    placeholder="Describe why this invoice is being cancelled / rejected…"
+                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 outline-none focus:border-slate-400 focus:bg-white transition-colors resize-none"
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="px-6 py-4 bg-slate-50 flex justify-end gap-2 border-t border-slate-100">
+                <Button variant="outline" size="sm" onClick={() => setIsCancelModalOpen(false)}>Go Back</Button>
+                <Button size="sm" className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs" onClick={handleCancelSubmit}>
+                  Confirm Rejection
+                </Button>
+              </div>
+            </div>
+          </div>
+        )
+      }
+    </SidebarProvider>
+  )
+}
+
+export default InvoiceDashboard

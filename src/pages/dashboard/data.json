@@ -1,0 +1,245 @@
+[
+  {
+    "id": "p1",
+    "projectName": "High Street Preston",
+    "estimatedHours": 1200,
+    "progress": 79,
+    "primaryTasks": "Site Clearing",
+    "subtasks": "Foundation, Leveling",
+    "projectManager": "Eddie Lake"
+  },
+  {
+    "id": "p2",
+    "projectName": "Next DC M3S2",
+    "estimatedHours": 800,
+    "progress": 53,
+    "primaryTasks": "Structural Framing",
+    "subtasks": "Steel Work, Welding",
+    "projectManager": "Jamik Tashpulatov"
+  },
+  {
+    "id": "p3",
+    "projectName": "MetroView Mixed-Use",
+    "estimatedHours": 1500,
+    "progress": 73,
+    "primaryTasks": "Core Construction",
+    "subtasks": "Concrete, Columns",
+    "projectManager": "Laura Bennett"
+  },
+  {
+    "id": "p4",
+    "projectName": "Riverfront Villas",
+    "estimatedHours": 1000,
+    "progress": 78,
+    "primaryTasks": "Masonry",
+    "subtasks": "Brickwork, Plastering",
+    "projectManager": "Mark Reynolds"
+  },
+  {
+    "id": "p5",
+    "projectName": "Smart City Block",
+    "estimatedHours": 900,
+    "progress": 69,
+    "primaryTasks": "Infrastructure Setup",
+    "subtasks": "Roads, Drainage",
+    "projectManager": "Sophia Turner"
+  },
+  {
+    "id": "p6",
+    "projectName": "Grand Avenue Center",
+    "estimatedHours": 1100,
+    "progress": 64,
+    "primaryTasks": "Commercial Build",
+    "subtasks": "Retail Units, Interiors",
+    "projectManager": "Daniel Brooks"
+  },
+  {
+    "id": "p7",
+    "projectName": "Central Plaza Mall",
+    "estimatedHours": 1300,
+    "progress": 73,
+    "primaryTasks": "Mall Structure",
+    "subtasks": "Escalators, Flooring",
+    "projectManager": "Natalie Wong"
+  },
+  {
+    "id": "p8",
+    "projectName": "TechPark Phase 1",
+    "estimatedHours": 1400,
+    "progress": 73,
+    "primaryTasks": "Office Blocks",
+    "subtasks": "Wiring, Cabling",
+    "projectManager": "Chris Morgan"
+  },
+  {
+    "id": "p9",
+    "projectName": "Orchid Condominium",
+    "estimatedHours": 950,
+    "progress": 67,
+    "primaryTasks": "Residential Build",
+    "subtasks": "Balconies, Roofing",
+    "projectManager": "Emma Collins"
+  },
+  {
+    "id": "p10",
+    "projectName": "City Center Complex",
+    "estimatedHours": 1600,
+    "progress": 75,
+    "primaryTasks": "Mixed Development",
+    "subtasks": "Offices, Parking",
+    "projectManager": "Rahul Mehta"
+  },
+  {
+    "id": "p11",
+    "projectName": "Skyline Commercial",
+    "estimatedHours": 1250,
+    "progress": 70,
+    "primaryTasks": "High-rise Framing",
+    "subtasks": "Steel, Concrete",
+    "projectManager": "Olivia Carter"
+  },
+  {
+    "id": "p12",
+    "projectName": "Industrial Logistics",
+    "estimatedHours": 1700,
+    "progress": 76,
+    "primaryTasks": "Warehouse Setup",
+    "subtasks": "Dock Bays, Roofing",
+    "projectManager": "Victor Alvarez"
+  },
+  {
+    "id": "p13",
+    "projectName": "Urban Heights Flats",
+    "estimatedHours": 900,
+    "progress": 60,
+    "primaryTasks": "Interior Works",
+    "subtasks": "Painting, Flooring",
+    "projectManager": "Hannah Scott"
+  },
+  {
+    "id": "p14",
+    "projectName": "Urban Nest Enclave",
+    "estimatedHours": 850,
+    "progress": 61,
+    "primaryTasks": "Block Construction",
+    "subtasks": "Walls, Plastering",
+    "projectManager": "Lucas Martin"
+  },
+  {
+    "id": "p15",
+    "projectName": "LakeView Apartments",
+    "estimatedHours": 950,
+    "progress": 74,
+    "primaryTasks": "Foundation",
+    "subtasks": "Excavation, RCC",
+    "projectManager": "Priya Nair"
+  },
+  {
+    "id": "p16",
+    "projectName": "Harmony Living",
+    "estimatedHours": 800,
+    "progress": 75,
+    "primaryTasks": "Finishing",
+    "subtasks": "Fixtures, Painting",
+    "projectManager": "Michael Grant"
+  },
+  {
+    "id": "p17",
+    "projectName": "Palm Residency",
+    "estimatedHours": 780,
+    "progress": 65,
+    "primaryTasks": "Structure Work",
+    "subtasks": "Columns, Slabs",
+    "projectManager": "Sarah Lopez"
+  },
+  {
+    "id": "p18",
+    "projectName": "Downtown Transit Hub",
+    "estimatedHours": 1800,
+    "progress": 78,
+    "primaryTasks": "Transit Infrastructure",
+    "subtasks": "Platforms, Utilities",
+    "projectManager": ""
+  },
+  {
+    "id": "p19",
+    "projectName": "Greenfield Apartments",
+    "estimatedHours": 920,
+    "progress": 66,
+    "primaryTasks": "Residential Build",
+    "subtasks": "Brickwork, Roofing",
+    "projectManager": "Robert King"
+  },
+  {
+    "id": "p20",
+    "projectName": "Sunrise Housing",
+    "estimatedHours": 870,
+    "progress": 64,
+    "primaryTasks": "Housing Units",
+    "subtasks": "Plumbing, Electrical",
+    "projectManager": "Anita Sharma"
+  },
+  {
+    "id": "p21",
+    "projectName": "Seaside Infrastructure",
+    "estimatedHours": 1600,
+    "progress": 69,
+    "primaryTasks": "Marine Works",
+    "subtasks": "Breakwater, Piling",
+    "projectManager": "David Wilson"
+  },
+  {
+    "id": "p22",
+    "projectName": "RiverEdge Hotel",
+    "estimatedHours": 1200,
+    "progress": 72,
+    "primaryTasks": "Hotel Construction",
+    "subtasks": "Rooms, Lobby",
+    "projectManager": "Monica Perez"
+  },
+  {
+    "id": "p23",
+    "projectName": "Green Acres Community",
+    "estimatedHours": 700,
+    "progress": 66,
+    "primaryTasks": "Community Housing",
+    "subtasks": "Pathways, Utilities",
+    "projectManager": "George Hamilton"
+  },
+  {
+    "id": "p24",
+    "projectName": "BlueStone Towers",
+    "estimatedHours": 1400,
+    "progress": 70,
+    "primaryTasks": "Tower Construction",
+    "subtasks": "Elevators, Facade",
+    "projectManager": "Neha Verma"
+  },
+  {
+    "id": "p25",
+    "projectName": "Elite Crest Flats",
+    "estimatedHours": 820,
+    "progress": 65,
+    "primaryTasks": "Residential Finishing",
+    "subtasks": "Flooring, Fixtures",
+    "projectManager": "James Foster"
+  },
+  {
+    "id": "p26",
+    "projectName": "SilverLine Arcade",
+    "estimatedHours": 600,
+    "progress": 63,
+    "primaryTasks": "Retail Arcade",
+    "subtasks": "Shops, Lighting",
+    "projectManager": "Linda Moore"
+  },
+  {
+    "id": "p27",
+    "projectName": "Capital Square Tower",
+    "estimatedHours": 1500,
+    "progress": 80,
+    "primaryTasks": "Skyscraper Core",
+    "subtasks": "Core Walls, Steel",
+    "projectManager": "Thomas Anderson"
+  }
+]

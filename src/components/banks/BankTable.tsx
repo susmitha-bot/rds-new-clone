@@ -1,0 +1,259 @@
+import * as React from "react"
+import {
+    flexRender,
+    getCoreRowModel,
+    getFilteredRowModel,
+    getPaginationRowModel,
+    getSortedRowModel,
+    useReactTable,
+    type ColumnDef,
+    type SortingState,
+    type ColumnFiltersState,
+    type VisibilityState,
+} from "@tanstack/react-table"
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table"
+import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import {
+    DropdownMenu,
+    DropdownMenuCheckboxItem,
+    DropdownMenuContent,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { IconPencil, IconTrash, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconLayoutColumns, IconBuildingBank } from "@tabler/icons-react"
+import type { Bank } from "./bank-types"
+import { initialCompanies } from "@/pages/companies/data"
+
+interface BankTableProps {
+    data: Bank[]
+    onEdit: (bank: Bank) => void
+    onDelete: (id: string) => void
+}
+
+export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
+    const [sorting, setSorting] = React.useState<SortingState>([])
+    const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
+    const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+    const [pagination, setPagination] = React.useState({
+        pageIndex: 0,
+        pageSize: 10,
+    })
+
+    const columns: ColumnDef<Bank>[] = [
+        {
+            accessorKey: "ifscCode",
+            header: "IFSC Code",
+            cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-mono">{row.getValue("ifscCode") || "-"}</div>,
+        },
+        {
+            accessorKey: "accountNumber",
+            header: "Account Number",
+            cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-mono">{row.getValue("accountNumber")}</div>,
+        },
+        {
+            accessorKey: "branch",
+            header: "Branch",
+            cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-medium">{row.getValue("branch")}</div>,
+        },
+        {
+            accessorKey: "accountName",
+            header: "Account Name",
+            cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-medium">{row.getValue("accountName")}</div>,
+        },
+        {
+            accessorKey: "name",
+            header: "Bank Name",
+            cell: ({ row }) => <div className="font-bold text-[12px] text-foreground/90">{row.getValue("name")}</div>,
+        },
+        {
+            accessorKey: "companyId",
+            header: "Company",
+            cell: ({ row }) => {
+                const companyId = row.getValue("companyId") as string;
+                const company = initialCompanies.find(c => c.id === companyId);
+                return (
+                    <div className="flex items-center gap-1.5">
+                        {company?.logo ? (
+                            <img src={company.logo} alt={company.name} className="h-4 w-4 object-contain opacity-70 grayscale" />
+                        ) : (
+                            <IconBuildingBank className="h-3.5 w-3.5 text-muted-foreground/50" />
+                        )}
+                        <span className="text-[11px] font-semibold text-foreground/80">
+                            {company ? company.name : "Unassigned"}
+                        </span>
+                    </div>
+                );
+            },
+        },
+        {
+            accessorKey: "swiftCode",
+            header: "SWIFT / Routing",
+            cell: ({ row }) => (
+                <div className="flex flex-col gap-0.5 text-[10px] text-muted-foreground font-mono">
+                    {row.original.swiftCode && <div>SWIFT: {row.original.swiftCode}</div>}
+                    {row.original.ibsRoutingCode && <div>Routing: {row.original.ibsRoutingCode}</div>}
+                </div>
+            ),
+        },
+        {
+            id: "actions",
+            enableHiding: false,
+            cell: ({ row }) => (
+                <div className="flex items-center gap-1 justify-end">
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors" onClick={() => onEdit(row.original)}>
+                        <IconPencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors" onClick={() => onDelete(row.original.id)}>
+                        <IconTrash className="h-3.5 w-3.5" />
+                    </Button>
+                </div>
+            ),
+        },
+    ]
+
+    const table = useReactTable({
+        data,
+        columns,
+        onSortingChange: setSorting,
+        onColumnFiltersChange: setColumnFilters,
+        getCoreRowModel: getCoreRowModel(),
+        getPaginationRowModel: getPaginationRowModel(),
+        getSortedRowModel: getSortedRowModel(),
+        getFilteredRowModel: getFilteredRowModel(),
+        onColumnVisibilityChange: setColumnVisibility,
+        onPaginationChange: setPagination,
+        state: {
+            sorting,
+            columnFilters,
+            columnVisibility,
+            pagination,
+        },
+    })
+
+    return (
+        <div className="space-y-4 w-full">
+            <div className="w-full">
+                <div className="flex items-center justify-between w-full px-2 border-muted-foreground/5 shrink-0">
+                    <div className="flex items-center gap-3">
+                        <h2 className="text-[11px] font-bold tracking-[0.2em] text-muted-foreground uppercase">
+                            Bank Directory
+                        </h2>
+                        <div className="h-4 w-px bg-muted-foreground/10" />
+                        <span className="text-[11px] text-muted-foreground/60 font-medium">
+                            {data.length} Banks Total
+                        </span>
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="outline" size="icon" className="h-9 w-9 text-primary hover:text-primary transition-all rounded-lg border-muted-foreground/10">
+                                    <IconLayoutColumns className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48 shadow-xl border-muted-foreground/10">
+                                {table
+                                    .getAllColumns()
+                                    .filter((column) => column.getCanHide())
+                                    .map((column) => (
+                                        <DropdownMenuCheckboxItem
+                                            key={column.id}
+                                            className="capitalize text-xs py-2 font-medium"
+                                            checked={column.getIsVisible()}
+                                            onCheckedChange={(value) => column.toggleVisibility(!!value)}
+                                        >
+                                            {column.id.replace(/([A-Z])/g, ' $1')}
+                                        </DropdownMenuCheckboxItem>
+                                    ))}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                </div>
+
+                <div className="  overflow-hidden bg-white mt-4">
+                    <Table>
+                        <TableHeader className="bg-slate-300/30">
+                            {table.getHeaderGroups().map((headerGroup) => (
+                                <TableRow key={headerGroup.id} className="hover:bg-transparent  border-b-2 border-slate-400/20">
+                                    {headerGroup.headers.map((header) => (
+                                        <TableHead key={header.id} className="py-3 text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest leading-tight border-none">
+                                            {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                                        </TableHead>
+                                    ))}
+                                </TableRow>
+                            ))}
+                        </TableHeader>
+                        <TableBody>
+                            {table.getRowModel().rows?.length ? (
+                                table.getRowModel().rows.map((row) => (
+                                    <TableRow key={row.id} className="group transition-colors hover:bg-muted/5 border-b-muted-foreground/10 last:border-0">
+                                        {row.getVisibleCells().map((cell) => (
+                                            <TableCell key={cell.id} className="py-2.5 border-none">
+                                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                            </TableCell>
+                                        ))}
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground/60 italic text-xs">
+                                        No banks identified in the current records.
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </div>
+
+                <div className="flex items-center justify-between px-4 mt-6">
+                    <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
+                        Displaying {table.getFilteredRowModel().rows.length} of {data.length} records
+                    </div>
+                    <div className="flex items-center gap-6">
+                        <div className="items-center gap-3 lg:flex hidden">
+                            <Label htmlFor="rows-per-page" className="text-[11px] font-bold text-muted-foreground/70 uppercase">Per page</Label>
+                            <Select
+                                value={`${table.getState().pagination.pageSize}`}
+                                onValueChange={(value) => table.setPageSize(Number(value))}
+                            >
+                                <SelectTrigger size="sm" className="h-8 w-16 text-[11px] font-semibold border-muted-foreground/10 shadow-none" id="rows-per-page">
+                                    <SelectValue placeholder={table.getState().pagination.pageSize} />
+                                </SelectTrigger>
+                                <SelectContent side="top">
+                                    {[10, 20, 30, 40, 50].map((pageSize) => (
+                                        <SelectItem key={pageSize} value={`${pageSize}`} className="text-xs">{pageSize}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
+                                <IconChevronsLeft className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
+                                <IconChevronLeft className="h-3.5 w-3.5" />
+                            </Button>
+                            <div className="px-3 text-[11px] font-bold text-muted-foreground">
+                                {table.getState().pagination.pageIndex + 1} / {table.getPageCount()}
+                            </div>
+                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
+                                <IconChevronRight className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()}>
+                                <IconChevronsRight className="h-3.5 w-3.5" />
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    )
+}

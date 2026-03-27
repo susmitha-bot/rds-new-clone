@@ -1,0 +1,49 @@
+export interface ContactPerson {
+    name: string
+    phone: string
+    email: string
+    role: string
+    isPrimary: boolean
+}
+
+export interface BankDetails {
+    bankName: string
+    accountName: string
+    accountNumber: string
+    ifscOrIban: string
+    branch: string
+    swiftCode: string
+}
+
+export interface CustomField {
+    id?: string
+    type: "basic_info" | "tax" | "bank_account" | "address"
+    field_title: string
+    field_value: string
+    field_type: "text" | "number" | "date" | "radio" | "switch"
+}
+
+export interface Company {
+    id: string
+    name: string
+    legalName: string
+    registrationNumber: string
+    taxType: "VAT" | "GST" | "Custom"
+    taxNumber: string
+    currencyType: "INR" | "USD" | "AED" | "EUR" | "GBP" | "AUD"
+    logo: string
+    industry: string
+    incorporationDate: string
+    status: "Active" | "Inactive"
+    address: string
+    city: string
+    state: string
+    country: string
+    pincode: string
+    phone: string
+    email: string
+    website: string
+    bankDetails: BankDetails
+    contactPersons: ContactPerson[]
+    customFields?: CustomField[]
+}
