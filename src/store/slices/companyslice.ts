@@ -3,6 +3,15 @@ import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 
 
 
+interface BankDetails {
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  ifscOrIban: string;
+  branch: string;
+  swiftCode: string;
+}
+
 interface Company {
   id: string;
   name: string;
@@ -15,17 +24,9 @@ interface Company {
   industry: string;
   incorporationDate: string;
   status: string;
+  bankDetails: BankDetails;
   address?: string;
-  city?: string;
-  state?: string;
-  country?: string;
-  pincode?: string;
-  phone?: string;
-  email?: string;
-  website?: string;
-  bankDetails?: any;
-  customFields?: any[];
-  additional_information?: any[];
+  additional_information?: any[]; // Update to match API response
   [key: string]: any;
 }
 
@@ -48,7 +49,8 @@ export const fetchCompanyList = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const response = await api.getEvents("/api/v1/company");
-      return response.data.companies;
+      // Access nested response.data.response.companies
+      return response.data.response.companies;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
     }
@@ -61,6 +63,7 @@ export const fetchCompanyDetail = createAsyncThunk(
   async (id: string, { rejectWithValue }) => {
     try {
       const response = await api.getEvents(`/api/v1/company/${id}`);
+      // Assuming singular company is also nested under response
       return response.data.company;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
@@ -75,20 +78,20 @@ export const createCompany = createAsyncThunk(
     try {
       // If payload is FormData, keep it as is; otherwise, use it directly
       const response = await api.postEvents("/api/v1/company", payload,{headers:{'Content-Type': 'multipart/form-data'}});
-      return response.data.company;
+      return response.data.response.company;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
     }
   }
 );
 
-// Edit company (to be implemented)
+// Edit company
 export const editCompany = createAsyncThunk(
   "company/edit",
-  async ({ id, payload }: { id: string; payload: any }, { rejectWithValue }) => {
+  async ({ id, payload }: { id: string; payload: FormData | any }, { rejectWithValue }) => {
     try {
-      const response = await api.patchEvent(`/api/v1/company/${id}`, payload);
-      return response.data.company;
+      const response = await api.patchEvent(`/api/v1/company/${id}/update`, payload, { headers: { 'Content-Type': 'multipart/form-data' } });
+      return response.data.response.company;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
     }
@@ -101,7 +104,7 @@ export const changeCompanyStatus = createAsyncThunk(
   async ({ id, status }: { id: string; status: string }, { rejectWithValue }) => {
     try {
       const response = await api.patchEvent(`/api/v1/company/${id}/status`, { status });
-      return response.data.company;
+      return response.data.response.company;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
     }
