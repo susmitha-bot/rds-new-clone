@@ -1,9 +1,10 @@
 import { configureStore } from "@reduxjs/toolkit";
+import customerSlice from "./slices/customerSlice";
+
 
 export const store = configureStore({
   reducer: {
-    // Add slices here as they are created
-    // example: exampleSlice: exampleReducer,
+    customer:customerSlice
   },
 });
 
