@@ -20,7 +20,8 @@ const CustomFieldsDisplay = ({
     onRemove, 
     onAdd,
     allowMultiple = true,
-    showRemoveButton = true
+    showRemoveButton = true,
+    showTypeSelector = true
 }: { 
     fields: CustomField[]
     onUpdate: (id: string, field: keyof CustomField, value: string) => void
@@ -28,13 +29,14 @@ const CustomFieldsDisplay = ({
     onAdd: () => void
     allowMultiple?: boolean
     showRemoveButton?: boolean
+    showTypeSelector?: boolean
 }) => {
     if (fields.length === 0) return null
 
     return (
         <div className="space-y-4">
             {fields.map((field) => (
-                <div key={field.id} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-5">
+                <div key={field.id} className={`grid ${showTypeSelector ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'} gap-x-6 gap-y-5`}>
                     <div className="space-y-1.5">
                         <Label className="text-[10px] uppercase font-bold text-slate-500">Field Name</Label>
                         <Input 
@@ -71,27 +73,14 @@ const CustomFieldsDisplay = ({
                                 className="h-11 rounded-xl"
                             />
                         )}
-                        {field.field_type === "switch" && (
-                            <div className="h-11 rounded-xl bg-slate-50 border border-slate-200 flex items-center px-4">
-                                <label className="flex items-center gap-3 cursor-pointer w-full">
-                                    <input 
-                                        type="checkbox"
-                                        checked={field.field_value === "true"}
-                                        onChange={(e) => onUpdate(field.id!, "field_value", e.target.checked ? "true" : "false")}
-                                        className="w-4 h-4 rounded"
-                                    />
-                                    <span className="text-sm text-slate-600">{field.field_value === "true" ? "Enabled" : "Disabled"}</span>
-                                </label>
-                            </div>
-                        )}
-                        {field.field_type === "radio" && (
+                        {field.field_type === "boolean" && (
                             <div className="h-11 rounded-xl bg-slate-50 border border-slate-200 flex items-center px-4 gap-6">
                                 <label className="flex items-center gap-2 cursor-pointer">
                                     <input 
                                         type="radio"
                                         name={field.id}
-                                        value="yes"
-                                        checked={field.field_value === "yes"}
+                                        value="true"
+                                        checked={field.field_value === "true"}
                                         onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
                                         className="w-4 h-4"
                                     />
@@ -101,8 +90,8 @@ const CustomFieldsDisplay = ({
                                     <input 
                                         type="radio"
                                         name={field.id}
-                                        value="no"
-                                        checked={field.field_value === "no"}
+                                        value="false"
+                                        checked={field.field_value === "false"}
                                         onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
                                         className="w-4 h-4"
                                     />
@@ -111,35 +100,47 @@ const CustomFieldsDisplay = ({
                             </div>
                         )}
                     </div>
-                    <div className="space-y-1.5 flex flex-col justify-end pb-0">
-                        <Label className="text-[10px] uppercase font-bold text-slate-500">Type</Label>
-                        <div className="flex gap-2">
-                            <Select 
-                                value={field.field_type}
-                                onValueChange={(value: any) => onUpdate(field.id!, "field_type", value)}
-                            >
-                                <SelectTrigger className="h-11! rounded-xl flex-1">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="text">Text</SelectItem>
-                                    <SelectItem value="number">Number</SelectItem>
-                                    <SelectItem value="date">Date</SelectItem>
-                                    <SelectItem value="radio">Radio</SelectItem>
-                                    <SelectItem value="switch">Switch</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            {showRemoveButton && (
-                                <button
-                                    onClick={() => onRemove(field.id!)}
-                                    className="h-11 px-3 bg-slate-100 hover:bg-red-100 text-slate-400 hover:text-red-600 rounded-xl transition-colors flex items-center justify-center"
-                                    title="Remove"
+                    {showTypeSelector && (
+                        <div className="space-y-1.5 flex flex-col justify-end pb-0">
+                            <Label className="text-[10px] uppercase font-bold text-slate-500">Type</Label>
+                            <div className="flex gap-2">
+                                <Select 
+                                    value={field.field_type}
+                                    onValueChange={(value: any) => onUpdate(field.id!, "field_type", value)}
                                 >
-                                    <X className="h-4 w-4" />
-                                </button>
-                            )}
+                                    <SelectTrigger className="h-11! rounded-xl flex-1">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="text">Text</SelectItem>
+                                        <SelectItem value="number">Number</SelectItem>
+                                        <SelectItem value="date">Date</SelectItem>
+                                        <SelectItem value="boolean">Boolean</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                {showRemoveButton && (
+                                    <button
+                                        onClick={() => onRemove(field.id!)}
+                                        className="h-11 px-3 bg-slate-100 hover:bg-red-100 text-slate-400 hover:text-red-600 rounded-xl transition-colors flex items-center justify-center"
+                                        title="Remove"
+                                    >
+                                        <X className="h-4 w-4" />
+                                    </button>
+                                )}
+                            </div>
                         </div>
-                    </div>
+                    )}
+                    {!showTypeSelector && showRemoveButton && (
+                        <div className="flex gap-2 items-end pb-0">
+                            <button
+                                onClick={() => onRemove(field.id!)}
+                                className="h-11 px-3 bg-slate-100 hover:bg-red-100 text-slate-400 hover:text-red-600 rounded-xl transition-colors flex items-center justify-center flex-1"
+                                title="Remove"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+                    )}
                 </div>
             ))}
             {allowMultiple && (
@@ -174,10 +175,11 @@ export default function CompanyNewPage() {
             ifscOrIban: "",
             swiftCode: ""
         },
-        customFields: []
+        additional_information: []
     })
     const [logoPreview, setLogoPreview] = useState<string | null>(null)
     const [logoFile, setLogoFile] = useState<File | null>(null)
+    const [isSubmitting, setIsSubmitting] = useState(false)
 
     const handleChange = (field: keyof Company, value: string) => {
         setForm(prev => ({ ...prev, [field]: value }))
@@ -216,14 +218,14 @@ export default function CompanyNewPage() {
         }
         setForm(prev => ({
             ...prev,
-            customFields: [...(prev.customFields || []), newCustomField]
+            additional_information: [...(prev.additional_information || []), newCustomField]
         }))
     }
 
     const updateCustomField = (id: string, field: keyof CustomField, value: string) => {
         setForm(prev => ({
             ...prev,
-            customFields: prev.customFields?.map(cf => 
+            additional_information: prev.additional_information?.map(cf => 
                 cf.id === id ? { ...cf, [field]: value } : cf
             )
         }))
@@ -232,17 +234,17 @@ export default function CompanyNewPage() {
     const removeCustomField = (id: string) => {
         setForm(prev => ({
             ...prev,
-            customFields: prev.customFields?.filter(cf => cf.id !== id)
+            additional_information: prev.additional_information?.filter(cf => cf.id !== id)
         }))
     }
 
     const getCustomFieldsByType = (type: CustomField["type"]) => {
-        return form.customFields?.filter(cf => cf.type === type) || []
+        return form.additional_information?.filter(cf => cf.type === type) || []
     }
 
     const handleSave = async () => {
         // Filter out custom fields with empty field_title or field_value
-        const validCustomFields = form.customFields?.filter(cf => cf.field_title && cf.field_value) || []
+        const validCustomFields = form.additional_information?.filter(cf => cf.field_title && cf.field_value) || []
         
         // Prepare payload
         // const payload = {
@@ -325,15 +327,21 @@ export default function CompanyNewPage() {
             formData.append("logo", logoFile)
         }
 
+        setIsSubmitting(true)
         try {
             // Dispatch the create company action
             const result = await dispatch(createCompany(formData))
-            if (result.payload) {
-                // Success - navigate back to companies list
+            if (result.payload && (result.payload as any).id) {
+                // Success - navigate to detail page
+                navigate(`/companies/${(result.payload as any).id}`)
+            } else if (result.payload) {
+                // Fallback if id is not directly in payload
                 navigate("/companies")
             }
         } catch (error) {
             console.error("Error creating company:", error)
+        } finally {
+            setIsSubmitting(false)
         }
     }
 
@@ -514,7 +522,7 @@ export default function CompanyNewPage() {
                                                     if (form.taxType === "Custom") {
                                                         setForm(prev => ({
                                                             ...prev,
-                                                            customFields: prev.customFields?.filter(cf => cf.type !== "tax")
+                                                            additional_information: prev.additional_information?.filter(cf => cf.type !== "tax")
                                                         }))
                                                     }
                                                 }}>
@@ -529,7 +537,7 @@ export default function CompanyNewPage() {
                                                     if (form.taxType === "Custom") {
                                                         setForm(prev => ({
                                                             ...prev,
-                                                            customFields: prev.customFields?.filter(cf => cf.type !== "tax")
+                                                            additional_information: prev.additional_information?.filter(cf => cf.type !== "tax")
                                                         }))
                                                     }
                                                 }}>
@@ -545,7 +553,7 @@ export default function CompanyNewPage() {
                                                         setTimeout(() => {
                                                             setForm(prev => ({
                                                                 ...prev,
-                                                                customFields: [...(prev.customFields || []), {
+                                                                additional_information: [...(prev.additional_information || []), {
                                                                     id: Date.now().toString(),
                                                                     type: "tax",
                                                                     field_title: "",
@@ -579,6 +587,7 @@ export default function CompanyNewPage() {
                                                 onAdd={() => addCustomField("tax")}
                                                 allowMultiple={false}
                                                 showRemoveButton={false}
+                                                showTypeSelector={false}
                                             />
                                         </div>
                                     )}
@@ -724,8 +733,12 @@ export default function CompanyNewPage() {
                             <Button variant="ghost" onClick={() => navigate("/companies")} className="text-xs font-bold text-slate-500">
                                 Cancel
                             </Button>
-                            <Button onClick={handleSave} className="bg-slate-900 text-white rounded-lg px-8 text-xs font-bold hover:bg-slate-800">
-                                Create Company
+                            <Button 
+                                onClick={handleSave} 
+                                disabled={isSubmitting}
+                                className="bg-slate-900 text-white rounded-lg px-8 text-xs font-bold hover:bg-slate-800"
+                            >
+                                {isSubmitting ? "Creating..." : "Create Company"}
                             </Button>
                         </div>
 

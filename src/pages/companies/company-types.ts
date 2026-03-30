@@ -20,7 +20,7 @@ export interface CustomField {
     type: "basic_info" | "tax" | "bank_account" | "address"
     field_title: string
     field_value: string
-    field_type: "text" | "number" | "date" | "radio" | "switch"
+    field_type: "text" | "number" | "date" | "boolean" 
 }
 
 export interface Company {
@@ -28,22 +28,22 @@ export interface Company {
     name: string
     legalName: string
     registrationNumber: string
-    taxType: "VAT" | "GST" | "Custom"
+    taxType: string
     taxNumber: string
-    currencyType: "INR" | "USD" | "AED" | "EUR" | "GBP" | "AUD"
+    currencyType: string
     logo: string
     industry: string
     incorporationDate: string
-    status: "Active" | "Inactive"
-    address: string
-    city: string
-    state: string
-    country: string
-    pincode: string
-    phone: string
-    email: string
-    website: string
+    status: string // API returns lowercase "active"
+    address?: string
+    city?: string
+    state?: string
+    country?: string
+    pincode?: string
+    phone?: string
+    email?: string
+    website?: string
     bankDetails: BankDetails
-    contactPersons: ContactPerson[]
-    customFields?: CustomField[]
+    contactPersons?: ContactPerson[] // Made optional as it's not in the provide JSON
+    additional_information?: CustomField[] // Renamed from customFields
 }

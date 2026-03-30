@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Plus, Trash2, Building2 } from "lucide-react"
+import { Plus, Trash2, Building2, Loader2 } from "lucide-react"
 import type { Bank } from "./bank-types"
 import { initialCompanies } from "@/pages/companies/data"
 
@@ -13,9 +13,10 @@ interface BankDialogProps {
     onOpenChange: (open: boolean) => void
     onSave: (bank: Bank) => void
     editingBank: Bank | null
+    isSubmitting?: boolean
 }
 
-export function BankDialog({ open, onOpenChange, onSave, editingBank }: BankDialogProps) {
+export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitting }: BankDialogProps) {
     const [formData, setFormData] = useState<Partial<Bank>>({ customFields: [] })
     const [newFieldName, setNewFieldName] = useState("")
     const [newFieldType, setNewFieldType] = useState("text")
@@ -275,8 +276,8 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank }: BankDial
                         <Button type="button" variant="ghost" className="h-9 text-xs font-bold text-slate-600 hover:text-slate-900" onClick={() => onOpenChange(false)}>
                             Cancel
                         </Button>
-                        <Button type="submit" className="h-9 text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 px-6">
-                            Save Bank Details
+                        <Button type="submit" disabled={isSubmitting} className="h-9 text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 px-6">
+                            {isSubmitting ? (editingBank ? 'Updating...' : 'Creating...') : 'Save Bank Details'}
                         </Button>
                     </DialogFooter>
                 </form>
