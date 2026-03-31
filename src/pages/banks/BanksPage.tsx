@@ -1,20 +1,23 @@
-"use client"
-
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Plus } from "lucide-react"
+import { Plus, Loader2 } from "lucide-react"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import type { Bank } from "@/components/banks/bank-types"
 import { BankTable } from "@/components/banks/BankTable"
 import { BankDialog } from "@/components/banks/BankDialog"
-
-import { initialBanks } from "./data"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchBankList, createBank, updateBank } from "@/store/slices/bankslice"
 
 export default function BanksPage() {
-    const [banks, setBanks] = useState<Bank[]>(initialBanks)
+    const dispatch = useAppDispatch()
+    const { banks, loading } = useAppSelector((state) => state.bank)
     const [dialogOpen, setDialogOpen] = useState(false)
     const [editingBank, setEditingBank] = useState<Bank | null>(null)
+
+    useEffect(() => {
+        dispatch(fetchBankList())
+    }, [dispatch])
 
     const handleAdd = () => {
         setEditingBank(null)
@@ -28,16 +31,18 @@ export default function BanksPage() {
 
     const handleDelete = (id: string) => {
         if (confirm("Are you sure you want to delete this bank?")) {
-            setBanks(banks.filter(v => v.id !== id))
+            // setBanks(banks.filter(v => v.id !== id))
+            // TODO: Add deleteBank thunk if needed
         }
     }
 
-    const handleSave = (bank: Bank) => {
+    const handleSave = async (bank: Bank) => {
         if (editingBank) {
-            setBanks(banks.map(v => v.id === bank.id ? bank : v))
+            await dispatch(updateBank({ id: editingBank.id, payload: bank }))
         } else {
-            setBanks([bank, ...banks])
+            await dispatch(createBank(bank))
         }
+        setDialogOpen(false)
     }
 
     return (
@@ -64,7 +69,15 @@ export default function BanksPage() {
                     </Button>
                 </div>
 
-                <main className="flex-1">
+                <main className="flex-1 relative min-h-[400px]">
+                    {loading && (
+                        <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60 backdrop-blur-[2px] transition-all duration-300">
+                           <div className="flex flex-col items-center gap-2">
+                               <Loader2 className="h-8 w-8 animate-spin text-slate-800" />
+                               <p className="text-sm font-medium text-slate-600">Syncing Banks...</p>
+                           </div>
+                        </div>
+                    )}
                     <BankTable
                         data={banks}
                         onEdit={handleEdit}
