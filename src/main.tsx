@@ -6,11 +6,23 @@ import { store } from "./store/store"
 import "./index.css"
 import App from "./App.tsx"
 import { BrowserRouter } from "react-router-dom"
+import { Toaster } from "sonner"
 
 createRoot(document.getElementById("root")!).render(
   <BrowserRouter>
     <Provider store={store}>
       <StrictMode>
+        <Toaster
+  toastOptions={{
+    classNames: {
+      toast: "bg-white text-slate-900 border border-slate-200 shadow-md",
+      title: "text-slate-900 font-semibold",
+      description: "text-slate-500",
+      error: " !border-red-400 !text-red-100 [&_[data-title]]:!text-white [&_[data-description]]:!text-red-300",
+      success: "!bg-white !border-green-500 !text-green-600",
+    }
+  }}
+/>
         <App />
       </StrictMode>
     </Provider>

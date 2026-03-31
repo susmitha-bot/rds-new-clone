@@ -23,7 +23,7 @@ interface Contact {
   image: string;
 }
 
-interface Customer {
+export interface Customer {
   id: number;
   orgName: string;
   type: string;
@@ -64,7 +64,7 @@ export const createCustomer = createAsyncThunk(
   async (payload: FormData, { rejectWithValue }) => {
     try {
 
-        const response = await api.postEvents('/api/v1/customer', payload)
+        const response = await api.postEvents('/api/v1/customer', payload );
         console.log(response.data);
         return response.data;
 
