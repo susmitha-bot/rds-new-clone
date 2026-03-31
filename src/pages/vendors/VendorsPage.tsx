@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
@@ -10,14 +10,17 @@ import type { Vendor } from "@/components/vendors/vendor-types"
 import { VendorTable } from "@/components/vendors/VendorTable"
 import { VendorDialog } from "@/components/vendors/VendorDialog"
 
-import { initialVendors } from "./data"
+
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { getVendors } from "@/store/slices/vendorslice"
 
 export default function VendorsPage() {
-    const [vendors, setVendors] = useState<Vendor[]>(initialVendors)
+    const vendors = useAppSelector((state) => state.vendor.vendor)
     const [dialogOpen, setDialogOpen] = useState(false)
     const [editingVendor, setEditingVendor] = useState<Vendor | null>(null)
     const navigate = useNavigate()
-
+    const dispatch = useAppDispatch();
+   
     const handleAdd = () => {
         navigate("/vendor-create")
     }
@@ -29,18 +32,27 @@ export default function VendorsPage() {
 
     const handleDelete = (id: string) => {
         if (confirm("Are you sure you want to delete this vendor?")) {
-            setVendors(vendors.filter(v => v.id !== id))
+            // setVendors(vendors.filter(v => v.id !== id))
         }
     }
 
     const handleSave = (vendor: Vendor) => {
-        if (editingVendor) {
-            setVendors(vendors.map(v => v.id === vendor.id ? vendor : v))
-        } else {
-            setVendors([vendor, ...vendors])
+        // if (editingVendor) {
+        //     setVendors(vendors.map(v => v.id === vendor.id ? vendor : v))
+        // } else {
+        //     setVendors([vendor, ...vendors])
+        // }
+    }
+    const getvendors = async () => {
+        try {
+            await dispatch(getVendors()).unwrap();
+        } catch (error) {
+            console.log(error)
         }
     }
-
+    useEffect(() => {
+        getvendors();
+    }, [])
     return (
         <SidebarInset className="bg-white">
             <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">

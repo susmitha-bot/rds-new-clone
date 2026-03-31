@@ -102,7 +102,7 @@ export function VendorTable({ data, onEdit, onDelete }: VendorTableProps) {
             header: "Team/Stakeholders",
             cell: ({ row }) => {
                 const contacts = row.getValue("contactPersons") as any[]
-                if (!contacts || contacts.length === 0) return <span className="text-[10px] text-muted-foreground italic">No assignees</span>
+                if (!contacts || contacts.length === 0) return <span className="text-[10px] text-muted-foreground italic">No contact persons</span>
 
                 return (
                     <div className="flex -space-x-2 overflow-hidden items-center group/avatars">
@@ -165,19 +165,19 @@ export function VendorTable({ data, onEdit, onDelete }: VendorTableProps) {
                 let color = "bg-zinc-400/60"
                 let textColor = "text-zinc-500/70"
 
-                if (status === "Active") {
+                if (status === "active") {
                     color = "bg-emerald-500/40"
                     textColor = "text-emerald-600/70"
-                } else if (status === "Inactive") {
+                } else if (status === "inactive") {
                     color = "bg-zinc-500/30"
                     textColor = "text-zinc-500/60"
-                } else if (status === "Blacklist") {
+                } else if (status === "blacklist") {
                     color = "bg-red-500/40"
                     textColor = "text-red-600/60"
                 }
 
                 return (
-                    <div className="flex items-center gap-1.5 px-1 truncate max-w-[100px]">
+                    <div className="flex items-center gap-1.5 px-1 truncate max-w-25">
                         <div className={`w-1.5 h-1.5 rounded-full ${color} ring-1 ring-inset ring-current/5 shrink-0`} />
                         <span className={`text-[11px] ${textColor} font-medium`}>{status}</span>
                     </div>
@@ -225,7 +225,7 @@ export function VendorTable({ data, onEdit, onDelete }: VendorTableProps) {
         {
             id: "status",
             title: "Status",
-            options: ["Active", "Inactive", "Blacklist"].map(s => ({ label: s, value: s }))
+            options: ["active", "inactive", "blacklist"].map(s => ({ label: s.toUpperCase(), value: s }))
         }
     ]
 
