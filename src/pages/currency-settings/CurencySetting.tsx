@@ -57,6 +57,11 @@ export default function CurrencySettingsPage() {
     const [currencyToEdit, setCurrencyToEdit] = useState<Currency | null>(null)
     const [currencyToDelete, setCurrencyToDelete] = useState<Currency | null>(null)
 
+    const [isSubmittingForm, setIsSubmittingForm] = useState(false)
+    const [isDeleting, setIsDeleting] = useState(false)
+    const [isUpdatingRate, setIsUpdatingRate] = useState<number | string | null>(null)
+    const [formErrors, setFormErrors] = useState<{ currencyName?: string; currencyCode?: string; conversionRate?: string }>({})
+
     const [newCurrency, setNewCurrency] = useState<Omit<Currency, 'id'>>({
         currencyName: "",
         currencyCode: "",
@@ -73,6 +78,7 @@ export default function CurrencySettingsPage() {
     const openAddModal = () => {
         setModalMode('add')
         setNewCurrency({ currencyName: "", currencyCode: "", conversionRate: "" })
+        setFormErrors({})
         setIsModalOpen(true)
     }
 
@@ -84,33 +90,46 @@ export default function CurrencySettingsPage() {
             currencyCode: currency.currencyCode,
             conversionRate: currency.conversionRate
         })
+        setFormErrors({})
         setIsModalOpen(true)
     }
 
     const handleSubmitModal = async () => {
-        if (!newCurrency.currencyName || !newCurrency.currencyCode || !newCurrency.conversionRate) {
-            toast.error("Please fill in all fields")
+        const errors: typeof formErrors = {}
+        if (!newCurrency.currencyName.trim()) errors.currencyName = "Currency name is required"
+        if (!newCurrency.currencyCode.trim()) errors.currencyCode = "ISO code is required"
+        if (!newCurrency.conversionRate) errors.conversionRate = "Conversion rate is required"
+        if (Object.keys(errors).length > 0) {
+            setFormErrors(errors)
             return
         }
-
+        setFormErrors({})
+        setIsSubmittingForm(true)
         try {
             if (modalMode === 'add') {
                 await dispatch(createCurrency(newCurrency)).unwrap()
+                await dispatch(fetchCurrencyList())
                 toast.success("Currency added successfully")
             } else if (modalMode === 'edit' && currencyToEdit) {
+                console.log('wwwwww caled');
                 await dispatch(updateFullCurrency({ id: currencyToEdit.id, payload: newCurrency })).unwrap()
+
                 toast.success("Currency updated successfully")
             }
             setIsModalOpen(false)
             setNewCurrency({ currencyName: "", currencyCode: "", conversionRate: "" })
-            dispatch(fetchCurrencyList())
+
         } catch (err: any) {
             toast.error(err || `Failed to ${modalMode} currency`)
+        } finally {
+            setIsSubmittingForm(false)
         }
     }
 
     const handleDelete = async () => {
         if (!currencyToDelete) return
+
+        setIsDeleting(true)
         try {
             await dispatch(deleteCurrency(currencyToDelete.id)).unwrap()
             toast.success("Currency deleted")
@@ -118,12 +137,15 @@ export default function CurrencySettingsPage() {
             dispatch(fetchCurrencyList())
         } catch (err: any) {
             toast.error(err || "Failed to delete currency")
+        } finally {
+            setIsDeleting(false)
         }
     }
 
     const handleUpdateRate = async (id: number | string) => {
         if (!editRate) return
 
+        setIsUpdatingRate(id)
         try {
             await dispatch(updateCurrencyRate({ id, conversionRate: editRate })).unwrap()
             toast.success("Conversion rate updated")
@@ -131,6 +153,8 @@ export default function CurrencySettingsPage() {
             setEditRate("")
         } catch (err: any) {
             toast.error(err || "Failed to update rate")
+        } finally {
+            setIsUpdatingRate(null)
         }
     }
 
@@ -206,8 +230,10 @@ export default function CurrencySettingsPage() {
                                                         id="name"
                                                         placeholder="e.g. United States Dollar"
                                                         value={newCurrency.currencyName}
-                                                        onChange={(e) => setNewCurrency({ ...newCurrency, currencyName: e.target.value })}
+                                                        onChange={(e) => { setNewCurrency({ ...newCurrency, currencyName: e.target.value }); setFormErrors(p => ({ ...p, currencyName: undefined })) }}
+                                                        className={formErrors.currencyName ? 'border-red-500 focus-visible:ring-red-500' : ''}
                                                     />
+                                                    {formErrors.currencyName && <p className="text-xs text-red-500">{formErrors.currencyName}</p>}
                                                 </div>
                                                 <div className="grid grid-cols-2 gap-4">
                                                     <div className="space-y-2">
@@ -217,9 +243,10 @@ export default function CurrencySettingsPage() {
                                                             placeholder="USD"
                                                             maxLength={3}
                                                             value={newCurrency.currencyCode}
-                                                            onChange={(e) => setNewCurrency({ ...newCurrency, currencyCode: e.target.value.toUpperCase() })}
-                                                            className="uppercase"
+                                                            onChange={(e) => { setNewCurrency({ ...newCurrency, currencyCode: e.target.value.toUpperCase() }); setFormErrors(p => ({ ...p, currencyCode: undefined })) }}
+                                                            className={`uppercase ${formErrors.currencyCode ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
                                                         />
+                                                        {formErrors.currencyCode && <p className="text-xs text-red-500">{formErrors.currencyCode}</p>}
                                                     </div>
                                                     <div className="space-y-2">
                                                         <Label htmlFor="rate">Rate (INR)</Label>
@@ -233,16 +260,24 @@ export default function CurrencySettingsPage() {
                                                                 placeholder="83.50"
                                                                 step="0.01"
                                                                 value={newCurrency.conversionRate}
-                                                                onChange={(e) => setNewCurrency({ ...newCurrency, conversionRate: e.target.value })}
-                                                                className="pl-8"
+                                                                onChange={(e) => { setNewCurrency({ ...newCurrency, conversionRate: e.target.value }); setFormErrors(p => ({ ...p, conversionRate: undefined })) }}
+                                                                className={`pl-8 ${formErrors.conversionRate ? 'border-red-500 focus-visible:ring-red-500' : ''}`}
                                                             />
                                                         </div>
+                                                        {formErrors.conversionRate && <p className="text-xs text-red-500">{formErrors.conversionRate}</p>}
                                                     </div>
                                                 </div>
                                             </div>
                                             <DialogFooter>
-                                                <Button variant="ghost" onClick={() => setIsModalOpen(false)}>Cancel</Button>
-                                                <Button onClick={handleSubmitModal} className="bg-slate-900 text-white hover:bg-slate-800">
+                                                <Button variant="ghost" onClick={() => { setIsModalOpen(false); setFormErrors({}) }} disabled={isSubmittingForm}>
+                                                    Cancel
+                                                </Button>
+                                                <Button
+                                                    onClick={handleSubmitModal}
+                                                    disabled={isSubmittingForm}
+                                                    className="bg-slate-900 text-white hover:bg-slate-800"
+                                                >
+                                                    {isSubmittingForm && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                                                     {modalMode === 'add' ? 'Add Currency' : 'Save Changes'}
                                                 </Button>
                                             </DialogFooter>
@@ -322,10 +357,26 @@ export default function CurrencySettingsPage() {
                                                         />
                                                     </div>
                                                     <div className="flex items-center gap-2">
-                                                        <Button size="sm" onClick={() => handleUpdateRate(currency.id)} className="flex-1 bg-slate-900 text-white hover:bg-slate-800 h-8">
-                                                            <Check className="h-4 w-4 mr-1" /> Save
+                                                        <Button
+                                                            size="sm"
+                                                            onClick={() => handleUpdateRate(currency.id)}
+                                                            disabled={isUpdatingRate === currency.id}
+                                                            className="flex-1 bg-slate-900 text-white hover:bg-slate-800 h-8"
+                                                        >
+                                                            {isUpdatingRate === currency.id ? (
+                                                                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                                                            ) : (
+                                                                <Check className="h-4 w-4 mr-1" />
+                                                            )}
+                                                            Save
                                                         </Button>
-                                                        <Button size="sm" variant="outline" onClick={cancelEditing} className="flex-1 h-8">
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            onClick={cancelEditing}
+                                                            disabled={isUpdatingRate === currency.id}
+                                                            className="flex-1 h-8"
+                                                        >
                                                             <X className="h-4 w-4 mr-1" /> Cancel
                                                         </Button>
                                                     </div>
@@ -374,8 +425,13 @@ export default function CurrencySettingsPage() {
                                     </DialogDescription>
                                 </DialogHeader>
                                 <DialogFooter className="mt-4 gap-2 sm:gap-0">
-                                    <Button variant="ghost" onClick={() => setCurrencyToDelete(null)}>Cancel</Button>
-                                    <Button variant="destructive" onClick={handleDelete}>Delete Currency</Button>
+                                    <Button variant="ghost" onClick={() => setCurrencyToDelete(null)} disabled={isDeleting}>
+                                        Cancel
+                                    </Button>
+                                    <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
+                                        {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                        Delete Currency
+                                    </Button>
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>

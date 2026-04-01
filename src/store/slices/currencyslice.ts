@@ -64,8 +64,8 @@ export const updateFullCurrency = createAsyncThunk(
   "currency/updateFull",
   async ({ id, payload }: { id: number | string; payload: Partial<Currency> }, { rejectWithValue }) => {
     try {
-      const response = await api.patchEvent(`/api/v1/currency/${id}/update`, payload);
-      return response.data.data;
+      const response = await api.patchEvent(`/api/v1/currency/${id}`, payload);
+      return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to update currency");
     }
@@ -77,7 +77,7 @@ export const deleteCurrency = createAsyncThunk(
   "currency/delete",
   async (id: number | string, { rejectWithValue }) => {
     try {
-      await api.deleteEvent(`/api/v1/currency/${id}`);
+      await api.deleteEvents(`/api/v1/currency/${id}`);
       return id;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to delete currency");
