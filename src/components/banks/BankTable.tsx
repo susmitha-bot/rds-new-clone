@@ -34,25 +34,37 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover"
 import { useNavigate } from "react-router-dom"
-import { IconPencil, IconTrash, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconLayoutColumns, IconBuildingBank, IconExternalLink } from "@tabler/icons-react"
+import { IconPencil, IconTrash, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconLayoutColumns, IconBuildingBank, IconExternalLink, IconSearch } from "@tabler/icons-react"
 import type { Bank } from "./bank-types"
-import { initialCompanies } from "@/pages/companies/data"
+import { DataTableFilterHub } from "../common/data-table-filter-hub"
+import { Input } from "@/components/ui/input"
 
 interface BankTableProps {
     data: Bank[]
     onEdit: (bank: Bank) => void
-    onDelete: (id: string) => void
+    onDelete: (id: string | number) => void
+    pageCount?: number
+    rowCount?: number
+    pagination?: { pageIndex: number; pageSize: number }
+    onPaginationChange?: import("@tanstack/react-table").OnChangeFn<import("@tanstack/react-table").PaginationState>
+    search: string
+    onSearchChange: (value: string) => void
+    columnFilters: ColumnFiltersState
+    onColumnFiltersChange: import("@tanstack/react-table").OnChangeFn<ColumnFiltersState>
 }
 
-export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
+export function BankTable({ data, onEdit, onDelete, pageCount, rowCount, pagination: controlledPagination, onPaginationChange, search, onSearchChange, columnFilters, onColumnFiltersChange }: BankTableProps) {
     const [sorting, setSorting] = React.useState<SortingState>([])
-    const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
-    const [deleteOpenId, setDeleteOpenId] = React.useState<string | null>(null)
-    const [pagination, setPagination] = React.useState({
+    const [deleteOpenId, setDeleteOpenId] = React.useState<string | number | null>(null)
+    const [localPagination, setLocalPagination] = React.useState({
         pageIndex: 0,
         pageSize: 10,
     })
+
+    const isControlled = controlledPagination !== undefined && onPaginationChange !== undefined
+    const pagination = isControlled ? controlledPagination : localPagination
+    const setPagination = isControlled ? onPaginationChange : setLocalPagination
 
     const columns: ColumnDef<Bank>[] = [
         {
@@ -111,8 +123,10 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
             accessorKey: "companyId",
             header: "Company",
             cell: ({ row }) => {
-                const companyId = row.getValue("companyId") as string;
-                const company = initialCompanies.find(c => c.id === companyId);
+                console.log("row.original",row.original);
+                
+                // const companyId = row.original.companyId as string;
+                const company = row.original.company;
                 return (
                     <div className="flex items-center gap-1.5">
                         {/* {company?.logo ? (
@@ -182,21 +196,37 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
     const table = useReactTable({
         data,
         columns,
+        pageCount: isControlled ? pageCount : undefined,
+        rowCount: isControlled ? rowCount : undefined,
+        manualPagination: isControlled,
+        manualFiltering: true,
         onSortingChange: setSorting,
-        onColumnFiltersChange: setColumnFilters,
+        onColumnFiltersChange: onColumnFiltersChange,
         getCoreRowModel: getCoreRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
         getFilteredRowModel: getFilteredRowModel(),
         onColumnVisibilityChange: setColumnVisibility,
         onPaginationChange: setPagination,
+        onGlobalFilterChange: (value) => onSearchChange(String(value)),
         state: {
             sorting,
             columnFilters,
             columnVisibility,
             pagination,
+            globalFilter: search,
         },
     })
+
+    const filterCategories = [
+        {
+            id: "companyId",
+            title: "Company",
+            // Since we don't have a list of companies here, maybe we can extract from data or pass as prop.
+            // For now, let's extract from data.
+            options: Array.from(new Set(data.map(b => b.company?.name).filter(Boolean))).map(name => ({ label: name!, value: data.find(b => b.company?.name === name)?.companyId! }))
+        }
+    ]
 
     return (
         <div className="space-y-4 w-full">
@@ -212,7 +242,21 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
                         </span>
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-2">
+                        <div className="relative">
+                            <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+                            <Input
+                                placeholder="Search bank or account..."
+                                value={search ?? ""}
+                                onChange={(event) => onSearchChange(event.target.value)}
+                                className="h-9 w-64 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
+                            />
+                        </div>
+                        <DataTableFilterHub
+                            table={table}
+                            categories={filterCategories}
+                            hideLabel={true}
+                        />
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button variant="outline" size="icon" className="h-9 w-9 text-primary hover:text-primary transition-all rounded-lg border-muted-foreground/10">
@@ -238,9 +282,9 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
                     </div>
                 </div>
 
-                <div className="  overflow-hidden bg-white mt-4">
-                    <Table>
-                        <TableHeader className="bg-slate-300/30">
+                <div className="bg-white mt-4 overflow-hidden">
+                    <Table className="relative border-spacing-0" containerClassName="max-h-[50vh] 2xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+                        <TableHeader className="bg-slate-100 sticky top-0 z-20 shadow-sm">
                             {table.getHeaderGroups().map((headerGroup) => (
                                 <TableRow key={headerGroup.id} className="hover:bg-transparent  border-b-2 border-slate-400/20">
                                     {headerGroup.headers.map((header) => (
@@ -275,7 +319,7 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
 
                 <div className="flex items-center justify-between px-4 mt-6">
                     <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
-                        Displaying {table.getFilteredRowModel().rows.length} of {data.length} records
+                        Displaying {table.getFilteredRowModel().rows.length} of {rowCount || data.length} records
                     </div>
                     <div className="flex items-center gap-6">
                         <div className="items-center gap-3 lg:flex hidden">
