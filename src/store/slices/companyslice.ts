@@ -55,11 +55,21 @@ const initialState: CompanyState = {
 // Fetch company list
 export const fetchCompanyList = createAsyncThunk(
   "company/fetchList",
-  async (params: { page?: number; limit?: number } = {}, { rejectWithValue }) => {
+  async (params: { page?: number; limit?: number; search?: string; filters?: any[] } = {}, { rejectWithValue }) => {
     try {
       const queryParams = new URLSearchParams();
       if (params.page) queryParams.append("page", params.page.toString());
       if (params.limit) queryParams.append("limit", params.limit.toString());
+      if (params.search) queryParams.append("search", params.search);
+      if (params.filters && params.filters.length > 0) {
+        params.filters.forEach(filter => {
+          if (Array.isArray(filter.value)) {
+            filter.value.forEach((val: any) => queryParams.append(filter.id, val.toString()));
+          } else {
+            queryParams.append(filter.id, filter.value.toString());
+          }
+        });
+      }
 
       const queryString = queryParams.toString();
       const url = `/api/v1/company${queryString ? `?${queryString}` : ""}`;

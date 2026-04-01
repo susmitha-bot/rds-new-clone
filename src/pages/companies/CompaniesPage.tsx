@@ -10,6 +10,7 @@ import type { Company } from "./company-types"
 import { CompanyTable } from "@/components/companies/CompanyTable"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchCompanyList } from "@/store/slices/companyslice"
+import { useDebounce } from "@/hooks/use-debounce"
 
 export default function CompaniesPage() {
     const dispatch = useAppDispatch();
@@ -19,13 +20,18 @@ export default function CompaniesPage() {
         pageIndex: (serverPagination?.page || 1) - 1,
         pageSize: serverPagination?.limit || 10,
     });
+    const [search, setSearch] = useState("");
+    const [columnFilters, setColumnFilters] = useState<any[]>([]);
+    const debouncedSearch = useDebounce(search, 500);
 
     useEffect(() => {
         dispatch(fetchCompanyList({ 
             page: pagination.pageIndex + 1, 
-            limit: pagination.pageSize 
+            limit: pagination.pageSize,
+            search: debouncedSearch,
+            filters: columnFilters
         }));
-    }, [dispatch, pagination.pageIndex, pagination.pageSize]);
+    }, [dispatch, pagination.pageIndex, pagination.pageSize, debouncedSearch, columnFilters]);
 
     const handleEdit = (company: Company) => {
         navigate(`/companies/${company.id}/edit`)
@@ -78,6 +84,10 @@ export default function CompaniesPage() {
                         rowCount={serverPagination?.total || 0}
                         pagination={pagination}
                         onPaginationChange={setPagination}
+                        search={search}
+                        onSearchChange={setSearch}
+                        columnFilters={columnFilters}
+                        onColumnFiltersChange={setColumnFilters}
                     />
                 </main>
             </div>

@@ -31,9 +31,10 @@ import {
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useNavigate } from "react-router-dom"
-import { IconPencil, IconLayoutColumns, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconExternalLink, IconPhone, IconMail } from "@tabler/icons-react"
+import { IconPencil, IconLayoutColumns, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconExternalLink, IconPhone, IconMail, IconSearch } from "@tabler/icons-react"
 import { DataTableFilterHub } from "../common/data-table-filter-hub"
 import type { Company } from "@/pages/companies/company-types"
+import { Input } from "@/components/ui/input"
 
 interface CompanyTableProps {
     data: Company[]
@@ -43,11 +44,14 @@ interface CompanyTableProps {
     rowCount?: number
     pagination?: { pageIndex: number; pageSize: number }
     onPaginationChange?: import("@tanstack/react-table").OnChangeFn<import("@tanstack/react-table").PaginationState>
+    search: string
+    onSearchChange: (value: string) => void
+    columnFilters: ColumnFiltersState
+    onColumnFiltersChange: import("@tanstack/react-table").OnChangeFn<ColumnFiltersState>
 }
 
-export function CompanyTable({ data, onEdit, pageCount, rowCount, pagination: controlledPagination, onPaginationChange }: CompanyTableProps) {
+export function CompanyTable({ data, onEdit, pageCount, rowCount, pagination: controlledPagination, onPaginationChange, search, onSearchChange, columnFilters, onColumnFiltersChange }: CompanyTableProps) {
     const [sorting, setSorting] = React.useState<SortingState>([])
-    const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
     const [localPagination, setLocalPagination] = React.useState({
         pageIndex: 0,
@@ -170,8 +174,9 @@ export function CompanyTable({ data, onEdit, pageCount, rowCount, pagination: co
         pageCount: isControlled ? pageCount : undefined,
         rowCount: isControlled ? rowCount : undefined,
         manualPagination: isControlled,
+        manualFiltering: true,
         onSortingChange: setSorting,
-        onColumnFiltersChange: setColumnFilters,
+        onColumnFiltersChange: onColumnFiltersChange,
         getCoreRowModel: getCoreRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
@@ -180,11 +185,13 @@ export function CompanyTable({ data, onEdit, pageCount, rowCount, pagination: co
         onPaginationChange: setPagination,
         getFacetedRowModel: getFacetedRowModel(),
         getFacetedUniqueValues: getFacetedUniqueValues(),
+        onGlobalFilterChange: (value) => onSearchChange(String(value)),
         state: {
             sorting,
             columnFilters,
             columnVisibility,
             pagination,
+            globalFilter: search,
         },
     })
 
@@ -220,7 +227,16 @@ export function CompanyTable({ data, onEdit, pageCount, rowCount, pagination: co
                         </span>
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-2">
+                        <div className="relative">
+                            <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+                            <Input
+                                placeholder="Search company name or legal name..."
+                                value={search ?? ""}
+                                onChange={(event) => onSearchChange(event.target.value)}
+                                className="h-9 w-64 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
+                            />
+                        </div>
                         <DataTableFilterHub
                             table={table}
                             categories={filterCategories}
@@ -252,7 +268,7 @@ export function CompanyTable({ data, onEdit, pageCount, rowCount, pagination: co
                 </div>
 
                 <div className="bg-white mt-4 overflow-hidden">
-                    <Table className="relative border-spacing-0" containerClassName="max-h-[600px] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+                    <Table className="relative border-spacing-0" containerClassName="max-h-[50vh] 2xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
                         <TableHeader className="bg-slate-100 sticky top-0 z-20 shadow-sm">
                             {table.getHeaderGroups().map((headerGroup) => (
                                 <TableRow key={headerGroup.id} className="hover:bg-transparent  border-b-2 border-slate-400/20">

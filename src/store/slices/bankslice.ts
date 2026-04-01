@@ -7,6 +7,12 @@ interface BankState {
   loading: boolean;
   error: string | null;
   bankDetail: Bank | null;
+  pagination: {
+    page?: number;
+    limit?: number;
+    total: number;
+    totalPages: number;
+  };
 }
 
 const initialState: BankState = {
@@ -14,16 +20,32 @@ const initialState: BankState = {
   loading: false,
   error: null,
   bankDetail: null,
+  pagination: { total: 0, totalPages: 1 },
 };
 
 // List all banks
 export const fetchBankList = createAsyncThunk(
   "bank/fetchList",
-  async (_, { rejectWithValue }) => {
+  async (params: { page?: number; limit?: number; search?: string; filters?: any[] } = {}, { rejectWithValue }) => {
     try {
-      const response = await api.getEvents("/api/v1/banks");
-      // Adjust path if the response is nested like companies
-      return response.data.response?.banks || response.data.banks || response.data;
+      const queryParams = new URLSearchParams();
+      if (params.page) queryParams.append("page", params.page.toString());
+      if (params.limit) queryParams.append("limit", params.limit.toString());
+      if (params.search) queryParams.append("search", params.search);
+      if (params.filters && params.filters.length > 0) {
+        params.filters.forEach(filter => {
+          if (Array.isArray(filter.value)) {
+            filter.value.forEach((val: any) => queryParams.append(filter.id, val.toString()));
+          } else {
+            queryParams.append(filter.id, filter.value.toString());
+          }
+        });
+      }
+
+      const queryString = queryParams.toString();
+      const url = `/api/v1/banks${queryString ? `?${queryString}` : ""}`;
+      const response = await api.getEvents(url);
+      return response.data.response;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to fetch banks");
     }
@@ -33,9 +55,9 @@ export const fetchBankList = createAsyncThunk(
 // Get bank detail
 export const fetchBankDetail = createAsyncThunk(
   "bank/fetchDetail",
-  async (id: string, { rejectWithValue }) => {
+  async (id: string | number, { rejectWithValue }) => {
     try {
-      const response = await api.getEvents(`/api/v1/banks/${id}`);
+      const response = await api.getEvents(`/api/v1/banks/${id.toString()}`);
       return response.data.response?.bank || response.data.bank || response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to fetch bank details");
@@ -59,9 +81,9 @@ export const createBank = createAsyncThunk(
 // Update bank
 export const updateBank = createAsyncThunk(
   "bank/update",
-  async ({ id, payload }: { id: string; payload: Partial<Bank> }, { rejectWithValue }) => {
+  async ({ id, payload }: { id: string | number; payload: Partial<Bank> }, { rejectWithValue }) => {
     try {
-      const response = await api.patchEvent(`/api/v1/banks/${id}/update`, payload);
+      const response = await api.patchEvent(`/api/v1/banks/${id.toString()}/update`, payload);
       return response.data.response?.bank || response.data.bank || response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to update bank");
@@ -72,9 +94,9 @@ export const updateBank = createAsyncThunk(
 // Delete bank
 export const deleteBank = createAsyncThunk(
   "bank/delete",
-  async (id: string, { rejectWithValue }) => {
+  async (id: string | number, { rejectWithValue }) => {
     try {
-      await api.deleteEvents(`/api/v1/banks/${id}/delete`);
+      await api.deleteEvents(`/api/v1/banks/${id.toString()}/delete`);
       return id;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to delete bank");
@@ -99,7 +121,13 @@ const bankSlice = createSlice({
       })
       .addCase(fetchBankList.fulfilled, (state, action) => {
         state.loading = false;
-        state.banks = Array.isArray(action.payload) ? action.payload : [];
+        state.banks = action.payload.banks || [];
+        state.pagination = {
+          page: action.payload.page,
+          limit: action.payload.limit,
+          total: action.payload.total_banks || action.payload.total_companies || 0,
+          totalPages: action.payload.total_pages || 1,
+        };
       })
       .addCase(fetchBankList.rejected, (state, action) => {
         state.loading = false;
