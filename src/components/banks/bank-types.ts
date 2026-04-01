@@ -1,5 +1,5 @@
 export interface Bank {
-    id: string
+    id?: string
     name: string
     branch: string
     accountName: string
@@ -8,5 +8,5 @@ export interface Bank {
     swiftCode?: string
     ifscCode?: string
     companyId?: string
-    customFields?: { id: string; name: string; type: string; value: string }[]
+    customFields?: { id?: string; name: string; type: string; value: string }[]
 }

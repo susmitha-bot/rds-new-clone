@@ -7,7 +7,7 @@ import type { Bank } from "@/components/banks/bank-types"
 import { BankTable } from "@/components/banks/BankTable"
 import { BankDialog } from "@/components/banks/BankDialog"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchBankList, createBank, updateBank } from "@/store/slices/bankslice"
+import { fetchBankList, createBank, updateBank, deleteBank } from "@/store/slices/bankslice"
 
 export default function BanksPage() {
     const dispatch = useAppDispatch()
@@ -30,15 +30,12 @@ export default function BanksPage() {
     }
 
     const handleDelete = (id: string) => {
-        if (confirm("Are you sure you want to delete this bank?")) {
-            // setBanks(banks.filter(v => v.id !== id))
-            // TODO: Add deleteBank thunk if needed
-        }
+        dispatch(deleteBank(id))
     }
 
     const handleSave = async (bank: Bank) => {
         if (editingBank) {
-            await dispatch(updateBank({ id: editingBank.id, payload: bank }))
+            await dispatch(updateBank({ id: editingBank.id!, payload: bank }))
         } else {
             await dispatch(createBank(bank))
         }
@@ -46,7 +43,7 @@ export default function BanksPage() {
     }
 
     return (
-        <SidebarInset className="bg-white">
+        <SidebarInset className="bg-white h-[95vh] overflow-hidden">
             <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
                 <div className="flex w-full items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
@@ -55,7 +52,7 @@ export default function BanksPage() {
                 </div>
             </header>
 
-            <div className="flex flex-col gap-8 p-8 w-full min-h-screen">
+            <div className="flex overflow-y-auto flex-col gap-8 px-17 p-8 mx-auto w-full min-h-screen">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-6">
                     <div className="flex items-center gap-4">
                         <div>
@@ -71,8 +68,8 @@ export default function BanksPage() {
 
                 <main className="flex-1 relative min-h-[400px]">
                     {loading && (
-                        <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60 backdrop-blur-[2px] transition-all duration-300">
-                           <div className="flex flex-col items-center gap-2">
+                        <div className="absolute inset-0 z-20 bg-white/60 transition-all duration-300">
+                           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-2">
                                <Loader2 className="h-8 w-8 animate-spin text-slate-800" />
                                <p className="text-sm font-medium text-slate-600">Syncing Banks...</p>
                            </div>

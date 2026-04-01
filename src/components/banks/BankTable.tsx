@@ -28,7 +28,13 @@ import {
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { IconPencil, IconTrash, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconLayoutColumns, IconBuildingBank } from "@tabler/icons-react"
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@/components/ui/popover"
+import { useNavigate } from "react-router-dom"
+import { IconPencil, IconTrash, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconLayoutColumns, IconBuildingBank, IconExternalLink } from "@tabler/icons-react"
 import type { Bank } from "./bank-types"
 import { initialCompanies } from "@/pages/companies/data"
 
@@ -42,6 +48,7 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
     const [sorting, setSorting] = React.useState<SortingState>([])
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+    const [deleteOpenId, setDeleteOpenId] = React.useState<string | null>(null)
     const [pagination, setPagination] = React.useState({
         pageIndex: 0,
         pageSize: 10,
@@ -49,11 +56,29 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
 
     const columns: ColumnDef<Bank>[] = [
         {
-            accessorKey: "ifscCode",
-            header: "IFSC Code",
-            cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-mono">{row.getValue("ifscCode") || "-"}</div>,
+            accessorKey: "name",
+            header: "Bank Name",
+            cell: ({ row }) => {
+                const navigate = useNavigate();
+                return (
+                    <div
+                        className="flex flex-col gap-0.5 cursor-pointer group/name hover:text-primary transition-colors"
+                        onClick={() => navigate(`/banks/${row.original.id}`)}
+                    >
+                        <div className="flex items-center gap-1.5 font-bold text-[12px] text-foreground/90">
+                            {row.getValue("name")}
+                            <IconExternalLink className="h-2.5 w-2.5 opacity-0 group-hover/name:opacity-100 transition-opacity" />
+                        </div>
+                    </div>
+                )
+            },
         },
-        {
+         {
+            accessorKey: "accountName",
+            header: "Account Name",
+            cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-medium">{row.getValue("accountName")}</div>,
+        },
+         {
             accessorKey: "accountNumber",
             header: "Account Number",
             cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-mono">{row.getValue("accountNumber")}</div>,
@@ -64,35 +89,14 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
             cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-medium">{row.getValue("branch")}</div>,
         },
         {
-            accessorKey: "accountName",
-            header: "Account Name",
-            cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-medium">{row.getValue("accountName")}</div>,
+            accessorKey: "ifscCode",
+            header: "IFSC Code",
+            cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-mono">{row.getValue("ifscCode") || "-"}</div>,
         },
-        {
-            accessorKey: "name",
-            header: "Bank Name",
-            cell: ({ row }) => <div className="font-bold text-[12px] text-foreground/90">{row.getValue("name")}</div>,
-        },
-        {
-            accessorKey: "companyId",
-            header: "Company",
-            cell: ({ row }) => {
-                const companyId = row.getValue("companyId") as string;
-                const company = initialCompanies.find(c => c.id === companyId);
-                return (
-                    <div className="flex items-center gap-1.5">
-                        {company?.logo ? (
-                            <img src={company.logo} alt={company.name} className="h-4 w-4 object-contain opacity-70 grayscale" />
-                        ) : (
-                            <IconBuildingBank className="h-3.5 w-3.5 text-muted-foreground/50" />
-                        )}
-                        <span className="text-[11px] font-semibold text-foreground/80">
-                            {company ? company.name : "Unassigned"}
-                        </span>
-                    </div>
-                );
-            },
-        },
+       
+       
+        
+     
         {
             accessorKey: "swiftCode",
             header: "SWIFT / Routing",
@@ -103,19 +107,75 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
                 </div>
             ),
         },
+           {
+            accessorKey: "companyId",
+            header: "Company",
+            cell: ({ row }) => {
+                const companyId = row.getValue("companyId") as string;
+                const company = initialCompanies.find(c => c.id === companyId);
+                return (
+                    <div className="flex items-center gap-1.5">
+                        {/* {company?.logo ? (
+                            <img src={company.logo} alt={company.name} className="h-4 w-4 object-contain opacity-70 grayscale" />
+                        ) : (
+                            <IconBuildingBank className="h-3.5 w-3.5 text-muted-foreground/50" />
+                        )} */}
+                        <span className="text-[11px] font-semibold text-foreground/80">
+                            {company ? company.name : "Unassigned"}
+                        </span>
+                    </div>
+                );
+            },
+        },
         {
             id: "actions",
             enableHiding: false,
-            cell: ({ row }) => (
-                <div className="flex items-center gap-1 justify-end">
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors" onClick={() => onEdit(row.original)}>
-                        <IconPencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors" onClick={() => onDelete(row.original.id)}>
-                        <IconTrash className="h-3.5 w-3.5" />
-                    </Button>
-                </div>
-            ),
+            cell: ({ row }) => {
+                const isOpen = deleteOpenId === row.original.id;
+                return (
+                    <div className="flex items-center gap-1 justify-end">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors" onClick={() => onEdit(row.original)}>
+                            <IconPencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Popover open={isOpen} onOpenChange={(open) => setDeleteOpenId(open ? row.original.id! : null)}>
+                            <PopoverTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors">
+                                    <IconTrash className="h-3.5 w-3.5" />
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-56 p-4 shadow-xl border-muted-foreground/10" align="end">
+                                <div className="space-y-3">
+                                    <div className="space-y-1">
+                                        <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Bank</h4>
+                                        <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure you want to delete this bank? This action cannot be undone.</p>
+                                    </div>
+                                    <div className="flex items-center gap-2 pt-1">
+                                        <Button 
+                                            variant="outline" 
+                                            size="sm" 
+                                            className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                            onClick={() => setDeleteOpenId(null)}
+                                        >
+                                            Cancel
+                                        </Button>
+                                        <Button 
+                                            variant="destructive" 
+                                            size="sm" 
+                                            className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
+                                            onClick={() => {
+                                                onDelete(row.original.id!);
+                                                setDeleteOpenId(null);
+                                            }}
+                                        >
+                                            Delete
+                                        </Button>
+                                    </div>
+                                </div>
+                            </PopoverContent>
+                        </Popover>
+                    </div>
+                );
+            },
         },
     ]
 

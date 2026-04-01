@@ -31,7 +31,7 @@ import {
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useNavigate } from "react-router-dom"
-import { IconPencil, IconTrash, IconLayoutColumns, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconExternalLink, IconPhone, IconMail } from "@tabler/icons-react"
+import { IconPencil, IconLayoutColumns, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconExternalLink, IconPhone, IconMail } from "@tabler/icons-react"
 import { DataTableFilterHub } from "../common/data-table-filter-hub"
 import type { Company } from "@/pages/companies/company-types"
 
@@ -39,16 +39,24 @@ interface CompanyTableProps {
     data: Company[]
     onEdit: (company: Company) => void
     onDelete: (id: string) => void
+    pageCount?: number
+    rowCount?: number
+    pagination?: { pageIndex: number; pageSize: number }
+    onPaginationChange?: import("@tanstack/react-table").OnChangeFn<import("@tanstack/react-table").PaginationState>
 }
 
-export function CompanyTable({ data, onEdit, onDelete }: CompanyTableProps) {
+export function CompanyTable({ data, onEdit, pageCount, rowCount, pagination: controlledPagination, onPaginationChange }: CompanyTableProps) {
     const [sorting, setSorting] = React.useState<SortingState>([])
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
-    const [pagination, setPagination] = React.useState({
+    const [localPagination, setLocalPagination] = React.useState({
         pageIndex: 0,
         pageSize: 10,
     })
+
+    const isControlled = controlledPagination !== undefined && onPaginationChange !== undefined
+    const pagination = isControlled ? controlledPagination : localPagination
+    const setPagination = isControlled ? onPaginationChange : setLocalPagination
 
     const columns: ColumnDef<Company>[] = [
         {
@@ -81,6 +89,7 @@ export function CompanyTable({ data, onEdit, onDelete }: CompanyTableProps) {
         {
             accessorKey: "taxType",
             header: "Tax Type",
+            filterFn: (row, id, value) => value.includes(row.getValue(id)),
             cell: ({ row }) => {
                 const taxType = row.getValue("taxType") as string
                 return (
@@ -109,6 +118,7 @@ export function CompanyTable({ data, onEdit, onDelete }: CompanyTableProps) {
         {
             accessorKey: "currencyType",
             header: "Currency",
+            filterFn: (row, id, value) => value.includes(row.getValue(id)),
             cell: ({ row }) => (
                 <span className="text-[11px] font-bold text-foreground/70">{row.getValue("currencyType")}</span>
             ),
@@ -146,9 +156,9 @@ export function CompanyTable({ data, onEdit, onDelete }: CompanyTableProps) {
                     <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors" onClick={() => onEdit(row.original)}>
                         <IconPencil className="h-3.5 w-3.5" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors" onClick={() => onDelete(row.original.id)}>
+                    {/* <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors" onClick={() => onDelete(row.original.id!)}>
                         <IconTrash className="h-3.5 w-3.5" />
-                    </Button>
+                    </Button> */}
                 </div>
             ),
         },
@@ -157,6 +167,9 @@ export function CompanyTable({ data, onEdit, onDelete }: CompanyTableProps) {
     const table = useReactTable({
         data,
         columns,
+        pageCount: isControlled ? pageCount : undefined,
+        rowCount: isControlled ? rowCount : undefined,
+        manualPagination: isControlled,
         onSortingChange: setSorting,
         onColumnFiltersChange: setColumnFilters,
         getCoreRowModel: getCoreRowModel(),
@@ -180,6 +193,16 @@ export function CompanyTable({ data, onEdit, onDelete }: CompanyTableProps) {
             id: "status",
             title: "Status",
             options: ["Active", "Inactive"].map(s => ({ label: s, value: s }))
+        },
+        {
+            id: "currencyType",
+            title: "Currency",
+            options: ["INR", "USD", "AED", "EUR", "GBP", "AUD"].map(s => ({ label: s, value: s }))
+        },
+        {
+            id: "taxType",
+            title: "Tax Type",
+            options: ["VAT", "GST", "Custom"].map(s => ({ label: s, value: s }))
         }
     ]
 
@@ -228,9 +251,9 @@ export function CompanyTable({ data, onEdit, onDelete }: CompanyTableProps) {
                     </div>
                 </div>
 
-                <div className="  overflow-hidden bg-white mt-4">
-                    <Table>
-                        <TableHeader className="bg-slate-300/30">
+                <div className="bg-white mt-4 overflow-hidden">
+                    <Table className="relative border-spacing-0" containerClassName="max-h-[600px] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+                        <TableHeader className="bg-slate-100 sticky top-0 z-20 shadow-sm">
                             {table.getHeaderGroups().map((headerGroup) => (
                                 <TableRow key={headerGroup.id} className="hover:bg-transparent  border-b-2 border-slate-400/20">
                                     {headerGroup.headers.map((header) => (
@@ -244,7 +267,7 @@ export function CompanyTable({ data, onEdit, onDelete }: CompanyTableProps) {
                         <TableBody>
                             {table.getRowModel().rows?.length ? (
                                 table.getRowModel().rows.map((row) => (
-                                    <TableRow key={row.id} className="group transition-colors hover:bg-muted/5 border-b-muted-foreground/10 last:border-0">
+                                    <TableRow key={row.id} className="group transition-colors  hover:bg-muted/5 border-b-muted-foreground/10 last:border-0">
                                         {row.getVisibleCells().map((cell) => (
                                             <TableCell key={cell.id} className="py-2.5 border-none">
                                                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
