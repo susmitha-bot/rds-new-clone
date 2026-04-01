@@ -69,6 +69,7 @@ const CompanyCreatePage = React.lazy(() => import("./pages/companies/CompanyCrea
 const AnalyticsPage = React.lazy(() => import("./pages/analytics/AnalyticsPage"));
 const ReportsPage = React.lazy(() => import("./pages/reports/ReportsPage"));
 const BanksPage = React.lazy(() => import("./pages/banks/BanksPage"));
+const BankDetailPage = React.lazy(() => import("./pages/banks/BankDetailPage"));
 const ProfilePage = React.lazy(() => import("./pages/profile/ProfilePage"));
 
 // ---------- Loading fallback ----------
@@ -121,6 +122,7 @@ export function App() {
           <Route path="/purchase-orders/view/:id" element={<PurchaseOrderCreatePage />} />
           <Route path="/purchase-orders/edit/:id" element={<PurchaseOrderCreatePage />} />
           <Route path="/banks" element={<BanksPage />} />
+          <Route path="/banks/:id" element={<BankDetailPage />} />
           <Route path="/companies" element={<CompaniesPage />} />
           <Route path="/companies/:id" element={<CompanyDetailPage />} />
           <Route path="/companies/:id/edit" element={<CompanyEditPage />} />
