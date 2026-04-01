@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import {
     MapPin,
@@ -38,6 +38,9 @@ import {
     DEFAULT_GST_TEXT,
     DEFAULT_NOTES_TEXT
 } from "@/components/purchase-orders/purchase-order-types"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { getVendorById } from "@/store/slices/vendorslice"
+import { toast } from "sonner"
 
 const VendorDetailPage = () => {
     const { id } = useParams()
@@ -56,41 +59,54 @@ const VendorDetailPage = () => {
     const [editMainDetails, setEditMainDetails] = useState<Partial<Vendor>>({})
     const [editBankDetails, setEditBankDetails] = useState<Partial<NonNullable<Vendor["bankDetails"]>>>({})
     const [editNotes, setEditNotes] = useState("")
+    const vendor = useAppSelector((state) => state.vendor.vendorbyid);
+    const dispatch = useAppDispatch();
+    const getbyid = async () => {
+        try {
+            await dispatch(getVendorById({ vendor_id: String(id) })).unwrap();
+        } catch (error) {
+            toast.error(error as string)
+        }
+    }
+    useEffect(() => {
+        getbyid()
+    }, [])
+
 
     // Mock data fetching based on ID
-    const [vendor, setVendor] = useState<Vendor>({
-        id: id || "V-0001",
-        name: "Acme Global Solutions",
-        region: "International",
-        status: "Active",
-        phone: "+1 555-010-9988",
-        email: "contact@acme.com",
-        gstNo: "GST123456789",
-        address: "123 Business Way, New York, NY 10001, United States",
-        website: "https://acme-global.com",
-        notes: "Strategic partner for North American infrastructure projects. Consistently high quality deliverables. Preferred partner for BIM LOD 400 modeling.",
-        bankDetails: {
-            accountName: "Acme Global Solutions Inc.",
-            bankName: "JPMorgan Chase",
-            accountNumber: "88273394410",
-            ifscCode: "CHASEUS33",
-            branch: "New York Main"
-        },
-        contactPersons: [
-            { name: "John Doe", phone: "+1 555-010-9988", email: "john@acme.com", avatar: "JD", role: "Technical Director", isPrimary: true },
-            { name: "Sarah Tech", phone: "+1 555-010-1122", email: "sarah@acme.com", avatar: "ST", role: "Project Coordinator", isPrimary: false },
-            { name: "Mike Ross", phone: "+1 555-010-3344", email: "mike@acme.com", avatar: "MR", role: "Legal Counsel", isPrimary: false },
-            { name: "Rachel Zane", phone: "+1 555-010-5566", email: "rachel@acme.com", avatar: "RZ", role: "Senior Partner", isPrimary: false }
-        ],
-        purchaseOrders: [
-            { id: "RDS LPO 169_11", date: "Jan 12, 2024", amount: "₹45,000", status: "Paid" },
-            { id: "RDS LPO 169_12", date: "Feb 05, 2024", amount: "₹12,500", status: "Pending" },
-            { id: "RDS LPO 169_13", date: "Dec 20, 2023", amount: "₹8,200", status: "Archived" },
-            { id: "RDS LPO 169_14", date: "Nov 15, 2023", amount: "₹15,000", status: "Paid" },
-            { id: "RDS LPO 169_15", date: "Oct 22, 2023", amount: "₹2,400", status: "Paid" },
-            { id: "RDS LPO 169_16", date: "Sep 10, 2023", amount: "₹1,800", status: "Archived" }
-        ]
-    })
+    // const [vendor, setVendor] = useState<Vendor>({
+    //     id: id || "V-0001",
+    //     name: "Acme Global Solutions",
+    //     region: "International",
+    //     status: "Active",
+    //     phone: "+1 555-010-9988",
+    //     email: "contact@acme.com",
+    //     gstNo: "GST123456789",
+    //     address: "123 Business Way, New York, NY 10001, United States",
+    //     website: "https://acme-global.com",
+    //     notes: "Strategic partner for North American infrastructure projects. Consistently high quality deliverables. Preferred partner for BIM LOD 400 modeling.",
+    //     bankDetails: {
+    //         accountName: "Acme Global Solutions Inc.",
+    //         bankName: "JPMorgan Chase",
+    //         accountNumber: "88273394410",
+    //         ifscCode: "CHASEUS33",
+    //         branch: "New York Main"
+    //     },
+    //     contactPersons: [
+    //         { name: "John Doe", phone: "+1 555-010-9988", email: "john@acme.com", avatar: "JD", role: "Technical Director", isPrimary: true },
+    //         { name: "Sarah Tech", phone: "+1 555-010-1122", email: "sarah@acme.com", avatar: "ST", role: "Project Coordinator", isPrimary: false },
+    //         { name: "Mike Ross", phone: "+1 555-010-3344", email: "mike@acme.com", avatar: "MR", role: "Legal Counsel", isPrimary: false },
+    //         { name: "Rachel Zane", phone: "+1 555-010-5566", email: "rachel@acme.com", avatar: "RZ", role: "Senior Partner", isPrimary: false }
+    //     ],
+    //     purchaseOrders: [
+    //         { id: "RDS LPO 169_11", date: "Jan 12, 2024", amount: "₹45,000", status: "Paid" },
+    //         { id: "RDS LPO 169_12", date: "Feb 05, 2024", amount: "₹12,500", status: "Pending" },
+    //         { id: "RDS LPO 169_13", date: "Dec 20, 2023", amount: "₹8,200", status: "Archived" },
+    //         { id: "RDS LPO 169_14", date: "Nov 15, 2023", amount: "₹15,000", status: "Paid" },
+    //         { id: "RDS LPO 169_15", date: "Oct 22, 2023", amount: "₹2,400", status: "Paid" },
+    //         { id: "RDS LPO 169_16", date: "Sep 10, 2023", amount: "₹1,800", status: "Archived" }
+    //     ]
+    // })
 
     const handleViewPO = (po: Partial<PurchaseOrder> & { amount?: string | number }) => {
         // Map vendor PO to full PO type if needed, or assume it's compatible enough for preview
@@ -192,7 +208,7 @@ const VendorDetailPage = () => {
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <span className="cursor-pointer hover:text-primary transition-colors" onClick={() => navigate("/vendors")}>Vendors</span>
                         <Separator orientation="vertical" className="h-3" />
-                        <span className="font-semibold text-foreground">{vendor.name}</span>
+                        <span className="font-semibold text-foreground">{vendor?.name}</span>
                     </div>
                 </div>
             </header>
@@ -208,19 +224,19 @@ const VendorDetailPage = () => {
                                 <div className="flex items-center justify-between w-full mb-0">
                                     <div>
                                         <div className="flex items-center gap-4 flex-wrap">
-                                            <h1 className="text-3xl font-semibold tracking-tight text-slate-900">{vendor.name}</h1>
+                                            <h1 className="text-3xl font-semibold tracking-tight text-slate-900">{vendor?.name}</h1>
                                             <div className="flex gap-2">
-                                                <Badge className={`shadow-none border-none py-0.5 px-2.5 ${vendor.status === "Active" ? "bg-emerald-50 text-emerald-600" :
-                                                    vendor.status === "Inactive" ? "bg-slate-50 text-slate-500" :
+                                                <Badge className={`shadow-none border-none py-0.5 px-2.5 ${vendor?.status === "active" ? "bg-emerald-50 text-emerald-600" :
+                                                    vendor?.status === "inactive" ? "bg-slate-50 text-slate-500" :
                                                         "bg-rose-50 text-rose-500"
                                                     }`}>
-                                                    <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${vendor.status === "Active" ? "bg-emerald-400" :
-                                                        vendor.status === "Inactive" ? "bg-slate-300" : "bg-rose-400"
+                                                    <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${vendor?.status === "active" ? "bg-emerald-400" :
+                                                        vendor?.status === "inactive" ? "bg-slate-300" : "bg-rose-400"
                                                         }`} />
-                                                    {vendor.status}
+                                                    {vendor?.status}
                                                 </Badge>
                                                 <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 border-slate-100 bg-slate-50/50 shadow-none">
-                                                    {vendor.region}
+                                                    {vendor?.region}
                                                 </Badge>
                                                 <div>
                                                     <DropdownMenu>
@@ -238,18 +254,23 @@ const VendorDetailPage = () => {
                                                 </div>
                                             </div>
                                         </div>
-                                        {vendor.website && (
-                                            <a href={vendor.website} target="_blank" rel="noreferrer" className="flex items-center py-2 gap-2 text-sm font-medium text-indigo-600 hover:underline">
+                                        {vendor?.website && (
+                                            <a href={vendor?.website} target="_blank" rel="noreferrer" className="flex items-center py-2 gap-2 text-sm font-medium text-indigo-600 hover:underline">
                                                 <Globe size={14} />
-                                                <span>{vendor.website.replace("https://", "")}</span>
+                                                <span>{vendor?.website.replace("https://", "")}</span>
                                                 <ExternalLink className="h-3.5 w-3.5 opacity-40" />
                                             </a>
                                         )}
                                         <div className="flex items-center justify-between gap-4">
-                                            <div className="flex items-center gap-2.5 text-sm text-foreground bg-slate-50/50 py-2">
-                                                <MapPin className="h-4 w-4 text-slate-400 shrink-0" />
-                                                <span className="font-medium">{vendor.address}</span>
-                                            </div>
+                                            {
+                                                vendor?.address && (
+                                                    <div className="flex items-center gap-2.5 text-sm text-foreground bg-slate-50/50 py-2">
+                                                        <MapPin className="h-4 w-4 text-slate-400 shrink-0" />
+                                                        <span className="font-medium">{vendor?.address}</span>
+                                                    </div>
+                                                )
+                                            }
+
 
                                         </div>
                                     </div>
@@ -275,7 +296,7 @@ const VendorDetailPage = () => {
                                                 </div>
                                                 <div className="space-y-1">
                                                     <Label className="text-[10px] uppercase font-bold text-slate-500">Registered Address</Label>
-                                                    <Textarea value={editMainDetails.address || ""} onChange={e => setEditMainDetails({ ...editMainDetails, address: e.target.value })} className="min-h-[60px] rounded-xl resize-none" />
+                                                    <Textarea value={editMainDetails.address || ""} onChange={e => setEditMainDetails({ ...editMainDetails, address: e.target.value })} className="min-h-15 rounded-xl resize-none" />
                                                 </div>
                                                 <div className="grid grid-cols-2 gap-4">
                                                     <div className="space-y-1">
@@ -301,27 +322,32 @@ const VendorDetailPage = () => {
 
 
                                 <div className="grid grid-cols-2 md:grid-cols-3 gap-6 pt-2">
+
+
                                     <div className="space-y-1">
                                         <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Office Number</p>
                                         <div className="flex items-center gap-2">
                                             <IconPhone className="h-3.5 w-3.5 text-slate-400" />
-                                            <span className="font-bold text-foreground text-sm">{vendor.phone}</span>
+                                            <span className="font-bold text-foreground text-sm">{vendor?.phone ? vendor?.phone : "N/A"}</span>
                                         </div>
                                     </div>
+
                                     <div className="space-y-1">
                                         <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Office Mail</p>
                                         <div className="flex items-center gap-2">
                                             <IconMail className="h-3.5 w-3.5 text-slate-400" />
-                                            <span className="font-bold text-foreground text-sm">{vendor.email}</span>
+                                            <span className="font-bold text-foreground text-sm">{vendor?.email ? vendor?.email : "N/A"}</span>
                                         </div>
                                     </div>
+
                                     <div className="space-y-1">
                                         <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">GST Number</p>
                                         <div className="flex items-center gap-2">
                                             <Hash className="h-3.5 w-3.5 text-slate-400" />
-                                            <span className="font-mono font-bold text-foreground uppercase text-sm">{vendor.gstNo}</span>
+                                            <span className="font-mono font-bold text-foreground uppercase text-sm">{vendor?.gstNo ? vendor?.gstNo : "N/A"}</span>
                                         </div>
                                     </div>
+
                                 </div>
                             </div>
                         </div>
@@ -350,54 +376,60 @@ const VendorDetailPage = () => {
                                             <UserPlus className="h-3.5 w-3.5" /> Add Contact
                                         </Button>
                                     </div>
+                                    {vendor?.contactPersons.length === 0 ? (
+                                        <div className=" flex items-center justify-center p-6 ">
+                                            <p className="text-xs text-slate-400 font-medium italic">No contact details added for this vendor.</p>
 
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-1">
-                                        {vendor.contactPersons.map((c, i) => ({ ...c, originalIndex: i })).sort((a, b) => a.isPrimary === b.isPrimary ? 0 : a.isPrimary ? -1 : 1).map((contact, idx) => (
+                                        </div>
+                                    ) : (
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-1">
+                                            {vendor?.contactPersons.map((c, i) => ({ ...c, originalIndex: i })).sort((a, b) => a.isPrimary === b.isPrimary ? 0 : a.isPrimary ? -1 : 1).map((contact, idx) => (
 
-                                            <div key={idx} className={`group relative p-6 rounded-2xl border transition-all ${contact.isPrimary ? "border-slate-200 bg-slate-50/50" : "border-slate-200 bg-slate-50/50 hover:border-slate-300"}`}>
-                                                <div className="flex items-start justify-between mb-4">
-                                                    <div className="space-y-1">
-                                                        <div className="flex items-center gap-2">
-                                                            <p className="text-sm font-bold text-slate-900">{contact.name}</p>
-                                                            {contact.isPrimary && <Badge className="bg-teal-100 text-teal-700 border-none text-[9px] font-black uppercase h-4 px-1.5">Primary</Badge>}
+                                                <div key={idx} className={`group relative p-6 rounded-2xl border transition-all ${contact.isPrimary ? "border-slate-200 bg-slate-50/50" : "border-slate-200 bg-slate-50/50 hover:border-slate-300"}`}>
+                                                    <div className="flex items-start justify-between mb-4">
+                                                        <div className="space-y-1">
+                                                            <div className="flex items-center gap-2">
+                                                                <p className="text-sm font-bold text-slate-900">{contact.name}</p>
+                                                                {contact.isPrimary && <Badge className="bg-teal-100 text-teal-700 border-none text-[9px] font-black uppercase h-4 px-1.5">Primary</Badge>}
+                                                            </div>
+                                                            <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest leading-none">{contact.role}</p>
                                                         </div>
-                                                        <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest leading-none">{contact.role}</p>
-                                                    </div>
-                                                    <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                        {!contact.isPrimary && (
+                                                        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                            {!contact.isPrimary && (
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="icon"
+                                                                    className="h-8 w-8 text-slate-400 hover:text-teal-600 hover:bg-white"
+                                                                    onClick={() => handleSetPrimary(contact.originalIndex)}
+                                                                >
+                                                                    <Star size={14} />
+                                                                </Button>
+                                                            )}
                                                             <Button
                                                                 variant="ghost"
                                                                 size="icon"
-                                                                className="h-8 w-8 text-slate-400 hover:text-teal-600 hover:bg-white"
-                                                                onClick={() => handleSetPrimary(contact.originalIndex)}
+                                                                className="h-8 w-8 text-slate-400 hover:text-red-500 hover:bg-white"
+                                                                onClick={() => handleRemoveContact(contact.originalIndex)}
                                                             >
-                                                                <Star size={14} />
+                                                                <Trash2 size={14} />
                                                             </Button>
-                                                        )}
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            className="h-8 w-8 text-slate-400 hover:text-red-500 hover:bg-white"
-                                                            onClick={() => handleRemoveContact(contact.originalIndex)}
-                                                        >
-                                                            <Trash2 size={14} />
-                                                        </Button>
+                                                        </div>
+                                                    </div>
+                                                    <div className="space-y-2.5">
+                                                        <div className="flex items-center gap-2.5 text-[13px] text-slate-600">
+                                                            <Mail size={14} className="text-slate-300" />
+                                                            <span className="truncate">{contact.email}</span>
+                                                        </div>
+                                                        <div className="flex items-center gap-2.5 text-[13px] text-slate-600">
+                                                            <Phone size={14} className="text-slate-300" />
+                                                            {contact.phone}
+                                                        </div>
                                                     </div>
                                                 </div>
-                                                <div className="space-y-2.5">
-                                                    <div className="flex items-center gap-2.5 text-[13px] text-slate-600">
-                                                        <Mail size={14} className="text-slate-300" />
-                                                        <span className="truncate">{contact.email}</span>
-                                                    </div>
-                                                    <div className="flex items-center gap-2.5 text-[13px] text-slate-600">
-                                                        <Phone size={14} className="text-slate-300" />
-                                                        {contact.phone}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        ))}
+                                            ))}
 
-                                    </div>
+                                        </div>
+                                    )}
 
 
                                 </section>
@@ -464,21 +496,21 @@ const VendorDetailPage = () => {
                                             </div>
                                         </div>
 
-                                        {vendor.bankDetails ? (
+                                        {vendor?.bankDetails ? (
                                             <Card className="border-slate-100 shadow-none bg-slate-50/10">
                                                 <CardContent className="p-6">
                                                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-6">
                                                         <div>
                                                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Bank Name</Label>
-                                                            <p className="text-sm font-bold text-slate-900">{vendor.bankDetails.bankName}</p>
+                                                            <p className="text-sm font-bold text-slate-900">{vendor?.bankDetails?.bankName}</p>
                                                         </div>
                                                         <div>
                                                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Branch</Label>
-                                                            <p className="text-sm font-bold text-slate-900">{vendor.bankDetails.branch}</p>
+                                                            <p className="text-sm font-bold text-slate-900">{vendor?.bankDetails?.branch}</p>
                                                         </div>
                                                         <div>
                                                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Account Name</Label>
-                                                            <p className="text-sm font-bold text-slate-900">{vendor.bankDetails.accountName}</p>
+                                                            <p className="text-sm font-bold text-slate-900">{vendor?.bankDetails.accountName}</p>
                                                         </div>
                                                         <div>
                                                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Account Number</Label>
@@ -486,7 +518,7 @@ const VendorDetailPage = () => {
                                                         </div>
                                                         <div>
                                                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">IFSC / IBAN</Label>
-                                                            <p className="text-sm font-mono font-bold text-slate-900 uppercase">{vendor.bankDetails.ifscCode}</p>
+                                                            <p className="text-sm font-mono font-bold text-slate-900 uppercase">{vendor?.bankDetails.ifscCode}</p>
                                                         </div>
                                                     </div>
                                                 </CardContent>
@@ -531,7 +563,7 @@ const VendorDetailPage = () => {
                                                         <div className="grid gap-4 py-4">
                                                             <div className="space-y-1">
                                                                 <Label className="text-[10px] uppercase font-bold text-slate-500">Notes</Label>
-                                                                <Textarea value={editNotes} onChange={e => setEditNotes(e.target.value)} className="min-h-[120px] rounded-xl resize-none" placeholder="Add custom notes here..." />
+                                                                <Textarea value={editNotes} onChange={e => setEditNotes(e.target.value)} className="min-h-30 rounded-xl resize-none" placeholder="Add custom notes here..." />
                                                             </div>
                                                         </div>
                                                         <DialogFooter>
@@ -545,7 +577,7 @@ const VendorDetailPage = () => {
                                         <Card className="border-border bg-slate-50/20 shadow-none relative transition-colors hover:bg-slate-50/40 border-none group">
                                             <CardContent className="p-6">
                                                 <p className="text-sm leading-relaxed text-slate-600 font-medium italic">
-                                                    "{vendor.notes || "No internal notes available yet."}"
+                                                    "{vendor?.notes || "No internal notes available yet."}"
                                                 </p>
                                             </CardContent>
                                         </Card>
@@ -567,14 +599,14 @@ const VendorDetailPage = () => {
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <span className="text-[10px] text-muted-foreground/60 font-black uppercase tracking-widest">
-                                            {vendor.purchaseOrders?.length || 0} Orders Total
+                                            {vendor?.purchaseOrders?.length || 0} Orders Total
                                         </span>
                                     </div>
                                 </div>
 
                                 <div className=" overflow-hidden bg-white ">
                                     <PurchaseOrderTable
-                                        data={vendor.purchaseOrders || []}
+                                        data={vendor?.purchaseOrders || []}
                                         // @ts-expect-error - PurchaseOrder types from vendor and global differ slightly in mock data
                                         onView={handleViewPO}
                                     />
