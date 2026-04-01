@@ -13,6 +13,8 @@ import {
     type ColumnFiltersState,
     type VisibilityState,
 } from "@tanstack/react-table"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchFilterOptions } from "@/store/slices/companyslice"
 import {
     Table,
     TableBody,
@@ -195,21 +197,30 @@ export function CompanyTable({ data, onEdit, pageCount, rowCount, pagination: co
         },
     })
 
+    const dispatch = useAppDispatch()
+    const { filterOptions } = useAppSelector((state) => state.company)
+
+    React.useEffect(() => {
+        dispatch(fetchFilterOptions("status"))
+        dispatch(fetchFilterOptions("currencyType"))
+        dispatch(fetchFilterOptions("taxType"))
+    }, [dispatch])
+
     const filterCategories = [
         {
             id: "status",
             title: "Status",
-            options: ["Active", "Inactive"].map(s => ({ label: s, value: s }))
+            options: filterOptions.status.map(s => ({ label: s, value: s }))
         },
         {
             id: "currencyType",
             title: "Currency",
-            options: ["INR", "USD", "AED", "EUR", "GBP", "AUD"].map(s => ({ label: s, value: s }))
+            options: filterOptions.currencyType.map(s => ({ label: s, value: s }))
         },
         {
             id: "taxType",
             title: "Tax Type",
-            options: ["VAT", "GST", "Custom"].map(s => ({ label: s, value: s }))
+            options: filterOptions.taxType.map(s => ({ label: s, value: s }))
         }
     ]
 

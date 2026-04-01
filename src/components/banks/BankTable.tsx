@@ -36,11 +36,13 @@ import {
 import { useNavigate } from "react-router-dom"
 import { IconPencil, IconTrash, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconLayoutColumns, IconBuildingBank, IconExternalLink, IconSearch } from "@tabler/icons-react"
 import type { Bank } from "./bank-types"
+import type { Company } from "@/store/slices/companyslice"
 import { DataTableFilterHub } from "../common/data-table-filter-hub"
 import { Input } from "@/components/ui/input"
 
 interface BankTableProps {
     data: Bank[]
+    companies: Company[]
     onEdit: (bank: Bank) => void
     onDelete: (id: string | number) => void
     pageCount?: number
@@ -53,7 +55,7 @@ interface BankTableProps {
     onColumnFiltersChange: import("@tanstack/react-table").OnChangeFn<ColumnFiltersState>
 }
 
-export function BankTable({ data, onEdit, onDelete, pageCount, rowCount, pagination: controlledPagination, onPaginationChange, search, onSearchChange, columnFilters, onColumnFiltersChange }: BankTableProps) {
+export function BankTable({ data, companies, onEdit, onDelete, pageCount, rowCount, pagination: controlledPagination, onPaginationChange, search, onSearchChange, columnFilters, onColumnFiltersChange }: BankTableProps) {
     const [sorting, setSorting] = React.useState<SortingState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
     const [deleteOpenId, setDeleteOpenId] = React.useState<string | number | null>(null)
@@ -222,9 +224,7 @@ export function BankTable({ data, onEdit, onDelete, pageCount, rowCount, paginat
         {
             id: "companyId",
             title: "Company",
-            // Since we don't have a list of companies here, maybe we can extract from data or pass as prop.
-            // For now, let's extract from data.
-            options: Array.from(new Set(data.map(b => b.company?.name).filter(Boolean))).map(name => ({ label: name!, value: data.find(b => b.company?.name === name)?.companyId! }))
+            options: companies.map(c => ({ label: c.name, value: c.id }))
         }
     ]
 

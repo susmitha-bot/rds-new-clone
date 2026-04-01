@@ -196,7 +196,7 @@ export function DataTableFilterHub<TData>({
                 <Button
                     variant="outline"
                     size={hideLabel ? "icon" : "sm"}
-                    className={cn("h-9", !hideLabel && "gap-2")}
+                    className={cn("h-9 relative", !hideLabel && "gap-2")}
                 >
                     <Filter className="h-4 w-4" />
                     {!hideLabel && <span className="hidden sm:inline">Filters</span>}
@@ -205,7 +205,7 @@ export function DataTableFilterHub<TData>({
                             variant="secondary"
                             className={cn(
                                 "rounded-full px-1.5 py-0.5 text-[10px] font-bold bg-primary text-primary-foreground",
-                                hideLabel ? "absolute -top-1 -right-1 h-4 min-w-4 flex items-center justify-center p-0" : "ml-auto"
+                                hideLabel ? "absolute -top-1 -right-1 h-4 min-w-4 flex items-center justify-center z-100! p-0" : "ml-auto"
                             )}
                         >
                             {totalSelectedCount}

@@ -21,16 +21,18 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitti
     const [formData, setFormData] = useState<Partial<Bank>>({ customFields: [] })
     const [newFieldName, setNewFieldName] = useState("")
     const [newFieldType, setNewFieldType] = useState("text")
+    const [showErrors, setShowErrors] = useState(false)
     const dispatch = useAppDispatch();
     const { companies } = useAppSelector((state) => state.company);
 
     useEffect(() => {
-        dispatch(fetchCompanyList({})).unwrap().catch((err) => {
+        dispatch(fetchCompanyList({})).unwrap().catch((err: any) => {
             console.error("Failed to fetch company list:", err);
         });
     }, [dispatch]);
 
     useEffect(() => {
+        setShowErrors(false)
         if (editingBank) {
             setFormData({
                 ...editingBank,
@@ -74,6 +76,11 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitti
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
 
+        if (!formData.companyId) {
+            setShowErrors(true);
+            return;
+        }
+
         let payload: Bank
 
         if (editingBank) {
@@ -108,17 +115,19 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitti
                         <div className="grid gap-6">
 
                             {/* Company Selection */}
-                            <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 mb-2">
-                                <Label htmlFor="companyId" className="text-xs font-bold text-slate-700 flex items-center gap-2 mb-3">
-                                    <Building2 className="w-4 h-4 text-primary" />
+                            <div className={`bg-slate-50 border rounded-lg p-4 mb-2 transition-all duration-200 ${showErrors && !formData.companyId ? 'border-red-200 bg-red-50/30 ring-1 ring-red-100' : 'border-slate-200'}`}>
+                                <Label htmlFor="companyId" className={`text-xs font-bold flex items-center gap-2 mb-3 transition-colors ${showErrors && !formData.companyId ? 'text-red-600' : 'text-slate-700'}`}>
+                                    <Building2 className={`w-4 h-4 ${showErrors && !formData.companyId ? 'text-red-500' : 'text-primary'}`} />
                                     Associated Company *
                                 </Label>
                                 <Select
                                     value={formData.companyId || ""}
-                                    onValueChange={(val) => setFormData({ ...formData, companyId: val })}
-                                    required
+                                    onValueChange={(val) => {
+                                        setFormData({ ...formData, companyId: val });
+                                        if (showErrors) setShowErrors(false);
+                                    }}
                                 >
-                                    <SelectTrigger className="w-full bg-white h-10 shadow-sm border-slate-200">
+                                    <SelectTrigger className={`w-full bg-white h-10 shadow-sm transition-all ${showErrors && !formData.companyId ? 'border-red-500 ring-1 ring-red-500/20 focus:ring-red-500/40' : 'border-slate-200'}`}>
                                         <SelectValue placeholder="Select a company" />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -129,6 +138,11 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitti
                                         ))}
                                     </SelectContent>
                                 </Select>
+                                {showErrors && !formData.companyId && (
+                                    <p className="text-[10px] text-red-500 font-bold mt-2 animate-in fade-in slide-in-from-top-1">
+                                        Please select an associated company to proceed
+                                    </p>
+                                )}
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
