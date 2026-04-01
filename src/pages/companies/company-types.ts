@@ -7,12 +7,14 @@ export interface ContactPerson {
 }
 
 export interface BankDetails {
-    bankName: string
-    accountName: string
-    accountNumber: string
-    ifscOrIban: string
-    branch: string
-    swiftCode: string
+  id?: string;
+  bankName: string;
+  accountName: string;
+  accountNumber: string;
+  ifscOrIban: string;
+  branch: string;
+  swiftCode: string;
+  custom_fields?: any[];
 }
 
 export interface CustomField {
@@ -32,6 +34,7 @@ export interface Company {
     taxNumber: string
     currencyType: string
     logo: string
+    original_logo?: string
     industry: string
     incorporationDate: string
     status: string // API returns lowercase "active"

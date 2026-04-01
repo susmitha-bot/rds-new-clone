@@ -4,12 +4,14 @@ import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 
 
 interface BankDetails {
+  id?: string;
   bankName: string;
   accountName: string;
   accountNumber: string;
   ifscOrIban: string;
   branch: string;
   swiftCode: string;
+  custom_fields?: any[];
 }
 
 interface Company {
@@ -35,6 +37,12 @@ interface CompanyState {
   companyDetail: Company | null;
   loading: boolean;
   error: string | null;
+  pagination: {
+    page?: number;
+    limit?: number;
+    total: number;
+    totalPages: number;
+  };
 }
 
 const initialState: CompanyState = {
@@ -42,15 +50,22 @@ const initialState: CompanyState = {
   companyDetail: null,
   loading: false,
   error: null,
+  pagination: { total: 0, totalPages: 1 },
 };
 // Fetch company list
 export const fetchCompanyList = createAsyncThunk(
   "company/fetchList",
-  async (_, { rejectWithValue }) => {
+  async (params: { page?: number; limit?: number } = {}, { rejectWithValue }) => {
     try {
-      const response = await api.getEvents("/api/v1/company");
-      // Access nested response.data.response.companies
-      return response.data.response.companies;
+      const queryParams = new URLSearchParams();
+      if (params.page) queryParams.append("page", params.page.toString());
+      if (params.limit) queryParams.append("limit", params.limit.toString());
+
+      const queryString = queryParams.toString();
+      const url = `/api/v1/company${queryString ? `?${queryString}` : ""}`;
+
+      const response = await api.getEvents(url);
+      return response.data.response;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
     }
@@ -123,7 +138,13 @@ const companySlice = createSlice({
       })
       .addCase(fetchCompanyList.fulfilled, (state, action) => {
         state.loading = false;
-        state.companies = action.payload;
+        state.companies = action.payload.companies || [];
+        state.pagination = {
+          page: action.payload.page,
+          limit: action.payload.limit,
+          total: action.payload.total_banks || action.payload.total_companies || 0,
+          totalPages: action.payload.total_pages || 1,
+        };
       })
       .addCase(fetchCompanyList.rejected, (state, action) => {
         state.loading = false;

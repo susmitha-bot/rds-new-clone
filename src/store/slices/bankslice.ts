@@ -69,6 +69,19 @@ export const updateBank = createAsyncThunk(
   }
 );
 
+// Delete bank
+export const deleteBank = createAsyncThunk(
+  "bank/delete",
+  async (id: string, { rejectWithValue }) => {
+    try {
+      await api.deleteEvents(`/api/v1/banks/${id}/delete`);
+      return id;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "failed to delete bank");
+    }
+  }
+);
+
 const bankSlice = createSlice({
   name: "bank",
   initialState,
@@ -135,10 +148,25 @@ const bankSlice = createSlice({
       })
       .addCase(updateBank.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload as string;
+        state.error = (action.payload as string) || "failed to update bank";
+      })
+
+      // Delete
+      .addCase(deleteBank.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(deleteBank.fulfilled, (state, action) => {
+        state.loading = false;
+        state.banks = state.banks.filter((b) => b.id !== action.payload);
+      })
+      .addCase(deleteBank.rejected, (state, action) => {
+        state.loading = false;
+        state.error = (action.payload as string) || "failed to delete bank";
       });
   },
 });
+
 
 export const { clearBankDetail } = bankSlice.actions;
 export default bankSlice.reducer;
