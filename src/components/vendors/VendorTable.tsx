@@ -426,7 +426,7 @@ export function VendorTable() {
 
                 <div className="flex items-center justify-between px-4 mt-6">
                     <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
-                        Displaying {table.getFilteredRowModel().rows.length} of {data.length} records
+                        Displaying {table.getFilteredRowModel().rows.length} of {total} records
                     </div>
                     <div className="flex items-center gap-6">
                         <div className="items-center gap-3 lg:flex hidden">
