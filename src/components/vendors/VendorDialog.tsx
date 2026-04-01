@@ -21,7 +21,7 @@ interface VendorDialogProps {
 export function VendorDialog({ open, onOpenChange, onSave, editingVendor }: VendorDialogProps) {
     const [name, setName] = useState("");
     const [region, setRegion] = useState<VendorRegion>("India");
-    const [status, setStatus] = useState<VendorStatus>("Active");
+    const [status, setStatus] = useState<VendorStatus>("active");
     const [address, setAddress] = useState("");
     const [phone, setPhone] = useState("");
     const [email, setEmail] = useState("");
@@ -59,7 +59,7 @@ export function VendorDialog({ open, onOpenChange, onSave, editingVendor }: Vend
         } else {
             setName("");
             setRegion("India");
-            setStatus("Active");
+            setStatus("active");
             setAddress("");
             setPhone("");
             setEmail("");

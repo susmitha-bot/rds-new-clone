@@ -22,12 +22,10 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover"
 import { useNavigate } from "react-router-dom"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
     flexRender,
     getCoreRowModel,
-    getFilteredRowModel,
-    getPaginationRowModel,
     getSortedRowModel,
     useReactTable,
     type ColumnDef,
@@ -47,84 +45,11 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { IconSearch, IconLayoutColumns, IconChevronsLeft, IconChevronLeft, IconChevronRight, IconChevronsRight } from "@tabler/icons-react"
-// --- Mock Data ---
-const customers = [
-    {
-        id: "CUST-001",
-        weburl: 'https://prestoncitydevelopments.com',
-        orgName: "Preston City Developments",
-        logo: "https://github.com/shadcn.png", // Example logo
-        type: "Data Center",
-        projects: ["High Street Preston", "Security Audit 2024", "Network Redesign"],
-        contacts: [
-            {
-                name: "Alex Rivera",
-                role: "Operations Manager",
-                email: "alex@skyline.com",
-                phone: "+1 (555) 012-3456",
-                image: ""
-            },
-            {
-                name: "Sarah Chen",
-                role: "CTO",
-                email: "sarah@skyline.com",
-                phone: "+1 (555) 012-7890",
-                image: ""
-            }
-        ]
-    },
-    {
-        id: "CUST-002",
-        weburl: 'https://skyline-data.com',
-        orgName: "Green Valley Estates",
-        logo: "",
-        type: "Villas",
-        projects: ["Smart Home Integration", "Solar Grid Setup"],
-        contacts: [
-            {
-                name: "Michael Ross",
-                role: "Project Director",
-                email: "m.ross@gvalley.com",
-                phone: "+1 (555) 987-6543",
-                image: ""
-            }
-        ]
-    },
-    {
-        id: "CUST-003",
-        weburl: 'https://skyline-data.com',
-        orgName: "TechHub Global",
-        logo: "",
-        type: "Co-working",
-        projects: ["Access Control System"],
-        contacts: [
-            {
-                name: "Emily White",
-                role: "Site Manager",
-                email: "emily@techhub.io",
-                phone: "+1 (555) 246-8135",
-                image: ""
-            },
-            {
-                name: "David Park",
-                role: "IT Lead",
-                email: "david@techhub.io",
-                phone: "+1 (555) 246-9999",
-                image: ""
-            },
-            {
-                name: "Jessica Liu",
-                role: "Admin",
-                email: "jess@techhub.io",
-                phone: "+1 (555) 246-0000",
-                image: ""
-            }
-        ]
-    }
-]
+import { fetchCustomerList, type Customer } from "@/store/slices/customerSlice"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
 
 // --- Helper Component: Contact Stack ---
-const ContactStack = ({ contacts }: { contacts: typeof customers[0]['contacts'] }) => {
+const ContactStack = ({ contacts }: { contacts: Customer["contacts"] }) => {
     const displayLimit = 3
     const overflowCount = contacts.length - displayLimit
 
@@ -134,7 +59,8 @@ const ContactStack = ({ contacts }: { contacts: typeof customers[0]['contacts'] 
                 <button className="flex items-center -space-x-2 hover:opacity-80 transition-opacity group p-1 rounded-full">
                     {contacts.slice(0, displayLimit).map((contact, i) => (
                         <Avatar key={i} className="h-8 w-8 border-2 border-white ring-1 ring-slate-200 cursor-pointer shadow-sm">
-                            <AvatarImage src={contact.image} />
+                            {/* Pass undefined (not "") so AvatarFallback renders when image is absent */}
+                            <AvatarImage src={contact.image || undefined} />
                             <AvatarFallback className="bg-slate-100 text-slate-600 text-[10px] font-bold">
                                 {contact.name.charAt(0)}
                             </AvatarFallback>
@@ -157,7 +83,6 @@ const ContactStack = ({ contacts }: { contacts: typeof customers[0]['contacts'] 
                 <div className="flex flex-col max-h-75 overflow-y-auto">
                     {contacts.map((contact, i) => (
                         <div key={i} className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0 group">
-
                             <div className="flex-1 min-w-0">
                                 <div className="flex items-center justify-between mb-0.5">
                                     <span className="text-sm font-semibold text-slate-900 truncate">{contact.name}</span>
@@ -190,22 +115,62 @@ export default function CustomersList() {
     const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
     const [globalFilter, setGlobalFilter] = useState("")
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
+    const [debouncedSearch, setDebouncedSearch] = useState("")
     const [pagination, setPagination] = useState({
         pageIndex: 0,
         pageSize: 10,
     })
+    const dispatch = useAppDispatch()
 
-    const columns: ColumnDef<any>[] = [
+    const { customers, total_pages } = useAppSelector((state) => state.customer)
+
+    const fetchCustomers = async () => {
+        await dispatch(
+            fetchCustomerList({
+                search: debouncedSearch,
+                page: pagination.pageIndex + 1,
+                limit: pagination.pageSize,
+                ...buildFilters(),
+            })
+        ).unwrap()
+    }
+
+
+    useEffect(() => {
+        fetchCustomers()
+    }, [debouncedSearch, columnFilters, pagination.pageIndex, pagination.pageSize])
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedSearch(globalFilter)
+        }, 500)
+
+        return () => clearTimeout(timer)
+    }, [globalFilter])
+
+
+    const buildFilters = () => {
+        const filters: Record<string, any> = {}
+
+        columnFilters.forEach((filter) => {
+            filters[filter.id] = filter.value
+        })
+
+        return filters
+    }
+
+
+    const columns: ColumnDef<Customer>[] = [
         {
             accessorKey: "orgName",
             header: "Organization",
             cell: ({ row }) => {
-                const customer = row.original;
+                const c = row.original
                 return (
                     <div className="flex items-start gap-4">
                         <Avatar className="h-10 w-10 rounded-full border border-slate-200 shadow-sm shrink-0">
-                            {customer.logo ? (
-                                <AvatarImage src={customer.logo} className="object-cover" />
+                            {c.logo ? (
+                                <AvatarImage src={c.logo || undefined} className="object-cover" />
                             ) : (
                                 <AvatarFallback className="bg-slate-100 text-slate-400">
                                     <Building2 className="h-5 w-5" />
@@ -214,16 +179,17 @@ export default function CustomersList() {
                         </Avatar>
                         <div className="flex flex-col pt-0.5">
                             <span className="font-semibold text-sm text-slate-900 group-hover:text-primary transition-colors">
-                                {customer.orgName}
+                                {c.orgName}
                             </span>
+                            {/* API returns `website`, not `weburl` */}
                             <a
-                                href={customer.weburl}
+                                href={c.website}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="text-[11px] text-slate-400 font-mono mt-0.5 hover:text-blue-600 hover:underline transition-colors cursor-pointer flex items-center gap-1"
                                 onClick={(e) => e.stopPropagation()}
                             >
-                                {customer.weburl}
+                                {c.website}
                             </a>
                         </div>
                     </div>
@@ -242,23 +208,23 @@ export default function CustomersList() {
             },
         },
         {
-            accessorKey: "projects",
-            header: "Projects",
+            // API has no `projects` — showing city + state as location
+            accessorKey: "city",
+            header: "Location",
             cell: ({ row }) => {
-                const projects = row.original.projects as string[];
+                const { city, state } = row.original
+                const hasLocation = city || state
                 return (
                     <div className="flex flex-wrap gap-x-4 gap-y-2">
-                        {projects.length > 0 ? (
-                            projects.map((proj, i) => (
-                                <div key={i} className="flex items-center gap-2 cursor-pointer" onClick={(e) => { e.stopPropagation(); navigate('/project/p1') }}>
-                                    <div className="h-1.5 w-1.5 rounded-full bg-slate-600 shrink-0" />
-                                    <span className="text-xs text-slate-600 font-medium leading-tight hover:underline">
-                                        {proj}
-                                    </span>
-                                </div>
-                            ))
+                        {hasLocation ? (
+                            <div className="flex items-center gap-2">
+                                <div className="h-1.5 w-1.5 rounded-full bg-slate-600 shrink-0" />
+                                <span className="text-xs text-slate-600 font-medium leading-tight">
+                                    {[city, state].filter(Boolean).join(", ")}
+                                </span>
+                            </div>
                         ) : (
-                            <span className="text-xs text-slate-400 italic">No active projects</span>
+                            <span className="text-xs text-slate-400 italic">No location set</span>
                         )}
                     </div>
                 )
@@ -268,9 +234,10 @@ export default function CustomersList() {
             accessorKey: "contacts",
             header: () => <div className="text-right">Contact persons</div>,
             cell: ({ row }) => {
+                const contacts = row.original.contacts ?? []
                 return (
                     <div className="flex justify-end pt-0.5" onClick={(e) => e.stopPropagation()}>
-                        <ContactStack contacts={row.original.contacts} />
+                        <ContactStack contacts={contacts} />
                     </div>
                 )
             }
@@ -280,14 +247,21 @@ export default function CustomersList() {
     const table = useReactTable({
         data: customers,
         columns,
+
+        getCoreRowModel: getCoreRowModel(),
+        getSortedRowModel: getSortedRowModel(),
+
+        manualPagination: true,
+        manualFiltering: true,
+
+        pageCount: total_pages,
+
         onSortingChange: setSorting,
         onColumnFiltersChange: setColumnFilters,
-        getCoreRowModel: getCoreRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        getSortedRowModel: getSortedRowModel(),
-        getFilteredRowModel: getFilteredRowModel(),
         onColumnVisibilityChange: setColumnVisibility,
         onPaginationChange: setPagination,
+        onGlobalFilterChange: setGlobalFilter,
+
         state: {
             sorting,
             columnFilters,
@@ -295,20 +269,13 @@ export default function CustomersList() {
             columnVisibility,
             pagination,
         },
-        onGlobalFilterChange: setGlobalFilter,
-        globalFilterFn: (row, filterValue) => {
-            const orgName = (row.original.orgName as string) || ""
-            const type = (row.original.type as string) || ""
-            const searchStr = filterValue.toLowerCase()
-            return orgName.toLowerCase().includes(searchStr) || type.toLowerCase().includes(searchStr)
-        },
     })
 
     const filterCategories = [
         {
             id: "type",
             title: "Type",
-            options: Array.from(new Set(customers.map(c => c.type))).map(t => ({ label: t, value: t }))
+            options: Array.from(new Set(customers.map((c: Customer) => c.type))).map(t => ({ label: t, value: t }))
         }
     ]
 
@@ -331,7 +298,10 @@ export default function CustomersList() {
                         <Input
                             placeholder="Search organization or type..."
                             value={globalFilter ?? ""}
-                            onChange={(event) => setGlobalFilter(String(event.target.value))}
+                            onChange={(event) => {
+                                setGlobalFilter(event.target.value)
+                                setPagination((prev) => ({ ...prev, pageIndex: 0 })) // reset page
+                            }}
                             className="h-9 w-64 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
                         />
                     </div>
