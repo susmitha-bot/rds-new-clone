@@ -292,9 +292,9 @@ const CustomerCreationForm = () => {
         <Button type="button" onClick={handleSubmit} size="sm" className="rounded-md px-10 h-11 bg-slate-900 hover:bg-slate-800">
           {isSubmitting ? (
             <div className="flex items-center gap-2">
-            
+
               <span>Submitting.</span>
-                <Loader2 className="animate-spin" size={16} />
+              <Loader2 className="animate-spin" size={16} />
             </div>
           ) : "Create Customer Record"}
         </Button>      </div>

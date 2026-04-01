@@ -50,8 +50,8 @@ ApiClient.interceptors.response.use(
 
 // ✅ API methods
 const api = {
-  getEvents(url: string) {
-    return ApiClient.get(url);
+  getEvents(url: string , config?: AxiosRequestConfig) {
+    return ApiClient.get(url, config);
   },
   postEvents(url: string, data: Record<string, unknown> | FormData | unknown[], config?: AxiosRequestConfig) {
     return ApiClient.post(url, data, config);

@@ -18,8 +18,8 @@ createRoot(document.getElementById("root")!).render(
       toast: "bg-white text-slate-900 border border-slate-200 shadow-md",
       title: "text-slate-900 font-semibold",
       description: "text-slate-500",
-      error: " !border-red-400 !text-red-100 [&_[data-title]]:!text-white [&_[data-description]]:!text-red-300",
-      success: "!bg-white !border-green-500 !text-green-600",
+      error: " !border-[#e9a6a8] !text-[#e9a6a8] [&_[data-title]]:!text-[e9a6a8] [&_[data-description]]:!text-[#e9a6a8]",
+      success: "!bg-white !border-[#91d5cf] !text-[#91d5cf]",
     }
   }}
 />
