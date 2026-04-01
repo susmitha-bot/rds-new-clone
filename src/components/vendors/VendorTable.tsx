@@ -36,21 +36,36 @@ import { DataTableFilterHub } from "../common/data-table-filter-hub"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { Vendor } from "./vendor-types"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { getVendors } from "@/store/slices/vendorslice"
 
-interface VendorTableProps {
-    data: Vendor[]
-    onEdit: (vendor: Vendor) => void
-    onDelete: (id: string) => void
-}
+// interface VendorTableProps {
+//     data: Vendor[]
+//     onEdit: (vendor: Vendor) => void
+//     onDelete: (id: string) => void
+// }
 
-export function VendorTable({ data, onEdit, onDelete }: VendorTableProps) {
+export function VendorTable() {
     const [sorting, setSorting] = React.useState<SortingState>([])
+    const dispatch = useAppDispatch();
+    const data = useAppSelector((state) => state.vendor.vendor)
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
     const [pagination, setPagination] = React.useState({
         pageIndex: 0,
         pageSize: 10,
     })
+
+    const getvendors = async () => {
+        try {
+            await dispatch(getVendors()).unwrap();
+        } catch (error) {
+            console.log(error)
+        }
+    }
+    React.useEffect(() => {
+        getvendors();
+    }, [])
 
     const columns: ColumnDef<Vendor>[] = [
         {
@@ -189,10 +204,14 @@ export function VendorTable({ data, onEdit, onDelete }: VendorTableProps) {
             enableHiding: false,
             cell: ({ row }) => (
                 <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors" onClick={() => onEdit(row.original)}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors"
+                    //  onClick={() => onEdit(row.original)}
+                     >
                         <IconPencil className="h-3.5 w-3.5" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors" onClick={() => onDelete(row.original.id)}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors"
+                    //  onClick={() => onDelete(row.original.id)}
+                     >
                         <IconTrash className="h-3.5 w-3.5" />
                     </Button>
                 </div>

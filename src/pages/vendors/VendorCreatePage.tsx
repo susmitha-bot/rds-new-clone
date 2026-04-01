@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Mail, Phone, Globe, MapPin, Hash, X, Loader, Loader2 } from "lucide-react"
+import { Mail, Phone, Globe, MapPin, Hash, X, Loader2 } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { Card } from "@/components/ui/card"
 import type { ContactPerson, VendorRegion } from "@/components/vendors/vendor-types"
@@ -238,7 +238,8 @@ export default function VendorCreatePage() {
                                 </Label>
                                 <div className="relative">
                                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                                    <Input id="email"
+                                    <Input
+                                        id="email"
                                         type="email"
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}

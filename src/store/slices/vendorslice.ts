@@ -41,13 +41,34 @@ export const getVendorById = createAsyncThunk(
     async ({ vendor_id }: { vendor_id: string }, { rejectWithValue }) => {
         try {
             const response = await api.getEvents(`/api/v1/vendor/${vendor_id}`);
-            console.log(response.data.data)
             return response.data
         } catch (err: any) {
             return rejectWithValue(err.response?.data?.error || "failed to get vendor");
         }
     }
 );
+export const editVendor = createAsyncThunk(
+    "vendor/editvendor",
+    async ({ type, data, vendor_id }: { type: string, data: {}, vendor_id: string }, { rejectWithValue }) => {
+        try {
+            const response = await api.patchEvent(`/api/v1/vendor/${vendor_id}/update?update_type=${type}`, data);
+            return response.data
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || "failed to update vendor");
+        }
+    }
+)
+export const addContact = createAsyncThunk(
+    "vendor/addcontact",
+    async ({ data, vendor_id }: { data: {}, vendor_id: string }, { rejectWithValue }) => {
+        try {
+            const response = await api.postEvents(`/api/v1/vendor/${vendor_id}/contact_person`, data);
+            return response.data
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || "failed to update vendor");
+        }
+    }
+)
 
 const vendorSlice = createSlice({
 
@@ -90,6 +111,36 @@ const vendorSlice = createSlice({
             .addCase(getVendorById.rejected, (state, action) => {
                 state.loading = false;
                 state.error = action.payload as string || "Unexpected error occured"
+            })
+            .addCase(editVendor.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(editVendor.fulfilled, (state, action) => {
+                state.loading = false;
+                state.error = null;
+                state.vendorbyid = action.payload.response.data
+            })
+            .addCase(editVendor.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string || "Unexpected error occured"
+            })
+            .addCase(addContact.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(addContact.fulfilled, (state, action) => {
+                state.loading = false;
+                state.error = null;
+                if (state.vendorbyid) {
+                    state.vendorbyid.contactPersons = [
+                        ...state.vendorbyid.contactPersons, action.payload.response.data
+                    ]
+                }
+            })
+            .addCase(addContact.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string;
             })
 
     }

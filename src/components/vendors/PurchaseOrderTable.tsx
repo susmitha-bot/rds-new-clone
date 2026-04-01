@@ -147,7 +147,8 @@ export function PurchaseOrderTable({ data, onView }: PurchaseOrderTableProps) {
                         ) : (
                             <TableRow>
                                 <TableCell colSpan={columns.length} className="py-12 text-center text-slate-400 italic text-sm">
-                                    No purchase orders found.
+                                    <p className="text-xs text-slate-400 font-medium italic flex justify-center items-center"> No purchase orders found.</p>
+
                                 </TableCell>
                             </TableRow>
                         )}

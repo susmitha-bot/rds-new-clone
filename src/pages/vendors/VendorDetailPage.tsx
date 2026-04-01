@@ -12,7 +12,9 @@ import {
     UserPlus,
     Mail,
     Phone,
-    MoreHorizontal
+
+    Store,
+    Loader2
 } from "lucide-react"
 import {
     IconPhone,
@@ -24,10 +26,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { Vendor } from "@/components/vendors/vendor-types"
 import { PurchaseOrderTable } from "@/components/vendors/PurchaseOrderTable"
@@ -41,24 +40,19 @@ import {
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { getVendorById } from "@/store/slices/vendorslice"
 import { toast } from "sonner"
+import VendorEditMain from "@/components/vendors/VendorEditMain"
+import VendorEditBank from "@/components/vendors/VendorEditBank"
+import VedndorEditNotes from "@/components/vendors/VedndorEditNotes"
+import VendorAddContact from "@/components/vendors/VendorAddContact"
 
 const VendorDetailPage = () => {
     const { id } = useParams()
     const navigate = useNavigate()
     const [isViewPOOpen, setIsViewPOOpen] = useState(false)
     const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
-
-    // Edit State Modals
-    const [isEditMainDetailsOpen, setIsEditMainDetailsOpen] = useState(false)
-    const [isEditBankDetailsOpen, setIsEditBankDetailsOpen] = useState(false)
-    const [isEditNotesOpen, setIsEditNotesOpen] = useState(false)
     const [isContactModalOpen, setIsContactModalOpen] = useState(false)
+    const loading = useAppSelector((state) => state.vendor.loading)
 
-    // Form states
-    const [newContact, setNewContact] = useState({ name: "", role: "", email: "", phone: "" })
-    const [editMainDetails, setEditMainDetails] = useState<Partial<Vendor>>({})
-    const [editBankDetails, setEditBankDetails] = useState<Partial<NonNullable<Vendor["bankDetails"]>>>({})
-    const [editNotes, setEditNotes] = useState("")
     const vendor = useAppSelector((state) => state.vendor.vendorbyid);
     const dispatch = useAppDispatch();
     const getbyid = async () => {
@@ -73,134 +67,43 @@ const VendorDetailPage = () => {
     }, [])
 
 
-    // Mock data fetching based on ID
-    // const [vendor, setVendor] = useState<Vendor>({
-    //     id: id || "V-0001",
-    //     name: "Acme Global Solutions",
-    //     region: "International",
-    //     status: "Active",
-    //     phone: "+1 555-010-9988",
-    //     email: "contact@acme.com",
-    //     gstNo: "GST123456789",
-    //     address: "123 Business Way, New York, NY 10001, United States",
-    //     website: "https://acme-global.com",
-    //     notes: "Strategic partner for North American infrastructure projects. Consistently high quality deliverables. Preferred partner for BIM LOD 400 modeling.",
-    //     bankDetails: {
-    //         accountName: "Acme Global Solutions Inc.",
-    //         bankName: "JPMorgan Chase",
-    //         accountNumber: "88273394410",
-    //         ifscCode: "CHASEUS33",
-    //         branch: "New York Main"
-    //     },
-    //     contactPersons: [
-    //         { name: "John Doe", phone: "+1 555-010-9988", email: "john@acme.com", avatar: "JD", role: "Technical Director", isPrimary: true },
-    //         { name: "Sarah Tech", phone: "+1 555-010-1122", email: "sarah@acme.com", avatar: "ST", role: "Project Coordinator", isPrimary: false },
-    //         { name: "Mike Ross", phone: "+1 555-010-3344", email: "mike@acme.com", avatar: "MR", role: "Legal Counsel", isPrimary: false },
-    //         { name: "Rachel Zane", phone: "+1 555-010-5566", email: "rachel@acme.com", avatar: "RZ", role: "Senior Partner", isPrimary: false }
-    //     ],
-    //     purchaseOrders: [
-    //         { id: "RDS LPO 169_11", date: "Jan 12, 2024", amount: "₹45,000", status: "Paid" },
-    //         { id: "RDS LPO 169_12", date: "Feb 05, 2024", amount: "₹12,500", status: "Pending" },
-    //         { id: "RDS LPO 169_13", date: "Dec 20, 2023", amount: "₹8,200", status: "Archived" },
-    //         { id: "RDS LPO 169_14", date: "Nov 15, 2023", amount: "₹15,000", status: "Paid" },
-    //         { id: "RDS LPO 169_15", date: "Oct 22, 2023", amount: "₹2,400", status: "Paid" },
-    //         { id: "RDS LPO 169_16", date: "Sep 10, 2023", amount: "₹1,800", status: "Archived" }
-    //     ]
-    // })
-
     const handleViewPO = (po: Partial<PurchaseOrder> & { amount?: string | number }) => {
         // Map vendor PO to full PO type if needed, or assume it's compatible enough for preview
-        const fullPO: PurchaseOrder = {
-            id: po.id || "",
-            date: po.date || "",
-            ventureId: vendor.id || "",
-            clientDetails: {
-                name: vendor.name,
-                address: vendor.address || "",
-                attn: vendor.contactPersons.find(c => c.isPrimary)?.name || "",
-                email: vendor.email || "",
-                phone: vendor.phone || ""
-            },
-            items: [], // Vendor PO might not have items, we'll show empty or mock
-            totalAmount: typeof po.amount === 'string' ? parseFloat(po.amount.replace(/[^0-9.]/g, '')) : (po.amount || 0),
-            description: po.description || "",
-            paymentTerms: po.paymentTerms && po.paymentTerms.length > 20 ? po.paymentTerms : DEFAULT_PAYMENT_TERMS,
-            gst: po.gst && po.gst.length > 20 ? po.gst : DEFAULT_GST_TEXT,
-            notes: po.notes && po.notes.length > 20 ? po.notes : DEFAULT_NOTES_TEXT,
-            status: (po.status as PurchaseOrder["status"]) || "Pending"
-        }
-        setSelectedPO(fullPO)
+        // const fullPO: PurchaseOrder = {
+        //     id: po.id || "",
+        //     date: po.date || "",
+        //     ventureId: vendor.id || "",
+        //     clientDetails: {
+        //         name: vendor.name,
+        //         address: vendor.address || "",
+        //         attn: vendor.contactPersons.find(c => c.isPrimary)?.name || "",
+        //         email: vendor.email || "",
+        //         phone: vendor.phone || ""
+        //     },
+        //     items: [], // Vendor PO might not have items, we'll show empty or mock
+        //     totalAmount: typeof po.amount === 'string' ? parseFloat(po.amount.replace(/[^0-9.]/g, '')) : (po.amount || 0),
+        //     description: po.description || "",
+        //     paymentTerms: po.paymentTerms && po.paymentTerms.length > 20 ? po.paymentTerms : DEFAULT_PAYMENT_TERMS,
+        //     gst: po.gst && po.gst.length > 20 ? po.gst : DEFAULT_GST_TEXT,
+        //     notes: po.notes && po.notes.length > 20 ? po.notes : DEFAULT_NOTES_TEXT,
+        //     status: (po.status as PurchaseOrder["status"]) || "Pending"
+        // }
+        // setSelectedPO(fullPO)
         setIsViewPOOpen(true)
     }
 
-    const handleAddContact = () => {
-        if (!newContact.name || !newContact.email) return
-        const contactToAdd = { ...newContact, avatar: newContact.name.charAt(0).toUpperCase(), isPrimary: vendor.contactPersons.length === 0 }
-        setVendor({ ...vendor, contactPersons: [...vendor.contactPersons, contactToAdd] })
-        setNewContact({ name: "", role: "", email: "", phone: "" })
-        setIsContactModalOpen(false)
-    }
 
-    const openMainDetailsEdit = () => {
-        setEditMainDetails({
-            name: vendor.name,
-            region: vendor.region,
-            address: vendor.address,
-            phone: vendor.phone,
-            email: vendor.email,
-            gstNo: vendor.gstNo
-        })
-        setIsEditMainDetailsOpen(true)
-    }
 
-    const saveMainDetails = () => {
-        setVendor({ ...vendor, ...editMainDetails })
-        setIsEditMainDetailsOpen(false)
-    }
 
-    const openNotesEdit = () => {
-        setEditNotes(vendor.notes || "")
-        setIsEditNotesOpen(true)
-    }
+    // const handleSetPrimary = () => {
+    // }
 
-    const saveNotes = () => {
-        setVendor({ ...vendor, notes: editNotes })
-        setIsEditNotesOpen(false)
-    }
+    // const handleRemoveContact = () => {
 
-    const openBankDetailsEdit = () => {
-        setEditBankDetails({
-            accountName: vendor.bankDetails?.accountName || "",
-            bankName: vendor.bankDetails?.bankName || "",
-            accountNumber: vendor.bankDetails?.accountNumber || "",
-            ifscCode: vendor.bankDetails?.ifscCode || "",
-            branch: vendor.bankDetails?.branch || ""
-        })
-        setIsEditBankDetailsOpen(true)
-    }
-
-    const saveBankDetails = () => {
-        setVendor({ ...vendor, bankDetails: editBankDetails as NonNullable<Vendor["bankDetails"]> })
-        setIsEditBankDetailsOpen(false)
-    }
-
-    const handleSetPrimary = (index: number) => {
-        const updatedContacts = vendor.contactPersons.map((cp, i) => ({
-            ...cp,
-            isPrimary: i === index
-        }));
-        setVendor({ ...vendor, contactPersons: updatedContacts });
-    }
-
-    const handleRemoveContact = (index: number) => {
-        if (confirm("Are you sure you want to remove this contact?")) {
-            const updatedContacts = vendor.contactPersons.filter((_, i) => i !== index);
-            setVendor({ ...vendor, contactPersons: updatedContacts });
-        }
-    }
+    // }
 
     return (
-        <SidebarInset className="bg-white">
+        <SidebarInset className="bg-white ">
             <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
                 <div className="flex w-full items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
@@ -213,12 +116,18 @@ const VendorDetailPage = () => {
                 </div>
             </header>
 
+
             <div className="flex flex-1 flex-col p-8 lg:p-12  max-w-350 w-full mx-auto">
                 <div className="@container/main flex flex-1 flex-col gap-2">
+                    {loading && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-white/60 backdrop-blur-[2px]">
+                            <div className="flex flex-col items-center gap-2">
+                                <Loader2 className="h-8 w-8 animate-spin text-slate-800" />
+                                <p className="text-sm font-medium text-slate-600">Syncing ...</p>
+                            </div>
+                        </div>
+                    )}
                     <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6 lg:px-6 px-4 max-w-400 mx-auto w-full">
-
-
-                        {/* HERO SECTION */}
                         <div className="flex flex-col gap-5 items-start">
                             <div className="flex-1 space-y-4 w-full">
                                 <div className="flex items-center justify-between w-full mb-0">
@@ -239,18 +148,8 @@ const VendorDetailPage = () => {
                                                     {vendor?.region}
                                                 </Badge>
                                                 <div>
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-slate-900">
-                                                                <MoreHorizontal className="h-4 w-4" />
-                                                            </Button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end" className="w-48 shadow-xl border-slate-100 rounded-xl">
-                                                            <DropdownMenuItem onClick={openMainDetailsEdit} className="cursor-pointer text-xs font-bold text-slate-700">
-                                                                Edit Details
-                                                            </DropdownMenuItem>
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
+                                                    {vendor &&
+                                                        <VendorEditMain data={vendor} />}
                                                 </div>
                                             </div>
                                         </div>
@@ -261,7 +160,7 @@ const VendorDetailPage = () => {
                                                 <ExternalLink className="h-3.5 w-3.5 opacity-40" />
                                             </a>
                                         )}
-                                        <div className="flex items-center justify-between gap-4">
+                                        <div className={`flex items-center justify-between gap-4 ${vendor?.website ? "" : "mt-4"}`}>
                                             {
                                                 vendor?.address && (
                                                     <div className="flex items-center gap-2.5 text-sm text-foreground bg-slate-50/50 py-2">
@@ -274,54 +173,8 @@ const VendorDetailPage = () => {
 
                                         </div>
                                     </div>
-
-
-                                    <Dialog open={isEditMainDetailsOpen} onOpenChange={setIsEditMainDetailsOpen}>
-                                        <DialogContent className="sm:max-w-md border-none shadow-2xl rounded-3xl">
-                                            <DialogHeader><DialogTitle className="text-xl font-bold">Edit Main Details</DialogTitle></DialogHeader>
-                                            <div className="grid gap-4 py-4">
-                                                <div className="space-y-1">
-                                                    <Label className="text-[10px] uppercase font-bold text-slate-500">Vendor Name</Label>
-                                                    <Input value={editMainDetails.name || ""} onChange={e => setEditMainDetails({ ...editMainDetails, name: e.target.value })} className="h-11 rounded-xl" />
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <Label className="text-[10px] uppercase font-bold text-slate-500">Region Type</Label>
-                                                    <Select value={editMainDetails.region as string} onValueChange={(val) => setEditMainDetails({ ...editMainDetails, region: val as Vendor["region"] })}>
-                                                        <SelectTrigger className="h-11 rounded-xl"><SelectValue /></SelectTrigger>
-                                                        <SelectContent>
-                                                            <SelectItem value="India">Domestic (India)</SelectItem>
-                                                            <SelectItem value="International">International</SelectItem>
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <Label className="text-[10px] uppercase font-bold text-slate-500">Registered Address</Label>
-                                                    <Textarea value={editMainDetails.address || ""} onChange={e => setEditMainDetails({ ...editMainDetails, address: e.target.value })} className="min-h-15 rounded-xl resize-none" />
-                                                </div>
-                                                <div className="grid grid-cols-2 gap-4">
-                                                    <div className="space-y-1">
-                                                        <Label className="text-[10px] uppercase font-bold text-slate-500">Primary Phone</Label>
-                                                        <Input value={editMainDetails.phone || ""} onChange={e => setEditMainDetails({ ...editMainDetails, phone: e.target.value })} className="h-11 rounded-xl" />
-                                                    </div>
-                                                    <div className="space-y-1">
-                                                        <Label className="text-[10px] uppercase font-bold text-slate-500">Official Email</Label>
-                                                        <Input value={editMainDetails.email || ""} onChange={e => setEditMainDetails({ ...editMainDetails, email: e.target.value })} className="h-11 rounded-xl" />
-                                                    </div>
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <Label className="text-[10px] uppercase font-bold text-slate-500">GST Number</Label>
-                                                    <Input value={editMainDetails.gstNo || ""} onChange={e => setEditMainDetails({ ...editMainDetails, gstNo: e.target.value })} className="h-11 rounded-xl" />
-                                                </div>
-                                            </div>
-                                            <DialogFooter><Button variant="ghost" onClick={() => setIsEditMainDetailsOpen(false)}>Cancel</Button>
-                                                <Button onClick={saveMainDetails} className="bg-slate-900 rounded-xl px-8 text-white">Save Changes</Button></DialogFooter>
-                                        </DialogContent>
-                                    </Dialog>
                                 </div>
-
-
-
-                                <div className="grid grid-cols-2 md:grid-cols-3 gap-6 pt-2">
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-6 pt-2">
 
 
                                     <div className="space-y-1">
@@ -347,11 +200,17 @@ const VendorDetailPage = () => {
                                             <span className="font-mono font-bold text-foreground uppercase text-sm">{vendor?.gstNo ? vendor?.gstNo : "N/A"}</span>
                                         </div>
                                     </div>
+                                    <div className="space-y-1">
+                                        <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">VENDOR TYPE</p>
+                                        <div className="flex items-center gap-2">
+                                            <Store className="h-3.5 w-3.5 text-slate-400" />
+                                            <span className="font-mono font-bold text-foreground uppercase text-sm">{vendor?.vendorType ? vendor?.vendorType : "N/A"}</span>
+                                        </div>
+                                    </div>
 
                                 </div>
                             </div>
                         </div>
-
                         <div className="flex flex-col gap-8 ">
                             {/* Top Section: Info and Bank Details */}
                             <div className="">
@@ -377,9 +236,11 @@ const VendorDetailPage = () => {
                                         </Button>
                                     </div>
                                     {vendor?.contactPersons.length === 0 ? (
-                                        <div className=" flex items-center justify-center p-6 ">
+                                        <div className=" flex p-8 rounded-2xl gap-3 flex-col items-center justify-center  ">
+                                            {/* <div className="h-10 w-10 rounded-full bg-slate-50 flex items-center justify-center">
+                                                <User className="h-5 w-5 text-slate-300" />
+                                            </div> */}
                                             <p className="text-xs text-slate-400 font-medium italic">No contact details added for this vendor.</p>
-
                                         </div>
                                     ) : (
                                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-1">
@@ -400,7 +261,7 @@ const VendorDetailPage = () => {
                                                                     variant="ghost"
                                                                     size="icon"
                                                                     className="h-8 w-8 text-slate-400 hover:text-teal-600 hover:bg-white"
-                                                                    onClick={() => handleSetPrimary(contact.originalIndex)}
+                                                                // onClick={() => handleSetPrimary(contact.originalIndex)}
                                                                 >
                                                                     <Star size={14} />
                                                                 </Button>
@@ -409,7 +270,7 @@ const VendorDetailPage = () => {
                                                                 variant="ghost"
                                                                 size="icon"
                                                                 className="h-8 w-8 text-slate-400 hover:text-red-500 hover:bg-white"
-                                                                onClick={() => handleRemoveContact(contact.originalIndex)}
+                                                            // onClick={() => handleRemoveContact(contact.originalIndex)}
                                                             >
                                                                 <Trash2 size={14} />
                                                             </Button>
@@ -450,49 +311,9 @@ const VendorDetailPage = () => {
 
                                             </div>
                                             <div className="ml-auto">
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-slate-900">
-                                                            <MoreHorizontal className="h-4 w-4" />
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end" className="w-48 shadow-xl border-slate-100 rounded-xl">
-                                                        <DropdownMenuItem onClick={openBankDetailsEdit} className="cursor-pointer text-xs font-bold text-slate-700">
-                                                            Edit Bank Details
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
-                                                <Dialog open={isEditBankDetailsOpen} onOpenChange={setIsEditBankDetailsOpen}>
-                                                    <DialogContent className="sm:max-w-md border-none shadow-2xl rounded-3xl">
-                                                        <DialogHeader><DialogTitle className="text-xl font-bold">Edit Bank Details</DialogTitle></DialogHeader>
-                                                        <div className="grid gap-4 py-4">
-                                                            <div className="space-y-1">
-                                                                <Label className="text-[10px] uppercase font-bold text-slate-500">Account Name</Label>
-                                                                <Input value={editBankDetails.accountName || ""} onChange={e => setEditBankDetails({ ...editBankDetails, accountName: e.target.value })} className="h-11 rounded-xl" />
-                                                            </div>
-                                                            <div className="space-y-1">
-                                                                <Label className="text-[10px] uppercase font-bold text-slate-500">Bank Name</Label>
-                                                                <Input value={editBankDetails.bankName || ""} onChange={e => setEditBankDetails({ ...editBankDetails, bankName: e.target.value })} className="h-11 rounded-xl" />
-                                                            </div>
-                                                            <div className="space-y-1">
-                                                                <Label className="text-[10px] uppercase font-bold text-slate-500">Account Number</Label>
-                                                                <Input value={editBankDetails.accountNumber || ""} onChange={e => setEditBankDetails({ ...editBankDetails, accountNumber: e.target.value })} className="h-11 rounded-xl" />
-                                                            </div>
-                                                            <div className="grid grid-cols-2 gap-4">
-                                                                <div className="space-y-1">
-                                                                    <Label className="text-[10px] uppercase font-bold text-slate-500">Branch</Label>
-                                                                    <Input value={editBankDetails.branch || ""} onChange={e => setEditBankDetails({ ...editBankDetails, branch: e.target.value })} className="h-11 rounded-xl" />
-                                                                </div>
-                                                                <div className="space-y-1">
-                                                                    <Label className="text-[10px] uppercase font-bold text-slate-500">IFSC / IBAN</Label>
-                                                                    <Input value={editBankDetails.ifscCode || ""} onChange={e => setEditBankDetails({ ...editBankDetails, ifscCode: e.target.value })} className="h-11 rounded-xl" />
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                        <DialogFooter><Button variant="ghost" onClick={() => setIsEditBankDetailsOpen(false)}>Cancel</Button>
-                                                            <Button onClick={saveBankDetails} className="bg-slate-900 rounded-xl px-8 text-white">Save Changes</Button></DialogFooter>
-                                                    </DialogContent>
-                                                </Dialog>
+                                                {vendor &&
+                                                    <VendorEditBank data={vendor} />
+                                                }
                                             </div>
                                         </div>
 
@@ -502,34 +323,34 @@ const VendorDetailPage = () => {
                                                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-6">
                                                         <div>
                                                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Bank Name</Label>
-                                                            <p className="text-sm font-bold text-slate-900">{vendor?.bankDetails?.bankName}</p>
+                                                            <p className="text-sm font-bold text-slate-900">{vendor?.bankDetails?.bankName ? vendor?.bankDetails?.bankName : "N/A"}</p>
                                                         </div>
                                                         <div>
                                                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Branch</Label>
-                                                            <p className="text-sm font-bold text-slate-900">{vendor?.bankDetails?.branch}</p>
+                                                            <p className="text-sm font-bold text-slate-900">{vendor?.bankDetails?.branch ? vendor?.bankDetails?.branch : "N/A"}</p>
                                                         </div>
                                                         <div>
-                                                            <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Account Name</Label>
-                                                            <p className="text-sm font-bold text-slate-900">{vendor?.bankDetails.accountName}</p>
+                                                            <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Account Holder Name</Label>
+                                                            <p className="text-sm font-bold text-slate-900">{vendor?.bankDetails.accountName ? vendor?.bankDetails.accountName : "N/A"}</p>
                                                         </div>
                                                         <div>
                                                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Account Number</Label>
-                                                            <p className="text-sm font-mono font-bold text-slate-900 tracking-wider bg-slate-100/50 w-fit px-2 py-0.5 rounded leading-relaxed">{vendor.bankDetails.accountNumber}</p>
+                                                            <p className="text-sm font-mono font-bold text-slate-900 tracking-wider bg-slate-100/50 w-fit px-2 py-0.5 rounded leading-relaxed">{vendor?.bankDetails?.accountNumber ? vendor?.bankDetails?.accountNumber : "N/A"}</p>
                                                         </div>
                                                         <div>
                                                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">IFSC / IBAN</Label>
-                                                            <p className="text-sm font-mono font-bold text-slate-900 uppercase">{vendor?.bankDetails.ifscCode}</p>
+                                                            <p className="text-sm font-mono font-bold text-slate-900 uppercase">{vendor?.bankDetails.ifscCode ? vendor?.bankDetails.ifscCode : "N/A"}</p>
                                                         </div>
                                                     </div>
                                                 </CardContent>
                                             </Card>
                                         ) : (
                                             <div className="p-8 border-2 border-dashed border-slate-100 rounded-2xl flex flex-col items-center justify-center gap-3 text-center">
-                                                <div className="h-10 w-10 rounded-full bg-slate-50 flex items-center justify-center">
+                                                {/* <div className="h-10 w-10 rounded-full bg-slate-50 flex items-center justify-center">
                                                     <Hash className="h-5 w-5 text-slate-300" />
-                                                </div>
-                                                <p className="text-xs text-slate-400 font-medium italic">No bank details registered for this vendor.</p>
-                                                <Button variant="link" size="sm" onClick={() => setIsEditBankDetailsOpen(true)} className="text-primary font-bold">Add Details</Button>
+                                                </div> */}
+                                                <p className="text-xs text-slate-400 font-medium italic flex justify-center items-center">No bank details registered for this vendor.</p>
+                                                {/* <Button variant="link" size="sm" onClick={() => setIsEditBankDetailsOpen(true)} className="text-primary font-bold">Add Details</Button> */}
                                             </div>
                                         )}
                                     </section>
@@ -545,39 +366,17 @@ const VendorDetailPage = () => {
                                                 <p className="text-[10px] text-slate-400 uppercase tracking-widest font-medium">Technical feedback and history</p>
                                             </div>
                                             <div className="ml-auto">
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-slate-900">
-                                                            <MoreHorizontal className="h-4 w-4" />
-                                                        </Button>
-                                                    </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="end" className="w-48 shadow-xl border-slate-100 rounded-xl">
-                                                        <DropdownMenuItem onClick={openNotesEdit} className="cursor-pointer text-xs font-bold text-slate-700">
-                                                            Edit Notes
-                                                        </DropdownMenuItem>
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
-                                                <Dialog open={isEditNotesOpen} onOpenChange={setIsEditNotesOpen}>
-                                                    <DialogContent className="sm:max-w-md border-none shadow-2xl rounded-3xl">
-                                                        <DialogHeader><DialogTitle className="text-xl font-bold">Edit Internal Notes</DialogTitle></DialogHeader>
-                                                        <div className="grid gap-4 py-4">
-                                                            <div className="space-y-1">
-                                                                <Label className="text-[10px] uppercase font-bold text-slate-500">Notes</Label>
-                                                                <Textarea value={editNotes} onChange={e => setEditNotes(e.target.value)} className="min-h-30 rounded-xl resize-none" placeholder="Add custom notes here..." />
-                                                            </div>
-                                                        </div>
-                                                        <DialogFooter>
-                                                            <Button variant="ghost" onClick={() => setIsEditNotesOpen(false)}>Cancel</Button>
-                                                            <Button onClick={saveNotes} className="bg-slate-900 rounded-xl px-8 text-white">Save Changes</Button>
-                                                        </DialogFooter>
-                                                    </DialogContent>
-                                                </Dialog>
+                                                {vendor &&
+                                                    <VedndorEditNotes data={vendor} />
+                                                }
                                             </div>
                                         </div>
                                         <Card className="border-border bg-slate-50/20 shadow-none relative transition-colors hover:bg-slate-50/40 border-none group">
                                             <CardContent className="p-6">
                                                 <p className="text-sm leading-relaxed text-slate-600 font-medium italic">
-                                                    "{vendor?.notes || "No internal notes available yet."}"
+                                                    {vendor?.notes?.trim() ? vendor?.notes : <p className="text-xs text-slate-400 flex items-center justify-center font-medium italic">No internal notes available yet.</p>
+                                                    }
+
                                                 </p>
                                             </CardContent>
                                         </Card>
@@ -585,7 +384,6 @@ const VendorDetailPage = () => {
                                 </div>
                             </div>
 
-                            {/* Bottom Section: Purchase History Table */}
                             <section className="space-y-6 mt-4">
                                 <div className="flex items-center justify-between border-b pb-3">
                                     <div className="flex items-center gap-3">
@@ -599,6 +397,7 @@ const VendorDetailPage = () => {
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <span className="text-[10px] text-muted-foreground/60 font-black uppercase tracking-widest">
+
                                             {vendor?.purchaseOrders?.length || 0} Orders Total
                                         </span>
                                     </div>
@@ -616,33 +415,15 @@ const VendorDetailPage = () => {
                     </div>
                 </div>
             </div>
-
             <PurchaseOrderPreviewModal
                 isOpen={isViewPOOpen}
                 onOpenChange={setIsViewPOOpen}
                 po={selectedPO}
             />
+            {vendor &&
 
-            {/* ADD CONTACT MODAL */}
-            <Dialog open={isContactModalOpen} onOpenChange={setIsContactModalOpen}>
-                <DialogContent className="sm:max-w-md border-none shadow-2xl rounded-3xl">
-                    <DialogHeader><DialogTitle className="text-xl font-bold">Add Representative</DialogTitle></DialogHeader>
-                    <div className="grid gap-5 py-4">
-                        <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-slate-400">Full Name</Label>
-                            <Input placeholder="Enter name" className="h-11 rounded-xl" value={newContact.name} onChange={(e) => setNewContact({ ...newContact, name: e.target.value })} /></div>
-                        <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-slate-400">Role</Label>
-                            <Input placeholder="e.g. Director" className="h-11 rounded-xl" value={newContact.role} onChange={(e) => setNewContact({ ...newContact, role: e.target.value })} /></div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-slate-400">Email</Label>
-                                <Input placeholder="email@company.com" className="h-11 rounded-xl" value={newContact.email} onChange={(e) => setNewContact({ ...newContact, email: e.target.value })} /></div>
-                            <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-slate-400">Phone</Label>
-                                <Input placeholder="+91" className="h-11 rounded-xl" value={newContact.phone} onChange={(e) => setNewContact({ ...newContact, phone: e.target.value })} /></div>
-                        </div>
-                    </div>
-                    <DialogFooter><Button variant="ghost" onClick={() => setIsContactModalOpen(false)}>Cancel</Button>
-                        <Button className="bg-slate-900 rounded-xl px-8 text-white" onClick={handleAddContact}>Save Contact</Button></DialogFooter>
-                </DialogContent>
-            </Dialog>
+                <VendorAddContact isOpen={isContactModalOpen} onOpenChange={setIsContactModalOpen} vendor_id={vendor.id} />
+            }
         </SidebarInset>
     )
 }

@@ -2,6 +2,8 @@ export type VendorStatus = "active" | "inactive" | "blacklist";
 export type VendorRegion = "India" | "International";
 
 export interface ContactPerson {
+    id: number;
+    vendorId: string;
     name: string;
     phone: string;
     email: string;
@@ -30,10 +32,10 @@ export interface Vendor {
     gstNo?: string;
     website?: string;
     notes?: string;
-    vendorType?:string;
+    vendorType?: string;
     bankDetails?: {
-        id:number;
-        vendorId:string;
+        id: number;
+        vendorId: string;
         accountName: string;
         bankName: string;
         accountNumber: string;
