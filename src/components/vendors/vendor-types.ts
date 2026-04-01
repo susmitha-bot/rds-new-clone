@@ -11,6 +11,15 @@ export interface ContactPerson {
     role?: string;
     isPrimary?: boolean;
 }
+export interface contactpersons {
+    
+    name: string;
+    phone: string;
+    email: string;
+    avatar?: string;
+    role?: string;
+    isPrimary?: boolean;
+}
 
 export interface PurchaseOrder {
     id: string;
@@ -36,7 +45,7 @@ export interface Vendor {
     bankDetails?: {
         id: number;
         vendorId: string;
-        accountName: string;
+        accountHolderName: string;
         bankName: string;
         accountNumber: string;
         ifscCode: string;

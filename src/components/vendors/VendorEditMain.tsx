@@ -156,6 +156,7 @@ const VendorEditMain = ({ data }: vendorEditMainProps) => {
                                     }}
                                     className="h-11 rounded-xl"
                                     required
+                                    placeholder="Enter vendor name"
                                 />
                                 {vendornameError && (
                                     <p className="text-xs text-red-500">*{vendornameError}</p>
@@ -164,6 +165,7 @@ const VendorEditMain = ({ data }: vendorEditMainProps) => {
                             <div className="space-y-1">
                                 <Label className="text-[10px] uppercase font-bold text-slate-500">Vendor Type </Label>
                                 <Input value={vendortype || ""}
+                                    placeholder="Enter vendor type"
                                     onChange={e => setVendorType(e.target.value)}
                                     className="h-11 rounded-xl"
                                     required
@@ -196,13 +198,16 @@ const VendorEditMain = ({ data }: vendorEditMainProps) => {
                         </div>
                         <div className="space-y-1">
                             <Label className="text-[10px] uppercase font-bold text-slate-500">Registered Address</Label>
-                            <Textarea value={address || ""} onChange={e => setAdress(e.target.value)} className="min-h-15 rounded-xl resize-none" />
+                            <Textarea value={address || ""} onChange={e => setAdress(e.target.value)}
+                                placeholder="Enter address"
+                                className="min-h-15 rounded-xl resize-none" />
                         </div>
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1">
                                 <Label className="text-[10px] uppercase font-bold text-slate-500">Primary Phone</Label>
                                 <Input
                                     value={phone || ""}
+                                    placeholder="Enter phone number"
                                     onChange={e => {
                                         setPhone(e.target.value)
                                         setPhoneError("")
@@ -216,6 +221,7 @@ const VendorEditMain = ({ data }: vendorEditMainProps) => {
                                 <Label className="text-[10px] uppercase font-bold text-slate-500">Official Email</Label>
                                 <Input type="email"
                                     value={email || ""}
+                                    placeholder="Enter email"
                                     onChange={e => {
                                         setEmail(e.target.value)
                                         setEmailError("")
@@ -230,11 +236,13 @@ const VendorEditMain = ({ data }: vendorEditMainProps) => {
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1">
                                 <Label className="text-[10px] uppercase font-bold text-slate-500">GST Number</Label>
-                                <Input value={gst || ""} onChange={e => setGst(e.target.value)} className="h-11 rounded-xl" />
+                                <Input value={gst || ""}
+                                    placeholder="Enter GST number" onChange={e => setGst(e.target.value)} className="h-11 rounded-xl" />
                             </div>
                             <div className="space-y-1">
                                 <Label className="text-[10px] uppercase font-bold text-slate-500">Website Name</Label>
-                                <Input value={website || ""} onChange={e => setwebsite(e.target.value)} className="h-11 rounded-xl" />
+                                <Input value={website || ""}
+                                    placeholder="Ener website name" onChange={e => setwebsite(e.target.value)} className="h-11 rounded-xl" />
                             </div>
                         </div>
                     </div>

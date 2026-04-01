@@ -1,20 +1,20 @@
-"use client"
 
-import { useEffect, useState } from "react"
+
+
 import { useNavigate } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Loader2, Plus } from "lucide-react"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
-import type { Vendor } from "@/components/vendors/vendor-types"
+// import type { Vendor } from "@/components/vendors/vendor-types"
 import { VendorTable } from "@/components/vendors/VendorTable"
-import { VendorDialog } from "@/components/vendors/VendorDialog"
+// import { VendorDialog } from "@/components/vendors/VendorDialog"
 import { useAppSelector } from "@/store/hooks"
 
 export default function VendorsPage() {
     const loading = useAppSelector(state => state.vendor.loading)
-    const [dialogOpen, setDialogOpen] = useState(false)
-    const [editingVendor, setEditingVendor] = useState<Vendor | null>(null)
+    // const [dialogOpen, setDialogOpen] = useState(false)
+    // const [editingVendor, setEditingVendor] = useState<Vendor | null>(null)
     const navigate = useNavigate()
 
 

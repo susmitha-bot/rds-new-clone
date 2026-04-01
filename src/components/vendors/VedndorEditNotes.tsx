@@ -1,6 +1,6 @@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Button } from "../ui/button"
-import { MoreHorizontal } from "lucide-react"
+import { MoreHorizontal, Notebook } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -49,26 +49,44 @@ const VedndorEditNotes = ({ data }: vendorEditNoteProps) => {
         if (data) {
             setNote(data.notes || "")
         }
-    }, [data])
+    }, [data, isEditNotesOpen])
     return (
         <div>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-slate-900">
-                        <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48 shadow-xl border-slate-100 rounded-xl">
-                    <DropdownMenuItem
+            {data.notes ? (<>
+
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-slate-900">
+                            <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-48 shadow-xl border-slate-100 rounded-xl">
+                        <DropdownMenuItem
+                            onClick={() => {
+                                openNotesEdit()
+                                setNote(data?.notes || "")
+                            }}
+                            className="cursor-pointer text-xs font-bold text-slate-700">
+                            Edit Notes
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </>) : (
+                <div>
+                    <Button
+                        variant="outline"
+                        size="sm"
                         onClick={() => {
                             openNotesEdit()
-                            setNote(data?.notes || "")
+
                         }}
-                        className="cursor-pointer text-xs font-bold text-slate-700">
-                        Edit Notes
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
+                        className="h-9 text-xs font-bold rounded-lg px-4 gap-2 border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100 transition-all"
+                    >
+                        <Notebook className="h-3.5 w-3.5" />
+                        Add Note
+                    </Button>
+                </div>
+            )}
             <Dialog open={isEditNotesOpen} onOpenChange={setIsEditNotesOpen}>
                 <DialogContent className="sm:max-w-md border-none shadow-2xl rounded-3xl">
                     <DialogHeader><DialogTitle className="text-xl font-bold">Edit Internal Notes</DialogTitle></DialogHeader>
