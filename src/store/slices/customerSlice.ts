@@ -46,6 +46,7 @@ export interface Customer {
 
 interface CustomerState {
   customers: Customer[];  
+  selectedCustomer: Customer | null;
   page: number;
   limit: number;
   total_pages: number;    // list from fetchCustomerList
@@ -57,6 +58,7 @@ interface CustomerState {
 
 const initialState: CustomerState = {
   customers: [],
+  selectedCustomer: null,
   customer: null,
   page: 1,
   limit: 0,
@@ -103,6 +105,21 @@ export const fetchCustomerList = createAsyncThunk(
   }
 );
 
+
+export const fetchCustomerById = createAsyncThunk(
+  "customer/fetchById",
+  async (id: number, { rejectWithValue }) => {
+    try {
+      const response = await api.getEvents(`/api/v1/customer/${id}`);
+      console.log("Fetched Customer Detail:", response.data.data);
+      return response.data.data as Customer;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error);
+    }
+  }
+);
+
+
 const customerSlice = createSlice({
   name: "customer",
   initialState,
@@ -134,6 +151,18 @@ const customerSlice = createSlice({
         state.total_pages = action.payload.total_pages;    
       })
       .addCase(fetchCustomerList.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload as string;
+      })
+      .addCase(fetchCustomerById.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(fetchCustomerById.fulfilled, (state, action) => {
+        state.loading = false;
+        state.selectedCustomer = action.payload; 
+      })
+      .addCase(fetchCustomerById.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
       });

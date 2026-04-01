@@ -1,7 +1,7 @@
 "use client"
 
-import React, { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import React, { useEffect, useState } from "react"
+import { useNavigate, useParams } from "react-router-dom"
 import {
   Globe,
   Mail,
@@ -24,29 +24,37 @@ import { TableBody, TableCell, TableHead, TableHeader, TableRow, Table } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchCustomerById } from "@/store/slices/customerSlice"
+
 
 export default function CustomerDetailPage() {
   const navigate = useNavigate()
 
-  // --- STATE MANAGEMENT ---
-  const [customerInfo] = useState({
-    id: "CUST-001",
-    orgName: "Preston City Developments",
-    shortWord: "KPT",
-    logo: "https://github.com/shadcn.png",
-    website: "https://prestoncitydevelopments.com",
-    addressLine: "67B Gregorio Grove",
-    cityState: "Jaskolskiville, State Name",
-    pincode: "59590",
-    type: "Data Center",
-  })
+  const dispatch = useAppDispatch();
+  const { selectedCustomer } = useAppSelector((state) => state.customer)
 
-  const [contacts, setContacts] = useState([
-    { id: 1, name: "John Honay", role: "CEO", email: "john.honay@company.com", phone: "+91 83302 082938", isPrimary: true },
-    { id: 2, name: "Sarah Jenkins", role: "Operations Head", email: "sarah.j@company.com", phone: "+91 98472 12345", isPrimary: false },
-  ])
+  const { id } = useParams()
+  const customerId = Number(id)
 
-  // Updated Invoice Data with Project Names and specific fund fields
+  const fetchCustomerDetails = async () => {
+    await dispatch(fetchCustomerById(customerId))
+  }
+
+  useEffect(() => {
+    fetchCustomerDetails()
+  }, [])
+
+  // Contacts state initialized from selectedCustomer, falls back to empty array
+  const [contacts, setContacts] = useState<typeof selectedCustomer.contacts>([])
+
+  // Sync contacts state when selectedCustomer loads/changes
+  useEffect(() => {
+    if (selectedCustomer?.contacts) {
+      setContacts(selectedCustomer.contacts)
+    }
+  }, [selectedCustomer])
+
   const [invoices] = useState([
     {
       id: "1",
@@ -94,7 +102,7 @@ export default function CustomerDetailPage() {
 
   const handleAddContact = () => {
     if (!newContact.name || !newContact.email) return
-    const contactToAdd = { ...newContact, id: Date.now(), isPrimary: false }
+    const contactToAdd = { ...newContact, id: Date.now(), isPrimary: false, customerId: customerId, image: "" }
     setContacts([...contacts, contactToAdd])
     setNewContact({ name: "", role: "", email: "", phone: "" })
     setIsContactModalOpen(false)
@@ -104,6 +112,10 @@ export default function CustomerDetailPage() {
     if (contacts.length <= 1) return
     setContacts(contacts.filter(c => c.id !== id))
   }
+
+  // Derive address display from selectedCustomer fields
+  const addressLine = [selectedCustomer?.addressLine1, selectedCustomer?.addressLine2].filter(Boolean).join(", ")
+  const cityState = [selectedCustomer?.city, selectedCustomer?.state].filter(Boolean).join(", ")
 
   return (
     <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
@@ -119,7 +131,7 @@ export default function CustomerDetailPage() {
                 Customers
               </span>
               <span className="text-300">/</span>
-              <span className="font-medium text-slate-900">{customerInfo.orgName}</span>
+              <span className="font-medium text-slate-900">{selectedCustomer?.orgName}</span>
             </nav>
           </div>
         </header>
@@ -130,9 +142,9 @@ export default function CustomerDetailPage() {
           <div className="grid grid-cols-1 lg:grid-cols-[160px_1fr_320px] gap-10 items-start">
             <div className="flex justify-start">
               <Avatar className="h-36 w-36 rounded-2xl border border-slate-100 shadow-sm">
-                <AvatarImage src={customerInfo.logo} />
+                <AvatarImage src={selectedCustomer?.logo} />
                 <AvatarFallback className="bg-slate-50 text-slate-400 text-3xl font-semibold">
-                  {customerInfo.orgName.charAt(0)}
+                  {selectedCustomer?.orgName?.charAt(0)}
                 </AvatarFallback>
               </Avatar>
             </div>
@@ -140,33 +152,38 @@ export default function CustomerDetailPage() {
             <div className="space-y-5">
               <div className="space-y-2">
                 <div className="flex items-center gap-3">
-                  <h1 className="text-3xl font-semibold tracking-tight text-slate-900">{customerInfo.orgName}</h1>
+                  <h1 className="text-3xl font-semibold tracking-tight text-slate-900">{selectedCustomer?.orgName}</h1>
                   <Badge variant="outline" className="text-[10px] uppercase tracking-widest font-semibold text-slate-500 border-slate-200">
-                    {customerInfo.type}
+                    {selectedCustomer?.type}
                   </Badge>
                   <Badge className="bg-slate-100 text-slate-600 border-slate-200 text-[10px] px-2 font-mono">
-                    {customerInfo.shortWord}
+                    {selectedCustomer?.shortWord}
                   </Badge>
                 </div>
-                <a href={customerInfo.website} target="_blank" className="flex items-center gap-2 text-sm font-medium text-indigo-600 hover:underline">
-                  <Globe size={14} /> {customerInfo.website.replace("https://", "")}
-                </a>
+                {selectedCustomer?.website && (
+                  <a href={selectedCustomer.website} target="_blank" className="flex items-center gap-2 text-sm font-medium text-indigo-600 hover:underline">
+                    <Globe size={14} /> {selectedCustomer.website.replace("https://", "")}
+                  </a>
+                )}
               </div>
               <div className="space-y-2 text-sm text-slate-600">
-                <p className="font-medium text-slate-900">{customerInfo.addressLine}</p>
-                <p>{customerInfo.cityState}</p>
+                {addressLine && <p className="font-medium text-slate-900">{addressLine}</p>}
+                {cityState && <p>{cityState}</p>}
+                {selectedCustomer?.pincode && <p className="text-slate-400 text-xs">{selectedCustomer.pincode}</p>}
               </div>
             </div>
 
             <div className="space-y-5 border-l border-slate-100 pl-8">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-3">Primary Contact</p>
-                <p className="font-medium text-slate-900">{primaryContact.name}</p>
-                <p className="text-xs text-slate-500">{primaryContact.role}</p>
+                <p className="font-medium text-slate-900">{primaryContact?.name || "—"}</p>
+                <p className="text-xs text-slate-500">{primaryContact?.role}</p>
               </div>
-              <a href={`mailto:${primaryContact.email}`} className="flex items-center gap-2 text-sm text-slate-600 hover:text-indigo-600 transition-colors">
-                <Mail size={14} className="text-slate-400" /> {primaryContact.email}
-              </a>
+              {primaryContact?.email && (
+                <a href={`mailto:${primaryContact.email}`} className="flex items-center gap-2 text-sm text-slate-600 hover:text-indigo-600 transition-colors">
+                  <Mail size={14} className="text-slate-400" /> {primaryContact.email}
+                </a>
+              )}
             </div>
           </div>
 
@@ -244,7 +261,7 @@ export default function CustomerDetailPage() {
                   <div className="flex items-start justify-between mb-4">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-bold text-slate-900">{contact.name}</p>
+                        <p className="text-sm font-bold text-slate-900">{contact.name || "—"}</p>
                         {contact.isPrimary && <Badge className="bg-teal-100 text-teal-700 border-none text-[9px] font-black uppercase h-4 px-1.5">Primary</Badge>}
                       </div>
                       <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest leading-none">{contact.role}</p>
@@ -255,15 +272,15 @@ export default function CustomerDetailPage() {
                     </div>
                   </div>
                   <div className="space-y-2.5">
-                    <div className="flex items-center gap-2.5 text-[13px] text-slate-600"><Mail size={14} className="text-slate-300" /><span className="truncate">{contact.email}</span></div>
-                    <div className="flex items-center gap-2.5 text-[13px] text-slate-600"><Phone size={14} className="text-slate-300" />{contact.phone}</div>
+                    <div className="flex items-center gap-2.5 text-[13px] text-slate-600"><Mail size={14} className="text-slate-300" /><span className="truncate">{contact.email || "—"}</span></div>
+                    <div className="flex items-center gap-2.5 text-[13px] text-slate-600"><Phone size={14} className="text-slate-300" />{contact.phone || "—"}</div>
                   </div>
                 </div>
               ))}
             </div>
           </section>
 
-          {/* --- UPDATED INVOICE HISTORY SECTION --- */}
+          {/* --- INVOICE HISTORY SECTION --- */}
           <section className="space-y-6">
             <div className="flex items-end justify-between px-2">
               <h3 className="text-lg font-bold text-slate-900 tracking-tight">Invoice History</h3>
