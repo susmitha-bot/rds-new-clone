@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Plus, Trash2, Building2, Loader2 } from "lucide-react"
+import { Plus, Trash2, Building2 } from "lucide-react"
 import type { Bank } from "./bank-types"
-import { initialCompanies } from "@/pages/companies/data"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchCompanyList } from "@/store/slices/companyslice"
 
 interface BankDialogProps {
     open: boolean
@@ -20,6 +21,14 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitti
     const [formData, setFormData] = useState<Partial<Bank>>({ customFields: [] })
     const [newFieldName, setNewFieldName] = useState("")
     const [newFieldType, setNewFieldType] = useState("text")
+    const dispatch = useAppDispatch();
+    const { companies } = useAppSelector((state) => state.company);
+
+    useEffect(() => {
+        dispatch(fetchCompanyList({})).unwrap().catch((err) => {
+            console.error("Failed to fetch company list:", err);
+        });
+    }, [dispatch]);
 
     useEffect(() => {
         if (editingBank) {
@@ -64,7 +73,22 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitti
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
-        onSave(formData as Bank)
+
+        let payload: Bank
+
+        if (editingBank) {
+            // Editing: send full data including ids
+            payload = formData as Bank
+        } else {
+            // Creating: strip the client-generated id from the bank and from each custom field
+            const { id: _bankId, ...bankWithoutId } = formData as Bank
+            payload = {
+                ...bankWithoutId,
+                customFields: (formData.customFields || []).map(({ id: _fieldId, ...rest }) => rest as any)
+            }
+        }
+
+        onSave(payload)
         onOpenChange(false)
     }
 
@@ -98,7 +122,7 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitti
                                         <SelectValue placeholder="Select a company" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        {initialCompanies.map(company => (
+                                        {companies.map(company => (
                                             <SelectItem key={company.id} value={company.id} className="font-medium">
                                                 {company.name}
                                             </SelectItem>
@@ -202,7 +226,7 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitti
                                                     {field.name}
                                                     <button
                                                         type="button"
-                                                        onClick={() => handleRemoveCustomField(field.id)}
+                                                        onClick={() => handleRemoveCustomField(field.id!)}
                                                         className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-red-500 transition-opacity"
                                                     >
                                                         <Trash2 className="w-3.5 h-3.5" />
@@ -212,7 +236,7 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitti
                                                     type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
                                                     placeholder={`Enter ${field.name.toLowerCase()}`}
                                                     value={field.value}
-                                                    onChange={(e) => handleUpdateCustomField(field.id, 'value', e.target.value)}
+                                                    onChange={(e) => handleUpdateCustomField(field.id!, 'value', e.target.value)}
                                                     className="h-9 text-xs font-medium bg-slate-50 border-slate-200 focus-visible:ring-1 focus-visible:ring-slate-400 focus-visible:bg-white transition-colors"
                                                 />
                                             </div>

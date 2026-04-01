@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
@@ -14,11 +14,18 @@ import { fetchCompanyList } from "@/store/slices/companyslice"
 export default function CompaniesPage() {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
-    const { companies, loading } = useAppSelector((state) => state.company);
+    const { companies, loading, pagination: serverPagination } = useAppSelector((state) => state.company);
+    const [pagination, setPagination] = useState({
+        pageIndex: (serverPagination?.page || 1) - 1,
+        pageSize: serverPagination?.limit || 10,
+    });
 
     useEffect(() => {
-        dispatch(fetchCompanyList());
-    }, [dispatch]);
+        dispatch(fetchCompanyList({ 
+            page: pagination.pageIndex + 1, 
+            limit: pagination.pageSize 
+        }));
+    }, [dispatch, pagination.pageIndex, pagination.pageSize]);
 
     const handleEdit = (company: Company) => {
         navigate(`/companies/${company.id}/edit`)
@@ -31,7 +38,7 @@ export default function CompaniesPage() {
     }
 
     return (
-        <SidebarInset className="bg-white">
+        <SidebarInset className="bg-white max-h-[95vh]">
             <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
                 <div className="flex w-full items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
@@ -56,8 +63,8 @@ export default function CompaniesPage() {
 
                 <main className="flex-1 min-h-0 overflow-hidden relative">
                     {loading && (
-                        <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60 backdrop-blur-[2px] transition-all duration-300">
-                           <div className="flex flex-col items-center gap-2">
+                        <div className="absolute inset-0 z-20 bg-white/60 transition-all duration-300">
+                           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-2">
                                <Loader2 className="h-8 w-8 animate-spin text-slate-800" />
                                <p className="text-sm font-medium text-slate-600">Fetching Companies...</p>
                            </div>
@@ -67,6 +74,10 @@ export default function CompaniesPage() {
                         data={companies}
                         onEdit={handleEdit}
                         onDelete={handleDelete}
+                        pageCount={serverPagination?.totalPages || 1}
+                        rowCount={serverPagination?.total || 0}
+                        pagination={pagination}
+                        onPaginationChange={setPagination}
                     />
                 </main>
             </div>
