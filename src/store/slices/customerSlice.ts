@@ -81,18 +81,20 @@ export const createCustomer = createAsyncThunk(
 
 export const fetchCustomerList = createAsyncThunk(
   "customer/fetchList",
-  async ({search , page , limit , type , city , state }:{search?:string,page?:number,limit?:number,type?:string,city?:string,state?:string}, { rejectWithValue }) => {
+  async (params:{search?:string,page?:number,limit?:number,type?:string,city?:string,state?:string}, { rejectWithValue }) => {
     try {
-      const response = await api.getEvents("/api/v1/customer" , {
-        params :{
-          search,
-          page,
-          limit,
-          type,
-          city,
-          state
-        }
-      });
+
+      const queryParams = new URLSearchParams();
+      if (params.search) queryParams.append("search", params.search);
+      if (params.page) queryParams.append("page", params.page.toString());
+      if (params.limit) queryParams.append("limit", params.limit.toString());
+      if (params.type) queryParams.append("type", params.type);
+      if (params.city) queryParams.append("city", params.city);
+      if (params.state) queryParams.append("state", params.state);
+
+      const queryString = queryParams.toString();
+      const url = `/api/v1/customer${queryString ? `?${queryString}` : ""}`;
+      const response = await api.getEvents(url);
       console.log("Fetched Customers:", response.data.response.data);
       return response.data.response;
     } catch (err: any) {

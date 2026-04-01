@@ -11,8 +11,7 @@ export const store = configureStore({
     bank: bankReducer,
     customer:customerSlice,
     vendor: vendorReducer
-    // Add slices here as they are created
-    // example: exampleSlice: exampleReducer,
+    
   },
 });
 

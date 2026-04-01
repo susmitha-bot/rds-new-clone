@@ -69,29 +69,34 @@ const CustomerCreationForm = () => {
 
   const handleSubmit = async () => {
 
-    const payload = {
-      orgName: form.orgName,
-      type: form.type,
-      logo: logoFile ? logoFile.name : "",
-      shortWord: form.shortWord,
-      website: form.website,
-      description: form.description,
-      addressLine1: form.addressLine1,
-      addressLine2: form.addressLine2,
-      city: form.city,
-      state: form.state,
-      pincode: form.pincode,
-      isActive: true,
-      bankDetails: {
-        bankName: form.bankName,
-        accountName: form.accountName,
-        accountNumber: form.accountNumber,
-        bsbOrRoutingCode: form.bsbOrRoutingCode,
-        swiftOrIfscCode: form.swiftOrIfscCode,
-        taxId: form.taxId,
-      },
-      contacts: contacts.map(({ id, ...rest }) => rest),
-    }
+   const payload = {
+  orgName: form.orgName,
+  type: form.type,
+  logo: logoFile ? logoFile.name : "",
+  shortWord: form.shortWord,
+  website: form.website,
+  description: form.description,
+  addressLine1: form.addressLine1,
+  addressLine2: form.addressLine2,
+  city: form.city,
+  state: form.state,
+  pincode: form.pincode,
+  isActive: true,
+
+  bankDetails: {
+    bankName: form.bankName,
+    accountName: form.accountName,
+    accountNumber: form.accountNumber,
+    bsbOrRoutingCode: form.bsbOrRoutingCode,
+    swiftOrIfscCode: form.swiftOrIfscCode,
+    taxId: form.taxId,
+  },
+
+  contacts:
+    contacts && contacts.length > 0
+      ? contacts.map(({ id, ...rest }) => rest)
+      : [],
+}
 
 
     console.log("Submitting customer data:", payload)
