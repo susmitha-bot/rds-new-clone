@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useMemo } from "react"
+import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
@@ -13,6 +13,7 @@ import { Upload, X, Plus } from "lucide-react"
 import type { Company, CustomField } from "./company-types"
 import { useAppDispatch } from "@/store/hooks"
 import { createCompany } from "@/store/slices/companyslice"
+import { LogoCropperModal } from "@/components/companies/LogoCropperModal"
 
 const CustomFieldsDisplay = ({ 
     fields, 
@@ -179,6 +180,9 @@ export default function CompanyNewPage() {
     })
     const [logoPreview, setLogoPreview] = useState<string | null>(null)
     const [logoFile, setLogoFile] = useState<File | null>(null)
+    const [originalLogoFile, setOriginalLogoFile] = useState<File | null>(null)
+    const [isCropperOpen, setIsCropperOpen] = useState(false)
+    const [tempLogoSrc, setTempLogoSrc] = useState<string | null>(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
 
     const handleChange = (field: keyof Company, value: string) => {
@@ -198,14 +202,24 @@ export default function CompanyNewPage() {
     const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
         if (file) {
-            setLogoFile(file)
-            setLogoPreview(URL.createObjectURL(file))
+            setOriginalLogoFile(file)
+            setTempLogoSrc(URL.createObjectURL(file))
+            setIsCropperOpen(true)
         }
+    }
+
+    const handleCropComplete = (croppedBlob: Blob) => {
+        const croppedFile = new File([croppedBlob], "logo.png", { type: "image/png" })
+        setLogoFile(croppedFile)
+        setLogoPreview(URL.createObjectURL(croppedBlob))
+        setIsCropperOpen(false)
     }
 
     const removeLogo = () => {
         setLogoPreview(null)
         setLogoFile(null)
+        setOriginalLogoFile(null)
+        setTempLogoSrc(null)
     }
 
     const addCustomField = (type: CustomField["type"]) => {
@@ -325,6 +339,11 @@ export default function CompanyNewPage() {
         // Append logo file if exists
         if (logoFile) {
             formData.append("logo", logoFile)
+        }
+        
+        // Append original logo for full-view if exists
+        if (originalLogoFile) {
+            formData.append("original_logo", originalLogoFile)
         }
 
         setIsSubmitting(true)
@@ -745,6 +764,13 @@ export default function CompanyNewPage() {
                     </div>
                 </div>
             </div>
+
+            <LogoCropperModal 
+                isOpen={isCropperOpen}
+                onClose={() => setIsCropperOpen(false)}
+                imageSrc={tempLogoSrc}
+                onCrop={handleCropComplete}
+            />
         </SidebarInset>
     )
 }

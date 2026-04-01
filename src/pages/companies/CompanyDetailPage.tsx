@@ -8,6 +8,11 @@ import {
     Hash,
     ExternalLink,
     Building2,
+    Maximize2,
+    ZoomIn,
+    ZoomOut,
+    Maximize,
+    X,
 } from "lucide-react"
 import { IconPhone, IconMail } from "@tabler/icons-react"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
@@ -18,59 +23,7 @@ import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { useAppDispatch } from "@/store/hooks"
 import { fetchCompanyDetail } from "@/store/slices/companyslice"
-
-type CustomField = {
-    id: number
-    company_id: string
-    type: string
-    field_title: string
-    field_value: string
-    field_type: string
-    created_at: string
-    updated_at: string
-}
-
-type Address = {
-    address: string
-    city: string
-    country: string
-    email: string
-    phone: string
-    pincode: string
-    state: string
-    website?: string
-    custom_fields?: CustomField[]
-}
-
-type BankDetails = {
-    accountName: string
-    accountNumber: string
-    bankName: string
-    branch: string
-    company_id?: string
-    custom_fields?: CustomField[]
-    id?: number
-    ifscOrIban: string
-    swiftCode: string
-}
-
-type Company = {
-    id: string
-    name: string
-    legalName: string
-    registrationNumber: string
-    taxType: string
-    taxNumber: string
-    currencyType: string
-    logo?: string
-    industry: string
-    incorporationDate: string
-    status: string
-    bankDetails: BankDetails
-    taxDetails?: CustomField
-    address: Address
-    additional_information?: CustomField[]
-}
+import type { Company } from "./company-types"
 
 export default function CompanyDetailPage() {
     const { id } = useParams()
@@ -79,6 +32,33 @@ export default function CompanyDetailPage() {
 
     const [company, setCompany] = useState<Company | null>(null)
     const [isLoading, setIsLoading] = useState(true)
+    const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false)
+    const [zoomLevel, setZoomLevel] = useState(1)
+    const [imagePos, setImagePos] = useState({ x: 0, y: 0 })
+    const [isDragging, setIsDragging] = useState(false)
+    const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
+
+    const handleMouseDown = (e: React.MouseEvent) => {
+        e.preventDefault()
+        setIsDragging(true)
+        setDragStart({ x: e.clientX - imagePos.x, y: e.clientY - imagePos.y })
+    }
+
+    const handleMouseMove = (e: React.MouseEvent) => {
+        if (!isDragging) return
+        e.preventDefault()
+        setImagePos({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y })
+    }
+
+    const handleMouseUp = () => {
+        setIsDragging(false)
+    }
+
+    const openPreview = () => {
+        setIsImagePreviewOpen(true);
+        setZoomLevel(1);
+        setImagePos({ x: 0, y: 0 });
+    }
 
     useEffect(() => {
         if (!id) {
@@ -105,11 +85,11 @@ export default function CompanyDetailPage() {
     }, [id, dispatch, navigate])
 
     const isActive = company?.status?.toLowerCase() === "active"
-    const address = company?.address
-    const phone = address?.phone || ""
-    const email = address?.email || ""
-    const website = address?.website || ""
-    const place = address ? `${address.address}, ${address.city}, ${address.state} ${address.pincode}, ${address.country}` : ""
+    const phone = company?.phone || "N/A"
+    const email = company?.email || "N/A"
+    const website = company?.website
+    // Use flat fields if they exist, otherwise fallback to "N/A"
+    const place = company?.city ? `${company.city}, ${company.country}` : "N/A"
 
     return (
         <SidebarInset className="bg-white">
@@ -126,7 +106,7 @@ export default function CompanyDetailPage() {
             </header>
 
             {isLoading ? (
-                <div className="flex flex-1 items-center justify-center">
+                <div className="flex min-h-[calc(100vh-48px)] items-center justify-center">
                     <div className="flex flex-col items-center gap-3">
                         <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-slate-800" />
                         <p className="text-sm text-slate-500 font-medium">Fetching details...</p>
@@ -149,9 +129,17 @@ export default function CompanyDetailPage() {
                             <div className="flex flex-col gap-5 items-start">
                                 <div className="flex-1 space-y-4 w-full">
                                     <div className="flex flex-col sm:flex-row items-start gap-6 w-full mb-2">
-                                        <div className="h-32 w-32 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-center shrink-0 overflow-hidden">
+                                        <div 
+                                            className="h-32 w-32 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-center shrink-0 overflow-hidden cursor-pointer group relative"
+                                            onClick={openPreview}
+                                        >
                                             {company.logo ? (
-                                                <img src={company.logo} alt={company.name} className="h-full w-full object-contain p-2" />
+                                                <>
+                                                    <img src={company.logo} alt={company.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                                                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
+                                                        <Maximize2 className="text-white opacity-0 group-hover:opacity-100 w-6 h-6 drop-shadow-md transition-all duration-300 transform scale-75 group-hover:scale-100" />
+                                                    </div>
+                                                </>
                                             ) : (
                                                 <Building2 className="h-12 w-12 text-slate-300" />
                                             )}
@@ -166,7 +154,7 @@ export default function CompanyDetailPage() {
                                                         {company.status}
                                                     </Badge>
                                                     <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 border-slate-100 bg-slate-50/50 shadow-none">
-                                                        {company.taxType || company.taxDetails?.field_title || "N/A"}
+                                                        Company Profile
                                                     </Badge>
                                                 </div>
                                             </div>
@@ -217,21 +205,12 @@ export default function CompanyDetailPage() {
                                                 </div>
                                             </div>
                                         )}
-                                        {company.taxDetails && (
-                                            <div className="space-y-1">
-                                                <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">{company.taxDetails.field_title} Number</p>
-                                                <div className="flex items-center gap-2">
-                                                    <Hash className="h-3.5 w-3.5 text-slate-400" />
-                                                    <span className="font-mono font-bold text-foreground uppercase text-sm">{company.taxDetails.field_value || "N/A"}</span>
-                                                </div>
-                                            </div>
-                                        )}
                                         <div className="space-y-1">
                                             <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Currency</p>
                                             <span className="font-bold text-foreground text-sm">{company.currencyType}</span>
                                         </div>
-                                        {address?.custom_fields && address.custom_fields.length > 0 && (
-                                            address.custom_fields.map((field) => (
+                                        {company.additional_information && company.additional_information.length > 0 && (
+                                            company.additional_information.map((field) => (
                                                 <div key={field.id} className="space-y-1">
                                                     <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">{field.field_title}</p>
                                                     <span className="font-bold text-foreground text-sm">{field.field_value}</span>
@@ -329,8 +308,8 @@ export default function CompanyDetailPage() {
                                                     <p className="text-sm font-mono font-bold text-slate-900 uppercase">{company.bankDetails.swiftCode}</p>
                                                 </div>
                                                 {company.bankDetails.custom_fields && company.bankDetails.custom_fields.length > 0 && (
-                                                    company.bankDetails.custom_fields.map((field) => (
-                                                        <div key={field.id}>
+                                                    company.bankDetails.custom_fields.map((field, idx) => (
+                                                        <div key={idx}>
                                                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">{field.field_title}</Label>
                                                             <p className="text-sm font-bold text-slate-900">{field.field_value}</p>
                                                         </div>
@@ -341,6 +320,89 @@ export default function CompanyDetailPage() {
                                     </Card>
                                 </section>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* FULLSCREEN IMAGE PREVIEW MODAL */}
+            {isImagePreviewOpen && company && (
+                <div className="fixed inset-0 z-100 flex flex-col bg-slate-900/10 backdrop-blur-sm animate-in fade-in duration-200 overflow-hidden">
+                    {/* MODAL HEADER */}
+                    <nav className="flex h-16 items-center justify-between px-6 bg-white border-b shadow-sm shrink-0">
+                        <div className="flex items-center gap-4">
+                            <div>
+                                <h2 className="text-sm font-bold text-slate-900 leading-none">{company.name}</h2>
+                                <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mt-1">Company Logo Preview</p>
+                            </div>
+                        </div>
+
+                        {/* VIEW CONTROLS */}
+                        <div className="flex items-center bg-slate-100 rounded-full px-2 py-1 border">
+                            <button
+                                onClick={() => setZoomLevel(prev => Math.max(0.4, prev - 0.1))}
+                                className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-white transition-colors"
+                                title="Zoom Out"
+                            >
+                                <ZoomOut className="h-4 w-4 text-slate-600" />
+                            </button>
+                            <span className="text-[11px] font-mono font-bold w-12 text-center text-slate-600">
+                                {Math.round(zoomLevel * 100)}%
+                            </span>
+                            <button
+                                onClick={() => setZoomLevel(prev => Math.min(3, prev + 0.1))}
+                                className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-white transition-colors"
+                                title="Zoom In"
+                            >
+                                <ZoomIn className="h-4 w-4 text-slate-600" />
+                            </button>
+                            <Separator orientation="vertical" className="mx-2 h-4" />
+                            <button
+                                onClick={() => { setZoomLevel(1); setImagePos({ x: 0, y: 0 }); }}
+                                className="text-[10px] font-bold uppercase h-8 px-2 flex items-center hover:bg-white rounded transition-colors"
+                                title="Reset Zoom"
+                            >
+                                <Maximize className="h-3 w-3 mr-1" /> Fit
+                            </button>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                            <button
+                                onClick={() => setIsImagePreviewOpen(false)}
+                                className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-rose-50 text-slate-400 hover:text-rose-600 border border-slate-200 transition-colors"
+                                title="Close"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+                    </nav>
+
+                    {/* VIEWPORT AREA */}
+                    <div
+                        className={`flex-1 flex overflow-hidden justify-center items-center bg-transparent p-8 ${isDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+                        onMouseDown={handleMouseDown}
+                        onMouseMove={handleMouseMove}
+                        onMouseUp={handleMouseUp}
+                        onMouseLeave={handleMouseUp}
+                        onClick={(e) => {
+                            if (e.target === e.currentTarget) {
+                                setIsImagePreviewOpen(false);
+                                setImagePos({ x: 0, y: 0 });
+                            }
+                        }}
+                    >
+                        <div
+                            className="relative transition-transform duration-75 ease-out shadow-2xl bg-white p-4 inline-block select-none"
+                            style={{
+                                transform: `translate(${imagePos.x}px, ${imagePos.y}px) scale(${zoomLevel})`,
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <img
+                                src={company.original_logo || company.logo}
+                                alt={company.name}
+                                className="max-h-[calc(100vh-12rem)] max-w-[calc(100vw-8rem)] object-contain block pointer-events-none"
+                            />
                         </div>
                     </div>
                 </div>
