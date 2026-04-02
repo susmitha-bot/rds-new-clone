@@ -2,8 +2,6 @@ import * as React from "react"
 import {
     flexRender,
     getCoreRowModel,
-    getFilteredRowModel,
-    getPaginationRowModel,
     getSortedRowModel,
     getFacetedRowModel,
     getFacetedUniqueValues,
