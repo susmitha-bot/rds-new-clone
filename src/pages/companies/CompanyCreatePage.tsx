@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent } from "@/components/ui/card"
 import { Upload, X, Plus } from "lucide-react"
-import type { Company, CustomField } from "./company-types"
+import type { Company, CustomField, CompanyFormValues } from "./company-types"
 import { useAppDispatch } from "@/store/hooks"
 import { createCompany } from "@/store/slices/companyslice"
 import { LogoCropperModal } from "@/components/companies/LogoCropperModal"
@@ -25,8 +25,8 @@ const CustomFieldsDisplay = ({
     showTypeSelector = true
 }: { 
     fields: CustomField[]
-    onUpdate: (id: string, field: keyof CustomField, value: string) => void
-    onRemove: (id: string) => void
+    onUpdate: (id: string | number, field: keyof CustomField, value: string) => void
+    onRemove: (id: string | number) => void
     onAdd: () => void
     allowMultiple?: boolean
     showRemoveButton?: boolean
@@ -79,7 +79,7 @@ const CustomFieldsDisplay = ({
                                 <label className="flex items-center gap-2 cursor-pointer">
                                     <input 
                                         type="radio"
-                                        name={field.id}
+                                        name={String(field.id)}
                                         value="true"
                                         checked={field.field_value === "true"}
                                         onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
@@ -90,7 +90,7 @@ const CustomFieldsDisplay = ({
                                 <label className="flex items-center gap-2 cursor-pointer">
                                     <input 
                                         type="radio"
-                                        name={field.id}
+                                        name={String(field.id)}
                                         value="false"
                                         checked={field.field_value === "false"}
                                         onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
@@ -164,47 +164,51 @@ export default function CompanyNewPage() {
     const navigate = useNavigate()
     const dispatch = useAppDispatch()
 
-    const [form, setForm] = useState<Partial<Company>>({
+    const [form, setForm] = useState<CompanyFormValues>({
         status: "Active",
         currencyType: "INR",
         taxType: "GST",
-        bankDetails: {
-            bankName: "",
-            branch: "",
-            accountName: "",
-            accountNumber: "",
-            ifscOrIban: "",
-            swiftCode: ""
-        },
+        addressline1: "",
+        addressline2: "",
+        city: "",
+        state: "",
+        country: "",
+        pincode: "",
+        phone: "",
+        email: "",
+        website: "",
         additional_information: []
     })
     const [logoPreview, setLogoPreview] = useState<string | null>(null)
     const [logoFile, setLogoFile] = useState<File | null>(null)
-    const [originalLogoFile, setOriginalLogoFile] = useState<File | null>(null)
     const [isCropperOpen, setIsCropperOpen] = useState(false)
     const [tempLogoSrc, setTempLogoSrc] = useState<string | null>(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
 
-    const handleChange = (field: keyof Company, value: string) => {
+    const handleChange = (field: keyof CompanyFormValues, value: string) => {
         setForm(prev => ({ ...prev, [field]: value }))
     }
 
-    const handleBankChange = (field: string, value: string) => {
-        setForm(prev => ({
-            ...prev,
-            bankDetails: {
-                ...prev.bankDetails!,
-                [field]: value,
-            },
-        }))
-    }
+    // const handleBankChange = (field: string, value: string) => {
+    //     setForm(prev => ({
+    //         ...prev,
+    //         bankDetails: {
+    //             ...prev.bankDetails!,
+    //             [field]: value,
+    //         },
+    //     }))
+    // }
 
     const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
         if (file) {
-            setOriginalLogoFile(file)
             setTempLogoSrc(URL.createObjectURL(file))
             setIsCropperOpen(true)
+        }
+        
+        // Clear the input value so the same file can be selected again
+        if (e.target) {
+            e.target.value = ""
         }
     }
 
@@ -218,7 +222,6 @@ export default function CompanyNewPage() {
     const removeLogo = () => {
         setLogoPreview(null)
         setLogoFile(null)
-        setOriginalLogoFile(null)
         setTempLogoSrc(null)
     }
 
@@ -236,7 +239,7 @@ export default function CompanyNewPage() {
         }))
     }
 
-    const updateCustomField = (id: string, field: keyof CustomField, value: string) => {
+    const updateCustomField = (id: string | number, field: keyof CustomField, value: string) => {
         setForm(prev => ({
             ...prev,
             additional_information: prev.additional_information?.map(cf => 
@@ -245,7 +248,7 @@ export default function CompanyNewPage() {
         }))
     }
 
-    const removeCustomField = (id: string) => {
+    const removeCustomField = (id: string | number) => {
         setForm(prev => ({
             ...prev,
             additional_information: prev.additional_information?.filter(cf => cf.id !== id)
@@ -306,7 +309,8 @@ export default function CompanyNewPage() {
             industry: form.industry || "",
             incorporationDate: form.incorporationDate || "",
             status: form.status?.toLocaleLowerCase() || "",
-            address: form.address || "",
+            addressline1: form.addressline1 || "",
+            addressline2: form.addressline2 || "",
             city: form.city || "",
             state: form.state || "",
             country: form.country || "",
@@ -314,14 +318,14 @@ export default function CompanyNewPage() {
             phone: form.phone || "",
             email: form.email || "",
             website: form.website || "",
-            bankDetails: {
-                bankName: form.bankDetails?.bankName || "",
-                accountName: form.bankDetails?.accountName || "",
-                accountNumber: form.bankDetails?.accountNumber || "",
-                ifscOrIban: form.bankDetails?.ifscOrIban || "",
-                branch: form.bankDetails?.branch || "",
-                swiftCode: form.bankDetails?.swiftCode || ""
-            },
+            // bankDetails: {
+            //     bankName: form.bankDetails?.bankName || "",
+            //     accountName: form.bankDetails?.accountName || "",
+            //     accountNumber: form.bankDetails?.accountNumber || "",
+            //     ifscOrIban: form.bankDetails?.ifscOrIban || "",
+            //     branch: form.bankDetails?.branch || "",
+            //     swiftCode: form.bankDetails?.swiftCode || ""
+            // },
             additional_information: validCustomFields.map(cf => ({
                 type: cf.type,
                 field_title: cf.field_title,
@@ -341,11 +345,6 @@ export default function CompanyNewPage() {
             formData.append("logo", logoFile)
         }
         
-        // Append original logo for full-view if exists
-        if (originalLogoFile) {
-            formData.append("original_logo", originalLogoFile)
-        }
-
         setIsSubmitting(true)
         try {
             // Dispatch the create company action
@@ -615,7 +614,7 @@ export default function CompanyNewPage() {
                         </section>
 
                         {/* Currency & Banking */}
-                        <section className="space-y-6 mt-8">
+                        {/* <section className="space-y-6 mt-8">
                             <div className="flex items-center gap-3 border-b pb-3">
                                 <div>
                                     <h3 className="font-bold text-sm uppercase tracking-wider text-slate-900">Currency & Banking</h3>
@@ -675,7 +674,7 @@ export default function CompanyNewPage() {
                                     )}
                                 </CardContent>
                             </Card>
-                        </section>
+                        </section> */}
 
                         {/* Address & Contact */}
                         <section className="space-y-6 mt-8">
@@ -689,8 +688,12 @@ export default function CompanyNewPage() {
                                 <CardContent className="p-6">
                                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-5">
                                         <div className="space-y-1.5 sm:col-span-2 md:col-span-3">
-                                            <Label className="text-[10px] uppercase font-bold text-slate-500">Address</Label>
-                                            <Input placeholder="123 Business Street" value={form.address || ""} onChange={(e) => handleChange("address", e.target.value)} className="h-11 rounded-xl" />
+                                            <Label className="text-[10px] uppercase font-bold text-slate-500">Address Line 1</Label>
+                                            <Input placeholder="123 Business Street" value={form.addressline1 || ""} onChange={(e) => handleChange("addressline1", e.target.value)} className="h-11 rounded-xl" />
+                                        </div>
+                                        <div className="space-y-1.5 sm:col-span-2 md:col-span-3">
+                                            <Label className="text-[10px] uppercase font-bold text-slate-500">Address Line 2</Label>
+                                            <Input placeholder="Suite, Floor, etc. (Optional)" value={form.addressline2 || ""} onChange={(e) => handleChange("addressline2", e.target.value)} className="h-11 rounded-xl" />
                                         </div>
                                         <div className="space-y-1.5">
                                             <Label className="text-[10px] uppercase font-bold text-slate-500">City</Label>

@@ -85,14 +85,19 @@ export default function CompanyDetailPage() {
     }, [id, dispatch, navigate])
 
     const isActive = company?.status?.toLowerCase() === "active"
-    const phone = company?.phone || "N/A"
-    const email = company?.email || "N/A"
-    const website = company?.website
-    // Use flat fields if they exist, otherwise fallback to "N/A"
-    const place = company?.city ? `${company.city}, ${company.country}` : "N/A"
+    const address = company?.address
+    const phone = address?.phone || ""
+    const email = address?.email || ""
+    const website = address?.website || ""
+    const place = address 
+        ? [address.addressline1, address.addressline2, address.city, `${address.state} ${address.pincode}`.trim(), address.country]
+            .filter(Boolean)
+            .join(', ')
+        : ""
+
 
     return (
-        <SidebarInset className="bg-white">
+        <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
             <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
                 <div className="flex w-full items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
@@ -123,13 +128,14 @@ export default function CompanyDetailPage() {
                     </div>
                 </div>
             ) : (
-                <div className="flex flex-1 flex-col p-8 lg:p-12 max-w-350 w-full mx-auto">
+                <div className="overflow-y-auto">
+                     <div className="flex flex-1 flex-col p-8 lg:p-12 max-w-350 w-full mx-auto">
                     <div className="@container/main flex flex-1 flex-col gap-2">
                         <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6 lg:px-6 px-4 max-w-400 mx-auto w-full">
                             <div className="flex flex-col gap-5 items-start">
                                 <div className="flex-1 space-y-4 w-full">
                                     <div className="flex flex-col sm:flex-row items-start gap-6 w-full mb-2">
-                                        <div 
+                                        <div
                                             className="h-32 w-32 rounded-2xl bg-white border border-slate-200 shadow-sm flex items-center justify-center shrink-0 overflow-hidden cursor-pointer group relative"
                                             onClick={openPreview}
                                         >
@@ -154,8 +160,8 @@ export default function CompanyDetailPage() {
                                                         {company.status}
                                                     </Badge>
                                                     <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 border-slate-100 bg-slate-50/50 shadow-none">
-                                                        Company Profile
-                                                    </Badge>
+                                                    {company.taxType || company?.taxDetails?.field_title || "N/A"}
+                                                </Badge>
                                                 </div>
                                             </div>
                                             <p className="text-sm text-slate-500 font-medium mb-4">{company.legalName}</p>
@@ -205,12 +211,21 @@ export default function CompanyDetailPage() {
                                                 </div>
                                             </div>
                                         )}
+                                        {company.taxDetails && (
+                                            <div className="space-y-1">
+                                                <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">{company.taxDetails.field_title} Number</p>
+                                                <div className="flex items-center gap-2">
+                                                    <Hash className="h-3.5 w-3.5 text-slate-400" />
+                                                    <span className="font-mono font-bold text-foreground uppercase text-sm">{company.taxDetails.field_value || "N/A"}</span>
+                                                </div>
+                                            </div>
+                                        )}
                                         <div className="space-y-1">
                                             <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Currency</p>
                                             <span className="font-bold text-foreground text-sm">{company.currencyType}</span>
                                         </div>
-                                        {company.additional_information && company.additional_information.length > 0 && (
-                                            company.additional_information.map((field) => (
+                                       {address?.custom_fields && address.custom_fields.length > 0 && (
+                                            address.custom_fields.map((field) => (
                                                 <div key={field.id} className="space-y-1">
                                                     <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">{field.field_title}</p>
                                                     <span className="font-bold text-foreground text-sm">{field.field_value}</span>
@@ -280,49 +295,74 @@ export default function CompanyDetailPage() {
                                             <p className="text-[10px] text-slate-400 uppercase tracking-widest font-medium">Financial and remittance information</p>
                                         </div>
                                     </div>
-                                    <Card className="border-slate-100 shadow-none bg-slate-50/10">
-                                        <CardContent className="p-6">
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-6">
-                                                <div>
-                                                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Bank Name</Label>
-                                                    <p className="text-sm font-bold text-slate-900">{company.bankDetails.bankName}</p>
-                                                </div>
-                                                <div>
-                                                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Branch</Label>
-                                                    <p className="text-sm font-bold text-slate-900">{company.bankDetails.branch}</p>
-                                                </div>
-                                                <div>
-                                                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Account Name</Label>
-                                                    <p className="text-sm font-bold text-slate-900">{company.bankDetails.accountName}</p>
-                                                </div>
-                                                <div>
-                                                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Account Number</Label>
-                                                    <p className="text-sm font-mono font-bold text-slate-900 tracking-wider bg-slate-100/50 w-fit px-2 py-0.5 rounded leading-relaxed">{company.bankDetails.accountNumber}</p>
-                                                </div>
-                                                <div>
-                                                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">IFSC / IBAN</Label>
-                                                    <p className="text-sm font-mono font-bold text-slate-900 uppercase">{company.bankDetails.ifscOrIban}</p>
-                                                </div>
-                                                <div>
-                                                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">SWIFT Code</Label>
-                                                    <p className="text-sm font-mono font-bold text-slate-900 uppercase">{company.bankDetails.swiftCode}</p>
-                                                </div>
-                                                {company.bankDetails.custom_fields && company.bankDetails.custom_fields.length > 0 && (
-                                                    company.bankDetails.custom_fields.map((field, idx) => (
-                                                        <div key={idx}>
-                                                            <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">{field.field_title}</Label>
-                                                            <p className="text-sm font-bold text-slate-900">{field.field_value}</p>
+                                    {company.banks && company.banks.length > 0 ? (
+                                        <div className="space-y-4">
+                                            {company.banks.map((bank: any, index: number) => (
+                                                <Card key={bank.id || index} className="border-slate-100 shadow-none bg-slate-50/10">
+                                                    <CardContent className="p-6">
+                                                        <div className="flex items-center gap-2 mb-4 pb-4 border-b border-slate-200/60">
+                                                            <div className="h-8 w-8 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center">
+                                                                <Building2 className="h-4 w-4 text-slate-400" />
+                                                            </div>
+                                                            <div 
+                                                                className="cursor-pointer hover:underline group"
+                                                                onClick={() => navigate(`/banks/${bank.id}`)}
+                                                            >
+                                                                <h4 className="text-sm font-bold text-slate-900 transition-colors">{bank.name}</h4>
+                                                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5 transition-colors">Bank {index + 1}</p>
+                                                            </div>
                                                         </div>
-                                                    ))
-                                                )}
-                                            </div>
-                                        </CardContent>
-                                    </Card>
+                                                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-6">
+                                                            <div>
+                                                                <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Branch</Label>
+                                                                <p className="text-sm font-bold text-slate-900">{bank.branch || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Account Name</Label>
+                                                                <p className="text-sm font-bold text-slate-900">{bank.accountName || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Account Number</Label>
+                                                                <p className="text-sm font-mono font-bold text-slate-900 tracking-wider bg-slate-100/50 w-fit px-2 py-0.5 rounded leading-relaxed">{bank.accountNumber || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">IFSC Code</Label>
+                                                                <p className="text-sm font-mono font-bold text-slate-900 uppercase">{bank.ifscCode || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">SWIFT Code</Label>
+                                                                <p className="text-sm font-mono font-bold text-slate-900 uppercase">{bank.swiftCode || "-"}</p>
+                                                            </div>
+                                                            <div>
+                                                                <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">IBS/Routing Code</Label>
+                                                                <p className="text-sm font-mono font-bold text-slate-900 uppercase">{bank.ibsRoutingCode || "-"}</p>
+                                                            </div>
+                                                            {bank.customFields && bank.customFields.length > 0 && (
+                                                                bank.customFields.map((field: any, idx: number) => (
+                                                                    <div key={idx}>
+                                                                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">{field.field_title}</Label>
+                                                                        <p className="text-sm font-bold text-slate-900">{field.field_value}</p>
+                                                                    </div>
+                                                                ))
+                                                            )}
+                                                        </div>
+                                                    </CardContent>
+                                                </Card>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="flex flex-col items-center justify-center p-8 bg-slate-50/50 border border-slate-100 border-dashed rounded-xl">
+                                            <Building2 className="h-8 w-8 text-slate-300 mb-2" />
+                                            <p className="text-sm font-medium text-slate-500">No bank details available</p>
+                                        </div>
+                                    )}
                                 </section>
                             </div>
                         </div>
                     </div>
+                </div> 
                 </div>
+              
             )}
 
             {/* FULLSCREEN IMAGE PREVIEW MODAL */}
@@ -384,6 +424,10 @@ export default function CompanyDetailPage() {
                         onMouseMove={handleMouseMove}
                         onMouseUp={handleMouseUp}
                         onMouseLeave={handleMouseUp}
+                        onWheel={(e) => {
+                            const zoomSensitivity = 0.002;
+                            setZoomLevel(prev => Math.min(Math.max(0.4, prev - e.deltaY * zoomSensitivity), 3));
+                        }}
                         onClick={(e) => {
                             if (e.target === e.currentTarget) {
                                 setIsImagePreviewOpen(false);
@@ -399,7 +443,7 @@ export default function CompanyDetailPage() {
                             onClick={(e) => e.stopPropagation()}
                         >
                             <img
-                                src={company.original_logo || company.logo}
+                                src={company.logo}
                                 alt={company.name}
                                 className="max-h-[calc(100vh-12rem)] max-w-[calc(100vw-8rem)] object-contain block pointer-events-none"
                             />

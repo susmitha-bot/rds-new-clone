@@ -18,12 +18,14 @@ interface BankDialogProps {
 }
 
 export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitting }: BankDialogProps) {
+
     const [formData, setFormData] = useState<Partial<Bank>>({ customFields: [] })
     const [newFieldName, setNewFieldName] = useState("")
     const [newFieldType, setNewFieldType] = useState("text")
     const [showErrors, setShowErrors] = useState(false)
     const dispatch = useAppDispatch();
     const { companies } = useAppSelector((state) => state.company);
+    console.log("editingBank", editingBank,formData);
 
     useEffect(() => {
         dispatch(fetchCompanyList({})).unwrap().catch((err: any) => {
@@ -81,21 +83,37 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitti
             return;
         }
 
+        // Strip the company object from the payload 
+        const { company, ...formDataWithoutCompany } = formData as any;
+
         let payload: Bank
 
         if (editingBank) {
-            // Editing: send full data including ids
-            payload = formData as Bank
+            // Editing: handle custom fields specifically
+            payload = {
+                ...formDataWithoutCompany,
+                customFields: (formData.customFields || []).map(field => {
+                    // Check if this field existed in the original data
+                    const isExisting = editingBank.customFields?.some(f => f.id === field.id);
+                    if (isExisting) {
+                        return field as any;
+                    } else {
+                        // Strip ID for newly added custom fields
+                        const { id: _newFieldId, ...rest } = field;
+                        return rest as any;
+                    }
+                })
+            }
         } else {
             // Creating: strip the client-generated id from the bank and from each custom field
-            const { id: _bankId, ...bankWithoutId } = formData as Bank
+            const { id: _bankId, ...bankWithoutId } = formDataWithoutCompany
             payload = {
                 ...bankWithoutId,
                 customFields: (formData.customFields || []).map(({ id: _fieldId, ...rest }) => rest as any)
             }
         }
 
-        onSave(payload)
+        onSave(payload as Bank)
         onOpenChange(false)
     }
 

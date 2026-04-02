@@ -110,8 +110,8 @@ export function CompanyTable({ data, onEdit, pageCount, rowCount, pagination: co
             id: "contactInfo",
             header: "Direct Contact",
             cell: ({ row }) => {
-                const phone = row.original.phone
-                const email = row.original.email
+                const phone = row.original.address?.phone
+                const email = row.original.address?.email
                 if (!phone && !email) return <span className="text-[10px] text-muted-foreground italic">No contact info</span>
                 return (
                     <div className="flex flex-col gap-1 text-[11px] text-muted-foreground font-medium">

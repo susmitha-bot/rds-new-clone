@@ -1,36 +1,6 @@
 import { api } from "@/services/EventService";
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-
-
-
-interface BankDetails {
-  id?: string;
-  bankName: string;
-  accountName: string;
-  accountNumber: string;
-  ifscOrIban: string;
-  branch: string;
-  swiftCode: string;
-  custom_fields?: any[];
-}
-
-export interface Company {
-  id: string;
-  name: string;
-  legalName: string;
-  registrationNumber: string;
-  taxType: string;
-  taxNumber: string;
-  currencyType: string;
-  logo: string;
-  industry: string;
-  incorporationDate: string;
-  status: string;
-  bankDetails: BankDetails;
-  address?: string;
-  additional_information?: any[]; // Update to match API response
-  [key: string]: any;
-}
+import type { Company } from "@/pages/companies/company-types";
 
 interface CompanyState {
   companies: Company[];
@@ -122,7 +92,7 @@ export const createCompany = createAsyncThunk(
   async (payload: FormData | any, { rejectWithValue }) => {
     try {
       // If payload is FormData, keep it as is; otherwise, use it directly
-      const response = await api.postEvents("/api/v1/company", payload,{headers:{'Content-Type': 'multipart/form-data'}});
+      const response = await api.postEvents("/api/v1/company", payload, { headers: { 'Content-Type': 'multipart/form-data' } });
       return response.data.response.company;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
@@ -250,4 +220,4 @@ const companySlice = createSlice({
 });
 
 export default companySlice.reducer;
-export const {} = companySlice.actions;
+export const { } = companySlice.actions;

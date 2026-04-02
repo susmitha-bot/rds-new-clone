@@ -10,22 +10,23 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent } from "@/components/ui/card"
 import { Upload, X, Plus, Loader2 } from "lucide-react"
-import type { Company, CustomField } from "./company-types"
+import type { Company, CustomField, CompanyFormValues } from "./company-types"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchCompanyDetail, editCompany } from "@/store/slices/companyslice"
+import { LogoCropperModal } from "@/components/companies/LogoCropperModal"
 
-const CustomFieldsDisplay = ({ 
-    fields = [], 
-    onUpdate, 
-    onRemove, 
+const CustomFieldsDisplay = ({
+    fields = [],
+    onUpdate,
+    onRemove,
     onAdd,
     allowMultiple = true,
     showRemoveButton = true,
     showTypeSelector = true
-}: { 
+}: {
     fields?: CustomField[]
-    onUpdate: (id: string, field: keyof CustomField, value: string) => void
-    onRemove: (id: string) => void
+    onUpdate: (id: string | number, field: keyof CustomField, value: string) => void
+    onRemove: (id: string | number) => void
     onAdd: () => void
     allowMultiple?: boolean
     showRemoveButton?: boolean
@@ -39,9 +40,9 @@ const CustomFieldsDisplay = ({
                 <div key={field.id} className={`grid ${showTypeSelector ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'} gap-x-6 gap-y-5`}>
                     <div className="space-y-1.5">
                         <Label className="text-[10px] uppercase font-bold text-slate-500">Field Name</Label>
-                        <Input 
-                            placeholder="e.g., Chamber ID" 
-                            value={field.field_title || ""} 
+                        <Input
+                            placeholder="e.g., Chamber ID"
+                            value={field.field_title || ""}
                             onChange={(e) => onUpdate(field.id!, "field_title", e.target.value)}
                             className="h-11 rounded-xl"
                         />
@@ -49,62 +50,36 @@ const CustomFieldsDisplay = ({
                     <div className="space-y-1.5">
                         <Label className="text-[10px] uppercase font-bold text-slate-500">Value</Label>
                         {field.field_type === "text" && (
-                            <Input 
-                                placeholder="Enter value" 
-                                value={field.field_value || ""} 
+                            <Input
+                                placeholder="Enter value"
+                                value={field.field_value || ""}
                                 onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
                                 className="h-11 rounded-xl"
                             />
                         )}
                         {field.field_type === "number" && (
-                            <Input 
-                                placeholder="Enter number" 
+                            <Input
+                                placeholder="Enter number"
                                 type="number"
-                                value={field.field_value || ""} 
+                                value={field.field_value || ""}
                                 onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
                                 className="h-11 rounded-xl"
                             />
                         )}
                         {field.field_type === "date" && (
-                            <Input 
+                            <Input
                                 type="date"
-                                value={field.field_value || ""} 
+                                value={field.field_value || ""}
                                 onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
                                 className="h-11 rounded-xl"
                             />
-                        )}
-                        {field.field_type === "boolean" && (
-                            <div className="h-11 rounded-xl bg-slate-50 border border-slate-200 flex items-center px-4 gap-6">
-                                <label className="flex items-center gap-2 cursor-pointer">
-                                    <input 
-                                        type="radio"
-                                        name={field.id}
-                                        value="true"
-                                        checked={field.field_value === "true"}
-                                        onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
-                                        className="w-4 h-4"
-                                    />
-                                    <span className="text-sm text-slate-600">Yes</span>
-                                </label>
-                                <label className="flex items-center gap-2 cursor-pointer">
-                                    <input 
-                                        type="radio"
-                                        name={field.id}
-                                        value="false"
-                                        checked={field.field_value === "false"}
-                                        onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
-                                        className="w-4 h-4"
-                                    />
-                                    <span className="text-sm text-slate-600">No</span>
-                                </label>
-                            </div>
                         )}
                     </div>
                     {showTypeSelector && (
                         <div className="space-y-1.5 flex flex-col justify-end pb-0">
                             <Label className="text-[10px] uppercase font-bold text-slate-500">Type</Label>
                             <div className="flex gap-2">
-                                <Select 
+                                <Select
                                     value={field.field_type}
                                     onValueChange={(value: any) => onUpdate(field.id!, "field_type", value)}
                                 >
@@ -145,7 +120,7 @@ const CustomFieldsDisplay = ({
             ))}
             {allowMultiple && (
                 <div className="flex justify-end pt-2">
-                    <Button 
+                    <Button
                         onClick={onAdd}
                         variant="outline"
                         size="sm"
@@ -163,10 +138,10 @@ export default function CompanyEditPage() {
     const { id } = useParams()
     const navigate = useNavigate()
     const dispatch = useAppDispatch()
-    
+
     const { companyDetail, loading } = useAppSelector((state) => state.company)
 
-    const [form, setForm] = useState<Partial<Company>>({
+    const [form, setForm] = useState<CompanyFormValues>({
         status: "Active" as any,
         currencyType: "INR",
         taxType: "GST",
@@ -178,10 +153,21 @@ export default function CompanyEditPage() {
             ifscOrIban: "",
             swiftCode: ""
         },
+        addressline1: "",
+        addressline2: "",
+        city: "",
+        state: "",
+        country: "",
+        pincode: "",
+        phone: "",
+        email: "",
+        website: "",
         additional_information: []
     })
     const [logoPreview, setLogoPreview] = useState<string | null>(null)
     const [logoFile, setLogoFile] = useState<File | null>(null)
+    const [isCropperOpen, setIsCropperOpen] = useState(false)
+    const [tempLogoSrc, setTempLogoSrc] = useState<string | null>(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
 
     useEffect(() => {
@@ -207,7 +193,8 @@ export default function CompanyEditPage() {
             // Handle nested address if it exists
             if (typeof companyDetail.address === 'object' && companyDetail.address !== null) {
                 const addr = companyDetail.address as any
-                flatForm.address = addr.address || ""
+                flatForm.addressline1 = addr.addressline1 || addr.address || ""
+                flatForm.addressline2 = addr.addressline2 || ""
                 flatForm.city = addr.city || ""
                 flatForm.state = addr.state || ""
                 flatForm.country = addr.country || ""
@@ -219,13 +206,13 @@ export default function CompanyEditPage() {
 
             // Consolidate custom fields from different sections into form.customFields
             const allCustomFields: CustomField[] = []
-            
+
             if (companyDetail.additional_information) {
                 allCustomFields.push(...companyDetail.additional_information.map((cf: any) => ({ ...cf, type: cf.type || "basic_info" })))
             }
-            if (companyDetail.bankDetails?.custom_fields) {
-                allCustomFields.push(...companyDetail.bankDetails.custom_fields.map((cf: any) => ({ ...cf, type: "bank_account" })))
-            }
+            // if (companyDetail.bankDetails?.custom_fields) {
+            //     allCustomFields.push(...companyDetail.bankDetails.custom_fields.map((cf: any) => ({ ...cf, type: "bank_account" })))
+            // }
             if (companyDetail.taxDetails) {
                 const taxCf = companyDetail.taxDetails as any
                 allCustomFields.push({ ...taxCf, type: "tax" })
@@ -245,31 +232,44 @@ export default function CompanyEditPage() {
         }
     }, [companyDetail, id])
 
-    const handleChange = (field: keyof Company, value: string) => {
+    const handleChange = (field: keyof CompanyFormValues, value: string) => {
         setForm(prev => ({ ...prev, [field]: value }))
     }
 
-    const handleBankChange = (field: string, value: string) => {
-        setForm(prev => ({
-            ...prev,
-            bankDetails: {
-                ...prev.bankDetails!,
-                [field]: value,
-            },
-        }))
-    }
+    // const handleBankChange = (field: string, value: string) => {
+    //     setForm(prev => ({
+    //         ...prev,
+    //         bankDetails: {
+    //             ...prev.bankDetails!,
+    //             [field]: value,
+    //         },
+    //     }))
+    // }
 
     const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
         if (file) {
-            setLogoFile(file)
-            setLogoPreview(URL.createObjectURL(file))
+            setTempLogoSrc(URL.createObjectURL(file))
+            setIsCropperOpen(true)
         }
+        
+        // Clear the input value so the same file can be selected again
+        if (e.target) {
+            e.target.value = ""
+        }
+    }
+
+    const handleCropComplete = (croppedBlob: Blob) => {
+        const croppedFile = new File([croppedBlob], "logo.png", { type: "image/png" })
+        setLogoFile(croppedFile)
+        setLogoPreview(URL.createObjectURL(croppedBlob))
+        setIsCropperOpen(false)
     }
 
     const removeLogo = () => {
         setLogoPreview(null)
         setLogoFile(null)
+        setTempLogoSrc(null)
     }
 
     const addCustomField = (type: CustomField["type"]) => {
@@ -286,16 +286,16 @@ export default function CompanyEditPage() {
         }))
     }
 
-    const updateCustomField = (id: string, field: keyof CustomField, value: string) => {
+    const updateCustomField = (id: string | number, field: keyof CustomField, value: string) => {
         setForm(prev => ({
             ...prev,
-            additional_information: prev.additional_information?.map(cf => 
+            additional_information: prev.additional_information?.map(cf =>
                 cf.id === id ? { ...cf, [field]: value } : cf
             )
         }))
     }
 
-    const removeCustomField = (id: string) => {
+    const removeCustomField = (id: string | number) => {
         setForm(prev => ({
             ...prev,
             additional_information: prev.additional_information?.filter(cf => cf.id !== id)
@@ -311,7 +311,7 @@ export default function CompanyEditPage() {
 
         // Filter out custom fields with empty field_title or field_value
         const validCustomFields = form.additional_information?.filter(cf => cf.field_title && cf.field_value) || []
-        
+
         // Construct the nested structure as requested
         const payload = {
             name: form.name || "",
@@ -335,30 +335,31 @@ export default function CompanyEditPage() {
                     field_type: taxField.field_type
                 }
             })() : null,
-            bankDetails: {
-                id: companyDetail?.bankDetails?.id,
-                company_id: companyDetail?.id,
-                bankName: form.bankDetails?.bankName || "",
-                accountName: form.bankDetails?.accountName || "",
-                accountNumber: form.bankDetails?.accountNumber || "",
-                ifscOrIban: form.bankDetails?.ifscOrIban || "",
-                branch: form.bankDetails?.branch || "",
-                swiftCode: form.bankDetails?.swiftCode || "",
-                custom_fields: validCustomFields
-                    .filter(cf => cf.type === "bank_account")
-                    .map(cf => ({
-                        ...(cf.id && !cf.id.toString().includes('.') ? { id: cf.id } : {}),
-                        company_id: companyDetail?.id,
-                        type: cf.type,
-                        field_title: cf.field_title,
-                        field_value: cf.field_value,
-                        field_type: cf.field_type
-                    }))
-            },
+            // bankDetails: {
+            //     id: companyDetail?.bankDetails?.id,
+            //     company_id: companyDetail?.id,
+            //     bankName: form.bankDetails?.bankName || "",
+            //     accountName: form.bankDetails?.accountName || "",
+            //     accountNumber: form.bankDetails?.accountNumber || "",
+            //     ifscOrIban: form.bankDetails?.ifscOrIban || "",
+            //     branch: form.bankDetails?.branch || "",
+            //     swiftCode: form.bankDetails?.swiftCode || "",
+            //     custom_fields: validCustomFields
+            //         .filter(cf => cf.type === "bank_account")
+            //         .map(cf => ({
+            //             ...(cf.id && !cf.id.toString().includes('.') ? { id: cf.id } : {}),
+            //             company_id: companyDetail?.id,
+            //             type: cf.type,
+            //             field_title: cf.field_title,
+            //             field_value: cf.field_value,
+            //             field_type: cf.field_type
+            //         }))
+            // },
             address: {
                 id: (companyDetail?.address as any)?.id,
                 company_id: companyDetail?.id,
-                address: form.address || "",
+                addressline1: form.addressline1 || "",
+                addressline2: form.addressline2 || "",
                 city: form.city || "",
                 state: form.state || "",
                 country: form.country || "",
@@ -395,6 +396,7 @@ export default function CompanyEditPage() {
         if (logoFile) {
             formData.append("logo", logoFile)
         }
+        
         setIsSubmitting(true)
         try {
             // Dispatch the edit company action
@@ -527,47 +529,47 @@ export default function CompanyEditPage() {
                                                 <Label className="text-[10px] uppercase font-bold text-slate-500">Industry</Label>
                                                 <Input placeholder="Technology" value={form.industry || ""} onChange={(e) => handleChange("industry", e.target.value)} className="h-11 rounded-xl" />
                                             </div>
-                                           
+
                                             <div className="space-y-1.5 flex col-span-2 items-center gap-4 w-full!">
-                                                 <div className="space-y-1.5 w-full">
-                                                <Label className="text-[10px] uppercase font-bold text-slate-500">Incorporation Date</Label>
-                                                <Input type="date" value={form.incorporationDate || ""} onChange={(e) => handleChange("incorporationDate", e.target.value)} className="h-11 rounded-xl" />
+                                                <div className="space-y-1.5 w-full">
+                                                    <Label className="text-[10px] uppercase font-bold text-slate-500">Incorporation Date</Label>
+                                                    <Input type="date" value={form.incorporationDate || ""} onChange={(e) => handleChange("incorporationDate", e.target.value)} className="h-11 rounded-xl" />
+                                                </div>
+                                                <div className="space-y-1.5 w-full">
+                                                    <Label className="text-[10px] uppercase font-bold text-slate-500">Status</Label>
+                                                    <Select value={form.status} onValueChange={(v) => handleChange("status", v as Company["status"])}>
+                                                        <SelectTrigger className="h-11! w-full rounded-xl">
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="Active">Active</SelectItem>
+                                                            <SelectItem value="Inactive">Inactive</SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
+                                                <div className="space-y-1.5 pb-0.5 w-full">
+                                                    <Label className="text-[10px] uppercase font-bold text-slate-500">Currency Type</Label>
+                                                    <Select value={form.currencyType} onValueChange={(v) => handleChange("currencyType", v)}>
+                                                        <SelectTrigger className="h-11! w-full rounded-xl">
+                                                            <SelectValue />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            <SelectItem value="INR">INR</SelectItem>
+                                                            <SelectItem value="USD">USD</SelectItem>
+                                                            <SelectItem value="AED">AED</SelectItem>
+                                                            <SelectItem value="EUR">EUR</SelectItem>
+                                                            <SelectItem value="GBP">GBP</SelectItem>
+                                                            <SelectItem value="AUD">AUD</SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                                </div>
                                             </div>
-                                                 <div className="space-y-1.5 w-full">
-                                                <Label className="text-[10px] uppercase font-bold text-slate-500">Status</Label>
-                                                <Select value={form.status} onValueChange={(v) => handleChange("status", v as Company["status"])}>
-                                                    <SelectTrigger className="h-11! w-full rounded-xl">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        <SelectItem value="Active">Active</SelectItem>
-                                                        <SelectItem value="Inactive">Inactive</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                            <div className="space-y-1.5 pb-0.5 w-full">
-                                            <Label className="text-[10px] uppercase font-bold text-slate-500">Currency Type</Label>
-                                            <Select value={form.currencyType} onValueChange={(v) => handleChange("currencyType", v)}>
-                                                <SelectTrigger className="h-11! w-full rounded-xl">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="INR">INR</SelectItem>
-                                                    <SelectItem value="USD">USD</SelectItem>
-                                                    <SelectItem value="AED">AED</SelectItem>
-                                                    <SelectItem value="EUR">EUR</SelectItem>
-                                                    <SelectItem value="GBP">GBP</SelectItem>
-                                                    <SelectItem value="AUD">AUD</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                        </div>
-                                            </div>
-                                           
+
                                         </div>
                                     </div>
                                     {getCustomFieldsByType("basic_info").length > 0 && (
                                         <div className="mt-6 pt-6 border-t border-slate-200">
-                                            <CustomFieldsDisplay 
+                                            <CustomFieldsDisplay
                                                 fields={getCustomFieldsByType("basic_info")}
                                                 onUpdate={updateCustomField}
                                                 onRemove={removeCustomField}
@@ -577,7 +579,7 @@ export default function CompanyEditPage() {
                                     )}
                                     {getCustomFieldsByType("basic_info").length === 0 && (
                                         <div className="flex justify-end mt-6">
-                                            <Button 
+                                            <Button
                                                 onClick={() => addCustomField("basic_info")}
                                                 variant="outline"
                                                 size="sm"
@@ -666,7 +668,7 @@ export default function CompanyEditPage() {
                                     </div>
                                     {form.taxType === "Custom" && (
                                         <div className="mt-6 pt-6 border-t border-slate-200">
-                                            <CustomFieldsDisplay 
+                                            <CustomFieldsDisplay
                                                 fields={getCustomFieldsByType("tax")}
                                                 onUpdate={updateCustomField}
                                                 onRemove={removeCustomField}
@@ -682,7 +684,7 @@ export default function CompanyEditPage() {
                         </section>
 
                         {/* Currency & Banking */}
-                        <section className="space-y-6 mt-8">
+                        {/* <section className="space-y-6 mt-8">
                             <div className="flex items-center gap-3 border-b pb-3">
                                 <div>
                                     <h3 className="font-bold text-sm uppercase tracking-wider text-slate-900">Currency & Banking</h3>
@@ -742,7 +744,7 @@ export default function CompanyEditPage() {
                                     )}
                                 </CardContent>
                             </Card>
-                        </section>
+                        </section> */}
 
                         {/* Address & Contact */}
                         <section className="space-y-6 mt-8">
@@ -756,8 +758,12 @@ export default function CompanyEditPage() {
                                 <CardContent className="p-6">
                                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-5">
                                         <div className="space-y-1.5 sm:col-span-2 md:col-span-3">
-                                            <Label className="text-[10px] uppercase font-bold text-slate-500">Address</Label>
-                                            <Input placeholder="123 Business Street" value={form.address || ""} onChange={(e) => handleChange("address", e.target.value)} className="h-11 rounded-xl" />
+                                            <Label className="text-[10px] uppercase font-bold text-slate-500">Address Line 1</Label>
+                                            <Input placeholder="123 Business Street" value={form.addressline1 || ""} onChange={(e) => handleChange("addressline1", e.target.value)} className="h-11 rounded-xl" />
+                                        </div>
+                                        <div className="space-y-1.5 sm:col-span-2 md:col-span-3">
+                                            <Label className="text-[10px] uppercase font-bold text-slate-500">Address Line 2</Label>
+                                            <Input placeholder="Suite, Floor, etc. (Optional)" value={form.addressline2 || ""} onChange={(e) => handleChange("addressline2", e.target.value)} className="h-11 rounded-xl" />
                                         </div>
                                         <div className="space-y-1.5">
                                             <Label className="text-[10px] uppercase font-bold text-slate-500">City</Label>
@@ -790,7 +796,7 @@ export default function CompanyEditPage() {
                                     </div>
                                     {getCustomFieldsByType("address").length > 0 && (
                                         <div className="mt-6 pt-6 border-t border-slate-200">
-                                            <CustomFieldsDisplay 
+                                            <CustomFieldsDisplay
                                                 fields={getCustomFieldsByType("address")}
                                                 onUpdate={updateCustomField}
                                                 onRemove={removeCustomField}
@@ -800,7 +806,7 @@ export default function CompanyEditPage() {
                                     )}
                                     {getCustomFieldsByType("address").length === 0 && (
                                         <div className="flex justify-end mt-6">
-                                            <Button 
+                                            <Button
                                                 onClick={() => addCustomField("address")}
                                                 variant="outline"
                                                 size="sm"
@@ -819,8 +825,8 @@ export default function CompanyEditPage() {
                             <Button variant="ghost" onClick={() => navigate("/companies")} className="text-xs font-bold text-slate-500">
                                 Cancel
                             </Button>
-                             <Button 
-                                onClick={handleSave} 
+                            <Button
+                                onClick={handleSave}
                                 disabled={isSubmitting}
                                 className="bg-slate-900 text-white rounded-lg px-8 text-xs font-bold hover:bg-slate-800"
                             >
@@ -831,6 +837,13 @@ export default function CompanyEditPage() {
                     </div>
                 </div>
             </div>
+
+            <LogoCropperModal 
+                isOpen={isCropperOpen}
+                onClose={() => setIsCropperOpen(false)}
+                imageSrc={tempLogoSrc}
+                onCrop={handleCropComplete}
+            />
         </SidebarInset>
     )
 }
