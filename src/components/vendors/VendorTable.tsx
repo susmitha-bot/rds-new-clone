@@ -31,26 +31,69 @@ import {
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useNavigate } from "react-router-dom"
-import { IconPencil, IconTrash, IconLayoutColumns, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconPhone, IconMail, IconUser, IconExternalLink } from "@tabler/icons-react"
+import { IconTrash, IconLayoutColumns, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconPhone, IconMail, IconUser, IconExternalLink, IconSearch } from "@tabler/icons-react"
 import { DataTableFilterHub } from "../common/data-table-filter-hub"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { Vendor } from "./vendor-types"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { deleteVendor, getVendors } from "@/store/slices/vendorslice"
+import { EllipsisVertical } from "lucide-react"
+import { toast } from "sonner"
+import { Input } from "../ui/input"
 
-interface VendorTableProps {
-    data: Vendor[]
-    onEdit: (vendor: Vendor) => void
-    onDelete: (id: string) => void
-}
+// interface VendorTableProps {
+//     data: Vendor[]
+//     onEdit: (vendor: Vendor) => void
+//     onDelete: (id: string) => void
+// }
 
-export function VendorTable({ data, onEdit, onDelete }: VendorTableProps) {
+export function VendorTable() {
     const [sorting, setSorting] = React.useState<SortingState>([])
+    const dispatch = useAppDispatch();
+    const [globalSearch, setGlobalSearch] = React.useState("")
+    const total = useAppSelector((state) => state.vendor.total)
+    const totalPages = useAppSelector((state) => state.vendor.totalPages)
+    const [deleteLoader, setDeleteLoader] = React.useState(false)
+    const data = useAppSelector((state) => state.vendor.vendor)
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+    const [popoverId, setPopOverId] = React.useState("")
     const [pagination, setPagination] = React.useState({
         pageIndex: 0,
         pageSize: 10,
     })
+
+    const getvendors = async () => {
+        try {
+            await dispatch(getVendors({
+                page: pagination.pageIndex + 1,
+                limit: pagination.pageSize,
+                filters: columnFilters,
+                sorting: sorting,
+                search: globalSearch, // if you add search
+            })).unwrap()
+        } catch (error) {
+            console.log(error)
+        }
+    }
+    const handleDelete = async (id: string) => {
+        try {
+            setDeleteLoader(true)
+            await dispatch(deleteVendor({ vendor_id: id })).unwrap()
+            getvendors()
+            setPopOverId("")
+            toast.success("Vendor deleted successfully")
+        } catch (error) {
+            toast.success(error as string)
+        } finally {
+            setDeleteLoader(false)
+        }
+
+    }
+    React.useEffect(() => {
+        getvendors();
+    }, [pagination, columnFilters, sorting])
 
     const columns: ColumnDef<Vendor>[] = [
         {
@@ -189,12 +232,68 @@ export function VendorTable({ data, onEdit, onDelete }: VendorTableProps) {
             enableHiding: false,
             cell: ({ row }) => (
                 <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors" onClick={() => onEdit(row.original)}>
+                    {/* <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors"
+                     onClick={() => onEdit(row.original)}
+                     >
                         <IconPencil className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors" onClick={() => onDelete(row.original.id)}>
+                    </Button> */}
+                    {/* <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors"
+                     onClick={() => onDelete(row.original.id)}
+                     >
                         <IconTrash className="h-3.5 w-3.5" />
-                    </Button>
+                    </Button> */}
+                    <Popover
+                        open={popoverId === row.id}
+                        onOpenChange={(open) => setPopOverId(open ? row.id : "")}
+                    >
+                        <PopoverTrigger asChild>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-slate-400 hover:text-red-500 hover:bg-white"
+                            >
+                                <EllipsisVertical size={14} />
+                            </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-30 p-4 flex items-center justify-center shadow-xl border-muted-foreground/10" align="end">
+
+                            <Button
+                                variant="ghost"
+                                size="lg"
+                                onClick={() => {
+                                    handleDelete(row.original.id)
+
+                                }}
+                                disabled={deleteLoader}
+                            >
+                                <IconTrash className="h-3.5 w-3.5" />
+                                Delete
+                            </Button>
+
+                            {/* <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                        onClick={() => setDeleteOpenId(0)}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        variant="destructive"
+                                        disabled={deleteLoading}
+                                        size="sm"
+                                        className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
+                                        onClick={() => {
+                                            handleRemoveContact(String(contact.id))
+
+                                        }}
+                                    >
+                                        Delete
+                                    </Button> */}
+
+
+                        </PopoverContent>
+                    </Popover>
                 </div>
             ),
         },
@@ -206,13 +305,17 @@ export function VendorTable({ data, onEdit, onDelete }: VendorTableProps) {
         onSortingChange: setSorting,
         onColumnFiltersChange: setColumnFilters,
         getCoreRowModel: getCoreRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
+        // getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
-        getFilteredRowModel: getFilteredRowModel(),
+        // getFilteredRowModel: getFilteredRowModel(),
         onColumnVisibilityChange: setColumnVisibility,
         onPaginationChange: setPagination,
         getFacetedRowModel: getFacetedRowModel(),
         getFacetedUniqueValues: getFacetedUniqueValues(),
+        manualPagination: true,
+        manualFiltering: true,
+        manualSorting: true,
+        pageCount: totalPages,
         state: {
             sorting,
             columnFilters,
@@ -239,11 +342,23 @@ export function VendorTable({ data, onEdit, onDelete }: VendorTableProps) {
                         </h2>
                         <div className="h-4 w-px bg-muted-foreground/10" />
                         <span className="text-[11px] text-muted-foreground/60 font-medium">
-                            {data.length} Organizations Total
+                            {total} Organizations Total
                         </span>
                     </div>
 
                     <div className="flex items-center gap-1">
+                        <div className="relative">
+                            <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+                            <Input
+                                placeholder="Search vendorname..."
+                                value={globalSearch}
+                                onChange={(event) => {
+                                    setGlobalSearch(event.target.value)
+                                    setPagination((prev) => ({ ...prev, pageIndex: 0 })) // reset page
+                                }}
+                                className="h-9 w-64 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
+                            />
+                        </div>
                         <DataTableFilterHub
                             table={table}
                             categories={filterCategories}
