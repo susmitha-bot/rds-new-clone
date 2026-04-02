@@ -20,7 +20,7 @@ const initialState: CurrencyState = {
   error: null,
 };
 
-// Fetch currency list
+
 export const fetchCurrencyList = createAsyncThunk(
   "currency/fetchList",
   async (_, { rejectWithValue }) => {
@@ -33,7 +33,7 @@ export const fetchCurrencyList = createAsyncThunk(
   }
 );
 
-// Create currency
+
 export const createCurrency = createAsyncThunk(
   "currency/create",
   async (payload: Omit<Currency, 'id'>, { rejectWithValue }) => {
@@ -46,12 +46,12 @@ export const createCurrency = createAsyncThunk(
   }
 );
 
-// Update currency rate
+
 export const updateCurrencyRate = createAsyncThunk(
   "currency/updateRate",
   async ({ id, conversionRate }: { id: number | string; conversionRate: number | string }, { rejectWithValue }) => {
     try {
-      const response = await api.patchEvent(`/api/v1/currency/${id}/update`, { conversionRate });
+      const response = await api.patchEvent(`/api/v1/currency/${id}`, { conversionRate });
       return response.data.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to update conversion rate");
@@ -59,7 +59,7 @@ export const updateCurrencyRate = createAsyncThunk(
   }
 );
 
-// Update full currency (Name, Code, Rate)
+
 export const updateFullCurrency = createAsyncThunk(
   "currency/updateFull",
   async ({ id, payload }: { id: number | string; payload: Partial<Currency> }, { rejectWithValue }) => {
@@ -72,7 +72,6 @@ export const updateFullCurrency = createAsyncThunk(
   }
 );
 
-// Delete currency
 export const deleteCurrency = createAsyncThunk(
   "currency/delete",
   async (id: number | string, { rejectWithValue }) => {
@@ -119,12 +118,12 @@ const currencySlice = createSlice({
 
       .addCase(updateCurrencyRate.fulfilled, (state, action) => {
         state.currencies = state.currencies.map((c) =>
-          c.id === action.payload.id ? action.payload : c
+          c.id === action.meta.arg.id ? { ...c, conversionRate: action.meta.arg.conversionRate } : c
         );
       })
       .addCase(updateFullCurrency.fulfilled, (state, action) => {
         state.currencies = state.currencies.map((c) =>
-          c.id === action.payload.id ? action.payload : c
+          c.id === action.meta.arg.id ? { ...c, ...action.meta.arg.payload } : c
         );
       })
       .addCase(deleteCurrency.fulfilled, (state, action) => {

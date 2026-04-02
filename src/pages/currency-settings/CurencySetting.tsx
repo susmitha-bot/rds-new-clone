@@ -35,6 +35,11 @@ import {
     DialogTrigger
 } from "@/components/ui/dialog"
 import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@/components/ui/popover"
+import {
     Plus,
     RefreshCw,
     Coins,
@@ -56,6 +61,8 @@ export default function CurrencySettingsPage() {
     const [modalMode, setModalMode] = useState<'add' | 'edit'>('add')
     const [currencyToEdit, setCurrencyToEdit] = useState<Currency | null>(null)
     const [currencyToDelete, setCurrencyToDelete] = useState<Currency | null>(null)
+    const [deletePopoverOpenId, setDeletePopoverOpenId] = useState<number | string | null>(null)
+    const [openDropdownId, setOpenDropdownId] = useState<number | string | null>(null)
 
     const [isSubmittingForm, setIsSubmittingForm] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
@@ -111,7 +118,7 @@ export default function CurrencySettingsPage() {
                 await dispatch(fetchCurrencyList())
                 toast.success("Currency added successfully")
             } else if (modalMode === 'edit' && currencyToEdit) {
-                console.log('wwwwww caled');
+
                 await dispatch(updateFullCurrency({ id: currencyToEdit.id, payload: newCurrency })).unwrap()
 
                 toast.success("Currency updated successfully")
@@ -126,13 +133,12 @@ export default function CurrencySettingsPage() {
         }
     }
 
-    const handleDelete = async () => {
-        if (!currencyToDelete) return
-
+    const handleDelete = async (id: number | string, name: string) => {
         setIsDeleting(true)
         try {
-            await dispatch(deleteCurrency(currencyToDelete.id)).unwrap()
-            toast.success("Currency deleted")
+            await dispatch(deleteCurrency(id)).unwrap()
+            toast.success(`${name} deleted`)
+            setDeletePopoverOpenId(null)
             setCurrencyToDelete(null)
             dispatch(fetchCurrencyList())
         } catch (err: any) {
@@ -169,7 +175,7 @@ export default function CurrencySettingsPage() {
     }
 
     return (
-        <SidebarInset className="overflow-hidden">
+        <SidebarInset className="bg-white max-h-[95vh]">
             <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
                 <div className="flex w-full items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
@@ -189,10 +195,10 @@ export default function CurrencySettingsPage() {
                 <ScrollArea className="h-full">
                     <div className="mx-auto p-6 lg:p-10">
                         <div className="space-y-6 animate-in fade-in slide-in-from-left-4 duration-300">
-                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 sticky top-0 z-10 bg-white py-2 ">
                                 <div>
-                                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">System Currencies</h1>
-                                    <p className="text-sm text-slate-500 mt-1">Manage global conversion rates referenced across the application.</p>
+                                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Currency Management</h1>
+                                    <p className="text-sm text-slate-500 mt-1">Configure supported currencies for projects, contracts, and payments. All transactions reference these rates relative to INR.</p>
                                 </div>
 
                                 <div className="flex items-center gap-2">
@@ -309,27 +315,91 @@ export default function CurrencySettingsPage() {
                                             </div>
 
                                             {editingId !== currency.id && (
-                                                <DropdownMenu>
+                                                <DropdownMenu
+                                                    open={openDropdownId === currency.id}
+                                                    onOpenChange={(open) => {
+                                                        // Don't close if delete popover is active for this card
+                                                        if (!open && deletePopoverOpenId === currency.id) return
+                                                        setOpenDropdownId(open ? currency.id : null)
+                                                        if (!open) setDeletePopoverOpenId(null)
+                                                    }}
+                                                >
                                                     <DropdownMenuTrigger asChild>
-                                                        <Button variant="ghost" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700">
+                                                        <Button
+                                                            variant="ghost"
+                                                            className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700"
+                                                            onClick={() => setOpenDropdownId(currency.id)}
+                                                        >
                                                             <MoreVertical className="h-4 w-4" />
                                                         </Button>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end" className="w-52">
                                                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                                        <DropdownMenuItem onClick={() => openEditModal(currency)}>
+                                                        <DropdownMenuItem onClick={() => { openEditModal(currency); setOpenDropdownId(null) }}>
                                                             <Settings className="mr-2 h-4 w-4 text-slate-500" />
                                                             Edit Currency Details
                                                         </DropdownMenuItem>
-                                                        <DropdownMenuItem onClick={() => startEditing(currency)}>
+                                                        <DropdownMenuItem onClick={() => { startEditing(currency); setOpenDropdownId(null) }}>
                                                             <RefreshCw className="mr-2 h-4 w-4 text-slate-500" />
                                                             Edit Conversion Rate
                                                         </DropdownMenuItem>
                                                         <DropdownMenuSeparator />
-                                                        <DropdownMenuItem className="text-red-600 focus:text-red-600" onClick={() => setCurrencyToDelete(currency)}>
-                                                            <Trash2 className="mr-2 h-4 w-4" />
-                                                            Delete Currency
-                                                        </DropdownMenuItem>
+                                                        <Popover
+                                                            open={deletePopoverOpenId === currency.id}
+                                                            onOpenChange={(open) => {
+                                                                setDeletePopoverOpenId(open ? currency.id : null)
+                                                                if (!open) setOpenDropdownId(null)
+                                                            }}
+                                                        >
+                                                            <PopoverTrigger asChild>
+                                                                <DropdownMenuItem
+                                                                    className="text-red-600 focus:text-red-600"
+                                                                    onSelect={(e) => {
+                                                                        e.preventDefault()
+                                                                        setDeletePopoverOpenId(currency.id)
+                                                                    }}
+                                                                >
+                                                                    <Trash2 className="mr-2 h-4 w-4" />
+                                                                    Delete Currency
+                                                                </DropdownMenuItem>
+                                                            </PopoverTrigger>
+                                                            <PopoverContent
+                                                                side="left"
+                                                                align="start"
+                                                                className="w-56 p-4 shadow-xl border-muted-foreground/10"
+                                                                onInteractOutside={(e) => e.preventDefault()}
+                                                            >
+                                                                <div className="space-y-3">
+                                                                    <div className="space-y-1">
+                                                                        <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Currency</h4>
+                                                                        <p className="text-[11px] text-muted-foreground leading-normal font-medium">
+                                                                            Are you sure you want to delete <strong>{currency.currencyName}</strong>? This action cannot be undone.
+                                                                        </p>
+                                                                    </div>
+                                                                    <div className="flex items-center gap-2 pt-1 justify-end">
+                                                                        <Button
+                                                                            variant="outline"
+                                                                            size="sm"
+                                                                            className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                                                            onClick={() => { setDeletePopoverOpenId(null); setOpenDropdownId(null) }}
+                                                                            disabled={isDeleting}
+                                                                        >
+                                                                            Cancel
+                                                                        </Button>
+                                                                        <Button
+                                                                            variant="destructive"
+                                                                            size="sm"
+                                                                            className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
+                                                                            onClick={() => handleDelete(currency.id, currency.currencyName)}
+                                                                            disabled={isDeleting}
+                                                                        >
+                                                                            {isDeleting && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}
+                                                                            Delete
+                                                                        </Button>
+                                                                    </div>
+                                                                </div>
+                                                            </PopoverContent>
+                                                        </Popover>
                                                     </DropdownMenuContent>
                                                 </DropdownMenu>
                                             )}
@@ -414,27 +484,6 @@ export default function CurrencySettingsPage() {
                                 )}
                             </div>
                         </div>
-
-                        <Dialog open={!!currencyToDelete} onOpenChange={(open) => !open && setCurrencyToDelete(null)}>
-                            <DialogContent className="sm:max-w-[400px]">
-                                <DialogHeader>
-                                    <DialogTitle>Delete Currency?</DialogTitle>
-                                    <DialogDescription>
-                                        Are you sure you want to delete <strong>{currencyToDelete?.currencyName}</strong> from the system?
-                                        This action cannot be undone and may affect associated financial records.
-                                    </DialogDescription>
-                                </DialogHeader>
-                                <DialogFooter className="mt-4 gap-2 sm:gap-0">
-                                    <Button variant="ghost" onClick={() => setCurrencyToDelete(null)} disabled={isDeleting}>
-                                        Cancel
-                                    </Button>
-                                    <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
-                                        {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                        Delete Currency
-                                    </Button>
-                                </DialogFooter>
-                            </DialogContent>
-                        </Dialog>
                     </div>
                 </ScrollArea>
             </main>
