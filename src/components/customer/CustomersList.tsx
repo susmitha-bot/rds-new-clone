@@ -44,7 +44,7 @@ import {
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { IconSearch, IconLayoutColumns, IconChevronsLeft, IconChevronLeft, IconChevronRight, IconChevronsRight } from "@tabler/icons-react"
+import { IconSearch, IconLayoutColumns, IconChevronsLeft, IconChevronLeft, IconChevronRight, IconChevronsRight, IconTrash, IconPencil } from "@tabler/icons-react"
 import { fetchCustomerList, type Customer } from "@/store/slices/customerSlice"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 
@@ -241,7 +241,37 @@ export default function CustomersList() {
                     </div>
                 )
             }
-        }
+        },
+        {
+            accessorKey: "actions",
+            header: () => <div className="text-right">Actions</div>,
+            cell: ({ row }) => {
+                return (
+                    <div 
+                        className="flex justify-end items-center gap-2"
+                        onClick={(e) => e.stopPropagation()} // prevent row navigation
+                    >
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all rounded-lg"
+                    onClick={() => navigate(`/customers/${row.original.id}`)}
+                >
+                    <IconPencil className="h-4 w-4" />
+                </Button>
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all rounded-lg"
+                    // onClick={() => handleDelete(row.original.id)}
+                >
+                    <IconTrash className="h-4 w-4" />
+                </Button>
+            </div>
+        )
+    },
+    enableHiding: false,
+}
     ]
 
     const table = useReactTable({
@@ -359,7 +389,7 @@ export default function CustomersList() {
                                     onClick={() => navigate(`/customers/${row.original.id}`)}
                                 >
                                     {row.getVisibleCells().map((cell) => (
-                                        <TableCell key={cell.id} className="py-2.5 border-none">
+                                        <TableCell key={cell.id} className="py-2.5 border-none ">
                                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                         </TableCell>
                                     ))}
