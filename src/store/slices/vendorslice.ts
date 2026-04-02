@@ -4,15 +4,23 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
 interface vendorType {
     loading: boolean;
+    loadingvendor: boolean;
+    loadingprimary: boolean;
     error: string | null;
-    vendor: Vendor[]
-    vendorbyid: Vendor | null
+    vendor: Vendor[];
+    vendorbyid: Vendor | null;
+    total: number;
+    totalPages: number;
 }
 const initialState: vendorType = {
     loading: false,
+    loadingvendor: false,
+    loadingprimary: false,
     error: null,
     vendor: [],
-    vendorbyid: null
+    vendorbyid: null,
+    total: 0,
+    totalPages: 0
 }
 export const createVendor = createAsyncThunk(
     "vendor/create",
@@ -25,14 +33,35 @@ export const createVendor = createAsyncThunk(
         }
     }
 );
+type GetVendorsParams = {
+    page: number
+    limit: number
+    filters?: any[]
+    sorting?: any[]
+    search?: string
+}
+
 export const getVendors = createAsyncThunk(
     "vendor/getvendor",
-    async (_, { rejectWithValue }) => {
+    async (params: GetVendorsParams, { rejectWithValue }) => {
         try {
-            const response = await api.getEvents("/api/v1/vendor");
+            const response = await api.getEvents("/api/v1/vendor", {
+                params: {
+                    page: params.page,
+                    limit: params.limit,
+                    search: params.search,
+
+
+                    filters: JSON.stringify(params.filters || []),
+                    sorting: JSON.stringify(params.sorting || []),
+                }
+            });
+
             return response.data
         } catch (err: any) {
-            return rejectWithValue(err.response?.data?.error || "failed to get vendor");
+            return rejectWithValue(
+                err.response?.data?.error || "failed to get vendor"
+            );
         }
     }
 );
@@ -41,14 +70,92 @@ export const getVendorById = createAsyncThunk(
     async ({ vendor_id }: { vendor_id: string }, { rejectWithValue }) => {
         try {
             const response = await api.getEvents(`/api/v1/vendor/${vendor_id}`);
-            console.log(response.data.data)
             return response.data
         } catch (err: any) {
             return rejectWithValue(err.response?.data?.error || "failed to get vendor");
         }
     }
 );
+export const editVendor = createAsyncThunk(
+    "vendor/editvendor",
+    async ({ type, data, vendor_id }: { type: string, data: {}, vendor_id: string }, { rejectWithValue }) => {
+        try {
+            const response = await api.patchEvent(`/api/v1/vendor/${vendor_id}/update?update_type=${type}`, data);
+            return response.data
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || "failed to update vendor");
+        }
+    }
+)
+export const editContactPerson = createAsyncThunk(
+    "vendor/editcontactperson",
+    async ({ type, data, vendor_id, contact_id }: { type: string, data: {}, vendor_id: string, contact_id: string }, { rejectWithValue }) => {
+        try {
+            const response = await api.patchEvent(`/api/v1/vendor/${vendor_id}/update?update_type=${type}&contact_id=${contact_id}`, data);
+            return response.data
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || "failed to edit contact person");
+        }
+    }
+)
+export const addContact = createAsyncThunk(
+    "vendor/addcontact",
+    async ({ data, vendor_id }: { data: {}, vendor_id: string }, { rejectWithValue }) => {
+        try {
+            const response = await api.postEvents(`/api/v1/vendor/${vendor_id}/contact_person`, data);
+            return response.data
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || "failed to add contact person");
+        }
+    }
+)
+export const removeContactPerson = createAsyncThunk(
+    "vendor/removecontact",
+    async ({ contact_id, vendor_id }: { contact_id: string, vendor_id: string }, { rejectWithValue }) => {
+        try {
+            await api.deleteEvents(`/api/v1/vendor/${vendor_id}/contact_person/${contact_id}/delete`);
+            return contact_id
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || "failed to remove contactperson");
+        }
+    }
+)
 
+export const deleteVendor = createAsyncThunk(
+    "vendor/deletevendor",
+    async ({ vendor_id }: { vendor_id: string }, { rejectWithValue }) => {
+        try {
+            await api.deleteEvents(`/api/v1/vendor/${vendor_id}/delete`);
+            return vendor_id
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || "failed to delete vendor");
+        }
+    }
+)
+export const setPrimaryContact = createAsyncThunk(
+    "vendor/primarycontact",
+    async ({ contact_id, vendor_id, previous }: { contact_id: string, vendor_id: string, previous: number }, { rejectWithValue }) => {
+        try {
+            await api.patchEvent(`/api/v1/vendor/${vendor_id}/contact_person/${contact_id}/update_primary`, {
+                "is_primary": true
+            });
+            return { previous, contact_id }
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || "failed to set primary contact person  ");
+        }
+    }
+)
+export const updateStatus = createAsyncThunk(
+    "vendor/updatestatus",
+    async ({ vendor_id,data }: { vendor_id: string,data:{} }, { rejectWithValue }) => {
+        try {
+            const response =await api.patchEvent(`/api/v1/vendor/${vendor_id}/update_status`, data);
+            return response.data
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || "failed to set primary contact person  ");
+        }
+    }
+)
 const vendorSlice = createSlice({
 
     name: "vendor",
@@ -76,21 +183,138 @@ const vendorSlice = createSlice({
                 state.loading = false;
                 state.error = null;
                 state.vendor = action.payload.response.data
+                state.total = action.payload.response.total_count
+                state.totalPages = action.payload.response.total_pages
             })
             .addCase(getVendorById.pending, (state) => {
-                state.loading = true;
+                state.loadingvendor = true;
                 state.error = null;
 
             })
             .addCase(getVendorById.fulfilled, (state, action) => {
-                state.loading = false;
+                state.loadingvendor = false;
                 state.error = null;
                 state.vendorbyid = action.payload.data
             })
             .addCase(getVendorById.rejected, (state, action) => {
+                state.loadingvendor = false;
+                state.error = action.payload as string || "Unexpected error occured"
+            })
+            .addCase(editVendor.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(editVendor.fulfilled, (state, action) => {
+                state.loading = false;
+                state.error = null;
+                state.vendorbyid = action.payload.response.data
+            })
+            .addCase(editVendor.rejected, (state, action) => {
                 state.loading = false;
                 state.error = action.payload as string || "Unexpected error occured"
             })
+            .addCase(editContactPerson.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(editContactPerson.fulfilled, (state, action) => {
+                state.loading = false;
+                state.error = null;
+                state.vendorbyid = action.payload.response.data
+            })
+            .addCase(editContactPerson.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string || "Unexpected error occured"
+            })
+            .addCase(addContact.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(addContact.fulfilled, (state, action) => {
+                state.loading = false;
+                state.error = null;
+                if (state.vendorbyid) {
+                    state.vendorbyid.contactPersons = [
+                        ...state.vendorbyid.contactPersons, action.payload.response.data
+                    ]
+                }
+            })
+            .addCase(addContact.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string;
+            })
+            .addCase(removeContactPerson.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(removeContactPerson.fulfilled, (state, action) => {
+                state.loading = false;
+                state.error = null;
+                if (state.vendorbyid) {
+                    state.vendorbyid.contactPersons = state.vendorbyid.contactPersons.filter((item) => item.id !== Number(action.payload))
+                }
+            })
+            .addCase(removeContactPerson.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string || "failed to delete contact person"
+            })
+            .addCase(deleteVendor.pending, (state) => {
+
+                state.error = null;
+            })
+            .addCase(deleteVendor.fulfilled, (state, action) => {
+
+                state.error = null;
+                state.vendor = state.vendor.filter((item) => item.id !== action.payload)
+                state.total = Math.max(0, state.total - 1);
+            })
+            .addCase(deleteVendor.rejected, (state, action) => {
+
+                state.error = action.payload as string || "failed to delete vendor"
+            })
+            .addCase(setPrimaryContact.pending, (state) => {
+                state.loadingprimary = true;
+                state.error = null;
+            })
+            .addCase(setPrimaryContact.fulfilled, (state, action) => {
+                state.loadingprimary = false;
+                state.error = null;
+
+                const { contact_id, previous } = action.payload;
+
+                if (state.vendorbyid) {
+                    state.vendorbyid.contactPersons =
+                        state.vendorbyid.contactPersons.map((item) => {
+                            if (item.id === Number(contact_id)) {
+                                return { ...item, isPrimary: true };
+                            }
+
+                            if (item.id === previous) {
+                                return { ...item, isPrimary: false };
+                            }
+
+                            return item;
+                        });
+                }
+            })
+            .addCase(setPrimaryContact.rejected, (state, action) => {
+                state.loadingprimary = false;
+                state.error = action.payload as string || "failed to set primary contact person"
+            })
+            .addCase(updateStatus.pending,(state)=>{
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(updateStatus.fulfilled,(state,action)=>{
+                state.loading = false;
+                state.error = null;
+                state.vendorbyid = action.payload.response.data
+            })
+            .addCase(updateStatus.rejected,(state,action)=>{
+                state.loading = true;
+                state.error = action.payload as string || "failed to update status" ;
+            })
+
 
     }
 })

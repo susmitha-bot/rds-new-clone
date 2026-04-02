@@ -1,58 +1,36 @@
-"use client"
 
-import { useEffect, useState } from "react"
+
+
 import { useNavigate } from "react-router-dom"
 import { Button } from "@/components/ui/button"
-import { Plus } from "lucide-react"
+import { Loader2, Plus } from "lucide-react"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
-import type { Vendor } from "@/components/vendors/vendor-types"
+// import type { Vendor } from "@/components/vendors/vendor-types"
 import { VendorTable } from "@/components/vendors/VendorTable"
-import { VendorDialog } from "@/components/vendors/VendorDialog"
-
-
-import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { getVendors } from "@/store/slices/vendorslice"
+// import { VendorDialog } from "@/components/vendors/VendorDialog"
+import { useAppSelector } from "@/store/hooks"
 
 export default function VendorsPage() {
-    const vendors = useAppSelector((state) => state.vendor.vendor)
-    const [dialogOpen, setDialogOpen] = useState(false)
-    const [editingVendor, setEditingVendor] = useState<Vendor | null>(null)
+    const loading = useAppSelector(state => state.vendor.loading)
+    // const [dialogOpen, setDialogOpen] = useState(false)
+    // const [editingVendor, setEditingVendor] = useState<Vendor | null>(null)
     const navigate = useNavigate()
-    const dispatch = useAppDispatch();
-   
+
+
     const handleAdd = () => {
         navigate("/vendor-create")
     }
 
-    const handleEdit = (vendor: Vendor) => {
-        setEditingVendor(vendor)
-        setDialogOpen(true)
-    }
+    // const handleEdit = (vendor: Vendor) => {
+    //     setEditingVendor(vendor)
+    //     setDialogOpen(true)
+    // }
 
-    const handleDelete = (id: string) => {
-        if (confirm("Are you sure you want to delete this vendor?")) {
-            // setVendors(vendors.filter(v => v.id !== id))
-        }
-    }
 
-    const handleSave = (vendor: Vendor) => {
-        // if (editingVendor) {
-        //     setVendors(vendors.map(v => v.id === vendor.id ? vendor : v))
-        // } else {
-        //     setVendors([vendor, ...vendors])
-        // }
-    }
-    const getvendors = async () => {
-        try {
-            await dispatch(getVendors()).unwrap();
-        } catch (error) {
-            console.log(error)
-        }
-    }
-    useEffect(() => {
-        getvendors();
-    }, [])
+
+
+
     return (
         <SidebarInset className="bg-white">
             <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
@@ -78,19 +56,24 @@ export default function VendorsPage() {
                 </div>
 
                 <main className="flex-1">
+                    {loading && (
+                        <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60 backdrop-blur-[2px] transition-all duration-300">
+                            <div className="flex flex-col items-center gap-2">
+                                <Loader2 className="h-8 w-8 animate-spin text-slate-800" />
+                                <p className="text-sm font-medium text-slate-600">Syncing Vendors...</p>
+                            </div>
+                        </div>
+                    )}
                     <VendorTable
-                        data={vendors}
-                        onEdit={handleEdit}
-                        onDelete={handleDelete}
                     />
                 </main>
 
-                <VendorDialog
+                {/* <VendorDialog
                     open={dialogOpen}
                     onOpenChange={setDialogOpen}
                     onSave={handleSave}
                     editingVendor={editingVendor}
-                />
+                /> */}
             </div>
         </SidebarInset>
     )
