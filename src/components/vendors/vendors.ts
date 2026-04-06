@@ -5,7 +5,7 @@ export const vendors: Vendor[] = [
         id: "V-0001",
         name: "Acme Global Solutions",
         region: "International",
-        status: "Active",
+        status: "active",
         email: "contact@acme.com",
         address: "123 Business Way, New York, NY 10001, United States",
         contactPersons: [
@@ -16,7 +16,7 @@ export const vendors: Vendor[] = [
         id: "V-0002",
         name: "Build-IT Corp",
         region: "India",
-        status: "Active",
+        status: "active",
         email: "info@buildit.com",
         address: "456 Construction Rd, CA",
         contactPersons: [
@@ -27,7 +27,7 @@ export const vendors: Vendor[] = [
         id: "V-0003",
         name: "CLOUD HOUSE TECHNOLOGIES PVT LTD",
         region: "International",
-        status: "Active",
+        status: "active",
         email: "info@cloudhousetechnologies.com",
         address: "INFOPARK, KORATTY, KERALA - 680308",
         contactPersons: [

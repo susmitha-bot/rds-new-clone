@@ -221,7 +221,7 @@ const VendorDetailPage = () => {
                                                             <DropdownMenuItem
                                                                 key={key}
                                                                 className="capitalize cursor-pointer"
-                                                                onClick={() => handleUpdateStatus( key)}
+                                                                onClick={() => handleUpdateStatus(key)}
                                                             >
 
                                                                 {value.label}
@@ -340,7 +340,7 @@ const VendorDetailPage = () => {
                                                                     variant="ghost"
                                                                     size="icon"
                                                                     className="h-8 w-8 text-slate-400 hover:text-teal-600 hover:bg-white"
-                                                                    onClick={() => handleSetPrimary(contact?.id)}
+                                                                    onClick={() => handleSetPrimary(contact?.id ?? 0)}
                                                                 >
                                                                     <Star size={14} />
                                                                 </Button>
@@ -351,7 +351,7 @@ const VendorDetailPage = () => {
                                                                 className="h-8 w-8 text-slate-400 hover:text-teal-600 hover:bg-white"
                                                                 onClick={() => {
                                                                     setIsContactEditModalOpen(true)
-                                                                    setSelectedPerson(contact?.id)
+                                                                    setSelectedPerson(contact?.id ?? 0)
 
                                                                 }}
                                                             >
@@ -360,7 +360,7 @@ const VendorDetailPage = () => {
 
                                                             <Popover
                                                                 open={DeleteopenId === contact?.id}
-                                                                onOpenChange={(open) => setDeleteOpenId(open ? contact.id : 0)}
+                                                                onOpenChange={(open) => setDeleteOpenId(open ? (contact.id ?? 0) : 0)}
                                                             >
                                                                 <PopoverTrigger asChild>
                                                                     <Button
