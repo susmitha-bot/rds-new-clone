@@ -71,6 +71,7 @@ const ReportsPage = React.lazy(() => import("./pages/reports/ReportsPage"));
 const BanksPage = React.lazy(() => import("./pages/banks/BanksPage"));
 const BankDetailPage = React.lazy(() => import("./pages/banks/BankDetailPage"));
 const ProfilePage = React.lazy(() => import("./pages/profile/ProfilePage"));
+const CurrencySettingsPage = React.lazy(() => import("./pages/currency-settings/CurencySetting.tsx"));
 
 // ---------- Loading fallback ----------
 
@@ -127,6 +128,7 @@ export function App() {
           <Route path="/companies/:id" element={<CompanyDetailPage />} />
           <Route path="/companies/:id/edit" element={<CompanyEditPage />} />
           <Route path="/create-company" element={<CompanyCreatePage />} />
+          <Route path="/currency-settings" element={<CurrencySettingsPage />} />
           {/* Analytics & Reports */}
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/reports" element={<ReportsPage />} />

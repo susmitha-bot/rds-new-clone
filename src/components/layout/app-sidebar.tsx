@@ -16,6 +16,7 @@ import {
   IconBuildingBank,
   IconBuilding,
   IconChartLine,
+  IconCoins,
 } from "@tabler/icons-react"
 import { NavDocuments } from "@/components/layout/nav-documents"
 import { NavMain } from "@/components/layout/nav-main"
@@ -100,6 +101,11 @@ const data = {
       title: "Roles & Permissions",
       url: "/role",
       icon: IconUser,
+    },
+    {
+      title: "Currency Settings",
+      url: "/currency-settings",
+      icon: IconCoins,
     }
   ],
   navClouds: [
