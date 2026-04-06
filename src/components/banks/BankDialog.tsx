@@ -83,15 +83,15 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitti
             return;
         }
 
-        // Strip the company object from the payload 
-        const { company, ...formDataWithoutCompany } = formData as any;
+        // Strip the company object and swiftCode from the payload as requested
+        const { company, swiftCode: _swiftCode, ...formDataWithoutInternal } = formData as any;
 
         let payload: Bank
 
         if (editingBank) {
             // Editing: handle custom fields specifically
             payload = {
-                ...formDataWithoutCompany,
+                ...formDataWithoutInternal,
                 customFields: (formData.customFields || []).map(field => {
                     // Check if this field existed in the original data
                     const isExisting = editingBank.customFields?.some(f => f.id === field.id);
@@ -106,7 +106,7 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitti
             }
         } else {
             // Creating: strip the client-generated id from the bank and from each custom field
-            const { id: _bankId, ...bankWithoutId } = formDataWithoutCompany
+            const { id: _bankId, ...bankWithoutId } = formDataWithoutInternal
             payload = {
                 ...bankWithoutId,
                 customFields: (formData.customFields || []).map(({ id: _fieldId, ...rest }) => rest as any)

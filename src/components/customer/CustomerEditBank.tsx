@@ -22,7 +22,8 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
     const [bankName, setBankName] = useState("")
     const [accountNumber, setAccountNumber] = useState("")
     const [bsbOrRoutingCode, setBsbOrRoutingCode] = useState("")
-    const [swiftOrIfscCode, setSwiftOrIfscCode] = useState("")
+    const [ifscCode, setIfscCode] = useState("")
+    const [swiftCode, setSwiftCode] = useState("")
     const [taxId, setTaxId] = useState("")
 
     const populate = () => {
@@ -30,7 +31,8 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
         setBankName(data.bankDetails?.bankName || "")
         setAccountNumber(data.bankDetails?.accountNumber || "")
         setBsbOrRoutingCode(data.bankDetails?.bsbOrRoutingCode || "")
-        setSwiftOrIfscCode(data.bankDetails?.swiftOrIfscCode || "")
+        setIfscCode(data.bankDetails?.ifscCode || "")
+        setSwiftCode(data.bankDetails?.swiftCode || "")
         setTaxId(data.bankDetails?.taxId || "")
     }
 
@@ -43,7 +45,8 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
                 setBankName("")
                 setAccountNumber("")
                 setBsbOrRoutingCode("")
-                setSwiftOrIfscCode("")
+                setIfscCode("")
+                setSwiftCode("")
                 setTaxId("")
             }
         }
@@ -55,7 +58,8 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
             bankName,
             accountNumber,
             bsbOrRoutingCode,
-            swiftOrIfscCode,
+            ifscCode,
+            // swiftCode: swiftCode, // Currently no need to include in payload
             taxId
         }
 
@@ -157,33 +161,44 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
 
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1">
-                                <Label className="text-[10px] uppercase font-bold text-slate-500">BSB / Routing Code</Label>
+                                <Label className="text-[10px] uppercase font-bold text-slate-500">IBS / Routing Code</Label>
                                 <Input
                                     value={bsbOrRoutingCode}
                                     onChange={e => setBsbOrRoutingCode(e.target.value)}
                                     className="h-11 rounded-xl"
-                                    placeholder="Enter BSB/Routing"
+                                    placeholder="Enter IBS/Routing"
                                 />
                             </div>
                             <div className="space-y-1">
-                                <Label className="text-[10px] uppercase font-bold text-slate-500">SWIFT / IFSC Code</Label>
+                                <Label className="text-[10px] uppercase font-bold text-slate-500">IFSC Code</Label>
                                 <Input
-                                    value={swiftOrIfscCode}
-                                    onChange={e => setSwiftOrIfscCode(e.target.value)}
+                                    value={ifscCode}
+                                    onChange={e => setIfscCode(e.target.value)}
                                     className="h-11 rounded-xl"
-                                    placeholder="Enter SWIFT/IFSC"
+                                    placeholder="Enter IFSC"
                                 />
                             </div>
                         </div>
 
-                        <div className="space-y-1">
-                            <Label className="text-[10px] uppercase font-bold text-slate-500">Tax ID</Label>
-                            <Input
-                                value={taxId}
-                                onChange={e => setTaxId(e.target.value)}
-                                className="h-11 rounded-xl"
-                                placeholder="Enter Tax ID (optional)"
-                            />
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-1">
+                                <Label className="text-[10px] uppercase font-bold text-slate-500">SWIFT Code</Label>
+                                <Input
+                                    value={swiftCode}
+                                    onChange={e => setSwiftCode(e.target.value)}
+                                    className="h-11 rounded-xl"
+                                    placeholder="Enter SWIFT"
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <Label className="text-[10px] uppercase font-bold text-slate-500">Tax ID</Label>
+                                <Input
+                                    value={taxId}
+                                    onChange={e => setTaxId(e.target.value)}
+                                    className="h-11 rounded-xl"
+                                    placeholder="Enter Tax ID (optional)"
+                                />
+                            </div>
                         </div>
                     </div>
 

@@ -8,7 +8,8 @@ interface BankDetails {
   accountName: string;
   accountNumber: string;
   bsbOrRoutingCode: string;
-  swiftOrIfscCode: string;
+  swiftCode: string;
+  ifscCode: string;
   taxId: string;
 }
 
@@ -49,12 +50,18 @@ interface CustomerState {
   selectedCustomer: Customer | null;
   page: number;
   limit: number;
-  total_pages: number;    // list from fetchCustomerList
   customer: Customer | null;   // single record from createCustomer / future fetchById
   loading: boolean;
   isInitialLoading: boolean;
   isActionLoading: boolean;
   isContactsLoading: boolean;
+  pagination: {
+    total: number;
+    total_pages: number;
+  };
+  filterOptions: {
+    companyTypes: string[];
+  };
   error: string | null;
   successMessage: string | null;
 }
@@ -65,11 +72,17 @@ const initialState: CustomerState = {
   customer: null,
   page: 1,
   limit: 0,
-  total_pages: 0,
   loading: false,
-  isInitialLoading: false,
+  isInitialLoading: true,
   isActionLoading: false,
   isContactsLoading: false,
+  pagination: {
+    total: 0,
+    total_pages: 0,
+  },
+  filterOptions: {
+    companyTypes: []
+  },
   error: null,
   successMessage: null,
 };
@@ -157,11 +170,24 @@ export const deleteCustomerLogo = createAsyncThunk(
   "customer/deleteLogo",
   async (id: number, { rejectWithValue }) => {
     try {
-      // Assuming DELETE or PATCH, standard for RDS_DEV has been deleteEvents
-      await api.deleteEvents(`/api/v1/customer/${id}/delete_logo`);
-      return id;
+      const response = await api.deleteEvents(`/api/v1/customer/${id}/logo/delete`);
+      return response.data;
     } catch (err: any) {
-      return rejectWithValue(err.response?.data?.error ?? "Failed to delete customer logo");
+      return rejectWithValue(err.response?.data?.error);
+    }
+  }
+);
+
+export const fetchCompanyTypes = createAsyncThunk(
+  "customer/fetchCompanyTypes",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await api.getEvents("/api/v1/customer/list_company_types");
+      console.log("response", response.data);
+      return response.data.company_types;
+
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error);
     }
   }
 );
@@ -282,10 +308,11 @@ const customerSlice = createSlice({
       })
       .addCase(fetchCustomerList.fulfilled, (state, action) => {
         state.loading = false;
-        state.customers = action.payload.data; 
-        state.page = action.payload.page;
-        state.limit = action.payload.limit;
-        state.total_pages = action.payload.total_pages;    
+        state.customers = action.payload.data || []; 
+        state.page = action.payload.page || 1;
+        state.limit = action.payload.limit || 0;
+        state.pagination.total_pages = action.payload.total_pages || 0;
+        state.pagination.total = action.payload.total || 0;
       })
       .addCase(fetchCustomerList.rejected, (state, action) => {
         state.loading = false;
@@ -346,6 +373,9 @@ const customerSlice = createSlice({
       .addCase(deleteCustomerLogo.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
+      })
+      .addCase(fetchCompanyTypes.fulfilled, (state, action) => {
+        state.filterOptions.companyTypes = action.payload || [];
       })
       .addCase(addCustomerContact.pending, (state) => {
         state.isContactsLoading = true;

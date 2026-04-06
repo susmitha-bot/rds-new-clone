@@ -373,15 +373,21 @@ export default function CustomerDetailPage() {
                         </p>
                       </div>
                       <div>
-                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">BSB / Routing Code</Label>
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">IBS / Routing Code</Label>
                         <p className="text-sm font-mono font-bold text-slate-900 uppercase">
                           {selectedCustomer?.bankDetails?.bsbOrRoutingCode || "—"}
                         </p>
                       </div>
                       <div>
-                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">SWIFT / IFSC Code</Label>
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">IFSC Code</Label>
                         <p className="text-sm font-mono font-bold text-slate-900 uppercase">
-                          {selectedCustomer?.bankDetails?.swiftOrIfscCode || "—"}
+                          {selectedCustomer?.bankDetails?.ifscCode || "—"}
+                        </p>
+                      </div>
+                      <div>
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">SWIFT Code</Label>
+                        <p className="text-sm font-mono font-bold text-slate-900 uppercase">
+                          {selectedCustomer?.bankDetails?.swiftCode || "—"}
                         </p>
                       </div>
                       <div>

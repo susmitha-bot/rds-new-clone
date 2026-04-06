@@ -37,7 +37,8 @@ const CustomerCreationForm = () => {
     accountName: "",
     accountNumber: "",
     bsbOrRoutingCode: "",
-    swiftOrIfscCode: "",
+    swiftCode: "",
+    ifscCode: "",
     taxId: ""
   })
 
@@ -71,7 +72,7 @@ const CustomerCreationForm = () => {
 
 const bankFields = [
   form.bankName, form.accountName, form.accountNumber,
-  form.bsbOrRoutingCode, form.swiftOrIfscCode, form.taxId,
+  form.bsbOrRoutingCode, form.ifscCode, form.swiftCode, form.taxId,
 ];
 const hasBankData = bankFields.some(v => v?.trim());
 
@@ -95,7 +96,8 @@ const payload = {
         accountName: form.accountName,
         accountNumber: form.accountNumber,
         bsbOrRoutingCode: form.bsbOrRoutingCode,
-        swiftOrIfscCode: form.swiftOrIfscCode,
+        ifscCode: form.ifscCode,
+        // swiftCode: form.swiftCode, // Excluded from payload as requested
         taxId: form.taxId,
       }
     : {},
@@ -289,12 +291,16 @@ const payload = {
             <Input onChange={(e) => handleChange("accountNumber", e.target.value)} placeholder="0000 0000 0000" className="bg-white rounded-lg border-slate-200" />
           </div>
           <div className="space-y-2">
-            <Label className="text-xs font-semibold text-slate-600">BSB / Routing Code</Label>
+            <Label className="text-xs font-semibold text-slate-600">IBS / Routing Code</Label>
             <Input onChange={(e) => handleChange("bsbOrRoutingCode", e.target.value)} placeholder="000-000" className="bg-white rounded-lg border-slate-200" />
           </div>
           <div className="space-y-2">
-            <Label className="text-xs font-semibold text-slate-600">SWIFT / IFSC Code</Label>
-            <Input onChange={(e) => handleChange("swiftOrIfscCode", e.target.value)} placeholder="SWIFT123" className="bg-white rounded-lg border-slate-200" />
+            <Label className="text-xs font-semibold text-slate-600">IFSC Code</Label>
+            <Input onChange={(e) => handleChange("ifscCode", e.target.value)} placeholder="IFSC123" className="bg-white rounded-lg border-slate-200" />
+          </div>
+          <div className="space-y-2">
+            <Label className="text-xs font-semibold text-slate-600">SWIFT Code</Label>
+            <Input onChange={(e) => handleChange("swiftCode", e.target.value)} placeholder="SWIFT123" className="bg-white rounded-lg border-slate-200" />
           </div>
           <div className="space-y-2">
             <Label className="text-xs font-semibold text-slate-600">VAT / Tax ID</Label>

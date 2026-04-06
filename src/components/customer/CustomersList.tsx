@@ -45,7 +45,7 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { IconSearch, IconLayoutColumns, IconChevronsLeft, IconChevronLeft, IconChevronRight, IconChevronsRight, IconTrash, IconPencil } from "@tabler/icons-react"
-import { deleteCustomer, fetchCustomerList, type Customer } from "@/store/slices/customerSlice"
+import { deleteCustomer, fetchCustomerList, fetchCompanyTypes, type Customer } from "@/store/slices/customerSlice"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { toast } from "sonner"
 
@@ -124,7 +124,8 @@ export default function CustomersList() {
     })
     const dispatch = useAppDispatch()
 
-    const { customers, total_pages } = useAppSelector((state) => state.customer)
+    const { customers, pagination: statePagination, filterOptions } = useAppSelector((state) => state.customer)
+    const total_pages = statePagination.total_pages
 
     const fetchCustomers = async () => {
         await dispatch(
@@ -137,6 +138,14 @@ export default function CustomersList() {
         ).unwrap()
     }
 
+
+    useEffect(() => {
+        dispatch(fetchCompanyTypes())
+    }, [dispatch])
+
+    useEffect(() => {
+        console.log("Customer Company Types:", filterOptions.companyTypes)
+    }, [filterOptions.companyTypes])
 
     useEffect(() => {
         fetchCustomers()
@@ -348,7 +357,10 @@ export default function CustomersList() {
         {
             id: "type",
             title: "Type",
-            options: Array.from(new Set(customers.map((c: Customer) => c.type))).map(t => ({ label: t, value: t }))
+            options: (filterOptions.companyTypes || []).map((t: any) => ({
+                label: typeof t === 'string' ? t : (t?.name || t?.label || String(t)),
+                value: typeof t === 'string' ? t : (t?.value || t?.id || String(t))
+            }))
         }
     ]
 
