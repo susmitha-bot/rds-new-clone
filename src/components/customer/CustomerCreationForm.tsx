@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
-import { Loader, Loader2, Upload, X, } from "lucide-react"
+import { Loader2, Upload, X, } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"

@@ -60,7 +60,7 @@ export default function CurrencySettingsPage() {
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [modalMode, setModalMode] = useState<'add' | 'edit'>('add')
     const [currencyToEdit, setCurrencyToEdit] = useState<Currency | null>(null)
-    const [currencyToDelete, setCurrencyToDelete] = useState<Currency | null>(null)
+
     const [deletePopoverOpenId, setDeletePopoverOpenId] = useState<number | string | null>(null)
     const [openDropdownId, setOpenDropdownId] = useState<number | string | null>(null)
 
@@ -139,7 +139,7 @@ export default function CurrencySettingsPage() {
             await dispatch(deleteCurrency(id)).unwrap()
             toast.success(`${name} deleted`)
             setDeletePopoverOpenId(null)
-            setCurrencyToDelete(null)
+
             dispatch(fetchCurrencyList())
         } catch (err: any) {
             toast.error(err || "Failed to delete currency")

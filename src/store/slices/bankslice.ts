@@ -34,10 +34,18 @@ export const fetchBankList = createAsyncThunk(
       if (params.search) queryParams.append("search", params.search);
       if (params.filters && params.filters.length > 0) {
         params.filters.forEach(filter => {
+          // Map frontend filter IDs to backend keys
+          const filterMap: Record<string, string> = {
+            companyId: "company_id",
+          };
+          const backendKey = filterMap[filter.id] || filter.id;
+
           if (Array.isArray(filter.value)) {
-            filter.value.forEach((val: any) => queryParams.append(filter.id, val.toString()));
-          } else {
-            queryParams.append(filter.id, filter.value.toString());
+            if (filter.value.length > 0) {
+              queryParams.append(backendKey, filter.value.join(","));
+            }
+          } else if (filter.value !== undefined && filter.value !== null) {
+            queryParams.append(backendKey, filter.value.toString());
           }
         });
       }

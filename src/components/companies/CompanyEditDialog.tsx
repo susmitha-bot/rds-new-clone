@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-import type { Company } from "@/pages/companies/company-types"
+import type { Company, CompanyFormValues } from "@/pages/companies/company-types"
 
 interface CompanyEditDialogProps {
     open: boolean
@@ -21,15 +21,29 @@ interface CompanyEditDialogProps {
 }
 
 export function CompanyEditDialog({ open, onOpenChange, onSave, editingCompany }: CompanyEditDialogProps) {
-    const [form, setForm] = useState<Partial<Company>>({})
+    const [form, setForm] = useState<Partial<CompanyFormValues>>({})
 
     useEffect(() => {
         if (editingCompany) {
-            setForm({ ...editingCompany })
+            const flatForm: any = { ...editingCompany };
+            if (typeof editingCompany.address === 'object' && editingCompany.address !== null) {
+                flatForm.addressline1 = editingCompany.address.addressline1 || (editingCompany.address as any).address || "";
+                flatForm.addressline2 = editingCompany.address.addressline2 || "";
+                flatForm.city = editingCompany.address.city || "";
+                flatForm.state = editingCompany.address.state || "";
+                flatForm.country = editingCompany.address.country || "";
+                flatForm.pincode = editingCompany.address.pincode || "";
+                flatForm.phone = editingCompany.address.phone || "";
+                flatForm.email = editingCompany.address.email || "";
+                flatForm.website = editingCompany.address.website || "";
+            } else if (typeof editingCompany.address === 'string') {
+                flatForm.addressline1 = editingCompany.address;
+            }
+            setForm(flatForm)
         }
     }, [editingCompany])
 
-    const handleChange = (field: keyof Company, value: string) => {
+    const handleChange = (field: keyof CompanyFormValues, value: string) => {
         setForm(prev => ({ ...prev, [field]: value }))
     }
 
@@ -45,7 +59,21 @@ export function CompanyEditDialog({ open, onOpenChange, onSave, editingCompany }
 
     const handleSave = () => {
         if (form.name && form.id) {
-            onSave(form as Company)
+            const payload: any = {
+                ...form,
+                address: {
+                    addressline1: form.addressline1 || "",
+                    addressline2: form.addressline2 || "",
+                    city: form.city || "",
+                    state: form.state || "",
+                    country: form.country || "",
+                    pincode: form.pincode || "",
+                    phone: form.phone || "",
+                    email: form.email || "",
+                    website: form.website || "",
+                }
+            }
+            onSave(payload as Company)
             onOpenChange(false)
         }
     }
@@ -184,7 +212,7 @@ export function CompanyEditDialog({ open, onOpenChange, onSave, editingCompany }
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1.5 col-span-2">
                                 <Label className="text-xs font-medium">Address</Label>
-                                <Input value={form.address || ""} onChange={(e) => handleChange("address", e.target.value)} className="h-9 text-sm" />
+                                <Input value={form.addressline1 || ""} onChange={(e) => handleChange("addressline1", e.target.value)} className="h-9 text-sm" />
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-xs font-medium">City</Label>

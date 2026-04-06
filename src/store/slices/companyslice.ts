@@ -1,36 +1,6 @@
 import { api } from "@/services/EventService";
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-
-
-
-interface BankDetails {
-  id?: string;
-  bankName: string;
-  accountName: string;
-  accountNumber: string;
-  ifscOrIban: string;
-  branch: string;
-  swiftCode: string;
-  custom_fields?: any[];
-}
-
-interface Company {
-  id: string;
-  name: string;
-  legalName: string;
-  registrationNumber: string;
-  taxType: string;
-  taxNumber: string;
-  currencyType: string;
-  logo: string;
-  industry: string;
-  incorporationDate: string;
-  status: string;
-  bankDetails: BankDetails;
-  address?: string;
-  additional_information?: any[]; // Update to match API response
-  [key: string]: any;
-}
+import type { Company } from "@/pages/companies/company-types";
 
 interface CompanyState {
   companies: Company[];
@@ -43,6 +13,11 @@ interface CompanyState {
     total: number;
     totalPages: number;
   };
+  filterOptions: {
+    status: string[];
+    currencyType: string[];
+    taxType: string[];
+  };
 }
 
 const initialState: CompanyState = {
@@ -51,6 +26,11 @@ const initialState: CompanyState = {
   loading: false,
   error: null,
   pagination: { total: 0, totalPages: 1 },
+  filterOptions: {
+    status: ["Active", "Inactive"],
+    currencyType: ["INR", "USD", "AED", "EUR", "GBP", "AUD"],
+    taxType: ["VAT", "GST"],
+  },
 };
 // Fetch company list
 export const fetchCompanyList = createAsyncThunk(
@@ -63,10 +43,20 @@ export const fetchCompanyList = createAsyncThunk(
       if (params.search) queryParams.append("search", params.search);
       if (params.filters && params.filters.length > 0) {
         params.filters.forEach(filter => {
+          // Map frontend filter IDs to backend keys
+          const filterMap: Record<string, string> = {
+            taxType: "tax_type",
+            currencyType: "currency_type",
+            status: "status"
+          };
+          const backendKey = filterMap[filter.id] || filter.id;
+
           if (Array.isArray(filter.value)) {
-            filter.value.forEach((val: any) => queryParams.append(filter.id, val.toString()));
-          } else {
-            queryParams.append(filter.id, filter.value.toString());
+            if (filter.value.length > 0) {
+              queryParams.append(backendKey, filter.value.join(","));
+            }
+          } else if (filter.value !== undefined && filter.value !== null) {
+            queryParams.append(backendKey, filter.value.toString());
           }
         });
       }
@@ -102,7 +92,7 @@ export const createCompany = createAsyncThunk(
   async (payload: FormData | any, { rejectWithValue }) => {
     try {
       // If payload is FormData, keep it as is; otherwise, use it directly
-      const response = await api.postEvents("/api/v1/company", payload,{headers:{'Content-Type': 'multipart/form-data'}});
+      const response = await api.postEvents("/api/v1/company", payload, { headers: { 'Content-Type': 'multipart/form-data' } });
       return response.data.response.company;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
@@ -128,8 +118,30 @@ export const changeCompanyStatus = createAsyncThunk(
   "company/changeStatus",
   async ({ id, status }: { id: string; status: string }, { rejectWithValue }) => {
     try {
-      const response = await api.patchEvent(`/api/v1/company/${id}/status`, { status });
+      const response = await api.patchEvent(`/api/v1/company/${id}/status?status=${status}`, {});
       return response.data.response.company;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "failed");
+    }
+  }
+);
+
+// Fetch filter options
+export const fetchFilterOptions = createAsyncThunk(
+  "company/fetchFilterOptions",
+  async (category: string, { rejectWithValue }) => {
+    try {
+      // Map frontend category IDs to backend keys if necessary
+      const categoryMap: Record<string, string> = {
+        taxType: "tax_type",
+        currencyType: "currency_code",
+        status: "status"
+      };
+      const backendCategory = categoryMap[category] || category;
+
+      const response = await api.getEvents(`/api/v1/company/filter?category=${backendCategory}`);
+
+      return { category, data: response.data.data };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
     }
@@ -195,9 +207,17 @@ const companySlice = createSlice({
       .addCase(changeCompanyStatus.fulfilled, (state, action) => {
         state.companyDetail = action.payload;
         // Optionally update in companies list
+      })
+
+      .addCase(fetchFilterOptions.fulfilled, (state, action) => {
+        const { category, data } = action.payload;
+
+        if (category in state.filterOptions) {
+          (state.filterOptions as any)[category] = data;
+        }
       });
   },
 });
 
 export default companySlice.reducer;
-export const {} = companySlice.actions;
+export const { } = companySlice.actions;
