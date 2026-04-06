@@ -52,6 +52,9 @@ interface CustomerState {
   total_pages: number;    // list from fetchCustomerList
   customer: Customer | null;   // single record from createCustomer / future fetchById
   loading: boolean;
+  isInitialLoading: boolean;
+  isActionLoading: boolean;
+  isContactsLoading: boolean;
   error: string | null;
   successMessage: string | null;
 }
@@ -64,6 +67,9 @@ const initialState: CustomerState = {
   limit: 0,
   total_pages: 0,
   loading: false,
+  isInitialLoading: false,
+  isActionLoading: false,
+  isContactsLoading: false,
   error: null,
   successMessage: null,
 };
@@ -111,7 +117,6 @@ export const fetchCustomerById = createAsyncThunk(
   async (id: number, { rejectWithValue }) => {
     try {
       const response = await api.getEvents(`/api/v1/customer/${id}`);
-      console.log("Fetched Customer Detail:", response.data.data);
       return response.data.data as Customer;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error);
@@ -119,6 +124,138 @@ export const fetchCustomerById = createAsyncThunk(
   }
 );
 
+
+export const deleteCustomer = createAsyncThunk(
+  "customer/delete",
+  async (id: number, { rejectWithValue }) => {
+    try {
+     const response = await api.deleteEvents(`/api/v1/customer/${id}/delete`);
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error);
+    }
+  }
+);
+
+
+export const editCustomer = createAsyncThunk(
+  "customer/edit",
+  async (
+    { id, data, updateType = "basic_info" }: { id: number; data: FormData | Record<string, unknown>; updateType?: string },
+    { rejectWithValue }
+  ) => {
+    try {
+      const response = await api.patchEvent(`/api/v1/customer/${id}/update?update_type=${updateType}`, data);
+      return response.data.response.data as Customer;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error ?? "Failed to update customer");
+    }
+  }
+);
+
+export const deleteCustomerLogo = createAsyncThunk(
+  "customer/deleteLogo",
+  async (id: number, { rejectWithValue }) => {
+    try {
+      // Assuming DELETE or PATCH, standard for RDS_DEV has been deleteEvents
+      await api.deleteEvents(`/api/v1/customer/${id}/delete_logo`);
+      return id;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error ?? "Failed to delete customer logo");
+    }
+  }
+);
+
+export const addCustomerContact = createAsyncThunk(
+  "customer/addContact",
+  async (
+    { id, data }: { id: number; data: { name: string; role: string; email: string; phone: string } },
+    { rejectWithValue }
+  ) => {
+    try {
+      const response = await api.postEvents(`/api/v1/customer/${id}/contact_person`, data);
+      return response.data.response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error ?? "Failed to add contact person");
+    }
+  }
+);
+
+export const deleteCustomerContact = createAsyncThunk(
+  "customer/deleteContact",
+  async (
+    { customerId, contactId }: { customerId: number; contactId: number },
+    { rejectWithValue }
+  ) => {
+    try {
+      await api.deleteEvents(`/api/v1/customer/${customerId}/contact_person/${contactId}/delete`);
+      return contactId;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error ?? "Failed to delete contact person");
+    }
+  }
+);
+
+export const editCustomerContact = createAsyncThunk(
+  "customer/editContact",
+  async (
+    { customerId, contactId, data }: { customerId: number; contactId: number; data: { name: string; role: string; email: string; phone: string } },
+    { rejectWithValue }
+  ) => {
+    try {
+      // Using ?update_type=contact_person as per user's pattern request
+      const response = await api.patchEvent(`/api/v1/customer/${customerId}/update?update_type=contact_persons&contact_id=${contactId}`, data);
+      return response.data.response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error ?? "Failed to update contact person");
+    }
+  }
+);
+
+export const fetchCustomerContacts = createAsyncThunk(
+  "customer/fetchContacts",
+  async (customerId: number, { rejectWithValue }) => {
+    try {
+      const response = await api.getEvents(`/api/v1/customer/${customerId}/contact_person`);
+      console.log("Contacts",response.data.response.data)
+      return response.data.response.data; 
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error ?? "Failed to fetch contacts");
+    }
+  }
+);
+
+export const setPrimaryCustomerContact = createAsyncThunk(
+  "customer/setPrimaryContact",
+  async (
+    { customerId, contactId }: { customerId: number; contactId: number },
+    { rejectWithValue }
+  ) => {
+    try {
+      await api.patchEvent(`/api/v1/customer/${customerId}/contact_person/${contactId}/update_primary`, {
+        is_primary: true 
+      });
+      return contactId;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error ?? "Failed to set primary contact");
+    }
+  }
+);
+
+export const updateCustomerBank = createAsyncThunk(
+  "customer/updateBank",
+  async (
+    { id, data }: { id: number; data: any },
+    { rejectWithValue }
+  ) => {
+    try {
+      const response = await api.patchEvent(`/api/v1/customer/${id}/bank_details/update?update_type=bank_details`, data);
+      return response.data.response.data as Customer;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error ?? "Failed to update bank details");
+    }
+  }
+);
 
 const customerSlice = createSlice({
   name: "customer",
@@ -155,17 +292,150 @@ const customerSlice = createSlice({
         state.error = action.payload as string;
       })
       .addCase(fetchCustomerById.pending, (state) => {
-        state.loading = true;
+        state.isInitialLoading = true;
         state.error = null;
       })
       .addCase(fetchCustomerById.fulfilled, (state, action) => {
-        state.loading = false;
+        state.isInitialLoading = false;
         state.selectedCustomer = action.payload; 
       })
       .addCase(fetchCustomerById.rejected, (state, action) => {
+        state.isInitialLoading = false;
+        state.error = action.payload as string;
+      })
+      .addCase(deleteCustomer.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(deleteCustomer.fulfilled, (state, action) => {
+        state.loading= false;
+        state.customers = state.customers.filter(c => c.id !== action.meta.arg);
+      })
+      .addCase(deleteCustomer.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
-      });
+      })
+      .addCase(editCustomer.pending, (state) => {
+        state.isActionLoading = true;
+        state.error = null;
+      })
+      .addCase(editCustomer.fulfilled, (state, action) => {
+        state.isActionLoading = false;
+        state.selectedCustomer = action.payload;
+        // also keep the list in sync if the record is there
+        state.customers = state.customers.map((c) =>
+          c.id === action.payload.id ? action.payload : c
+        );
+      })
+      .addCase(editCustomer.rejected, (state, action) => {
+        state.isActionLoading = false;
+        state.error = action.payload as string;
+      })
+      .addCase(deleteCustomerLogo.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(deleteCustomerLogo.fulfilled, (state) => {
+        state.loading = false;
+        if (state.selectedCustomer) {
+          state.selectedCustomer.logo = "";
+        }
+        // Force the customers list to sync if needed
+        if (state.customer) state.customer.logo = "";
+      })
+      .addCase(deleteCustomerLogo.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload as string;
+      })
+      .addCase(addCustomerContact.pending, (state) => {
+        state.isContactsLoading = true;
+        state.error = null;
+      })
+      .addCase(addCustomerContact.fulfilled, (state, action) => {
+        state.isContactsLoading = false;
+        if (state.selectedCustomer) {
+          state.selectedCustomer.contacts = [
+            ...state.selectedCustomer.contacts,
+            action.payload,
+          ];
+        }
+      })
+      .addCase(addCustomerContact.rejected, (state, action) => {
+        state.isContactsLoading = false;
+        state.error = action.payload as string;
+      })
+      .addCase(deleteCustomerContact.pending, (state) => {
+        state.isContactsLoading = true;
+        state.error = null;
+      })
+      .addCase(deleteCustomerContact.fulfilled, (state, action) => {
+        state.isContactsLoading = false;
+        if (state.selectedCustomer) {
+          state.selectedCustomer.contacts = state.selectedCustomer.contacts.filter(c => c.id !== action.payload);
+        }
+      })
+      .addCase(deleteCustomerContact.rejected, (state, action) => {
+        state.isContactsLoading = false;
+        state.error = action.payload as string;
+      })
+      .addCase(fetchCustomerContacts.pending, (state) => {
+        state.isContactsLoading = true;
+        state.error = null;
+      })
+      .addCase(fetchCustomerContacts.fulfilled, (state, action) => {
+        state.isContactsLoading = false;
+        if (state.selectedCustomer) {
+          state.selectedCustomer.contacts = action.payload;
+        }
+      })
+      .addCase(fetchCustomerContacts.rejected, (state, action) => {
+        state.isContactsLoading = false;
+        state.error = action.payload as string;
+      })
+      .addCase(setPrimaryCustomerContact.pending, (state) => {
+        state.isContactsLoading = true;
+        state.error = null;
+      })
+      .addCase(setPrimaryCustomerContact.fulfilled, (state, action) => {
+        state.isContactsLoading = false;
+        if (state.selectedCustomer) {
+          state.selectedCustomer.contacts = state.selectedCustomer.contacts.map((c) => ({
+            ...c,
+            isPrimary: c.id === action.payload,
+          }));
+        }
+      })
+      .addCase(setPrimaryCustomerContact.rejected, (state, action) => {
+        state.isContactsLoading = false;
+        state.error = action.payload as string;
+      })
+      .addCase(editCustomerContact.fulfilled, (state, action) => {
+        state.isContactsLoading = false;
+        if (state.selectedCustomer) {
+          state.selectedCustomer.contacts = state.selectedCustomer.contacts.map((c) =>
+            c.id === action.payload.id ? action.payload : c
+          );
+        }
+      })
+      .addCase(editCustomerContact.rejected, (state, action) => {
+        state.isContactsLoading = false;
+        state.error = action.payload as string;
+      })
+      .addCase(updateCustomerBank.pending, (state) => {
+        state.isActionLoading = true;
+        state.error = null;
+      })
+      .addCase(updateCustomerBank.fulfilled, (state, action) => {
+        state.isActionLoading = false;
+        state.selectedCustomer = action.payload;
+        state.customers = state.customers.map((c) =>
+          c.id === action.payload.id ? action.payload : c
+        );
+      })
+      .addCase(updateCustomerBank.rejected, (state, action) => {
+        state.isActionLoading = false;
+        state.error = action.payload as string;
+      })
   },
 });
 

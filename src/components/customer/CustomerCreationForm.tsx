@@ -69,7 +69,13 @@ const CustomerCreationForm = () => {
 
   const handleSubmit = async () => {
 
-   const payload = {
+const bankFields = [
+  form.bankName, form.accountName, form.accountNumber,
+  form.bsbOrRoutingCode, form.swiftOrIfscCode, form.taxId,
+];
+const hasBankData = bankFields.some(v => v?.trim());
+
+const payload = {
   orgName: form.orgName,
   type: form.type,
   logo: logoFile ? logoFile.name : "",
@@ -83,20 +89,26 @@ const CustomerCreationForm = () => {
   pincode: form.pincode,
   isActive: true,
 
-  bankDetails: {
-    bankName: form.bankName,
-    accountName: form.accountName,
-    accountNumber: form.accountNumber,
-    bsbOrRoutingCode: form.bsbOrRoutingCode,
-    swiftOrIfscCode: form.swiftOrIfscCode,
-    taxId: form.taxId,
-  },
+  bankDetails: hasBankData
+    ? {
+        bankName: form.bankName,
+        accountName: form.accountName,
+        accountNumber: form.accountNumber,
+        bsbOrRoutingCode: form.bsbOrRoutingCode,
+        swiftOrIfscCode: form.swiftOrIfscCode,
+        taxId: form.taxId,
+      }
+    : {},
 
-  contacts:
-    contacts && contacts.length > 0
-      ? contacts.map(({ id, ...rest }) => rest)
-      : [],
-}
+ contacts: contacts
+  ? contacts
+      .map(({ id, ...rest }) => rest)
+      .filter(c => {
+        const { isPrimary, ...stringFields } = c;
+        return Object.values(stringFields).some(v => String(v ?? "").trim() !== "");
+      })
+  : [],
+};
 
 
     console.log("Submitting customer data:", payload)
@@ -115,7 +127,7 @@ const CustomerCreationForm = () => {
       navigate("/customers")
     } catch (err: any) {
       console.error("Failed:", err)
-      toast.error(err?.response?.data?.error || "Failed to create customer.")
+      toast.error(err || "Failed to create customer.")
     } finally {
       setIsSubmitting(false)
     }

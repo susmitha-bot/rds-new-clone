@@ -2,16 +2,7 @@
 
 import React, { useEffect, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
-import {
-  Globe,
-  Mail,
-  Phone,
-  Plus,
-  Trash2,
-  Star,
-  FileText,
-  Download
-} from "lucide-react"
+import { Download, FileText, Globe, Mail, Phone, Plus, Trash2, Star, Loader2 } from "lucide-react"
 
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
@@ -21,18 +12,24 @@ import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Button } from "@/components/ui/button"
 import { TableBody, TableCell, TableHead, TableHeader, TableRow, Table } from "@/components/ui/table"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { toast } from "sonner"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchCustomerById } from "@/store/slices/customerSlice"
+import { fetchCustomerById, deleteCustomerContact, setPrimaryCustomerContact } from "@/store/slices/customerSlice"
+import { Card, CardContent } from "@/components/ui/card"
+import CustomerEditMain from "@/components/customer/CustomerEditMain"
+import CustomerAddContact from "@/components/customer/CustomerAddContact"
+import CustomerEditBank from "@/components/customer/CustomerEditBank"
+import CustomerContactEdit from "@/components/customer/CustomerContactEdit"
+import { IconPencil } from "@tabler/icons-react"
 
 
 export default function CustomerDetailPage() {
   const navigate = useNavigate()
 
   const dispatch = useAppDispatch();
-  const { selectedCustomer } = useAppSelector((state) => state.customer)
+  const { selectedCustomer, isInitialLoading, isContactsLoading, isActionLoading } = useAppSelector((state) => state.customer)
 
   const { id } = useParams()
   const customerId = Number(id)
@@ -44,16 +41,6 @@ export default function CustomerDetailPage() {
   useEffect(() => {
     fetchCustomerDetails()
   }, [])
-
-  // Contacts state initialized from selectedCustomer, falls back to empty array
-  const [contacts, setContacts] = useState<typeof selectedCustomer.contacts>([])
-
-  // Sync contacts state when selectedCustomer loads/changes
-  useEffect(() => {
-    if (selectedCustomer?.contacts) {
-      setContacts(selectedCustomer.contacts)
-    }
-  }, [selectedCustomer])
 
   const [invoices] = useState([
     {
@@ -89,33 +76,58 @@ export default function CustomerDetailPage() {
   ])
 
   const [isContactModalOpen, setIsContactModalOpen] = useState(false)
-  const [newContact, setNewContact] = useState({ name: "", role: "", email: "", phone: "" })
+  const [isContactEditModalOpen, setIsContactEditModalOpen] = useState(false)
+  const [selectedContact, setSelectedContact] = useState<any>(null)
+
+  const [deleteOpenId, setDeleteOpenId] = useState<number | null>(null)
+  const [deleteLoading, setDeleteLoading] = useState(false)
+
+  // Contacts come from redux (CustomerAddContact updates the slice on success)
+  const contacts = selectedCustomer?.contacts ?? []
 
   const primaryContact = contacts.find(c => c.isPrimary) || contacts[0]
 
   const fmt = (val: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(val)
 
   // --- HANDLERS ---
-  const handleSetPrimary = (id: number) => {
-    setContacts(contacts.map(c => ({ ...c, isPrimary: c.id === id })))
+  const handleSetPrimary = async (contactId: number) => {
+    try {
+      await dispatch(setPrimaryCustomerContact({ customerId, contactId })).unwrap()
+      toast.success("Primary contact updated successfully")
+    } catch (error) {
+      toast.error(error as string)
+    }
   }
 
-  const handleAddContact = () => {
-    if (!newContact.name || !newContact.email) return
-    const contactToAdd = { ...newContact, id: Date.now(), isPrimary: false, customerId: customerId, image: "" }
-    setContacts([...contacts, contactToAdd])
-    setNewContact({ name: "", role: "", email: "", phone: "" })
-    setIsContactModalOpen(false)
-  }
-
-  const handleDeleteContact = (id: number) => {
-    if (contacts.length <= 1) return
-    setContacts(contacts.filter(c => c.id !== id))
+  const handleDeleteContact = async (contactId: number) => {
+    try {
+      setDeleteLoading(true)
+      await dispatch(deleteCustomerContact({ customerId, contactId })).unwrap()
+      toast.success("Contact deleted successfully")
+      setDeleteOpenId(null)
+    } catch (error) {
+      toast.error(error as string)
+    } finally {
+      setDeleteLoading(false)
+    }
   }
 
   // Derive address display from selectedCustomer fields
   const addressLine = [selectedCustomer?.addressLine1, selectedCustomer?.addressLine2].filter(Boolean).join(", ")
   const cityState = [selectedCustomer?.city, selectedCustomer?.state].filter(Boolean).join(", ")
+
+  if (isInitialLoading && !selectedCustomer) {
+    return (
+      <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
+        <AppSidebar variant="inset" />
+        <SidebarInset className="bg-white">
+          <div className="flex h-screen w-full items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
+    );
+  }
 
   return (
     <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
@@ -151,7 +163,7 @@ export default function CustomerDetailPage() {
 
             <div className="space-y-5">
               <div className="space-y-2">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 flex-wrap">
                   <h1 className="text-3xl font-semibold tracking-tight text-slate-900">{selectedCustomer?.orgName}</h1>
                   <Badge variant="outline" className="text-[10px] uppercase tracking-widest font-semibold text-slate-500 border-slate-200">
                     {selectedCustomer?.type}
@@ -159,6 +171,9 @@ export default function CustomerDetailPage() {
                   <Badge className="bg-slate-100 text-slate-600 border-slate-200 text-[10px] px-2 font-mono">
                     {selectedCustomer?.shortWord}
                   </Badge>
+                  <div>
+                    {selectedCustomer && <CustomerEditMain data={selectedCustomer} />}
+                  </div>
                 </div>
                 {selectedCustomer?.website && (
                   <a href={selectedCustomer.website} target="_blank" className="flex items-center gap-2 text-sm font-medium text-indigo-600 hover:underline">
@@ -173,12 +188,13 @@ export default function CustomerDetailPage() {
               </div>
             </div>
 
-            <div className="space-y-5 border-l border-slate-100 pl-8">
-              <div>
+           
+              <div className="space-y-5 border-l border-slate-100 pl-8">
+             {primaryContact?.name && ( <div>
                 <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-3">Primary Contact</p>
-                <p className="font-medium text-slate-900">{primaryContact?.name || "—"}</p>
+                <p className="font-medium text-slate-900">{primaryContact?.name}</p>
                 <p className="text-xs text-slate-500">{primaryContact?.role}</p>
-              </div>
+              </div>)}
               {primaryContact?.email && (
                 <a href={`mailto:${primaryContact.email}`} className="flex items-center gap-2 text-sm text-slate-600 hover:text-indigo-600 transition-colors">
                   <Mail size={14} className="text-slate-400" /> {primaryContact.email}
@@ -249,7 +265,10 @@ export default function CustomerDetailPage() {
           {/* --- CONTACT PERSONS SECTION --- */}
           <section className="space-y-6 mb-16">
             <div className="flex items-center justify-between px-2">
-              <h3 className="text-lg font-bold text-slate-900 tracking-tight">Contact Persons</h3>
+              <div className="flex items-center gap-3">
+                <h3 className="text-lg font-bold text-slate-900 tracking-tight">Contact Persons</h3>
+                {isContactsLoading && <Loader2 size={16} className="animate-spin text-slate-400" />}
+              </div>
               <Button onClick={() => setIsContactModalOpen(true)} variant="outline" className="h-9 text-xs font-bold uppercase tracking-wider border-slate-200">
                 <Plus size={14} className="mr-2" /> Add Contact
               </Button>
@@ -268,7 +287,54 @@ export default function CustomerDetailPage() {
                     </div>
                     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       {!contact.isPrimary && <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-teal-600 hover:bg-white" onClick={() => handleSetPrimary(contact.id)}><Star size={14} /></Button>}
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-500 hover:bg-white" onClick={() => handleDeleteContact(contact.id)}><Trash2 size={14} /></Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-slate-400 hover:text-teal-600 hover:bg-white"
+                        onClick={() => {
+                          setSelectedContact(contact)
+                          setIsContactEditModalOpen(true)
+                        }}
+                      >
+                        <IconPencil size={14} />
+                      </Button>
+                      <Popover
+                        open={deleteOpenId === contact.id}
+                        onOpenChange={(open) => setDeleteOpenId(open ? contact.id : null)}
+                      >
+                        <PopoverTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-500 hover:bg-white">
+                            <Trash2 size={14} />
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-56 p-4 shadow-xl border-muted-foreground/10" align="end">
+                          <div className="space-y-3">
+                            <div className="space-y-1">
+                              <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Contact</h4>
+                              <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure you want to delete this person? This action cannot be undone.</p>
+                            </div>
+                            <div className="flex items-center gap-2 pt-1">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                onClick={() => setDeleteOpenId(null)}
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                variant="destructive"
+                                disabled={deleteLoading}
+                                size="sm"
+                                className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
+                                onClick={() => handleDeleteContact(contact.id)}
+                              >
+                                Delete
+                              </Button>
+                            </div>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
                     </div>
                   </div>
                   <div className="space-y-2.5">
@@ -279,7 +345,60 @@ export default function CustomerDetailPage() {
               ))}
             </div>
           </section>
+            <section className="space-y-6 mb-16 relative">
+              <div className="flex items-center justify-between px-2">     
+                <div className="flex items-center gap-3">
+                  <h3 className="text-lg font-bold text-slate-900 tracking-tight">Bank Details</h3>
+                  {isActionLoading && <Loader2 size={16} className="animate-spin text-slate-400" />}
+                </div>
+                {selectedCustomer && <CustomerEditBank data={selectedCustomer} />}
+              </div>
 
+              {selectedCustomer?.bankDetails ? (
+                <Card className="border-slate-100 shadow-none bg-slate-50/10">
+                  <CardContent className="p-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-6">
+                      <div>
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Bank Name</Label>
+                        <p className="text-sm font-bold text-slate-900">{selectedCustomer?.bankDetails?.bankName || "—"}</p>
+                      </div>
+                      <div>
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Account Name</Label>
+                        <p className="text-sm font-bold text-slate-900">{selectedCustomer?.bankDetails?.accountName || "—"}</p>
+                      </div>
+                      <div>
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Account Number</Label>
+                        <p className="text-sm font-mono font-bold text-slate-900 tracking-wider bg-slate-100/50 w-fit px-2 py-0.5 rounded leading-relaxed">
+                          {selectedCustomer?.bankDetails?.accountNumber || "—"}
+                        </p>
+                      </div>
+                      <div>
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">BSB / Routing Code</Label>
+                        <p className="text-sm font-mono font-bold text-slate-900 uppercase">
+                          {selectedCustomer?.bankDetails?.bsbOrRoutingCode || "—"}
+                        </p>
+                      </div>
+                      <div>
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">SWIFT / IFSC Code</Label>
+                        <p className="text-sm font-mono font-bold text-slate-900 uppercase">
+                          {selectedCustomer?.bankDetails?.swiftOrIfscCode || "—"}
+                        </p>
+                      </div>
+                      <div>
+                        <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Tax ID</Label>
+                        <p className="text-sm font-mono font-bold text-slate-900 uppercase">
+                          {selectedCustomer?.bankDetails?.taxId || "—"}
+                        </p>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ) : (
+                <div className="p-8 border-2 border-dashed border-slate-100 rounded-2xl flex flex-col items-center justify-center gap-3 text-center">
+                  <p className="text-xs text-slate-400 font-medium italic flex justify-center items-center">No bank details registered for this customer.</p>
+                </div>
+              )}
+            </section>
           {/* --- INVOICE HISTORY SECTION --- */}
           <section className="space-y-6">
             <div className="flex items-end justify-between px-2">
@@ -349,25 +468,17 @@ export default function CustomerDetailPage() {
           </section>
 
           {/* --- ADD CONTACT MODAL --- */}
-          <Dialog open={isContactModalOpen} onOpenChange={setIsContactModalOpen}>
-            <DialogContent className="sm:max-w-md border-none shadow-2xl rounded-3xl">
-              <DialogHeader><DialogTitle className="text-xl font-bold">Add Representative</DialogTitle></DialogHeader>
-              <div className="grid gap-5 py-4">
-                <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-slate-400">Full Name</Label>
-                  <Input placeholder="Enter name" className="h-11 rounded-xl" value={newContact.name} onChange={(e) => setNewContact({ ...newContact, name: e.target.value })} /></div>
-                <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-slate-400">Role</Label>
-                  <Input placeholder="e.g. CEO" className="h-11 rounded-xl" value={newContact.role} onChange={(e) => setNewContact({ ...newContact, role: e.target.value })} /></div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-slate-400">Email</Label>
-                    <Input placeholder="email@company.com" className="h-11 rounded-xl" value={newContact.email} onChange={(e) => setNewContact({ ...newContact, email: e.target.value })} /></div>
-                  <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-slate-400">Phone</Label>
-                    <Input placeholder="+91" className="h-11 rounded-xl" value={newContact.phone} onChange={(e) => setNewContact({ ...newContact, phone: e.target.value })} /></div>
-                </div>
-              </div>
-              <DialogFooter><Button variant="ghost" onClick={() => setIsContactModalOpen(false)}>Cancel</Button>
-                <Button className="bg-slate-900 rounded-xl px-8" onClick={handleAddContact}>Save Contact</Button></DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <CustomerAddContact
+            isOpen={isContactModalOpen}
+            onOpenChange={setIsContactModalOpen}
+            customer_id={customerId}
+          />
+          <CustomerContactEdit
+            isOpen={isContactEditModalOpen}
+            onOpenChange={setIsContactEditModalOpen}
+            customer_id={customerId}
+            data={selectedContact}
+          />
 
         </main>
       </SidebarInset>

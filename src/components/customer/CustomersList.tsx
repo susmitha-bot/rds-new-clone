@@ -22,7 +22,7 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover"
 import { useNavigate } from "react-router-dom"
-import { useEffect, useState } from "react"
+import React, { useEffect, useState } from "react"
 import {
     flexRender,
     getCoreRowModel,
@@ -45,8 +45,9 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { IconSearch, IconLayoutColumns, IconChevronsLeft, IconChevronLeft, IconChevronRight, IconChevronsRight, IconTrash, IconPencil } from "@tabler/icons-react"
-import { fetchCustomerList, type Customer } from "@/store/slices/customerSlice"
+import { deleteCustomer, fetchCustomerList, type Customer } from "@/store/slices/customerSlice"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { toast } from "sonner"
 
 // --- Helper Component: Contact Stack ---
 const ContactStack = ({ contacts }: { contacts: Customer["contacts"] }) => {
@@ -116,6 +117,7 @@ export default function CustomersList() {
     const [globalFilter, setGlobalFilter] = useState("")
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
     const [debouncedSearch, setDebouncedSearch] = useState("")
+    const [deleteOpenId, setDeleteOpenId] = React.useState<string | number | null>(null)
     const [pagination, setPagination] = useState({
         pageIndex: 0,
         pageSize: 10,
@@ -158,6 +160,18 @@ export default function CustomersList() {
 
         return filters
     }
+
+
+    const onDelete = async (id: number) => {
+      try{  
+        await dispatch(deleteCustomer(id)).unwrap()
+        toast.success("Customer deleted successfully.")
+    }
+    catch(error:any){
+        toast.error(error || "Failed to delete customer.")
+    }
+    }
+
 
 
     const columns: ColumnDef<Customer>[] = [
@@ -246,32 +260,61 @@ export default function CustomersList() {
             accessorKey: "actions",
             header: () => <div className="text-right">Actions</div>,
             cell: ({ row }) => {
+                const isOpen = deleteOpenId === row.original.id;
                 return (
-                    <div 
-                        className="flex justify-end items-center gap-2"
-                        onClick={(e) => e.stopPropagation()} // prevent row navigation
+                    <div
+                        className="flex items-center gap-1 justify-end"
+                        onClick={(e) => e.stopPropagation()} // 👈 stops row navigation
                     >
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all rounded-lg"
-                    onClick={() => navigate(`/customers/${row.original.id}`)}
-                >
-                    <IconPencil className="h-4 w-4" />
-                </Button>
-                <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all rounded-lg"
-                    // onClick={() => handleDelete(row.original.id)}
-                >
-                    <IconTrash className="h-4 w-4" />
-                </Button>
-            </div>
-        )
-    },
-    enableHiding: false,
-}
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors"
+                            onClick={() => navigate(`/customers/${row.original.id}`)}
+                        >
+                            <IconPencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Popover open={isOpen} onOpenChange={(open) => setDeleteOpenId(open ? row.original.id! : null)}>
+                            <PopoverTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors">
+                                    <IconTrash className="h-3.5 w-3.5" />
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-56 p-4 shadow-xl border-muted-foreground/10" align="end">
+                                <div className="space-y-3">
+                                    <div className="space-y-1">
+                                        <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Customer</h4>
+                                        <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure? This action cannot be undone.</p>
+                                    </div>
+                                    <div className="flex items-center gap-2 pt-1">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                            onClick={() => setDeleteOpenId(null)} // 👈 uncomment this
+                                        >
+                                            Cancel
+                                        </Button>
+                                        <Button
+                                            variant="destructive"
+                                            size="sm"
+                                            className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
+                                            onClick={() => {
+                                                onDelete(row.original.id!);
+                                                setDeleteOpenId(null);
+                                            }}
+                                        >
+                                            Delete
+                                        </Button>
+                                    </div>
+                                </div>
+                            </PopoverContent>
+                        </Popover>
+                    </div>
+                )
+            },
+            enableHiding: false,
+        }
     ]
 
     const table = useReactTable({
