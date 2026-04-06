@@ -48,9 +48,13 @@ type Company = {
     status: string
     bankDetails?: BankDetails
     taxDetails?: CustomField
-    address: Address
+    address?: Address
+    addressline1?: string
+    addressline2?: string
     additional_information?: CustomField[]
     banks?: any[]
+    phone?: string
+    email?: string
 }
 
 export type CompanyFormValues = Omit<Partial<Company>, 'address' | 'bankDetails'> & {

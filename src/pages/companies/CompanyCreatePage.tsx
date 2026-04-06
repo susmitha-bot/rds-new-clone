@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
@@ -11,8 +11,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent } from "@/components/ui/card"
 import { Upload, X, Plus } from "lucide-react"
 import type { Company, CustomField, CompanyFormValues } from "./company-types"
-import { useAppDispatch } from "@/store/hooks"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { createCompany } from "@/store/slices/companyslice"
+import { fetchCurrencyList } from "@/store/slices/currencyslice"
 import { LogoCropperModal } from "@/components/companies/LogoCropperModal"
 
 const CustomFieldsDisplay = ({ 
@@ -41,13 +42,37 @@ const CustomFieldsDisplay = ({
                     <div className="space-y-1.5">
                         <Label className="text-[10px] uppercase font-bold text-slate-500">Field Name</Label>
                         <Input 
-                            placeholder="e.g., Chamber ID" 
+                            placeholder="Enter field name" 
                             value={field.field_title || ""} 
                             onChange={(e) => onUpdate(field.id!, "field_title", e.target.value)}
                             className="h-11 rounded-xl"
                         />
                     </div>
-                    <div className="space-y-1.5">
+                   
+                    {showTypeSelector && (
+                        <div className="space-y-1.5 flex flex-col justify-end pb-0">
+                            <Label className="text-[10px] uppercase font-bold text-slate-500">Type</Label>
+                            <div className="flex gap-2">
+                                <Select 
+                                    value={field.field_type}
+                                    onValueChange={(value: any) => onUpdate(field.id!, "field_type", value)}
+                                >
+                                    <SelectTrigger className="h-11! rounded-xl flex-1">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="text">Text</SelectItem>
+                                        <SelectItem value="number">Number</SelectItem>
+                                        <SelectItem value="date">Date</SelectItem>
+                                        <SelectItem value="boolean">Boolean</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                               
+                            </div>
+                        </div>
+                    )}
+                    <div className="flex gap-2 w-full">
+ <div className="space-y-1.5 w-full">
                         <Label className="text-[10px] uppercase font-bold text-slate-500">Value</Label>
                         {field.field_type === "text" && (
                             <Input 
@@ -101,25 +126,8 @@ const CustomFieldsDisplay = ({
                             </div>
                         )}
                     </div>
-                    {showTypeSelector && (
-                        <div className="space-y-1.5 flex flex-col justify-end pb-0">
-                            <Label className="text-[10px] uppercase font-bold text-slate-500">Type</Label>
-                            <div className="flex gap-2">
-                                <Select 
-                                    value={field.field_type}
-                                    onValueChange={(value: any) => onUpdate(field.id!, "field_type", value)}
-                                >
-                                    <SelectTrigger className="h-11! rounded-xl flex-1">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="text">Text</SelectItem>
-                                        <SelectItem value="number">Number</SelectItem>
-                                        <SelectItem value="date">Date</SelectItem>
-                                        <SelectItem value="boolean">Boolean</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                {showRemoveButton && (
+                    <div className="flex justify-end items-end">
+                        {showRemoveButton && (
                                     <button
                                         onClick={() => onRemove(field.id!)}
                                         className="h-11 px-3 bg-slate-100 hover:bg-red-100 text-slate-400 hover:text-red-600 rounded-xl transition-colors flex items-center justify-center"
@@ -127,10 +135,11 @@ const CustomFieldsDisplay = ({
                                     >
                                         <X className="h-4 w-4" />
                                     </button>
-                                )}
-                            </div>
-                        </div>
-                    )}
+                                )} 
+                    </div>
+                    
+                    </div>
+                    
                     {!showTypeSelector && showRemoveButton && (
                         <div className="flex gap-2 items-end pb-0">
                             <button
@@ -163,10 +172,15 @@ const CustomFieldsDisplay = ({
 export default function CompanyNewPage() {
     const navigate = useNavigate()
     const dispatch = useAppDispatch()
+    const { currencies } = useAppSelector((state) => state.currency)
+
+    useEffect(() => {
+        dispatch(fetchCurrencyList())
+    }, [dispatch])
 
     const [form, setForm] = useState<CompanyFormValues>({
         status: "Active",
-        currencyType: "INR",
+        currencyType: "",
         taxType: "GST",
         addressline1: "",
         addressline2: "",
@@ -304,7 +318,7 @@ export default function CompanyNewPage() {
             registrationNumber: form.registrationNumber || "",
             taxType: form.taxType || "GST",
             taxNumber: form.taxType !== "Custom" ? (form.taxNumber || "") : "",
-            currencyType: form.currencyType || "INR",
+            currencyType: form.currencyType || "",
             // logo: logoFile?.name || "",
             industry: form.industry || "",
             incorporationDate: form.incorporationDate || "",
@@ -364,7 +378,7 @@ export default function CompanyNewPage() {
     }
 
     return (
-        <SidebarInset className="bg-white">
+        <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
             <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
                 <div className="flex w-full items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
@@ -377,8 +391,8 @@ export default function CompanyNewPage() {
                     </div>
                 </div>
             </header>
-
-            <div className="flex flex-1 flex-col p-8 lg:p-12 max-w-350 w-full mx-auto">
+            <div className="overflow-y-auto">
+                 <div className="flex flex-1 flex-col p-8 lg:p-12 max-w-350 w-full mx-auto overflow-y-auto">
                 <div className="@container/main flex flex-1 flex-col gap-2">
                     <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6 lg:px-6 px-4 max-w-400 mx-auto w-full">
 
@@ -476,17 +490,16 @@ export default function CompanyNewPage() {
                                             </div>
                                             <div className="space-y-1.5 pb-0.5 w-full">
                                             <Label className="text-[10px] uppercase font-bold text-slate-500">Currency Type</Label>
-                                            <Select value={form.currencyType} onValueChange={(v) => handleChange("currencyType", v)}>
+                                            <Select value={form.currencyType ? String(form.currencyType) : undefined} onValueChange={(v) => handleChange("currencyType", v)}>
                                                 <SelectTrigger className="h-11! w-full rounded-xl">
-                                                    <SelectValue />
+                                                    <SelectValue placeholder="Select Currency" />
                                                 </SelectTrigger>
                                                 <SelectContent>
-                                                    <SelectItem value="INR">INR</SelectItem>
-                                                    <SelectItem value="USD">USD</SelectItem>
-                                                    <SelectItem value="AED">AED</SelectItem>
-                                                    <SelectItem value="EUR">EUR</SelectItem>
-                                                    <SelectItem value="GBP">GBP</SelectItem>
-                                                    <SelectItem value="AUD">AUD</SelectItem>
+                                                    {currencies && currencies.map((c: any) => (
+                                                        <SelectItem key={c.id} value={c.currencyCode}>
+                                                            {c.currencyCode}
+                                                        </SelectItem>
+                                                    ))}
                                                 </SelectContent>
                                             </Select>
                                         </div>
@@ -767,6 +780,8 @@ export default function CompanyNewPage() {
                     </div>
                 </div>
             </div>
+            </div>
+           
 
             <LogoCropperModal 
                 isOpen={isCropperOpen}

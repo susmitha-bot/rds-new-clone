@@ -9,7 +9,7 @@ import { Plus, Loader2 } from "lucide-react"
 import type { Company } from "./company-types"
 import { CompanyTable } from "@/components/companies/CompanyTable"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchCompanyList } from "@/store/slices/companyslice"
+import { fetchCompanyList, changeCompanyStatus } from "@/store/slices/companyslice"
 import { useDebounce } from "@/hooks/use-debounce"
 
 export default function CompaniesPage() {
@@ -17,8 +17,8 @@ export default function CompaniesPage() {
     const navigate = useNavigate();
     const { companies, loading, pagination: serverPagination } = useAppSelector((state) => state.company);
     const [pagination, setPagination] = useState({
-        pageIndex: (serverPagination?.page || 1) - 1,
-        pageSize: serverPagination?.limit || 10,
+        pageIndex: 0,
+        pageSize: 10,
     });
     const [search, setSearch] = useState("");
     const [columnFilters, setColumnFilters] = useState<any[]>([]);
@@ -41,6 +41,16 @@ export default function CompaniesPage() {
         if (confirm("Are you sure you want to delete this company?")) {
             // TODO: dispatch(deleteCompany(id))
         }
+    }
+
+    const handleStatusChange = async (id: string, status: string) => {
+        await dispatch(changeCompanyStatus({ id, status }))
+        dispatch(fetchCompanyList({
+            page: pagination.pageIndex + 1,
+            limit: pagination.pageSize,
+            search: debouncedSearch,
+            filters: columnFilters
+        }))
     }
 
     return (
@@ -80,6 +90,7 @@ export default function CompaniesPage() {
                         data={companies}
                         onEdit={handleEdit}
                         onDelete={handleDelete}
+                        onStatusChange={handleStatusChange}
                         pageCount={serverPagination?.totalPages || 1}
                         rowCount={serverPagination?.total || 0}
                         pagination={pagination}

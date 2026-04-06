@@ -275,7 +275,7 @@ export default function CompanyDetailPage() {
                                                 </div>
                                                 <div>
                                                     <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Incorporation Date</Label>
-                                                    <p className="text-sm font-bold text-slate-900">{company.incorporationDate}</p>
+                                                    <p className="text-sm font-bold text-slate-900">{company.incorporationDate ? new Date(company.incorporationDate).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-') : '-'}</p>
                                                 </div>
                                                 {company.additional_information && company.additional_information.map((field) => (
                                                     <div key={field.id}>

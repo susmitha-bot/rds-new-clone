@@ -18,8 +18,8 @@ export default function BanksPage() {
     const [dialogOpen, setDialogOpen] = useState(false)
     const [editingBank, setEditingBank] = useState<Bank | null>(null)
     const [pagination, setPagination] = useState({
-        pageIndex: (serverPagination?.page || 1) - 1,
-        pageSize: serverPagination?.limit || 10,
+        pageIndex: 0,
+        pageSize: 10,
     })
     const [search, setSearch] = useState("")
     const [columnFilters, setColumnFilters] = useState<any[]>([])
@@ -88,10 +88,10 @@ export default function BanksPage() {
                 <main className="flex-1 min-h-0 overflow-hidden pt-2 relative">
                     {loading && (
                         <div className="absolute inset-0 z-20 bg-white/60 transition-all duration-300">
-                           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-2">
-                               <Loader2 className="h-8 w-8 animate-spin text-slate-800" />
-                               <p className="text-sm font-medium text-slate-600">Syncing Banks...</p>
-                           </div>
+                            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-2">
+                                <Loader2 className="h-8 w-8 animate-spin text-slate-800" />
+                                <p className="text-sm font-medium text-slate-600">Syncing Banks...</p>
+                            </div>
                         </div>
                     )}
                     <BankTable

@@ -46,7 +46,7 @@ export const fetchCompanyList = createAsyncThunk(
           // Map frontend filter IDs to backend keys
           const filterMap: Record<string, string> = {
             taxType: "tax_type",
-            currencyType: "currency_code",
+            currencyType: "currency_type",
             status: "status"
           };
           const backendKey = filterMap[filter.id] || filter.id;
@@ -118,7 +118,7 @@ export const changeCompanyStatus = createAsyncThunk(
   "company/changeStatus",
   async ({ id, status }: { id: string; status: string }, { rejectWithValue }) => {
     try {
-      const response = await api.patchEvent(`/api/v1/company/${id}/status`, { status });
+      const response = await api.patchEvent(`/api/v1/company/${id}/status?status=${status}`, {});
       return response.data.response.company;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");

@@ -13,6 +13,7 @@ import { Upload, X, Plus, Loader2 } from "lucide-react"
 import type { Company, CustomField, CompanyFormValues } from "./company-types"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchCompanyDetail, editCompany } from "@/store/slices/companyslice"
+import { fetchCurrencyList } from "@/store/slices/currencyslice"
 import { LogoCropperModal } from "@/components/companies/LogoCropperModal"
 
 const CustomFieldsDisplay = ({
@@ -41,40 +42,13 @@ const CustomFieldsDisplay = ({
                     <div className="space-y-1.5">
                         <Label className="text-[10px] uppercase font-bold text-slate-500">Field Name</Label>
                         <Input
-                            placeholder="e.g., Chamber ID"
+                            placeholder="Enter field name"
                             value={field.field_title || ""}
                             onChange={(e) => onUpdate(field.id!, "field_title", e.target.value)}
                             className="h-11 rounded-xl"
                         />
                     </div>
-                    <div className="space-y-1.5">
-                        <Label className="text-[10px] uppercase font-bold text-slate-500">Value</Label>
-                        {field.field_type === "text" && (
-                            <Input
-                                placeholder="Enter value"
-                                value={field.field_value || ""}
-                                onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
-                                className="h-11 rounded-xl"
-                            />
-                        )}
-                        {field.field_type === "number" && (
-                            <Input
-                                placeholder="Enter number"
-                                type="number"
-                                value={field.field_value || ""}
-                                onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
-                                className="h-11 rounded-xl"
-                            />
-                        )}
-                        {field.field_type === "date" && (
-                            <Input
-                                type="date"
-                                value={field.field_value || ""}
-                                onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
-                                className="h-11 rounded-xl"
-                            />
-                        )}
-                    </div>
+                   
                     {showTypeSelector && (
                         <div className="space-y-1.5 flex flex-col justify-end pb-0">
                             <Label className="text-[10px] uppercase font-bold text-slate-500">Type</Label>
@@ -105,6 +79,39 @@ const CustomFieldsDisplay = ({
                             </div>
                         </div>
                     )}
+                    <div className="flex gap-2 w-full">
+
+                        <div className="space-y-1.5 w-full">
+                        <Label className="text-[10px] uppercase font-bold text-slate-500">Value</Label>
+                        {field.field_type === "text" && (
+                            <Input
+                                placeholder="Enter value"
+                                value={field.field_value || ""}
+                                onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
+                                className="h-11 rounded-xl"
+                            />
+                        )}
+                        {field.field_type === "number" && (
+                            <Input
+                                placeholder="Enter number"
+                                type="number"
+                                value={field.field_value || ""}
+                                onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
+                                className="h-11 rounded-xl"
+                            />
+                        )}
+                        {field.field_type === "date" && (
+                            <Input
+                                type="date"
+                                value={field.field_value || ""}
+                                onChange={(e) => onUpdate(field.id!, "field_value", e.target.value)}
+                                className="h-11 rounded-xl"
+                            />
+                        )}
+                    </div> 
+                    
+                    </div>
+                    
                     {!showTypeSelector && showRemoveButton && (
                         <div className="flex gap-2 items-end pb-0">
                             <button
@@ -140,10 +147,11 @@ export default function CompanyEditPage() {
     const dispatch = useAppDispatch()
 
     const { companyDetail, loading } = useAppSelector((state) => state.company)
+    const { currencies } = useAppSelector((state) => state.currency)
 
     const [form, setForm] = useState<CompanyFormValues>({
         status: "Active" as any,
-        currencyType: "INR",
+        currencyType: "",
         taxType: "GST",
         bankDetails: {
             bankName: "",
@@ -174,6 +182,7 @@ export default function CompanyEditPage() {
         if (id) {
             dispatch(fetchCompanyDetail(id))
         }
+        dispatch(fetchCurrencyList())
     }, [id, dispatch])
 
     useEffect(() => {
@@ -319,7 +328,7 @@ export default function CompanyEditPage() {
             registrationNumber: form.registrationNumber || "",
             taxType: form.taxType || "GST",
             taxNumber: form.taxType !== "Custom" ? (form.taxNumber || "") : "",
-            currencyType: form.currencyType || "INR",
+            currencyType: form.currencyType || "",
             industry: form.industry || "",
             incorporationDate: form.incorporationDate || "",
             status: form.status?.toLocaleLowerCase() || "",
@@ -438,7 +447,7 @@ export default function CompanyEditPage() {
     }
 
     return (
-        <SidebarInset className="bg-white">
+        <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
             <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
                 <div className="flex w-full items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
@@ -452,7 +461,9 @@ export default function CompanyEditPage() {
                 </div>
             </header>
 
-            <div className="flex flex-1 flex-col p-8 lg:p-12 max-w-350 w-full mx-auto">
+
+            <div className="overflow-y-auto">
+<div className="flex flex-1 flex-col p-8 lg:p-12 max-w-350 w-full mx-auto">
                 <div className="@container/main flex flex-1 flex-col gap-2">
                     <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6 lg:px-6 px-4 max-w-400 mx-auto w-full">
 
@@ -549,17 +560,16 @@ export default function CompanyEditPage() {
                                                 </div>
                                                 <div className="space-y-1.5 pb-0.5 w-full">
                                                     <Label className="text-[10px] uppercase font-bold text-slate-500">Currency Type</Label>
-                                                    <Select value={form.currencyType} onValueChange={(v) => handleChange("currencyType", v)}>
+                                                    <Select value={form.currencyType ? String(form.currencyType) : undefined} onValueChange={(v) => handleChange("currencyType", v)}>
                                                         <SelectTrigger className="h-11! w-full rounded-xl">
-                                                            <SelectValue />
+                                                            <SelectValue placeholder="Select Currency" />
                                                         </SelectTrigger>
                                                         <SelectContent>
-                                                            <SelectItem value="INR">INR</SelectItem>
-                                                            <SelectItem value="USD">USD</SelectItem>
-                                                            <SelectItem value="AED">AED</SelectItem>
-                                                            <SelectItem value="EUR">EUR</SelectItem>
-                                                            <SelectItem value="GBP">GBP</SelectItem>
-                                                            <SelectItem value="AUD">AUD</SelectItem>
+                                                            {currencies && currencies.map((c: any) => (
+                                                                <SelectItem key={c.id} value={c.currencyCode}>
+                                                                    {c.currencyCode}
+                                                                </SelectItem>
+                                                            ))}
                                                         </SelectContent>
                                                     </Select>
                                                 </div>
@@ -837,6 +847,9 @@ export default function CompanyEditPage() {
                     </div>
                 </div>
             </div>
+
+            </div>
+            
 
             <LogoCropperModal 
                 isOpen={isCropperOpen}
