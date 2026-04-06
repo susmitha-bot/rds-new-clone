@@ -1,23 +1,50 @@
 "use client"
 
 import React, { useState } from "react"
-import { Upload, X, } from "lucide-react"
+import { Loader2, Upload, X, } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { useNavigate } from "react-router-dom"
+import { createCustomer } from "@/store/slices/customerSlice"
+import { useAppDispatch } from "@/store/hooks"
+import { toast } from "sonner"
 
 const CustomerCreationForm = () => {
   const navigate = useNavigate()
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
+  const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [contacts, setContacts] = useState([
     { id: 1, name: "", role: "", email: "", phone: "", isPrimary: true }
   ])
 
+  const dispatch = useAppDispatch()
+
+  const [form, setForm] = useState({
+    orgName: "",
+    type: "",
+    shortWord: "",
+    website: "",
+    description: "",
+    addressLine1: "",
+    addressLine2: "",
+    city: "",
+    state: "",
+    pincode: "",
+    bankName: "",
+    accountName: "",
+    accountNumber: "",
+    bsbOrRoutingCode: "",
+    swiftOrIfscCode: "",
+    taxId: ""
+  })
+
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
+      setLogoFile(file)
       setLogoPreview(URL.createObjectURL(file))
     }
   }
@@ -29,6 +56,63 @@ const CustomerCreationForm = () => {
   const removeContact = (id: number) => {
     if (contacts.length > 1) {
       setContacts(contacts.filter(c => c.id !== id))
+    }
+  }
+
+  const handleChange = (field: string, value: string) => {
+    setForm(prev => ({ ...prev, [field]: value }))
+  }
+
+  const handleContactChange = (id: number, field: string, value: string) => {
+    setContacts(prev => prev.map(c => c.id === id ? { ...c, [field]: value } : c))
+  }
+
+  const handleSubmit = async () => {
+
+    const payload = {
+      orgName: form.orgName,
+      type: form.type,
+      logo: logoFile ? logoFile.name : "",
+      shortWord: form.shortWord,
+      website: form.website,
+      description: form.description,
+      addressLine1: form.addressLine1,
+      addressLine2: form.addressLine2,
+      city: form.city,
+      state: form.state,
+      pincode: form.pincode,
+      isActive: true,
+      bankDetails: {
+        bankName: form.bankName,
+        accountName: form.accountName,
+        accountNumber: form.accountNumber,
+        bsbOrRoutingCode: form.bsbOrRoutingCode,
+        swiftOrIfscCode: form.swiftOrIfscCode,
+        taxId: form.taxId,
+      },
+      contacts: contacts.map(({ id, ...rest }) => rest),
+    }
+
+
+    console.log("Submitting customer data:", payload)
+
+    const formData = new FormData()
+
+    formData.append("data", JSON.stringify(payload))
+    if (logoFile) {
+      formData.append("logo", logoFile)
+    }
+    setIsSubmitting(true)
+
+    try {
+      await dispatch(createCustomer(formData)).unwrap()
+      toast.success("Customer created successfully!")
+      navigate("/customers")
+    } catch (err: any) {
+      console.error("Failed:", err)
+      toast.error(err?.response?.data?.error || "Failed to create customer.")
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -60,7 +144,7 @@ const CustomerCreationForm = () => {
               {logoPreview && (
                 <button
                   type="button"
-                  onClick={() => setLogoPreview(null)}
+                  onClick={() => { setLogoPreview(null); setLogoFile(null) }}
                   className="absolute top-2 right-2 bg-white rounded-full p-1 shadow-sm border border-slate-200 text-slate-400 hover:text-red-500"
                 >
                   <X size={14} />
@@ -72,30 +156,29 @@ const CustomerCreationForm = () => {
           <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="space-y-2">
               <Label className="text-xs font-semibold text-slate-600">Organization Name</Label>
-              <Input placeholder="e.g. Skyline Data Solutions" className="rounded-md border-slate-200" />
+              <Input onChange={(e) => handleChange("orgName", e.target.value)} placeholder="e.g. Skyline Data Solutions" className="rounded-md border-slate-200" />
             </div>
             <div className="space-y-2">
               <Label className="text-xs font-semibold text-slate-600">Company Type</Label>
-              <Input placeholder="e.g. Data Center, Commercial" className="rounded-md border-slate-200" />
+              <Input onChange={(e) => handleChange("type", e.target.value)} placeholder="e.g. Data Center, Commercial" className="rounded-md border-slate-200" />
             </div>
             <div className="space-y-2">
               <Label className="text-xs font-semibold text-slate-600">Short Word (Identifer)</Label>
-              <Input placeholder="e.g. KPT" className="rounded-md border-slate-200" />
+              <Input onChange={(e) => handleChange("shortWord", e.target.value)} placeholder="e.g. KPT" className="rounded-md border-slate-200" />
             </div>
             <div className="md:col-span-1 space-y-2">
               <Label className="text-xs font-semibold text-slate-600">Website URL</Label>
-              <Input placeholder="https://www.customer.com" className="rounded-md border-slate-200" />
+              <Input onChange={(e) => handleChange("website", e.target.value)} placeholder="https://www.customer.com" className="rounded-md border-slate-200" />
             </div>
             <div className="md:col-span-2 space-y-2">
               <Label className="text-xs font-semibold text-slate-600">Business Description</Label>
-              <Textarea placeholder="Briefly describe the client's business..." className="rounded-md border-slate-200 resize-none h-20" />
+              <Textarea onChange={(e) => handleChange("description", e.target.value)} placeholder="Briefly describe the client's business..." className="rounded-md border-slate-200 resize-none h-20" />
             </div>
           </div>
         </div>
       </section>
 
-
-      {/* SECTION 3: LOCATION & ADDRESS (PROFESSIONAL TYPE) */}
+      {/* SECTION 3: LOCATION & ADDRESS */}
       <section>
         <div className="mb-6">
           <h2 className="text-lg font-bold text-slate-800">Location Details</h2>
@@ -103,40 +186,34 @@ const CustomerCreationForm = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div className="space-y-2">
             <Label className="text-xs font-semibold text-slate-600">Address Line 1</Label>
-            <Input placeholder="Street address, P.O. box" className="rounded-md border-slate-200" />
+            <Input onChange={(e) => handleChange("addressLine1", e.target.value)} placeholder="Street address, P.O. box" className="rounded-md border-slate-200" />
           </div>
           <div className="space-y-2">
             <Label className="text-xs font-semibold text-slate-600">Address Line 2</Label>
-            <Input placeholder="Apartment, suite, unit, building, floor" className="rounded-md border-slate-200" />
+            <Input onChange={(e) => handleChange("addressLine2", e.target.value)} placeholder="Apartment, suite, unit, building, floor" className="rounded-md border-slate-200" />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 md:col-span-2 gap-5">
             <div className="space-y-2">
               <Label className="text-xs font-semibold text-slate-600">City</Label>
-              <Input placeholder="City" className="rounded-md border-slate-200" />
+              <Input onChange={(e) => handleChange("city", e.target.value)} placeholder="City" className="rounded-md border-slate-200" />
             </div>
             <div className="space-y-2">
               <Label className="text-xs font-semibold text-slate-600">State / Province</Label>
-              <Input placeholder="State" className="rounded-md border-slate-200" />
+              <Input onChange={(e) => handleChange("state", e.target.value)} placeholder="State" className="rounded-md border-slate-200" />
             </div>
             <div className="space-y-2">
               <Label className="text-xs font-semibold text-slate-600">Pincode / ZIP</Label>
-              <Input placeholder="Postcode" className="rounded-md border-slate-200" />
+              <Input onChange={(e) => handleChange("pincode", e.target.value)} placeholder="Postcode" className="rounded-md border-slate-200" />
             </div>
           </div>
         </div>
       </section>
 
-      {/* SECTION 2: CONTACT PERSONS (MULTIPLE) */}
+      {/* SECTION 2: CONTACT PERSONS */}
       <section className="space-y-6">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-800">Contact Persons</h2>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={addContact}
-            className="rounded-lg gap-2 bg-black text-white "
-          >
+          <Button type="button" variant="outline" size="sm" onClick={addContact} className="rounded-lg gap-2 bg-black text-white">
             Add Contact
           </Button>
         </div>
@@ -157,65 +234,70 @@ const CustomerCreationForm = () => {
                 <Label className="text-xs font-semibold text-slate-600">
                   Full Name {contact.isPrimary && <span className="ml-2 text-[10px] bg-indigo-100 text-indigo-600 px-2 py-0.5 rounded-full">Primary</span>}
                 </Label>
-                <Input placeholder="John Doe" className="rounded-md" />
+                <Input value={contact.name} onChange={(e) => handleContactChange(contact.id, "name", e.target.value)} placeholder="John Doe" className="rounded-md" />
               </div>
               <div className="space-y-2">
                 <Label className="text-xs font-semibold text-slate-600">Role</Label>
-                <Input placeholder="Project Manager" className="rounded-md" />
+                <Input value={contact.role} onChange={(e) => handleContactChange(contact.id, "role", e.target.value)} placeholder="Project Manager" className="rounded-md" />
               </div>
               <div className="space-y-2">
                 <Label className="text-xs font-semibold text-slate-600">Email</Label>
-                <Input type="email" placeholder="john@company.com" className="rounded-md" />
+                <Input type="email" value={contact.email} onChange={(e) => handleContactChange(contact.id, "email", e.target.value)} placeholder="john@company.com" className="rounded-md" />
               </div>
               <div className="space-y-2">
                 <Label className="text-xs font-semibold text-slate-600">Phone</Label>
-                <Input placeholder="+1 (555) 000-0000" className="rounded-md" />
+                <Input value={contact.phone} onChange={(e) => handleContactChange(contact.id, "phone", e.target.value)} placeholder="+1 (555) 000-0000" className="rounded-md" />
               </div>
             </div>
           ))}
         </div>
       </section>
 
-
       {/* SECTION 4: BANK DETAILS */}
       <section className="bg-slate-50 p-6 rounded-2xl border border-slate-200">
         <div className="flex items-center gap-2 mb-6">
-
           <h2 className="text-lg font-bold text-slate-800">Billing & Bank Details</h2>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           <div className="space-y-2">
             <Label className="text-xs font-semibold text-slate-600">Bank Name</Label>
-            <Input placeholder="Common Wealth Bank" className="bg-white rounded-lg border-slate-200" />
+            <Input onChange={(e) => handleChange("bankName", e.target.value)} placeholder="Common Wealth Bank" className="bg-white rounded-lg border-slate-200" />
           </div>
           <div className="space-y-2">
             <Label className="text-xs font-semibold text-slate-600">Account Name</Label>
-            <Input placeholder="Skyline Solutions PTY LTD" className="bg-white rounded-lg border-slate-200" />
+            <Input onChange={(e) => handleChange("accountName", e.target.value)} placeholder="Skyline Solutions PTY LTD" className="bg-white rounded-lg border-slate-200" />
           </div>
           <div className="space-y-2">
             <Label className="text-xs font-semibold text-slate-600">Account Number</Label>
-            <Input placeholder="0000 0000 0000" className="bg-white rounded-lg border-slate-200" />
+            <Input onChange={(e) => handleChange("accountNumber", e.target.value)} placeholder="0000 0000 0000" className="bg-white rounded-lg border-slate-200" />
           </div>
           <div className="space-y-2">
             <Label className="text-xs font-semibold text-slate-600">BSB / Routing Code</Label>
-            <Input placeholder="000-000" className="bg-white rounded-lg border-slate-200" />
+            <Input onChange={(e) => handleChange("bsbOrRoutingCode", e.target.value)} placeholder="000-000" className="bg-white rounded-lg border-slate-200" />
           </div>
           <div className="space-y-2">
             <Label className="text-xs font-semibold text-slate-600">SWIFT / IFSC Code</Label>
-            <Input placeholder="SWIFT123" className="bg-white rounded-lg border-slate-200" />
+            <Input onChange={(e) => handleChange("swiftOrIfscCode", e.target.value)} placeholder="SWIFT123" className="bg-white rounded-lg border-slate-200" />
           </div>
           <div className="space-y-2">
             <Label className="text-xs font-semibold text-slate-600">VAT / Tax ID</Label>
-            <Input placeholder="Tax ID Number" className="bg-white rounded-lg border-slate-200" />
+            <Input onChange={(e) => handleChange("taxId", e.target.value)} placeholder="Tax ID Number" className="bg-white rounded-lg border-slate-200" />
           </div>
         </div>
       </section>
 
       {/* ACTIONS */}
       <div className="flex items-center justify-end gap-3 pt-6 border-t border-slate-100">
-        <Button onClick={() => navigate('/customers')} size="sm" variant="outline" className="rounded-md px-8 h-11 text-slate-600">Cancel</Button>
-        <Button onClick={() => navigate('/customers')} size="sm" className="rounded-md px-10 h-11 bg-slate-900 hover:bg-slate-800">Create Customer Record</Button>
-      </div>
+        <Button type="button" onClick={() => navigate('/customers')} size="sm" variant="outline" className="rounded-md px-8 h-11 text-slate-600">Cancel</Button>
+        <Button type="button" onClick={handleSubmit} size="sm" className="rounded-md px-10 h-11 bg-slate-900 hover:bg-slate-800">
+          {isSubmitting ? (
+            <div className="flex items-center gap-2">
+
+              <span>Submitting.</span>
+              <Loader2 className="animate-spin" size={16} />
+            </div>
+          ) : "Create Customer Record"}
+        </Button>      </div>
     </form>
   )
 }

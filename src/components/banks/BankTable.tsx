@@ -87,12 +87,12 @@ export function BankTable({ data, companies, onEdit, onDelete, pageCount, rowCou
                 )
             },
         },
-         {
+        {
             accessorKey: "accountName",
             header: "Account Name",
             cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-medium">{row.getValue("accountName")}</div>,
         },
-         {
+        {
             accessorKey: "accountNumber",
             header: "Account Number",
             cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-mono">{row.getValue("accountNumber")}</div>,
@@ -107,10 +107,10 @@ export function BankTable({ data, companies, onEdit, onDelete, pageCount, rowCou
             header: "IFSC Code",
             cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-mono">{row.getValue("ifscCode") || "-"}</div>,
         },
-       
-       
-        
-     
+
+
+
+
         {
             accessorKey: "swiftCode",
             header: "SWIFT / Routing",
@@ -121,7 +121,7 @@ export function BankTable({ data, companies, onEdit, onDelete, pageCount, rowCou
                 </div>
             ),
         },
-           {
+        {
             accessorKey: "companyId",
             header: "Company",
             cell: ({ row }) => {
@@ -166,17 +166,17 @@ export function BankTable({ data, companies, onEdit, onDelete, pageCount, rowCou
                                         <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure you want to delete this bank? This action cannot be undone.</p>
                                     </div>
                                     <div className="flex items-center gap-2 pt-1">
-                                        <Button 
-                                            variant="outline" 
-                                            size="sm" 
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
                                             className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
                                             onClick={() => setDeleteOpenId(null)}
                                         >
                                             Cancel
                                         </Button>
-                                        <Button 
-                                            variant="destructive" 
-                                            size="sm" 
+                                        <Button
+                                            variant="destructive"
+                                            size="sm"
                                             className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
                                             onClick={() => {
                                                 onDelete(row.original.id!);

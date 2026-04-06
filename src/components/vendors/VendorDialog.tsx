@@ -21,7 +21,7 @@ interface VendorDialogProps {
 export function VendorDialog({ open, onOpenChange, onSave, editingVendor }: VendorDialogProps) {
     const [name, setName] = useState("");
     const [region, setRegion] = useState<VendorRegion>("India");
-    const [status, setStatus] = useState<VendorStatus>("Active");
+    const [status, setStatus] = useState<VendorStatus>("active");
     const [address, setAddress] = useState("");
     const [phone, setPhone] = useState("");
     const [email, setEmail] = useState("");
@@ -31,7 +31,7 @@ export function VendorDialog({ open, onOpenChange, onSave, editingVendor }: Vend
     const [contactPersons, setContactPersons] = useState<ContactPerson[]>([]);
 
     // Bank Details State
-    const [accountName, setAccountName] = useState("");
+    const [accountHolderName, setAccountHolderName] = useState("");
     const [bankName, setBankName] = useState("");
     const [accountNumber, setAccountNumber] = useState("");
     const [ifscCode, setIfscCode] = useState("");
@@ -51,7 +51,7 @@ export function VendorDialog({ open, onOpenChange, onSave, editingVendor }: Vend
             setContactPersons(editingVendor.contactPersons || []);
 
             // Set Bank Details
-            setAccountName(editingVendor.bankDetails?.accountName || "");
+            setAccountHolderName(editingVendor.bankDetails?.accountHolderName || "");
             setBankName(editingVendor.bankDetails?.bankName || "");
             setAccountNumber(editingVendor.bankDetails?.accountNumber || "");
             setIfscCode(editingVendor.bankDetails?.ifscCode || "");
@@ -59,7 +59,7 @@ export function VendorDialog({ open, onOpenChange, onSave, editingVendor }: Vend
         } else {
             setName("");
             setRegion("India");
-            setStatus("Active");
+            setStatus("active");
             setAddress("");
             setPhone("");
             setEmail("");
@@ -67,7 +67,7 @@ export function VendorDialog({ open, onOpenChange, onSave, editingVendor }: Vend
             setWebsite("");
             setNotes("");
             setContactPersons([{ name: "", phone: "", email: "", role: "", isPrimary: true }]);
-            setAccountName("");
+            setAccountHolderName("");
             setBankName("");
             setAccountNumber("");
             setIfscCode("");
@@ -120,7 +120,7 @@ export function VendorDialog({ open, onOpenChange, onSave, editingVendor }: Vend
             notes,
             contactPersons: contactPersons.filter(cp => cp.name),
             bankDetails: {
-                accountName,
+                accountHolderName,
                 bankName,
                 accountNumber,
                 ifscCode,
@@ -332,7 +332,7 @@ export function VendorDialog({ open, onOpenChange, onSave, editingVendor }: Vend
                             <div className="grid grid-cols-12 gap-6">
                                 <div className="col-span-12 space-y-2">
                                     <Label htmlFor="accountName" className="text-xs font-semibold text-muted-foreground/80 uppercase tracking-wide">Account Holder Name</Label>
-                                    <Input id="accountName" value={accountName} onChange={(e) => setAccountName(e.target.value)} placeholder="Full name as per bank records" className="h-11 shadow-sm border-muted-foreground/20" />
+                                    <Input id="accountName" value={accountHolderName} onChange={(e) => setAccountHolderName(e.target.value)} placeholder="Full name as per bank records" className="h-11 shadow-sm border-muted-foreground/20" />
                                 </div>
 
                                 <div className="col-span-6 space-y-2">

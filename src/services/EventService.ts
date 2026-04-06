@@ -6,19 +6,25 @@ const apiUrl = import.meta.env.VITE_DEVURL;
 // 'http://172.105.252.127:8080'
 const ApiClient: AxiosInstance = axios.create({
   baseURL: apiUrl,
-  headers: {
-    'Content-Type': 'application/json; charset=UTF-8',
-  },
+ 
 });
 
 // ✅ Request interceptor to always get the latest token
 ApiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token'); // Always fetch latest
+  const token = localStorage.getItem('token')
   if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+    config.headers.Authorization = `Bearer ${token}`
   }
-  return config;
+
+  if (config.data instanceof FormData) {
+    config.headers['Content-Type'] = 'multipart/form-data'
+  } else {
+    config.headers['Content-Type'] = 'application/json; charset=UTF-8'
+  }
+
+  return config
 });
+
 
 // ✅ Response interceptor
 ApiClient.interceptors.response.use(
@@ -27,17 +33,14 @@ ApiClient.interceptors.response.use(
   
     if (error.response?.data?.message === 'token expired' && error.config && !error.config.__isRetryRequest) {
       console.log('Error: token expired');
-      // You can implement token refresh logic here if needed
     }
 
-    // 🔹 Handle Forbidden
     if (error.response?.status === 403) {
       console.log('Error: 403 Forbidden');
     }
 
     if (error.code === 'ERR_NETWORK' || error.message?.includes('Network Error')) {
       console.error('Error: Server unreachable');
-   
       return Promise.reject({ isNetworkError: true, ...error });
     }
 
@@ -47,8 +50,8 @@ ApiClient.interceptors.response.use(
 
 // ✅ API methods
 const api = {
-  getEvents(url: string) {
-    return ApiClient.get(url);
+  getEvents(url: string , config?: AxiosRequestConfig) {
+    return ApiClient.get(url, config);
   },
   postEvents(url: string, data: Record<string, unknown> | FormData | unknown[], config?: AxiosRequestConfig) {
     return ApiClient.post(url, data, config);

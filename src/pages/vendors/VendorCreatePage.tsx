@@ -6,37 +6,46 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Mail, Phone, Globe, MapPin, Hash, X } from "lucide-react"
+import { Mail, Phone, Globe, MapPin, Hash, X, Loader2 } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { Card } from "@/components/ui/card"
-import type { ContactPerson, Vendor, VendorRegion, VendorStatus } from "@/components/vendors/vendor-types"
-import { initialVendors } from "@/pages/vendors/data"
+import type { ContactPerson, VendorRegion } from "@/components/vendors/vendor-types"
+import { useAppDispatch } from "@/store/hooks"
+import { createVendor } from "@/store/slices/vendorslice"
+import { toast } from "sonner"
+
+
+const isValidPhoneNumber = (phone: string) => {
+    const regex = /^\+[1-9]\d{1,14}$/;
+    return regex.test(phone);
+}
 
 export default function VendorCreatePage() {
     const navigate = useNavigate()
-
     const [name, setName] = useState("")
+    const dispatch = useAppDispatch();
     const [region, setRegion] = useState<VendorRegion>("India")
-    const [status] = useState<VendorStatus>("Active")
+    // const [status] = useState<VendorStatus>("Active")
     const [address, setAddress] = useState("")
     const [phone, setPhone] = useState("")
+    const [phoneError, setPhoneError] = useState("")
     const [email, setEmail] = useState("")
     const [gstNo, setGstNo] = useState("")
-    const [website] = useState("")
+    const [website, setWebsite] = useState("")
     const [notes, setNotes] = useState("")
     const [contactPersons, setContactPersons] = useState<ContactPerson[]>([
-        { name: "", phone: "", email: "", role: "", isPrimary: true }
+        { name: "", phone: "", email: "", role: "" }
     ])
-
-    // Bank Details State
+    const [vendorType, setVendorType] = useState("")
     const [accountName, setAccountName] = useState("")
     const [bankName, setBankName] = useState("")
     const [accountNumber, setAccountNumber] = useState("")
     const [ifscCode, setIfscCode] = useState("")
     const [branch, setBranch] = useState("")
+    const [vendorLoading, setVendorLoading] = useState(false);
 
     const handleAddContact = () => {
-        setContactPersons([...contactPersons, { name: "", phone: "", email: "", role: "", isPrimary: false }])
+        setContactPersons([...contactPersons, { name: "", phone: "", email: "", role: "" }])
     }
 
     const handleRemoveContact = (index: number) => {
@@ -54,30 +63,45 @@ export default function VendorCreatePage() {
         setContactPersons(updated)
     }
 
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault()
-        const newVendor: Vendor = {
-            id: `V-${Math.floor(1000 + Math.random() * 9000)}`,
-            name,
-            region,
-            status,
-            address,
-            phone,
-            email,
-            gstNo,
-            website,
-            notes,
-            contactPersons: contactPersons.filter(cp => cp.name),
-            bankDetails: {
-                accountName,
-                bankName,
-                accountNumber,
-                ifscCode,
-                branch
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (phone && !isValidPhoneNumber(phone)) {
+            setPhoneError("Invalid phone number")
+            return;
+        }
+        const data = {
+            "name": name,
+            "region": region,
+            "address": address,
+            "phone": phone,
+            "email": email,
+            "gstNo": gstNo,
+            "website": website,
+            "notes": notes,
+            "vendorType": vendorType,
+            "contactPersons": contactPersons[0].name === "" &&
+                contactPersons[0].phone === "" &&
+                contactPersons[0].email === "" &&
+                contactPersons[0].role === "" ? [] : contactPersons,
+            "bankDetails": bankName === "" && accountNumber === "" && accountName === "" && ifscCode === "" && branch === "" ? {} : {
+                "bankName": bankName,
+                "accountNumber": accountNumber,
+                "accountHolderName": accountName,
+                "ifscCode": ifscCode,
+                "branch": branch
             }
         }
-        initialVendors.unshift(newVendor)
-        navigate("/vendors")
+        try {
+            setVendorLoading(true)
+            await dispatch(createVendor({ data: data })).unwrap();
+            navigate("/vendors")
+            toast.success("vendor created successfully!");
+        } catch (error) {
+            toast.error(error as string);
+        } finally {
+            setVendorLoading(false)
+        }
+
     }
 
     return (
@@ -117,47 +141,110 @@ export default function VendorCreatePage() {
 
                         <div className="grid grid-cols-12 gap-6 ">
                             <div className="col-span-8 space-y-2">
-                                <Label htmlFor="name" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Vendor Name *</Label>
-                                <Input id="name" value={name} onChange={(e) => setName(e.target.value)} required placeholder="Acme International Solutions" className="h-9 shadow-sm border-slate-200" />
+                                <Label htmlFor="name"
+                                    className="text-xs font-semibold text-slate-500 uppercase tracking-wide"
+                                >
+                                    Vendor Name *
+                                </Label>
+                                <Input id="name"
+                                    value={name}
+                                    onChange={(e) => setName(e.target.value)}
+                                    required
+                                    placeholder="Enter vendor name" className="h-9 shadow-sm border-slate-200"
+                                />
                             </div>
 
                             <div className="col-span-4 space-y-2">
-                                <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Region Type *</Label>
-                                <Select value={region} onValueChange={(val: VendorRegion) => setRegion(val)}>
-                                    <SelectTrigger className="h-11 w-full shadow-sm border-slate-200">
+                                <Label
+                                    className="text-xs font-semibold text-slate-500 uppercase tracking-wide"
+                                >
+                                    Region Type *
+                                </Label>
+                                <Select
+                                    value={region}
+                                    onValueChange={(val: VendorRegion) => setRegion(val)}
+                                >
+                                    <SelectTrigger
+                                        className="h-11 w-full shadow-sm border-slate-200">
                                         <div className="flex items-center gap-2">
-                                            <Globe className="h-4 w-4 text-slate-400" />
+                                            <Globe
+                                                className="h-4 w-4 text-slate-400" />
                                             <SelectValue />
                                         </div>
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="India">Domestic (India)</SelectItem>
-                                        <SelectItem value="International">International</SelectItem>
+                                        <SelectItem
+                                            value="India">Domestic (India)</SelectItem>
+                                        <SelectItem
+                                            value="International">
+                                            International</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
 
                             <div className="col-span-12 space-y-2">
-                                <Label htmlFor="address" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Registered Office Address</Label>
+                                <Label htmlFor="address"
+                                    className="text-xs font-semibold text-slate-500 uppercase tracking-wide"
+                                >
+                                    Registered Office Address
+                                </Label>
                                 <div className="relative">
                                     <MapPin className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
-                                    <Textarea id="address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Full street address, city, and state..." className="min-h-[90px] pl-10 pt-2.5 shadow-sm border-slate-200" />
+                                    <Textarea id="address"
+                                        value={address}
+                                        onChange={(e) => setAddress(e.target.value)}
+                                        placeholder="Full street address, city, and state..."
+                                        className="min-h-22.5 pl-10 pt-2.5 shadow-sm border-slate-200"
+                                    />
                                 </div>
                             </div>
 
                             <div className="col-span-4 space-y-2">
-                                <Label htmlFor="phone" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Primary Phone</Label>
+                                <Label
+                                    htmlFor="phone"
+                                    className="text-xs font-semibold text-slate-500 uppercase tracking-wide"
+                                >
+                                    Primary Phone
+                                </Label>
+
                                 <div className="relative">
                                     <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                                    <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 00000 00000" className="h-9 pl-10 shadow-sm border-slate-200" />
+
+                                    <Input
+                                        id="phone"
+                                        value={phone}
+                                        onChange={(e) => {
+                                            setPhone(e.target.value)
+                                            setPhoneError("")
+                                        }}
+                                        placeholder="Enter phone number"
+                                        className={`h-9 pl-10 shadow-sm border-slate-200 ${phoneError ? "border-red-500 focus-visible:ring-red-500" : ""
+                                            }`}
+                                    />
                                 </div>
+
+
+                                {phoneError && (
+                                    <p className="text-sm text-red-500">{phoneError}</p>
+                                )}
                             </div>
 
                             <div className="col-span-4 space-y-2">
-                                <Label htmlFor="email" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Official Email</Label>
+                                <Label
+                                    htmlFor="email"
+                                    className="text-xs font-semibold text-slate-500 uppercase tracking-wide"
+                                >
+                                    Official Email
+                                </Label>
                                 <div className="relative">
                                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                                    <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="office@vendor.com" className="h-9 pl-10 shadow-sm border-slate-200" />
+                                    <Input
+                                        id="email"
+                                        type="email"
+                                        value={email}
+                                        onChange={(e) => setEmail(e.target.value)}
+                                        placeholder="Enter email"
+                                        className="h-9 pl-10 shadow-sm border-slate-200" />
                                 </div>
                             </div>
 
@@ -165,8 +252,40 @@ export default function VendorCreatePage() {
                                 <Label htmlFor="gstNo" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">GST Number (Optional)</Label>
                                 <div className="relative">
                                     <Hash className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                                    <Input id="gstNo" value={gstNo} onChange={(e) => setGstNo(e.target.value)} placeholder="22AAAAA0000A1Z5" className="h-9 pl-10 shadow-sm border-slate-200" />
+                                    <Input
+                                        id="gstNo"
+                                        value={gstNo}
+                                        onChange={(e) => setGstNo(e.target.value)}
+                                        placeholder="22AAAAA0000A1Z5"
+                                        className="h-9 pl-10 shadow-sm border-slate-200" />
                                 </div>
+                            </div>
+                            <div className="col-span-8 space-y-2">
+                                <Label htmlFor="name"
+                                    className="text-xs font-semibold text-slate-500 uppercase tracking-wide"
+                                >
+                                    Website Name
+                                </Label>
+                                <Input id="name"
+                                    value={website}
+                                    onChange={(e) => setWebsite(e.target.value)}
+                                    placeholder="Enter your website (e.g., www.example.com)"
+                                    className="h-9 shadow-sm border-slate-200"
+                                />
+                            </div>
+
+                            <div className="col-span-4 space-y-2">
+                                <Label
+                                    className="text-xs font-semibold text-slate-500 uppercase tracking-wide"
+                                >
+                                    Vendor Type
+                                </Label>
+                                <Input id="vendortype"
+                                    value={vendorType}
+                                    onChange={(e) => setVendorType(e.target.value)}
+
+                                    placeholder="Enter vendor type" className="h-9 shadow-sm border-slate-200"
+                                />
                             </div>
                         </div>
                     </Card>
@@ -203,19 +322,26 @@ export default function VendorCreatePage() {
                                             <Label className="text-xs font-semibold text-slate-600">
                                                 Full Name {cp.isPrimary && <span className="ml-2 text-[10px] bg-indigo-100 text-indigo-600 px-2 py-0.5 rounded-full">Primary</span>}
                                             </Label>
-                                            <Input value={cp.name} onChange={(e) => handleUpdateContact(index, "name", e.target.value)} placeholder="John Doe" className="rounded-md" />
+                                            <Input value={cp.name}
+                                                onChange={(e) => handleUpdateContact(index, "name", e.target.value)}
+                                                placeholder="Enter name" className="rounded-md" />
                                         </div>
                                         <div className="space-y-2">
                                             <Label className="text-xs font-semibold text-slate-600">Role</Label>
-                                            <Input value={cp.role} onChange={(e) => handleUpdateContact(index, "role", e.target.value)} placeholder="Project Manager" className="rounded-md" />
+                                            <Input value={cp.role}
+                                                onChange={(e) => handleUpdateContact(index, "role", e.target.value)}
+                                                placeholder="Enter role" className="rounded-md" />
                                         </div>
                                         <div className="space-y-2">
                                             <Label className="text-xs font-semibold text-slate-600">Email</Label>
-                                            <Input type="email" value={cp.email} onChange={(e) => handleUpdateContact(index, "email", e.target.value)} placeholder="john@company.com" className="rounded-md" />
+                                            <Input type="email" value={cp.email}
+                                                onChange={(e) => handleUpdateContact(index, "email", e.target.value)}
+                                                placeholder="Enter email" className="rounded-md" />
                                         </div>
                                         <div className="space-y-2">
                                             <Label className="text-xs font-semibold text-slate-600">Phone</Label>
-                                            <Input value={cp.phone} onChange={(e) => handleUpdateContact(index, "phone", e.target.value)} placeholder="+1 (555) 000-0000" className="rounded-md" />
+                                            <Input value={cp.phone} onChange={(e) => handleUpdateContact(index, "phone", e.target.value)}
+                                                placeholder="Enter phone number" className="rounded-md" />
                                         </div>
                                     </div>
                                 ))}
@@ -279,17 +405,30 @@ export default function VendorCreatePage() {
                                 value={notes}
                                 onChange={(e) => setNotes(e.target.value)}
                                 placeholder="Add context about partnership history, project preferences, or risk assessments..."
-                                className="min-h-[120px] shadow-sm border-slate-200 p-4 leading-relaxed"
+                                className="min-h-30 shadow-sm border-slate-200 p-4 leading-relaxed"
                             />
                         </div>
                     </Card>
 
                     <div className="flex items-center justify-end gap-3 pt-6 border-t border-slate-100">
-                        <Button type="button" variant="outline" onClick={() => navigate("/vendors")} className="h-11 font-bold">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            // disabled={vendorLoading}
+                            onClick={() => navigate("/vendors")} className="h-11 font-bold">
                             Cancel Setup
                         </Button>
-                        <Button type="submit" className="h-11 px-8 font-bold shadow-lg shadow-slate-900/20 bg-slate-900 text-white hover:bg-slate-800 transition-all">
-                            Register Vendor
+                        <Button
+                            type="submit"
+                            className="h-11 px-8 font-bold shadow-lg shadow-slate-900/20 bg-slate-900 text-white hover:bg-slate-800 transition-all"
+                            disabled={vendorLoading}
+                        >
+                            {vendorLoading ?
+
+                                <>
+                                    <Loader2 />Registering...
+                                </> : "Register Vendor"
+                            }
                         </Button>
                     </div>
                 </form>
