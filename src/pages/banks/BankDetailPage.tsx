@@ -74,7 +74,7 @@ export default function BankDetailPage() {
                     <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <span className="cursor-pointer hover:text-primary transition-colors" onClick={() => navigate("/banks")}>Banks</span>
-                        <Separator orientation="vertical" className="h-3" />
+                        <Separator orientation="vertical" className="h-3">/</Separator>
                         <span className="font-semibold text-foreground">{bank?.name || "Loading..."}</span>
                     </div>
                 </div>

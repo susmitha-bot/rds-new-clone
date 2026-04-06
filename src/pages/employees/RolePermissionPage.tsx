@@ -3,17 +3,28 @@
 import React, { useState, useRef, useMemo } from "react"
 import { useSearchParams, useNavigate } from "react-router-dom"
 import { 
-  Users,  
-  Trash2, 
-  Settings, 
   Lock,
-  MoreVertical,
   ShieldCheck,
   LayoutDashboard,
   CheckCircle2,
   AlertCircle,
-  ChevronRight
+  Loader2,
 } from "lucide-react"
+
+import { 
+  IconSearch, 
+  IconChevronLeft, 
+  IconChevronRight, 
+  IconChevronsLeft, 
+  IconChevronsRight, 
+  IconPlus,
+  IconDotsVertical,
+  IconCircleCheck,
+  IconShieldCheck,
+  IconUsers,
+  IconSettings,
+  IconTrash
+} from "@tabler/icons-react"
 
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
@@ -28,9 +39,42 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogTrigger,
+  DialogFooter,
+  DialogDescription
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  useReactTable,
+  getCoreRowModel,
+  type ColumnFiltersState,
+  type ColumnDef,
+} from "@tanstack/react-table"
+import { DataTableFilterHub } from "@/components/common/data-table-filter-hub"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchRoleList, createRole, updateRole, deleteRole } from "@/store/slices/rolesSlice"
+import { toast } from "sonner"
+import { useDebounce } from "@/hooks/use-debounce"
 
 /* -------------------------------------------------------------------------- */
 /* DATA STRUCTURES                                                            */
@@ -46,13 +90,14 @@ interface PermissionDef {
 }
 
 interface Role {
-  id: string;
+  id: string | number;
   name: string;
   description: string;
-  usersCount: number;
+  isActive: boolean;
+  usersCount?: number;
   isSystem?: boolean;
-  dashboard: DashboardType; 
-  permissions: string[];
+  dashboard?: DashboardType; 
+  permissions?: string[];
 }
 
 const PERMISSION_DEFS: PermissionDef[] = [
@@ -70,34 +115,6 @@ const PERMISSION_DEFS: PermissionDef[] = [
   { id: "log_hours", label: "Timesheet Logging", description: "Log daily work hours and task progress.", dashboard: "Staff Dashboard" },
 ];
 
-const INITIAL_ROLES: Role[] = [
-  { 
-    id: "admin", 
-    name: "Administrator", 
-    description: "Full system access and configuration.",
-    usersCount: 2,
-    dashboard: 'Analytic Dashboard',
-    isSystem: true, 
-    permissions: PERMISSION_DEFS.filter(p => p.dashboard === "Analytic Dashboard").map(p => p.id) 
-  },
-  { 
-    id: "pm", 
-    name: "Project Manager", 
-    description: "Manages project lifecycles, scopes, and team oversight.",
-    usersCount: 4, 
-    permissions: ["ana_proj_all", "proj_create", "scope_create", "ana_claim_req", "budget_limited"],
-    dashboard: 'Analytic Dashboard'
-  },
-  { 
-    id: "bim_mod", 
-    name: "BIM Modeler", 
-    description: "Executes modeling tasks and logs work hours.",
-    usersCount: 12, 
-    permissions: ["staff_view_assigned", "log_hours", "staff_claim_req"],
-    dashboard: 'Staff Dashboard'
-  },
-];
-
 /* -------------------------------------------------------------------------- */
 /* MAIN COMPONENT                                                             */
 /* -------------------------------------------------------------------------- */
@@ -105,30 +122,115 @@ const INITIAL_ROLES: Role[] = [
 export default function RolePermissionPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
   
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [search, setSearch] = useState("");
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const pageSize = 9;
+  const debouncedSearch = useDebounce(search, 500);
+  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   // URL Param Logic
   const roleId = searchParams.get("permission");
 
-  const [roles, setRoles] = useState<Role[]>(INITIAL_ROLES);
   const [isSaving, setIsSaving] = useState(false);
-  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [newRoleName, setNewRoleName] = useState("");
+  const [deletePopoverOpenId, setDeletePopoverOpenId] = useState<number | string | null>(null);
+  const [openDropdownId, setOpenDropdownId] = useState<number | string | null>(null);
+
+  const { roles: fetchedRoles, loading, totalPages, totalRoles } = useAppSelector((state) => state.roles);
+
+  // Define Columns for Headless Table (Filters only)
+  const columns = useMemo<ColumnDef<Role>[]>(() => [
+    { accessorKey: "id", header: "ID" },
+    { accessorKey: "name", header: "Name" },
+    { accessorKey: "status", header: "Status" },
+  ], []);
+
+  const table = useReactTable({
+    data: fetchedRoles as any,
+    columns,
+    state: {
+      columnFilters,
+    },
+    onColumnFiltersChange: (updater) => {
+        setColumnFilters(updater);
+        setPageIndex(0);
+    },
+    getCoreRowModel: getCoreRowModel(),
+    manualFiltering: true,
+  });
+
+  const filterCategories = [
+    {
+        id: "status",
+        title: "Status",
+        options: [
+            { label: "Active", value: "active" },
+            { label: "Inactive", value: "inactive" },
+        ]
+    }
+  ];
+
+  // Extract status from columnFilters
+  const statusValue = useMemo(() => {
+    const statusCol = columnFilters.find(f => f.id === "status");
+    if (!statusCol) return "all";
+    const vals = statusCol.value as string[];
+    return vals.length === 1 ? vals[0] : "all"; // Backend supports single status for now
+  }, [columnFilters]);
+
+  // Effect to fetch roles on mount and when search/filter/page changes
+  React.useEffect(() => {
+    dispatch(fetchRoleList({ 
+      page: pageIndex + 1, 
+      limit: pageSize, 
+      search: debouncedSearch,
+      status: statusValue
+    }));
+  }, [dispatch, debouncedSearch, statusValue, pageIndex]);
+
+  // Merge and Sort Roles: "Administrator" goes first, then follow backend order
+  const roles = useMemo(() => {
+    const sorted = [...fetchedRoles].sort((a, b) => {
+      const aName = a.name.toLowerCase();
+      const bName = b.name.toLowerCase();
+      if (aName === "administrator") return -1;
+      if (bName === "administrator") return 1;
+      return 0; // Keep backend order for others
+    });
+
+    // Decorate roles with UI-specific defaults if missing
+    return sorted.map(r => {
+      const role = r as any;
+      return {
+        ...r,
+        isSystem: r.name.toLowerCase() === "administrator",
+        dashboard: r.name.toLowerCase() === "administrator" ? "Analytic Dashboard" : (role.dashboard || "Analytic Dashboard"),
+        usersCount: role.usersCount || 0,
+        permissions: role.permissions || (r.name.toLowerCase() === "administrator" 
+          ? PERMISSION_DEFS.filter(p => p.dashboard === "Analytic Dashboard").map(p => p.id)
+          : [])
+      };
+    }) as Role[];
+  }, [fetchedRoles]);
 
   // Derived state based on URL param
   const selectedRole = useMemo(() => 
-    roles.find(r => r.id === roleId) || null, 
+    roles.find(r => String(r.id) === roleId) || null, 
     [roles, roleId]
   );
 
   // -- Handlers --
 
   const handleOpenPermissions = (role: Role) => {
-    setSearchParams({ permission: role.id });
+    setSearchParams({ permission: String(role.id) });
   };
 
-
   const triggerSaveIndicator = () => {
-    console.log(isSaving);
-    
     setIsSaving(true);
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     saveTimeoutRef.current = setTimeout(() => setIsSaving(false), 2000);
@@ -137,29 +239,79 @@ export default function RolePermissionPage() {
   const handleTogglePermission = (permId: string) => {
     if (!selectedRole || selectedRole.isSystem) return;
     
-    const hasPerm = selectedRole.permissions.includes(permId);
+    const hasPerm = selectedRole.permissions?.includes(permId);
     const newPerms = hasPerm 
-      ? selectedRole.permissions.filter(p => p !== permId)
-      : [...selectedRole.permissions, permId];
+      ? selectedRole.permissions?.filter(p => p !== permId)
+      : [...(selectedRole.permissions || []), permId];
     
-    const updatedRole = { ...selectedRole, permissions: newPerms };
-    
-    // Auto-save: update the master list immediately
-    setRoles(prev => prev.map(r => r.id === updatedRole.id ? updatedRole : r));
-    triggerSaveIndicator();
+    dispatch(updateRole({ 
+      id: Number(selectedRole.id), 
+      payload: { permissions: newPerms } as any // Note: Assuming backend might support this later
+    })).unwrap()
+    .then(() => {
+      triggerSaveIndicator();
+    })
+    .catch(() => toast.error("Failed to update permissions"));
   };
 
   const handleDashboardChange = (dashboard: DashboardType) => {
     if (!selectedRole || selectedRole.isSystem) return;
     
-    const updatedRole = { 
-      ...selectedRole, 
-      dashboard: dashboard,
-      permissions: [] 
-    };
+    dispatch(updateRole({ 
+      id: Number(selectedRole.id), 
+      payload: { dashboard, permissions: [] } as any 
+    })).unwrap()
+    .then(() => {
+      triggerSaveIndicator();
+    })
+    .catch(() => toast.error("Failed to change dashboard"));
+  };
 
-    setRoles(prev => prev.map(r => r.id === updatedRole.id ? updatedRole : r));
-    triggerSaveIndicator();
+  const handleToggleStatus = (role: Role) => {
+    if (role.isSystem) {
+      toast.error("Global Administrator cannot be deactivated");
+      return;
+    }
+
+    dispatch(updateRole({ 
+      id: Number(role.id), 
+      payload: { isActive: !role.isActive } 
+    })).unwrap()
+    .then(() => {
+      toast.success(`Role ${!role.isActive ? 'activated' : 'deactivated'} successfully`);
+    })
+    .catch(() => toast.error("Failed to update role status"));
+  };
+
+  const handleCreateRole = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newRoleName.trim()) return;
+
+    dispatch(createRole({ name: newRoleName }))
+      .unwrap()
+      .then(() => {
+        toast.success("Role created successfully");
+        setIsAddDialogOpen(false);
+        setNewRoleName("");
+        dispatch(fetchRoleList({ page: 1, limit: 100 }));
+      })
+      .catch((err) => toast.error(err || "Failed to create role"));
+  };
+
+  const handleDeleteRole = (id: number | string) => {
+    const role = roles.find(r => String(r.id) === String(id));
+    if (role?.isSystem) return;
+
+    setIsDeleting(true);
+    dispatch(deleteRole(Number(id)))
+      .unwrap()
+      .then(() => {
+        toast.success("Role deleted successfully");
+        setDeletePopoverOpenId(null);
+        setOpenDropdownId(null);
+      })
+      .catch(() => toast.error("Failed to delete role"))
+      .finally(() => setIsDeleting(false));
   };
 
   const currentDashboardPerms = selectedRole 
@@ -169,12 +321,12 @@ export default function RolePermissionPage() {
   return (
     <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
       <AppSidebar variant="inset" />
-      <SidebarInset className="overflow-hidden">
+      <SidebarInset className="bg-white max-h-[95vh] ">
         
         {/* HEADER WITH URL-BASED BREADCRUMBS & AUTO-SAVE INDICATOR */}
 
-         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
-                 <div className="flex w-full items-center gap-2">
+          <header className="flex h-12 shrink-0 items-center justify-between border-b px-4">
+                 <div className="flex items-center gap-2">
                    <SidebarTrigger className="-ml-1" />
           <Separator
                  orientation="vertical"
@@ -189,7 +341,7 @@ export default function RolePermissionPage() {
               </span>
               {roleId && selectedRole && (
                 <>
-                  <ChevronRight className="h-4 w-4 text-slate-300" />
+                  <IconChevronRight className="h-4 w-4 text-slate-300" />
                   <span className="text-sm font-semibold tracking-tight text-slate-900">
                     {selectedRole.name}
                   </span>
@@ -197,61 +349,196 @@ export default function RolePermissionPage() {
               )}
             </div>
                  </div>
+
+                 {isSaving && (
+                   <div className="flex items-center gap-2 animate-in fade-in duration-300">
+                     <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                     <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                       Saved
+                     </span>
+                   </div>
+                 )}
                </header>
 
      
 
-        <main className="flex-1 h-[calc(100vh-48px)] overflow-hidden">
-          <ScrollArea className="h-full">
-            <div className="mx-auto p-6 lg:p-10">
+        <main className="flex flex-col gap-4 p-6 pb-0 max-w-400 mx-auto w-full h-[calc(100vh-48px)] overflow-hidden shadow-none">
 
               {/* VIEW 1: ROLE LIST (Shown when no permission param) */}
               {!roleId && (
-                <div className="space-y-6 animate-in fade-in slide-in-from-left-4 duration-300">
-                  <div>
-                    <h1 className="text-2xl font-bold text-slate-900 tracking-tight">User Roles</h1>
-                    <p className="text-sm text-slate-500 mt-1">Manage access levels and permissions for your team.</p>
-                  </div>
+                <div className="space-y-4 w-full animate-in fade-in slide-in-from-left-4 duration-300">
+                  <div className="flex items-center justify-between w-full px-2 border-muted-foreground/5 shrink-0">
+                    <div className="flex items-center gap-3">
+                      <h2 className="text-[11px] font-bold tracking-[0.2em] text-muted-foreground uppercase">
+                        User Roles
+                      </h2>
+                      <div className="h-4 w-px bg-muted-foreground/10" />
+                      <span className="text-[11px] text-muted-foreground/60 font-medium">
+                        {totalRoles} Roles Total
+                      </span>
+                    </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div className="flex items-center gap-2">
+                        <div className="relative">
+                            <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+                            <Input
+                                placeholder="Search ..."
+                                value={search}
+                                onChange={(e) => { setSearch(e.target.value); setPageIndex(0); }}
+                                className="h-9 w-64 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
+                            />
+                        </div>
+                        
+                        <DataTableFilterHub
+                            table={table}
+                            categories={filterCategories}
+                            hideLabel={true}
+                        />
+
+                        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+                          <DialogTrigger asChild>
+                            <Button className="h-9 gap-2 bg-slate-900 text-white hover:bg-slate-800 rounded-lg text-xs font-medium px-4">
+                              <IconPlus className="h-3.5 w-3.5" />
+                              Add Role
+                            </Button>
+                          </DialogTrigger>
+                      <DialogContent className="sm:max-w-md">
+                        <DialogHeader>
+                          <DialogTitle>Add New Role</DialogTitle>
+                          <DialogDescription>
+                            Create a new user role. You can configure permissions later.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={handleCreateRole}>
+                          <div className="grid gap-4 py-4">
+                            <div className="grid grid-cols-4 items-center gap-4">
+                              <Label htmlFor="name" className="text-right">
+                                Role Name
+                              </Label>
+                              <Input
+                                id="name"
+                                value={newRoleName}
+                                onChange={(e) => setNewRoleName(e.target.value)}
+                                className="col-span-3"
+                                placeholder="e.g. Sales Executive"
+                                required
+                              />
+                            </div>
+                          </div>
+                          <DialogFooter>
+                            <Button type="submit" disabled={loading}>
+                              {loading ? "Creating..." : "Create Role"}
+                            </Button>
+                          </DialogFooter>
+                        </form>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 lg:max-h-[65vh] 2xl:max-h-full  overflow-y-auto gap-4 pt-4">
                     {roles.map((role) => {
                       const rolePermsCount = PERMISSION_DEFS.filter(p => p.dashboard === role.dashboard).length;
-                      const hasFullAccess = role.permissions.length === rolePermsCount;
+                      const hasFullAccess = (role.permissions?.length || 0) === rolePermsCount && rolePermsCount > 0;
 
                       return (
                         <div 
                           key={role.id} 
-                          className="group bg-white border rounded-xl p-5 shadow-sm hover:shadow-md transition-all relative flex flex-col"
+                          className={`group bg-white border rounded-xl p-5 shadow-sm hover:shadow-md transition-all relative flex flex-col ${!role.isActive ? 'opacity-60 bg-slate-50/50' : ''}`}
                         >
                           <div className="flex items-start justify-between mb-4">
                             <div className="flex items-center gap-3">
                               <div>
-                                <h3 className="text-base font-bold text-slate-900">{role.name}</h3>
-                                <Badge variant="secondary" className="mt-1 text-[10px] bg-slate-50 text-slate-500">
+                                <h3 className={`text-base font-bold ${!role.isActive ? 'text-slate-400' : 'text-slate-900'}`}>{role.name}</h3>
+                                <Badge variant="secondary" className={`mt-1 text-[10px] bg-slate-50 text-slate-500 ${!role.isActive ? 'opacity-50' : ''}`}>
                                   {role.dashboard}
                                 </Badge>
                               </div>
                             </div>
 
-                            <DropdownMenu>
+                            <DropdownMenu 
+                              open={openDropdownId === role.id} 
+                              onOpenChange={(open) => {
+                                if (!open && deletePopoverOpenId === role.id) return;
+                                setOpenDropdownId(open ? role.id : null);
+                                if (!open) setDeletePopoverOpenId(null);
+                              }}
+                            >
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700">
-                                  <MoreVertical className="h-4 w-4" />
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors">
+                                  <IconDotsVertical className="h-4 w-4" />
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end" className="w-52">
                                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                                <DropdownMenuItem onClick={() => handleOpenPermissions(role)} >
-                                  <Settings className="mr-2 h-4 w-4 text-slate-500" />
+                                <DropdownMenuItem onClick={() => { handleOpenPermissions(role); setOpenDropdownId(null); }} >
+                                  <IconSettings className="mr-2 h-4 w-4 text-slate-500" />
                                   Permissions Settings
                                 </DropdownMenuItem>
                                 {!role.isSystem && (
                                   <>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuItem className="text-red-600 focus:text-red-600">
-                                      <Trash2 className="mr-2 h-4 w-4" />
-                                      Delete Role
+                                    <DropdownMenuItem onClick={() => handleToggleStatus(role)}>
+                                      <IconCircleCheck className={`mr-2 h-4 w-4 ${role.isActive ? 'text-amber-500' : 'text-emerald-500'}`} />
+                                      {role.isActive ? "Deactivate Role" : "Activate Role"}
                                     </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    
+                                    <Popover 
+                                      open={deletePopoverOpenId === role.id} 
+                                      onOpenChange={(open) => {
+                                        setDeletePopoverOpenId(open ? role.id : null);
+                                        if (!open) setOpenDropdownId(null);
+                                      }}
+                                    >
+                                      <PopoverTrigger asChild>
+                                        <DropdownMenuItem 
+                                          className="flex items-center gap-2.5 px-3 py-2 text-[12px] font-medium text-red-500 hover:bg-red-50 rounded-md"
+                                          onSelect={(e) => {
+                                            e.preventDefault();
+                                            setDeletePopoverOpenId(role.id);
+                                          }}
+                                        >
+                                          <IconTrash className="h-3.5 w-3.5" />
+                                          Delete Role
+                                        </DropdownMenuItem>
+                                      </PopoverTrigger>
+                                      <PopoverContent 
+                                        side="left" 
+                                        align="start" 
+                                        className="w-64 p-4 shadow-xl border-muted-foreground/10"
+                                        onInteractOutside={(e) => e.preventDefault()}
+                                      >
+                                        <div className="space-y-3">
+                                          <div className="space-y-1">
+                                            <h4 className="text-sm font-bold leading-none text-slate-900 pr-4">Delete Role</h4>
+                                            <p className="text-xs text-slate-500 leading-normal">
+                                              Are you sure you want to delete <strong>{role.name}</strong>? This will remove all associated permissions.
+                                            </p>
+                                          </div>
+                                          <div className="flex items-center gap-2 pt-1 justify-end">
+                                            <Button
+                                              variant="outline"
+                                              size="sm"
+                                              className="h-8 text-[11px] font-bold px-3 border-slate-200 text-slate-600"
+                                              onClick={() => { setDeletePopoverOpenId(null); setOpenDropdownId(null); }}
+                                              disabled={isDeleting}
+                                            >
+                                              Cancel
+                                            </Button>
+                                            <Button
+                                              variant="destructive"
+                                              size="sm"
+                                              className="h-8 text-[11px] font-bold px-3 bg-red-600 hover:bg-red-700"
+                                              onClick={() => handleDeleteRole(role.id)}
+                                              disabled={isDeleting}
+                                            >
+                                              {isDeleting && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}
+                                              Delete
+                                            </Button>
+                                          </div>
+                                        </div>
+                                      </PopoverContent>
+                                    </Popover>
                                   </>
                                 )}
                               </DropdownMenuContent>
@@ -263,11 +550,11 @@ export default function RolePermissionPage() {
                             <div className="flex flex-wrap gap-1.5">
                               {hasFullAccess ? (
                                 <Badge className="bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-50 shadow-none flex items-center gap-1 text-[10px]">
-                                  <ShieldCheck className="h-3 w-3" /> Full {role.dashboard} Access
+                                  <IconShieldCheck className="h-3 w-3" /> Full {role.dashboard} Access
                                 </Badge>
                               ) : (
                                 <>
-                                  {role.permissions.slice(0, 4).map((permId) => {
+                                  {role.permissions?.slice(0, 4).map((permId) => {
                                     const label = PERMISSION_DEFS.find(p => p.id === permId)?.label;
                                     return (
                                       <Badge 
@@ -279,12 +566,12 @@ export default function RolePermissionPage() {
                                       </Badge>
                                     );
                                   })}
-                                  {role.permissions.length > 4 && (
+                                  {(role.permissions?.length || 0) > 4 && (
                                     <span className="text-[10px] text-slate-400 font-medium self-center ml-0.5">
-                                      +{role.permissions.length - 4} more
+                                      +{(role.permissions?.length || 0) - 4} more
                                     </span>
                                   )}
-                                  {role.permissions.length === 0 && (
+                                  {(role.permissions?.length || 0) === 0 && (
                                     <span className="text-[10px] text-slate-400 italic">No permissions assigned</span>
                                   )}
                                 </>
@@ -292,14 +579,95 @@ export default function RolePermissionPage() {
                             </div>
                           </div>
 
-                          <div className="mt-6 pt-4 border-t flex items-center text-xs font-medium text-slate-500">
-                            <Users className="h-4 w-4 mr-2 text-slate-400" />
+                          <div className={`mt-6 pt-4 border-t flex items-center text-xs font-medium ${!role.isActive ? 'text-slate-300' : 'text-slate-500'}`}>
+                            <IconUsers className={`h-4 w-4 mr-2 ${!role.isActive ? 'text-slate-200' : 'text-slate-400'}`} />
                             {role.usersCount} active members
                           </div>
                         </div>
                       );
                     })}
                   </div>
+
+                  {/* PAGINATION CONTROLS */}
+                  {(loading || roles.length > 0) && (
+                    <div className={`flex items-center justify-between px-4 mt-8 border-t border-muted-foreground/5 pt-6 ${loading ? 'opacity-50 pointer-events-none' : ''}`}>
+                      <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
+                        Displaying <span className="font-bold text-foreground">{(pageIndex * pageSize) + 1}</span> to <span className="font-bold text-foreground">{Math.min((pageIndex + 1) * pageSize, totalRoles)}</span> of <span className="font-bold text-primary/80">{totalRoles}</span> records
+                      </div>
+                      
+                      <div className="flex items-center gap-6">
+                        <div className="items-center gap-3 lg:flex hidden">
+                          <Label className="text-[11px] font-bold text-muted-foreground/70 uppercase">Per page</Label>
+                          <Select
+                            value={`${pageSize}`}
+                            disabled // Request said fixed at 9 for now, but keeping UI design
+                          >
+                            <SelectTrigger size="sm" className="h-8 w-16 text-[11px] font-semibold border-muted-foreground/10 shadow-none bg-muted/5">
+                              <SelectValue placeholder={pageSize} />
+                            </SelectTrigger>
+                            <SelectContent side="top">
+                              <SelectItem value="9" className="text-xs">9</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 text-muted-foreground">
+                            <Button 
+                              variant="outline" 
+                              className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all rounded-md" 
+                              onClick={() => setPageIndex(0)} 
+                              disabled={loading || pageIndex === 0}
+                            >
+                                <IconChevronsLeft className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button 
+                              variant="outline" 
+                              className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all rounded-md" 
+                              onClick={() => setPageIndex(prev => Math.max(0, prev - 1))} 
+                              disabled={loading || pageIndex === 0}
+                            >
+                                <IconChevronLeft className="h-3.5 w-3.5" />
+                            </Button>
+                            <div className="px-3 text-[11px] font-bold text-muted-foreground/80">
+                                {pageIndex + 1} / {totalPages}
+                            </div>
+                            <Button 
+                              variant="outline" 
+                              className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all rounded-md" 
+                              onClick={() => setPageIndex(prev => Math.min(totalPages - 1, prev + 1))} 
+                              disabled={loading || pageIndex === totalPages - 1}
+                            >
+                                <IconChevronRight className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button 
+                              variant="outline" 
+                              className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all rounded-md" 
+                              onClick={() => setPageIndex(totalPages - 1)} 
+                              disabled={loading || pageIndex === totalPages - 1}
+                            >
+                                <IconChevronsRight className="h-3.5 w-3.5" />
+                            </Button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {!loading && roles.length === 0 && (
+                    <div className="flex flex-col items-center justify-center py-20 bg-muted/5 rounded-2xl border border-dashed border-muted-foreground/20 mt-4">
+                      <div className="h-12 w-12 rounded-full bg-muted/10 flex items-center justify-center mb-4">
+                        <IconSearch className="h-6 w-6 text-muted-foreground/30" />
+                      </div>
+                      <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">No roles found</h3>
+                      <p className="text-xs text-slate-500 mt-1">Try adjusting your filters or search query.</p>
+                      <Button 
+                        variant="link" 
+                        className="text-primary font-bold mt-2 text-xs uppercase tracking-tight"
+                        onClick={() => { setSearch(""); setColumnFilters([]); setPageIndex(0); }}
+                      >
+                        Clear all filters
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -415,7 +783,7 @@ export default function RolePermissionPage() {
                               <span className="text-xs text-slate-500">{perm.description}</span>
                             </div>
                             <Switch 
-                              checked={selectedRole.permissions.includes(perm.id)}
+                              checked={selectedRole.permissions?.includes(perm.id)}
                               onCheckedChange={() => handleTogglePermission(perm.id)}
                               disabled={selectedRole.isSystem}
                               className="data-[state=checked]:bg-slate-900"
@@ -432,8 +800,6 @@ export default function RolePermissionPage() {
                 </div>
               )}
 
-            </div>
-          </ScrollArea>
         </main>
       </SidebarInset>
     </SidebarProvider>

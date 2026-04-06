@@ -104,7 +104,8 @@ export default function CompanyDetailPage() {
                     <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                         <span className="cursor-pointer hover:text-primary transition-colors" onClick={() => navigate("/companies")}>Companies</span>
-                        <Separator orientation="vertical" className="h-3" />
+                        <Separator orientation="vertical" className="h-3">/</Separator>
+
                         <span className="font-semibold text-foreground">{company?.name || "Loading..."}</span>
                     </div>
                 </div>

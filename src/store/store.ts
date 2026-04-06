@@ -4,6 +4,7 @@ import bankReducer from "./slices/bankslice";
 import customerSlice from "./slices/customerSlice";
 
 import currencyReducer from "./slices/currencyslice";
+import rolesReducer from "./slices/rolesSlice";
 
 import vendorReducer from "./slices/vendorslice"
 export const store = configureStore({
@@ -13,6 +14,7 @@ export const store = configureStore({
     customer: customerSlice,
     vendor: vendorReducer,
     currency: currencyReducer,
+    roles: rolesReducer,
     // Add slices here as they are created
     // example: exampleSlice: exampleReducer,
   },

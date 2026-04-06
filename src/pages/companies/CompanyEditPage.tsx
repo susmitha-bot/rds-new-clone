@@ -194,6 +194,26 @@ export default function CompanyEditPage() {
                 status: companyDetail.status ? (companyDetail.status.charAt(0).toUpperCase() + companyDetail.status.slice(1)) : "Active",
             }
 
+            // Format incorporationDate for the date input (YYYY-MM-DD)
+            if (companyDetail.incorporationDate) {
+                try {
+                    let dateStr = companyDetail.incorporationDate;
+                    // Handle DD-MM-YYYY or DD/MM/YYYY format
+                    if (/^\d{2}[-/]\d{2}[-/]\d{4}$/.test(dateStr)) {
+                        const separator = dateStr.includes('-') ? '-' : '/';
+                        const [d, m, y] = dateStr.split(separator);
+                        dateStr = `${y}-${m}-${d}`;
+                    }
+                    
+                    const date = new Date(dateStr);
+                    if (!isNaN(date.getTime())) {
+                        flatForm.incorporationDate = date.toISOString().split('T')[0];
+                    }
+                } catch (e) {
+                    console.error("Error formatting incorporation date:", e);
+                }
+            }
+
             // If taxDetails exist, set taxType to 'Custom' automatically
             if (companyDetail.taxDetails) {
                 flatForm.taxType = "Custom";
