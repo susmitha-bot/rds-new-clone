@@ -89,7 +89,7 @@ const VendorEditMain = ({ data }: vendorEditMainProps) => {
             return;
         }
         if (phone && !isValidPhoneNumber(phone)) {
-            setPhoneError("Invalid phone number")
+            setPhoneError("Enter a valid phone number with country code (e.g., +91 9876543210)");
             return;
         }
         if (email && !isValidEmail(email)) {

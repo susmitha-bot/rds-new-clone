@@ -68,7 +68,7 @@ export default function VendorCreatePage() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (phone && !isValidPhoneNumber(phone)) {
-            setPhoneError("Invalid phone number")
+            setPhoneError("Enter a valid phone number with country code (e.g., +91 9876543210)");
             return;
         }
         const data = {
@@ -91,8 +91,8 @@ export default function VendorCreatePage() {
                 "accountHolderName": accountName,
                 "ifscCode": ifscCode,
                 "branch": branch,
-                "swiftcode":swiftcode,
-                "ibscode":ibscode
+                "swiftcode": swiftcode,
+                "ibscode": ibscode
             }
         }
         try {

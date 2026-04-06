@@ -49,12 +49,12 @@ const VendorAddContact = ({ isOpen, onOpenChange, vendor_id }: ContactProps) => 
     }, [isOpen]);
 
     const handleAddContact = async () => {
-        if(!phone.trim() && !name.trim() && !role.trim() && !email.trim()){
+        if (!phone.trim() && !name.trim() && !role.trim() && !email.trim()) {
             onOpenChange(false)
             return;
         }
         if (phone && !isValidPhoneNumber(phone)) {
-            setPhoneError("Invalid phone number")
+            setPhoneError("Enter a valid phone number with country code (e.g., +91 9876543210)");
             return;
         }
         if (email && !isValidEmail(email)) {
