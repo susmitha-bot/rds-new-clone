@@ -2,8 +2,6 @@ import * as React from "react"
 import {
     flexRender,
     getCoreRowModel,
-    getFilteredRowModel,
-    getPaginationRowModel,
     getSortedRowModel,
     getFacetedRowModel,
     getFacetedUniqueValues,
@@ -38,7 +36,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { Vendor } from "./vendor-types"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { deleteVendor, getVendors } from "@/store/slices/vendorslice"
-import { EllipsisVertical } from "lucide-react"
 import { toast } from "sonner"
 import { Input } from "../ui/input"
 
@@ -81,9 +78,9 @@ export function VendorTable() {
         try {
             setDeleteLoader(true)
             await dispatch(deleteVendor({ vendor_id: id })).unwrap()
-            getvendors()
-            setPopOverId("")
             toast.success("Vendor deleted successfully")
+            setPopOverId("")
+            getvendors()
         } catch (error) {
             toast.success(error as string)
         } finally {
@@ -237,61 +234,55 @@ export function VendorTable() {
                      >
                         <IconPencil className="h-3.5 w-3.5" />
                     </Button> */}
-                    {/* <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors"
-                     onClick={() => onDelete(row.original.id)}
-                     >
-                        <IconTrash className="h-3.5 w-3.5" />
-                    </Button> */}
                     <Popover
-                        open={popoverId === row.id}
-                        onOpenChange={(open) => setPopOverId(open ? row.id : "")}
+                        open={popoverId === row.original.id}
+                        onOpenChange={(open) => {
+                            if (deleteLoader) return;
+
+                            if (open) {
+                                setPopOverId(row.original.id);
+                            } else {
+                                setPopOverId("");
+                            }
+                        }}
                     >
                         <PopoverTrigger asChild>
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-slate-400 hover:text-red-500 hover:bg-white"
-                            >
-                                <EllipsisVertical size={14} />
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-30 p-4 flex items-center justify-center shadow-xl border-muted-foreground/10" align="end">
-
-                            <Button
-                                variant="ghost"
-                                size="lg"
-                                onClick={() => {
-                                    handleDelete(row.original.id)
-
-                                }}
-                                disabled={deleteLoader}
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors"
                             >
                                 <IconTrash className="h-3.5 w-3.5" />
-                                Delete
                             </Button>
-
-                            {/* <Button
+                        </PopoverTrigger>
+                        <PopoverContent className="w-56 p-4 shadow-xl border-muted-foreground/10" align="end">
+                            <div className="space-y-3">
+                                <div className="space-y-1">
+                                    <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Vendor</h4>
+                                    <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure you want to delete this vendor? This action cannot be undone.</p>
+                                </div>
+                                <div className="flex items-center gap-2 pt-1">
+                                    <Button
                                         variant="outline"
                                         size="sm"
                                         className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
-                                        onClick={() => setDeleteOpenId(0)}
+                                        onClick={() => setPopOverId("")}
                                     >
                                         Cancel
                                     </Button>
                                     <Button
                                         variant="destructive"
-                                        disabled={deleteLoading}
-                                        size="sm"
-                                        className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
-                                        onClick={() => {
-                                            handleRemoveContact(String(contact.id))
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleDelete(row.original.id)
 
                                         }}
+                                        disabled={deleteLoader}
+                                        size="sm"
+                                        className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
+
                                     >
                                         Delete
-                                    </Button> */}
-
-
+                                    </Button>
+                                </div>
+                            </div>
                         </PopoverContent>
                     </Popover>
                 </div>

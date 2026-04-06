@@ -180,11 +180,12 @@ const VendorDetailPage = () => {
                 <div className="flex w-full items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
                     <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <nav className="flex items-center gap-2 text-sm">
                         <span className="cursor-pointer hover:text-primary transition-colors" onClick={() => navigate("/vendors")}>Vendors</span>
-                        <Separator orientation="vertical" className="h-3" />
+                        
+                        <span className="text-300">/</span>
                         <span className="font-semibold text-foreground">{vendor?.name}</span>
-                    </div>
+                    </nav>
                 </div>
             </header>
             <div className="flex flex-1 flex-col p-8 lg:p-12  max-w-350 w-full mx-auto">
