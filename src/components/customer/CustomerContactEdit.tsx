@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Loader2 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useAppDispatch } from "@/store/hooks"
-import { editCustomerContact } from "@/store/slices/customerSlice"
+import { editCustomerContact, fetchCustomerContacts } from "@/store/slices/customerSlice"
 import { toast } from "sonner"
 
 interface CustomerContactEditProps {
@@ -31,8 +31,7 @@ const CustomerContactEdit = ({ isOpen, onOpenChange, customer_id, data }: Custom
     const [emailError, setEmailError] = useState("")
     const [loading, setLoading] = useState(false)
 
-    const isValidPhone = (v: string) => /^\+[1-9]\d{1,14}$/.test(v)
-    const isValidEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+
 
     useEffect(() => {
         if (isOpen && data) {
@@ -46,24 +45,7 @@ const CustomerContactEdit = ({ isOpen, onOpenChange, customer_id, data }: Custom
     }, [isOpen, data])
 
     const handleSave = async () => {
-        // Backend handles specific field validation
-        const currentlyEmpty = !name.trim() && !role.trim() && !email.trim() && !phone.trim()
-        if (currentlyEmpty) {
-            toast.error("Form is empty", {
-                description: "Please fill in the contact details before saving.",
-            })
-            return
-        }
-
-        if (phone && !isValidPhone(phone)) {
-            setPhoneError("Invalid phone number (e.g. +911234567890)")
-            return
-        }
-        if (email && !isValidEmail(email)) {
-            setEmailError("Invalid email format")
-            return
-        }
-
+     
         try {
             setLoading(true)
             await dispatch(
@@ -73,6 +55,7 @@ const CustomerContactEdit = ({ isOpen, onOpenChange, customer_id, data }: Custom
                     data: { name, role, email, phone },
                 })
             ).unwrap()
+            dispatch(fetchCustomerContacts(customer_id))
             onOpenChange(false)
             toast.success("Contact updated successfully")
         } catch (error) {

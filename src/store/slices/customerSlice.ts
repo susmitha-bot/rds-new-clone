@@ -10,6 +10,7 @@ interface BankDetails {
   bsbOrRoutingCode: string;
   swiftCode: string;
   ifscCode: string;
+  swiftOrIfscCode?:string;
   taxId: string;
 }
 
@@ -170,7 +171,7 @@ export const deleteCustomerLogo = createAsyncThunk(
   "customer/deleteLogo",
   async (id: number, { rejectWithValue }) => {
     try {
-      const response = await api.deleteEvents(`/api/v1/customer/${id}/logo/delete`);
+      const response = await api.deleteEvents(`/api/v1/customer/${id}/delete_logo`);
       return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error);
@@ -275,7 +276,7 @@ export const updateCustomerBank = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
-      const response = await api.patchEvent(`/api/v1/customer/${id}/bank_details/update?update_type=bank_details`, data);
+      const response = await api.patchEvent(`/api/v1/customer/${id}/update?update_type=bank_details`, data);
       return response.data.response.data as Customer;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error ?? "Failed to update bank details");

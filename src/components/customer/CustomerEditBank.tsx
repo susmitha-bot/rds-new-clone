@@ -31,7 +31,7 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
         setBankName(data.bankDetails?.bankName || "")
         setAccountNumber(data.bankDetails?.accountNumber || "")
         setBsbOrRoutingCode(data.bankDetails?.bsbOrRoutingCode || "")
-        setIfscCode(data.bankDetails?.ifscCode || "")
+        setIfscCode(data.bankDetails?.swiftOrIfscCode || "")
         setSwiftCode(data.bankDetails?.swiftCode || "")
         setTaxId(data.bankDetails?.taxId || "")
     }

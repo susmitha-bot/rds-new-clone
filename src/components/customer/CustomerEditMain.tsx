@@ -88,50 +88,45 @@ const CustomerEditMain = ({ data }: CustomerEditMainProps) => {
         }
     }
 
-    const handleSave = async () => {
-        if (!orgName.trim()) {
-            setOrgNameError("Organisation name cannot be empty")
-            return
-        }
-        if (!type.trim()) {
-            setTypeError("Customer type cannot be empty")
-            return
-        }
+  const handleSave = async () => {
+  if (!orgName.trim()) {
+    setOrgNameError("Organisation name cannot be empty")
+    return
+  }
+  if (!type.trim()) {
+    setTypeError("Customer type cannot be empty")
+    return
+  }
 
-        let payload: FormData | Record<string, unknown>
+  const payloadData = {
+    orgName,
+    type,
+    shortWord,
+    website,
+    addressLine1,
+    addressLine2,
+    city,
+    state,
+    pincode,
+  }
 
-        const payloadData = {
-            orgName,
-            type,
-            shortWord,
-            website,
-            addressLine1,
-            addressLine2,
-            city,
-            state,
-            pincode,
-        }
+  const fd = new FormData()
+  fd.append("data", JSON.stringify(payloadData))
+  if (logoFile) {
+    fd.append("logo", logoFile)
+  }
 
-        if (logoFile) {
-            const fd = new FormData()
-            fd.append("logo", logoFile)
-            fd.append("data", JSON.stringify(payloadData))
-            payload = fd
-        } else {
-            payload = { data: payloadData }
-        }
-
-        try {
-            setLoading(true)
-            await dispatch(editCustomer({ id: data.id, data: payload })).unwrap()
-            setIsOpen(false)
-            toast.success("Customer updated successfully")
-        } catch (error) {
-            toast.error(error as string)
-        } finally {
-            setLoading(false)
-        }
-    }
+  try {
+    setLoading(true)
+    await dispatch(editCustomer({ id: data.id, data: fd })).unwrap()
+    setIsOpen(false)
+    toast.success("Customer updated successfully")
+  } catch (error) {
+    toast.error(error as string)
+  } finally {
+    setLoading(false)
+  }
+}
 
     return (
         <div>

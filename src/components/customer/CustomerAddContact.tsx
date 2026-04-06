@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Loader2 } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useAppDispatch } from "@/store/hooks"
-import { addCustomerContact } from "@/store/slices/customerSlice"
+import { addCustomerContact, fetchCustomerContacts } from "@/store/slices/customerSlice"
 import { toast } from "sonner"
 
 interface CustomerAddContactProps {
@@ -61,6 +61,7 @@ const CustomerAddContact = ({ isOpen, onOpenChange, customer_id }: CustomerAddCo
                     data: { name, role, email, phone },
                 })
             ).unwrap()
+            dispatch(fetchCustomerContacts(customer_id))
             onOpenChange(false)
             toast.success("Contact person added successfully")
         } catch (error) {

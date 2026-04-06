@@ -96,7 +96,7 @@ const payload = {
         accountName: form.accountName,
         accountNumber: form.accountNumber,
         bsbOrRoutingCode: form.bsbOrRoutingCode,
-        ifscCode: form.ifscCode,
+        swiftOrIfscCode: form.ifscCode,
         // swiftCode: form.swiftCode, // Excluded from payload as requested
         taxId: form.taxId,
       }

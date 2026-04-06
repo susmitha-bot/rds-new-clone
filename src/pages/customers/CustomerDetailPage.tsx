@@ -16,7 +16,7 @@ import { Label } from "@/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { toast } from "sonner"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchCustomerById, deleteCustomerContact, setPrimaryCustomerContact } from "@/store/slices/customerSlice"
+import { fetchCustomerById, deleteCustomerContact, setPrimaryCustomerContact, fetchCustomerContacts } from "@/store/slices/customerSlice"
 import { Card, CardContent } from "@/components/ui/card"
 import CustomerEditMain from "@/components/customer/CustomerEditMain"
 import CustomerAddContact from "@/components/customer/CustomerAddContact"
@@ -82,14 +82,13 @@ export default function CustomerDetailPage() {
   const [deleteOpenId, setDeleteOpenId] = useState<number | null>(null)
   const [deleteLoading, setDeleteLoading] = useState(false)
 
-  // Contacts come from redux (CustomerAddContact updates the slice on success)
   const contacts = selectedCustomer?.contacts ?? []
 
   const primaryContact = contacts.find(c => c.isPrimary) || contacts[0]
 
   const fmt = (val: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(val)
 
-  // --- HANDLERS ---
+
   const handleSetPrimary = async (contactId: number) => {
     try {
       await dispatch(setPrimaryCustomerContact({ customerId, contactId })).unwrap()
@@ -103,6 +102,7 @@ export default function CustomerDetailPage() {
     try {
       setDeleteLoading(true)
       await dispatch(deleteCustomerContact({ customerId, contactId })).unwrap()
+      dispatch(fetchCustomerContacts(customerId))
       toast.success("Contact deleted successfully")
       setDeleteOpenId(null)
     } catch (error) {
@@ -112,7 +112,7 @@ export default function CustomerDetailPage() {
     }
   }
 
-  // Derive address display from selectedCustomer fields
+
   const addressLine = [selectedCustomer?.addressLine1, selectedCustomer?.addressLine2].filter(Boolean).join(", ")
   const cityState = [selectedCustomer?.city, selectedCustomer?.state].filter(Boolean).join(", ")
 
@@ -381,7 +381,7 @@ export default function CustomerDetailPage() {
                       <div>
                         <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">IFSC Code</Label>
                         <p className="text-sm font-mono font-bold text-slate-900 uppercase">
-                          {selectedCustomer?.bankDetails?.ifscCode || "—"}
+                          {selectedCustomer?.bankDetails?.swiftOrIfscCode || "—"}
                         </p>
                       </div>
                       <div>
