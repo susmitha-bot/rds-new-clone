@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Mail, Phone, Globe, MapPin, Hash, X, Loader2 } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { Card } from "@/components/ui/card"
-import type { ContactPerson, contactpersons, VendorRegion } from "@/components/vendors/vendor-types"
+import type { ContactPerson, VendorRegion } from "@/components/vendors/vendor-types"
 import { useAppDispatch } from "@/store/hooks"
 import { createVendor } from "@/store/slices/vendorslice"
 import { toast } from "sonner"
@@ -33,7 +33,7 @@ export default function VendorCreatePage() {
     const [gstNo, setGstNo] = useState("")
     const [website, setWebsite] = useState("")
     const [notes, setNotes] = useState("")
-    const [contactPersons, setContactPersons] = useState<contactpersons[]>([
+    const [contactPersons, setContactPersons] = useState<ContactPerson[]>([
         { name: "", phone: "", email: "", role: "" }
     ])
     const [vendorType, setVendorType] = useState("")

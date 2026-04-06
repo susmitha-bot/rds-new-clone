@@ -3,8 +3,7 @@ import {
     Dialog, 
     DialogContent, 
     DialogHeader, 
-    DialogTitle, 
-    DialogFooter 
+    DialogTitle
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
@@ -54,6 +53,13 @@ export function LogoCropperModal({ isOpen, onClose, imageSrc, onCrop }: LogoCrop
         setIsDragging(false)
     }
 
+    const handleWheel = (e: React.WheelEvent) => {
+        // We do not prevent default here to avoid React warnings for passive listeners, 
+        // but since it's a dialog the background Usually doesn't scroll anyway.
+        const zoomSensitivity = 0.002
+        setZoom(prev => Math.min(Math.max(0.2, prev - e.deltaY * zoomSensitivity), 5))
+    }
+
     const handleApply = () => {
         if (!imageRef.current || !containerRef.current) return
 
@@ -67,23 +73,32 @@ export function LogoCropperModal({ isOpen, onClose, imageSrc, onCrop }: LogoCrop
         canvas.height = size
 
         const img = imageRef.current
-        const scale = img.naturalWidth / (img.width * zoom)
+        const container = containerRef.current
+        const apertureSize = container.offsetWidth * 0.8
+        const viewportToCanvasScale = size / apertureSize
+
+        const imgDomWidth = img.width * zoom
+        const imgDomHeight = img.height * zoom
+
+        const drawWidth = imgDomWidth * viewportToCanvasScale
+        const drawHeight = imgDomHeight * viewportToCanvasScale
+
+        const canvasOffsetX = offset.x * viewportToCanvasScale
+        const canvasOffsetY = offset.y * viewportToCanvasScale
+        
+        const cx = (size / 2) + canvasOffsetX
+        const cy = (size / 2) + canvasOffsetY
 
         ctx.save()
-        ctx.translate(size / 2, size / 2)
+        ctx.translate(cx, cy)
         ctx.rotate((rotation * Math.PI) / 180)
         
-        // Offset is in screen pixels, scale it to natural image pixels
-        // The 0,0 of the offset is the center of the aperture
-        const drawX = (offset.x * scale) - (img.naturalWidth / 2)
-        const drawY = (offset.y * scale) - (img.naturalHeight / 2)
-
         ctx.drawImage(
             img,
-            drawX,
-            drawY,
-            img.naturalWidth,
-            img.naturalHeight
+            -drawWidth / 2,
+            -drawHeight / 2,
+            drawWidth,
+            drawHeight
         )
         ctx.restore()
 
@@ -98,109 +113,120 @@ export function LogoCropperModal({ isOpen, onClose, imageSrc, onCrop }: LogoCrop
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="sm:max-w-xl p-0 overflow-hidden bg-white border-none shadow-2xl">
+            <DialogContent className="sm:max-w-3xl p-0 overflow-hidden bg-white border-none shadow-2xl">
                 <DialogHeader className="p-6 border-b bg-slate-50/50">
-                    <DialogTitle className="text-sm font-bold uppercase tracking-widest text-slate-900">Adjust Company Logo</DialogTitle>
-                    <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mt-1">Select a 1:1 portion for the directory thumbnail</p>
+                    <DialogTitle className="text-xl font-bold text-slate-900">Crop and Adjust Logo</DialogTitle>
+                    <p className="text-sm text-slate-500 mt-1">Please select the visible area of the logo to use as your company avatar.</p>
                 </DialogHeader>
 
-                <div className="p-8 space-y-8">
-                    {/* Cropping Area */}
-                    <div 
-                        ref={containerRef}
-                        className="relative w-full aspect-square bg-slate-100 rounded-2xl overflow-hidden cursor-move border-2 border-slate-200 border-dashed group"
-                        onMouseDown={handleMouseDown}
-                        onMouseMove={handleMouseMove}
-                        onMouseUp={handleMouseUp}
-                        onMouseLeave={handleMouseUp}
-                    >
-                        {/* Image */}
-                        <img
-                            ref={imageRef}
-                            src={imageSrc}
-                            alt="To crop"
-                            draggable={false}
-                            className="absolute pointer-events-none transition-transform duration-75 ease-out origin-center"
-                            style={{
-                                transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom}) rotate(${rotation}deg)`,
-                                top: '50%',
-                                left: '50%',
-                                marginTop: '-25%', // Half of natural-ish size
-                                marginLeft: '-25%',
-                                maxWidth: 'none',
-                                width: '50%'
-                            }}
-                        />
+                <div className="flex flex-col md:flex-row p-8 gap-8">
+                    {/* LEFT SIDE: Cropping Area */}
+                    <div className="flex-1">
+                        <div 
+                            ref={containerRef}
+                            className="relative w-full aspect-square bg-slate-100 rounded-2xl overflow-hidden cursor-move border-2 border-slate-200 border-dashed group"
+                            onMouseDown={handleMouseDown}
+                            onMouseMove={handleMouseMove}
+                            onMouseUp={handleMouseUp}
+                            onMouseLeave={handleMouseUp}
+                            onWheel={handleWheel}
+                        >
+                            {/* Image */}
+                            <img
+                                ref={imageRef}
+                                src={imageSrc}
+                                alt="To crop"
+                                draggable={false}
+                                className="absolute pointer-events-none transition-transform duration-75 ease-out origin-center"
+                                style={{
+                                    transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom}) rotate(${rotation}deg)`,
+                                    top: '50%',
+                                    left: '50%',
+                                    marginTop: '-25%', // Half of natural-ish size
+                                    marginLeft: '-25%',
+                                    maxWidth: 'none',
+                                    width: '50%'
+                                }}
+                            />
 
-                        {/* Aperture Overlay */}
-                        <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                            <div className="w-[80%] aspect-square rounded-full border-2 border-white shadow-[0_0_0_9999px_rgba(15,23,42,0.6)] z-10 relative">
-                                <div className="absolute inset-0 border border-white/20 rounded-full" />
-                                <div className="absolute top-1/2 left-0 w-full h-px bg-white/30" />
-                                <div className="absolute left-1/2 top-0 h-full w-px bg-white/30" />
+                            {/* Aperture Overlay */}
+                            <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                                <div className="w-[80%] aspect-square rounded-full border-2 border-white shadow-[0_0_0_9999px_rgba(15,23,42,0.6)] z-10 relative">
+                                    <div className="absolute inset-0 border border-white/20 rounded-full" />
+                                    <div className="absolute top-1/2 left-0 w-full h-px bg-white/30" />
+                                    <div className="absolute left-1/2 top-0 h-full w-px bg-white/30" />
+                                </div>
                             </div>
-                        </div>
 
-                        {/* Helper Hint */}
-                        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-slate-900/80 text-white text-[9px] font-bold uppercase tracking-widest px-3 py-1.5 rounded-full backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-2">
-                            <Maximize className="h-3 w-3" />
-                            Drag to reposition
+                            {/* Helper Hint */}
+                            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-slate-900/80 text-white text-[10px] font-medium px-4 py-2 rounded-full backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-2 pointer-events-none">
+                                <Maximize className="h-3.5 w-3.5" />
+                                Drag to reposition • Scroll to zoom
+                            </div>
                         </div>
                     </div>
 
-                    {/* Controls */}
-                    <div className="space-y-6 bg-slate-50 p-6 rounded-2xl border border-slate-200">
-                        <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                                <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2">
-                                    <ZoomIn className="h-3 w-3" /> Zoom Level
-                                </Label>
-                                <span className="text-[10px] font-bold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-md">{Math.round(zoom * 100)}%</span>
+                    {/* RIGHT SIDE: Controls and Actions */}
+                    <div className="w-full md:w-72 shrink-0 flex flex-col justify-between pt-1">
+                        <div className="space-y-6">
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between">
+                                    <Label className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                                        <ZoomIn className="h-4 w-4 text-slate-400" /> Zoom Level
+                                    </Label>
+                                    <span className="text-xs font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md">{Math.round(zoom * 100)}%</span>
+                                </div>
+                                <div className="flex items-center gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                                    <ZoomOut className="h-4 w-4 text-slate-400" />
+                                    <Slider
+                                        value={[zoom]}
+                                        min={0.2}
+                                        max={5}
+                                        step={0.01}
+                                        onValueChange={([val]) => setZoom(val)}
+                                        className="flex-1"
+                                    />
+                                    <ZoomIn className="h-4 w-4 text-slate-400" />
+                                </div>
                             </div>
-                            <div className="flex items-center gap-4">
-                                <ZoomOut className="h-4 w-4 text-slate-400" />
-                                <Slider
-                                    value={[zoom]}
-                                    min={0.5}
-                                    max={3}
-                                    step={0.01}
-                                    onValueChange={([val]) => setZoom(val)}
-                                    className="flex-1"
-                                />
-                                <ZoomIn className="h-4 w-4 text-slate-400" />
+
+                            <div className="space-y-4 pt-2">
+                                <div className="flex items-center justify-between">
+                                    <Label className="text-sm font-semibold text-slate-800 flex items-center gap-2">
+                                        <RotateCw className="h-4 w-4 text-slate-400" /> Rotation
+                                    </Label>
+                                    <span className="text-xs font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md">{rotation}°</span>
+                                </div>
+                                <div className="flex items-center gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                                    <Slider
+                                        value={[rotation]}
+                                        min={0}
+                                        max={360}
+                                        step={1}
+                                        onValueChange={([val]) => setRotation(val)}
+                                        className="w-full"
+                                    />
+                                </div>
                             </div>
                         </div>
 
-                        <div className="space-y-3 pt-2 border-t border-slate-200/50">
-                            <div className="flex items-center justify-between">
-                                <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest flex items-center gap-2">
-                                    <RotateCw className="h-3 w-3" /> Rotation
-                                </Label>
-                                <span className="text-[10px] font-bold text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-md">{rotation}°</span>
-                            </div>
-                            <Slider
-                                value={[rotation]}
-                                min={0}
-                                max={360}
-                                step={1}
-                                onValueChange={([val]) => setRotation(val)}
-                                className="w-full"
-                            />
+                        <div className="flex flex-col gap-3 mt-8 pb-1">
+                            <Button 
+                                onClick={handleApply}
+                                className="w-full h-12 bg-slate-900 text-white rounded-xl text-sm font-bold shadow-lg hover:bg-slate-800 transition-colors"
+                            >
+                                Apply Changes
+                            </Button>
+                            <Button 
+                                variant="outline" 
+                                onClick={onClose} 
+                                className="w-full h-12 rounded-xl text-sm font-medium hover:bg-slate-50 transition-colors"
+                            >
+                                Cancel
+                            </Button>
                         </div>
                     </div>
                 </div>
-
-                <DialogFooter className="p-6 border-t bg-slate-50/50 gap-3">
-                    <Button variant="ghost" onClick={onClose} className="text-[10px] font-bold uppercase tracking-widest hover:bg-white">
-                        Cancel
-                    </Button>
-                    <Button 
-                        onClick={handleApply}
-                        className="bg-slate-900 text-white rounded-xl px-8 text-[10px] font-bold uppercase tracking-widest hover:bg-slate-800 shadow-lg shadow-slate-900/10"
-                    >
-                        Apply Crop
-                    </Button>
-                </DialogFooter>
             </DialogContent>
         </Dialog>
     )

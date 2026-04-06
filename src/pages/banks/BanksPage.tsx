@@ -8,15 +8,34 @@ import { BankTable } from "@/components/banks/BankTable"
 import { BankDialog } from "@/components/banks/BankDialog"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchBankList, createBank, updateBank, deleteBank } from "@/store/slices/bankslice"
+import { fetchCompanyList } from "@/store/slices/companyslice"
+import { useDebounce } from "@/hooks/use-debounce"
 
 export default function BanksPage() {
     const dispatch = useAppDispatch()
-    const { banks, loading } = useAppSelector((state) => state.bank)
+    const { banks, loading, pagination: serverPagination } = useAppSelector((state) => state.bank)
+    const { companies } = useAppSelector((state) => state.company)
     const [dialogOpen, setDialogOpen] = useState(false)
     const [editingBank, setEditingBank] = useState<Bank | null>(null)
+    const [pagination, setPagination] = useState({
+        pageIndex: 0,
+        pageSize: 10,
+    })
+    const [search, setSearch] = useState("")
+    const [columnFilters, setColumnFilters] = useState<any[]>([])
+    const debouncedSearch = useDebounce(search, 500)
 
     useEffect(() => {
-        dispatch(fetchBankList())
+        dispatch(fetchBankList({
+            page: pagination.pageIndex + 1,
+            limit: pagination.pageSize,
+            search: debouncedSearch,
+            filters: columnFilters
+        }))
+    }, [dispatch, pagination.pageIndex, pagination.pageSize, debouncedSearch, columnFilters])
+
+    useEffect(() => {
+        dispatch(fetchCompanyList({ limit: 1000 }))
     }, [dispatch])
 
     const handleAdd = () => {
@@ -29,7 +48,7 @@ export default function BanksPage() {
         setDialogOpen(true)
     }
 
-    const handleDelete = (id: string) => {
+    const handleDelete = (id: string | number) => {
         dispatch(deleteBank(id))
     }
 
@@ -52,7 +71,7 @@ export default function BanksPage() {
                 </div>
             </header>
 
-            <div className="flex overflow-y-auto flex-col gap-8 px-17 p-8 mx-auto w-full min-h-screen">
+            <div className="flex flex-col gap-4 p-6 pb-0 max-w-400 mx-auto w-full h-[calc(100vh-3rem)] overflow-hidden">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-6">
                     <div className="flex items-center gap-4">
                         <div>
@@ -66,19 +85,28 @@ export default function BanksPage() {
                     </Button>
                 </div>
 
-                <main className="flex-1 relative min-h-[400px]">
+                <main className="flex-1 min-h-0 overflow-hidden pt-2 relative">
                     {loading && (
                         <div className="absolute inset-0 z-20 bg-white/60 transition-all duration-300">
-                           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-2">
-                               <Loader2 className="h-8 w-8 animate-spin text-slate-800" />
-                               <p className="text-sm font-medium text-slate-600">Syncing Banks...</p>
-                           </div>
+                            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-2">
+                                <Loader2 className="h-8 w-8 animate-spin text-slate-800" />
+                                <p className="text-sm font-medium text-slate-600">Syncing Banks...</p>
+                            </div>
                         </div>
                     )}
                     <BankTable
                         data={banks}
+                        companies={companies}
                         onEdit={handleEdit}
                         onDelete={handleDelete}
+                        pageCount={serverPagination?.totalPages || 1}
+                        rowCount={serverPagination?.total || 0}
+                        pagination={pagination}
+                        onPaginationChange={setPagination}
+                        search={search}
+                        onSearchChange={setSearch}
+                        columnFilters={columnFilters}
+                        onColumnFiltersChange={setColumnFilters}
                     />
                 </main>
 

@@ -26,6 +26,7 @@ import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
+    DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -34,25 +35,40 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover"
 import { useNavigate } from "react-router-dom"
-import { IconPencil, IconTrash, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconLayoutColumns, IconBuildingBank, IconExternalLink } from "@tabler/icons-react"
+import { IconPencil, IconTrash, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconLayoutColumns, IconExternalLink, IconSearch, IconDotsVertical } from "@tabler/icons-react"
 import type { Bank } from "./bank-types"
-import { initialCompanies } from "@/pages/companies/data"
+import { DataTableFilterHub } from "../common/data-table-filter-hub"
+import { Input } from "@/components/ui/input"
+import type { Company } from "@/pages/companies/company-types"
 
 interface BankTableProps {
     data: Bank[]
+    companies: Company[]
     onEdit: (bank: Bank) => void
-    onDelete: (id: string) => void
+    onDelete: (id: string | number) => void
+    pageCount?: number
+    rowCount?: number
+    pagination?: { pageIndex: number; pageSize: number }
+    onPaginationChange?: import("@tanstack/react-table").OnChangeFn<import("@tanstack/react-table").PaginationState>
+    search: string
+    onSearchChange: (value: string) => void
+    columnFilters: ColumnFiltersState
+    onColumnFiltersChange: import("@tanstack/react-table").OnChangeFn<ColumnFiltersState>
 }
 
-export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
+export function BankTable({ data, companies, onEdit, onDelete, pageCount, rowCount, pagination: controlledPagination, onPaginationChange, search, onSearchChange, columnFilters, onColumnFiltersChange }: BankTableProps) {
     const [sorting, setSorting] = React.useState<SortingState>([])
-    const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
-    const [deleteOpenId, setDeleteOpenId] = React.useState<string | null>(null)
-    const [pagination, setPagination] = React.useState({
+    const [deleteOpenId, setDeleteOpenId] = React.useState<string | number | null>(null)
+    const [openDropdownId, setOpenDropdownId] = React.useState<string | number | null>(null)
+    const [localPagination, setLocalPagination] = React.useState({
         pageIndex: 0,
         pageSize: 10,
     })
+
+    const isControlled = controlledPagination !== undefined && onPaginationChange !== undefined
+    const pagination = isControlled ? controlledPagination : localPagination
+    const setPagination = isControlled ? onPaginationChange : setLocalPagination
 
     const columns: ColumnDef<Bank>[] = [
         {
@@ -73,12 +89,12 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
                 )
             },
         },
-         {
+        {
             accessorKey: "accountName",
             header: "Account Name",
             cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-medium">{row.getValue("accountName")}</div>,
         },
-         {
+        {
             accessorKey: "accountNumber",
             header: "Account Number",
             cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-mono">{row.getValue("accountNumber")}</div>,
@@ -93,10 +109,10 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
             header: "IFSC Code",
             cell: ({ row }) => <div className="text-[11px] text-muted-foreground font-mono">{row.getValue("ifscCode") || "-"}</div>,
         },
-       
-       
-        
-     
+
+
+
+
         {
             accessorKey: "swiftCode",
             header: "SWIFT / Routing",
@@ -107,12 +123,14 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
                 </div>
             ),
         },
-           {
+        {
             accessorKey: "companyId",
             header: "Company",
             cell: ({ row }) => {
-                const companyId = row.getValue("companyId") as string;
-                const company = initialCompanies.find(c => c.id === companyId);
+                console.log("row.original", row.original);
+
+                // const companyId = row.original.companyId as string;
+                const company = row.original.company;
                 return (
                     <div className="flex items-center gap-1.5">
                         {/* {company?.logo ? (
@@ -131,48 +149,92 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
             id: "actions",
             enableHiding: false,
             cell: ({ row }) => {
-                const isOpen = deleteOpenId === row.original.id;
+                const bankId = row.original.id;
                 return (
                     <div className="flex items-center gap-1 justify-end">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors" onClick={() => onEdit(row.original)}>
-                            <IconPencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Popover open={isOpen} onOpenChange={(open) => setDeleteOpenId(open ? row.original.id! : null)}>
-                            <PopoverTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors">
-                                    <IconTrash className="h-3.5 w-3.5" />
+                        <DropdownMenu
+                            open={openDropdownId === bankId}
+                            onOpenChange={(open) => {
+                                if (!open && deleteOpenId === bankId) return;
+                                setOpenDropdownId(open ? bankId! : null);
+                                if (!open) setDeleteOpenId(null);
+                            }}
+                        >
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                    variant="ghost"
+                                    className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700"
+                                    onClick={() => setOpenDropdownId(bankId!)}
+                                >
+                                    <IconDotsVertical className="h-4 w-4" />
                                 </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-56 p-4 shadow-xl border-muted-foreground/10" align="end">
-                                <div className="space-y-3">
-                                    <div className="space-y-1">
-                                        <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Bank</h4>
-                                        <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure you want to delete this bank? This action cannot be undone.</p>
-                                    </div>
-                                    <div className="flex items-center gap-2 pt-1">
-                                        <Button 
-                                            variant="outline" 
-                                            size="sm" 
-                                            className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
-                                            onClick={() => setDeleteOpenId(null)}
-                                        >
-                                            Cancel
-                                        </Button>
-                                        <Button 
-                                            variant="destructive" 
-                                            size="sm" 
-                                            className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
-                                            onClick={() => {
-                                                onDelete(row.original.id!);
-                                                setDeleteOpenId(null);
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-42">
+                                <DropdownMenuItem onClick={() => { onEdit(row.original); setOpenDropdownId(null); }} className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer">
+                                    <IconPencil className="h-4 w-4 text-slate-500" />
+                                    Edit Bank Details
+                                </DropdownMenuItem>
+                                
+                                <Popover
+                                    open={deleteOpenId === bankId}
+                                    onOpenChange={(open) => {
+                                        setDeleteOpenId(open ? bankId! : null);
+                                        if (!open) setOpenDropdownId(null);
+                                    }}
+                                >
+                                    <PopoverTrigger asChild>
+                                        <DropdownMenuItem
+                                            className="text-[#dd8083] focus:text-[#dd8083] focus:bg-[#dd8083]/10 gap-2.5 text-xs font-medium cursor-pointer"
+                                            onSelect={(e) => {
+                                                e.preventDefault();
+                                                setDeleteOpenId(bankId!);
                                             }}
                                         >
-                                            Delete
-                                        </Button>
-                                    </div>
-                                </div>
-                            </PopoverContent>
-                        </Popover>
+                                            <IconTrash className="h-4 w-4 text-[#dd8083]" />
+                                            Delete Bank
+                                        </DropdownMenuItem>
+                                    </PopoverTrigger>
+                                    <PopoverContent
+                                        side="left"
+                                        align="start"
+                                        className="w-56 p-4 shadow-xl border-muted-foreground/10 relative z-50"
+                                        onInteractOutside={(e) => e.preventDefault()}
+                                    >
+                                        <div className="space-y-3">
+                                            <div className="space-y-1">
+                                                <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Bank</h4>
+                                                <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure you want to delete this bank? This action cannot be undone.</p>
+                                            </div>
+                                            <div className="flex items-center gap-2 pt-1 justify-end">
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                                    onClick={() => {
+                                                        setDeleteOpenId(null);
+                                                        setOpenDropdownId(null);
+                                                    }}
+                                                >
+                                                    Cancel
+                                                </Button>
+                                                <Button
+                                                    variant="destructive"
+                                                    size="sm"
+                                                    className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
+                                                    onClick={() => {
+                                                        onDelete(row.original.id!);
+                                                        setDeleteOpenId(null);
+                                                        setOpenDropdownId(null);
+                                                    }}
+                                                >
+                                                    Delete
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    </PopoverContent>
+                                </Popover>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     </div>
                 );
             },
@@ -182,21 +244,35 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
     const table = useReactTable({
         data,
         columns,
+        pageCount: isControlled ? pageCount : undefined,
+        rowCount: isControlled ? rowCount : undefined,
+        manualPagination: isControlled,
+        manualFiltering: true,
         onSortingChange: setSorting,
-        onColumnFiltersChange: setColumnFilters,
+        onColumnFiltersChange: onColumnFiltersChange,
         getCoreRowModel: getCoreRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
         getFilteredRowModel: getFilteredRowModel(),
         onColumnVisibilityChange: setColumnVisibility,
         onPaginationChange: setPagination,
+        onGlobalFilterChange: (value) => onSearchChange(String(value)),
         state: {
             sorting,
             columnFilters,
             columnVisibility,
             pagination,
+            globalFilter: search,
         },
     })
+
+    const filterCategories = [
+        {
+            id: "companyId",
+            title: "Company",
+            options: companies.map(c => ({ label: c.name, value: c.id }))
+        }
+    ]
 
     return (
         <div className="space-y-4 w-full">
@@ -212,7 +288,21 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
                         </span>
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-2">
+                        <div className="relative">
+                            <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+                            <Input
+                                placeholder="Search ..."
+                                value={search ?? ""}
+                                onChange={(event) => onSearchChange(event.target.value)}
+                                className="h-9 w-64 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
+                            />
+                        </div>
+                        <DataTableFilterHub
+                            table={table}
+                            categories={filterCategories}
+                            hideLabel={true}
+                        />
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button variant="outline" size="icon" className="h-9 w-9 text-primary hover:text-primary transition-all rounded-lg border-muted-foreground/10">
@@ -238,9 +328,9 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
                     </div>
                 </div>
 
-                <div className="  overflow-hidden bg-white mt-4">
-                    <Table>
-                        <TableHeader className="bg-slate-300/30">
+                <div className="bg-white mt-4 overflow-hidden">
+                    <Table className="relative border-spacing-0" containerClassName="max-h-[50vh] 2xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+                        <TableHeader className="bg-slate-100 sticky top-0 z-20 shadow-sm">
                             {table.getHeaderGroups().map((headerGroup) => (
                                 <TableRow key={headerGroup.id} className="hover:bg-transparent  border-b-2 border-slate-400/20">
                                     {headerGroup.headers.map((header) => (
@@ -275,7 +365,7 @@ export function BankTable({ data, onEdit, onDelete }: BankTableProps) {
 
                 <div className="flex items-center justify-between px-4 mt-6">
                     <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
-                        Displaying {table.getFilteredRowModel().rows.length} of {data.length} records
+                        Displaying {table.getFilteredRowModel().rows.length} of {rowCount || data.length} records
                     </div>
                     <div className="flex items-center gap-6">
                         <div className="items-center gap-3 lg:flex hidden">

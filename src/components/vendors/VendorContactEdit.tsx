@@ -4,7 +4,7 @@ import { Input } from "../ui/input"
 import { Button } from "../ui/button"
 import { useEffect, useState } from "react"
 import { useAppDispatch } from "@/store/hooks"
-import { addContact, editContactPerson, editVendor } from "@/store/slices/vendorslice"
+import { editContactPerson, } from "@/store/slices/vendorslice"
 import { toast } from "sonner"
 
 
@@ -13,8 +13,8 @@ interface ContactProps {
     onOpenChange: (open: boolean) => void
     vendor_id: string
     data?: {
-        id: number;
-        vendorId: string;
+        id?: number;
+        vendorId?: string;
         name: string;
         phone: string;
         email: string;
@@ -58,7 +58,7 @@ const VendorContactEdit = ({ isOpen, onOpenChange, vendor_id, data }: ContactPro
         }
     }, [isOpen, data]);
 
-    
+
 
     const handleClearFields = () => {
         setPhone("")

@@ -5,7 +5,7 @@ export const initialVendors: Vendor[] = [
         id: "V-0001",
         name: "Acme Global Solutions",
         region: "International",
-        status: "Active",
+        status: "active",
         phone: "+1 555-010-9988",
         email: "contact@acme.com",
         gstNo: "GST123456789",
@@ -20,7 +20,7 @@ export const initialVendors: Vendor[] = [
         id: "V-0002",
         name: "Tech Mahindra",
         region: "India",
-        status: "Active",
+        status: "active",
         phone: "+91 98877-66554",
         email: "info@techm.in",
         contactPersons: [

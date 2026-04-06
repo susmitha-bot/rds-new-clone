@@ -9,23 +9,29 @@ import { Plus, Loader2 } from "lucide-react"
 import type { Company } from "./company-types"
 import { CompanyTable } from "@/components/companies/CompanyTable"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchCompanyList } from "@/store/slices/companyslice"
+import { fetchCompanyList, changeCompanyStatus } from "@/store/slices/companyslice"
+import { useDebounce } from "@/hooks/use-debounce"
 
 export default function CompaniesPage() {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const { companies, loading, pagination: serverPagination } = useAppSelector((state) => state.company);
     const [pagination, setPagination] = useState({
-        pageIndex: (serverPagination?.page || 1) - 1,
-        pageSize: serverPagination?.limit || 10,
+        pageIndex: 0,
+        pageSize: 10,
     });
+    const [search, setSearch] = useState("");
+    const [columnFilters, setColumnFilters] = useState<any[]>([]);
+    const debouncedSearch = useDebounce(search, 500);
 
     useEffect(() => {
         dispatch(fetchCompanyList({ 
             page: pagination.pageIndex + 1, 
-            limit: pagination.pageSize 
+            limit: pagination.pageSize,
+            search: debouncedSearch,
+            filters: columnFilters
         }));
-    }, [dispatch, pagination.pageIndex, pagination.pageSize]);
+    }, [dispatch, pagination.pageIndex, pagination.pageSize, debouncedSearch, columnFilters]);
 
     const handleEdit = (company: Company) => {
         navigate(`/companies/${company.id}/edit`)
@@ -35,6 +41,16 @@ export default function CompaniesPage() {
         if (confirm("Are you sure you want to delete this company?")) {
             // TODO: dispatch(deleteCompany(id))
         }
+    }
+
+    const handleStatusChange = async (id: string, status: string) => {
+        await dispatch(changeCompanyStatus({ id, status }))
+        dispatch(fetchCompanyList({
+            page: pagination.pageIndex + 1,
+            limit: pagination.pageSize,
+            search: debouncedSearch,
+            filters: columnFilters
+        }))
     }
 
     return (
@@ -47,7 +63,7 @@ export default function CompaniesPage() {
                 </div>
             </header>
 
-            <div className="flex flex-col gap-6 p-6 pb-0 max-w-400 mx-auto w-full h-[calc(100vh-3rem)] overflow-hidden">
+            <div className="flex flex-col gap-4 p-6 pb-0 max-w-400 mx-auto w-full h-[calc(100vh-3rem)] overflow-y-auto">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-4 shrink-0">
                     <div className="flex items-center gap-4">
                         <div>
@@ -61,7 +77,7 @@ export default function CompaniesPage() {
                     </Button>
                 </div>
 
-                <main className="flex-1 min-h-0 overflow-hidden relative">
+                <main className="flex-1 min-h-0 pt-1 overflow-hidden relative">
                     {loading && (
                         <div className="absolute inset-0 z-20 bg-white/60 transition-all duration-300">
                            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-2">
@@ -74,10 +90,15 @@ export default function CompaniesPage() {
                         data={companies}
                         onEdit={handleEdit}
                         onDelete={handleDelete}
+                        onStatusChange={handleStatusChange}
                         pageCount={serverPagination?.totalPages || 1}
                         rowCount={serverPagination?.total || 0}
                         pagination={pagination}
                         onPaginationChange={setPagination}
+                        search={search}
+                        onSearchChange={setSearch}
+                        columnFilters={columnFilters}
+                        onColumnFiltersChange={setColumnFilters}
                     />
                 </main>
             </div>
