@@ -4,13 +4,13 @@ import * as React from "react"
 import Tree from "react-d3-tree"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
-import { orgData } from "./org-data"
 import { Card } from "@/components/ui/card"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useNavigate } from "react-router-dom"
 import { Button } from "@/components/ui/button"
-import { Users } from "lucide-react"
+import { Users, Loader2 } from "lucide-react"
 import { Separator } from "@/components/ui/separator"
+import { api } from "@/services/EventService"
 
 // Helper to count descendants
 const countDescendants = (node: any): number => {
@@ -30,13 +30,28 @@ const OrgNode = ({ nodeDatum, toggleNode }: { nodeDatum: any; toggleNode: any })
                     <Card className={`w-48 p-3 shadow-md border-2 transition-all duration-300 ${isCollapsed ? 'border-primary/50' : 'border-zinc-100'}`}>
                         <div className="flex items-center gap-3">
                             <Avatar className="h-10 w-10 border border-zinc-200">
-                                <AvatarImage src={attributes?.image} alt={name} />
-                                <AvatarFallback>{name.split(" ").map((n: string) => n[0]).join("")}</AvatarFallback>
+                                <AvatarImage 
+                                    src={attributes?.profilePic} 
+                                    alt={name} 
+                                />
+                                <AvatarFallback className="bg-slate-50 text-slate-500 font-bold text-xs uppercase tracking-wider select-none">
+                                    {(name || "U")
+                                        .split(/\s+/)
+                                        .filter(Boolean)
+                                        .map((n: string) => n[0])
+                                        .join("")
+                                        .slice(0, 2)
+                                    }
+                                </AvatarFallback>
                             </Avatar>
                             <div className="flex flex-col overflow-hidden text-left">
                                 <span className="text-[13px] font-bold truncate">{name}</span>
-                                <span className="text-[10px] text-muted-foreground truncate">{attributes?.role}</span>
-                                <span className="text-[9px] text-zinc-400 font-mono mt-0.5">{attributes?.id}</span>
+                                <span className="text-[10px] text-muted-foreground truncate leading-tight mb-0.5">{attributes?.role}</span>
+                                {attributes?.employeeNo && (
+                                    <span className="text-[9px] text-zinc-400 font-mono font-medium block">
+                                        {attributes.employeeNo}
+                                    </span>
+                                )}
                             </div>
                         </div>
                     </Card>
@@ -68,8 +83,39 @@ export default function TeamPage() {
     const navigate = useNavigate();
     const treeContainerRef = React.useRef<HTMLDivElement>(null);
     const [translate, setTranslate] = React.useState({ x: 0, y: 0 });
+    const [hierarchyData, setHierarchyData] = React.useState<any>(null);
+    const [isLoading, setIsLoading] = React.useState(true);
+
+    const transformHierarchy = (node: any): any => {
+        return {
+            name: node.name || 'Unknown',
+            attributes: {
+                role: node.role || 'No Role',
+                employeeNo: node.employeeNo || "",
+                profilePic: node.profilePic || ""
+            },
+            children: node.children?.map((child: any) => transformHierarchy(child)) || []
+        };
+    };
 
     React.useEffect(() => {
+        const fetchHierarchy = async () => {
+            try {
+                setIsLoading(true);
+                const response = await api.getEvents('/api/v1/employee/hierarchy');
+                const data = response.data.response.data;
+                if (data && data.length > 0) {
+                    setHierarchyData(transformHierarchy(data[0]));
+                }
+            } catch (error) {
+                console.error("Failed to fetch hierarchy:", error);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        fetchHierarchy();
+
         if (treeContainerRef.current) {
             const { width } = treeContainerRef.current.getBoundingClientRect();
             setTranslate({ x: width / 2, y: 100 });
@@ -116,21 +162,35 @@ export default function TeamPage() {
                         ref={treeContainerRef}
                         className="flex-1 rounded-xl border bg-zinc-50/30 overflow-hidden relative"
                     >
-                        <Tree
-                            data={orgData}
-                            translate={translate}
-                            renderCustomNodeElement={(rd3tProps) => (
-                                <OrgNode nodeDatum={rd3tProps.nodeDatum} toggleNode={rd3tProps.toggleNode} />
-                            )}
-                            orientation="vertical"
-                            pathFunc="step"
-                            collapsible={true}
-                            initialDepth={1}
-                            dimensions={undefined}
-                            nodeSize={{ x: 250, y: 180 }}
-                            separation={{ siblings: 1.2, nonSiblings: 2 }}
-                            zoom={0.8}
-                        />
+                        {isLoading ? (
+                            <div className="absolute inset-0 flex items-center justify-center bg-white/50 backdrop-blur-[2px] z-10">
+                                <div className="flex flex-col items-center gap-2">
+                                    <Loader2 className="h-8 w-8 text-primary animate-spin" />
+                                    <p className="text-xs text-muted-foreground font-medium">Loading organization structure...</p>
+                                </div>
+                            </div>
+                        ) : hierarchyData ? (
+                            <Tree
+                                key={`org-tree-${hierarchyData.name}-${hierarchyData.children?.length}`}
+                                data={hierarchyData}
+                                translate={translate}
+                                renderCustomNodeElement={(rd3tProps) => (
+                                    <OrgNode nodeDatum={rd3tProps.nodeDatum} toggleNode={rd3tProps.toggleNode} />
+                                )}
+                                orientation="vertical"
+                                pathFunc="step"
+                                collapsible={true}
+                                initialDepth={1}
+                                dimensions={undefined}
+                                nodeSize={{ x: 250, y: 180 }}
+                                separation={{ siblings: 1.2, nonSiblings: 2 }}
+                                zoom={0.8}
+                            />
+                        ) : (
+                            <div className="absolute inset-0 flex items-center justify-center">
+                                <p className="text-sm text-muted-foreground">No hierarchy data available.</p>
+                            </div>
+                        )}
                     </div>
                 </div>
             </SidebarInset>
