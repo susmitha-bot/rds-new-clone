@@ -2,6 +2,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import companyReducer from "./slices/companyslice";
 import bankReducer from "./slices/bankslice";
 import customerSlice from "./slices/customerSlice";
+import employeeReducer from "./slices/employeeslice";
 
 import currencyReducer from "./slices/currencyslice";
 import rolesReducer from "./slices/rolesSlice";
@@ -15,6 +16,7 @@ export const store = configureStore({
     vendor: vendorReducer,
     currency: currencyReducer,
     roles: rolesReducer,
+    employee: employeeReducer,
     // Add slices here as they are created
     // example: exampleSlice: exampleReducer,
   },

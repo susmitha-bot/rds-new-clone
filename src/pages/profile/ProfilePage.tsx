@@ -1,166 +1,266 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import {
     Camera,
-    Eye,
-    EyeOff,
+    PenTool,
+    MoreHorizontal,
+    Upload,
+    X,
+    Loader2,
+    Check,
+    RotateCcw,
+    Trash2,
+    Save
 } from "lucide-react"
 import { UserActivity } from "@/components/common/UserActivity"
+import { ProfilePicCropperModal } from "@/components/employees/ProfilePicCropperModal"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
+import { Input } from "@/components/ui/input"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchEmployeeDetail, editEmployee, removeEmployeeFile } from "@/store/slices/employeeslice"
+import { PhoneInput } from "@/components/common/PhoneInput"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { toast } from "sonner"
 
 export default function ProfilePage() {
+    const dispatch = useAppDispatch()
+    const { employeeDetail, loading } = useAppSelector((state) => state.employee)
     const [activeTab, setActiveTab] = useState<"about" | "activity">("about")
-    const [showAadhaar, setShowAadhaar] = useState(false)
-    const [showDOB, setShowDOB] = useState(false)
-    const [showMarital, setShowMarital] = useState(false)
-    const [showPersonalEmail, setShowPersonalEmail] = useState(false)
 
-    const employee = {
-        name: "ARJUN K V",
-        role: "IT Manager",
-        department: "Operations",
-        employeeId: "#RDS 0120",
-        avatar: "https://i.pravatar.cc/200?img=21",
-        bio: "Experienced IT Manager specializing in cross-border infrastructure and design projects across India and the UAE region.",
-        skills: ["Project Management", "Financial Analysis", "Client Relations", "Risk Mitigation", "Scope Planning"],
+    // Profile pic states
+    const [isProfileCropperOpen, setIsProfileCropperOpen] = useState(false)
+    const [tempProfilePicSrc, setTempProfilePicSrc] = useState<string | null>(null)
+    const [profilePicFile, setProfilePicFile] = useState<File | null>(null)
+    const [profilePicPreview, setProfilePicPreview] = useState<string | null>(null)
+    const [isSavingProfilePic, setIsSavingProfilePic] = useState(false)
 
-        // Employee Information
-        title: "-",
-        nickName: "-",
-        gender: "Male",
-        fullName: "ARJUN K V",
-        loginUsername: "-",
-        mobile: "-",
-        email: "itengineer@rdsind.co",
-        extension: "8921080769",
+    // Signature states
+    const [signatureFile, setSignatureFile] = useState<File | null>(null)
+    const [signaturePreview, setSignaturePreview] = useState<string | null>(null)
+    const [isSavingSignature, setIsSavingSignature] = useState(false)
 
-        // Personal Information
-        dob: { masked: "XX XXX 1996", real: "15 Mar 1996" },
-        birthday: "19 Mar",
-        bloodGroup: "-",
-        fatherName: "Madhusoodanan k v",
-        maritalStatus: { masked: "XXXXXX", real: "Single" },
-        marriageDate: "-",
-        spouseName: "-",
-        nationality: "Indian",
-        residentialStatus: "-",
-        placeOfBirth: "-",
-        countryOfOrigin: "India",
-        religion: "-",
-        internationalEmployee: "No",
-        physicallyChallenged: "No",
-        isDirector: "No",
-        personalEmail: { masked: "aXXXXXXXXX@gmail.com", real: "arjun113kv@gmail.com" },
-        height: "-",
-        weight: "-",
-        identificationMark: "-",
-        hobby: "-",
-        caste: "-",
+    // Remove file states
+    const [showRemoveProfilePic, setShowRemoveProfilePic] = useState(false)
+    const [showRemoveSignature, setShowRemoveSignature] = useState(false)
+    const [isRemovingFile, setIsRemovingFile] = useState(false)
 
-        // Current Position
-        location: "Kannur",
-        designation: "IT Manager",
-        reportingTo: "PRASAD M G (RDS 0082)",
-        shift: "General Shift",
+    // Edit Contact Info States
+    const [isEditContactOpen, setIsEditContactOpen] = useState(false)
+    const [contactForm, setContactForm] = useState({
+        personalMobile: "",
+        personalEmail: ""
+    })
 
-        // Employee Identity
-        aadhaar: { masked: "7***********", real: "712345678901" },
-        pan: "DODPA2932D",
-        bankAccount: "16500100080473",
-        ifscCode: "FDRL0001650",
+    // Fetch employee data on mount
+    useEffect(() => {
+        dispatch(fetchEmployeeDetail("1"))
+    }, [dispatch])
 
-        // Address - Present
-        presentAddress: {
-            name: "-",
-            address: "Chirammal House,,Kayaral PO,Mayyil",
-            city: "Kannur",
-            state: "Kerala",
-            country: "India",
-            pincode: "670502",
-            phone1: "9744980849",
-            phone2: "-",
-            ext: "-",
-            fax: "-",
-            mobileNo: "-",
-            email: "-",
-        },
+    // Sync previews when employee data loads
+    useEffect(() => {
+        if (employeeDetail) {
+            setProfilePicPreview(employeeDetail.profilePic || null)
+            setSignaturePreview(employeeDetail.digitalSignature || null)
+            setContactForm({
+                personalMobile: employeeDetail.personalMobile || "",
+                personalEmail: employeeDetail.personalEmail || ""
+            })
+        }
+    }, [employeeDetail])
 
-        // Address - Permanent
-        permanentAddress: {
-            name: "Arjun KV",
-            address: "Chirammal House,,Kayaral PO,Mayyil",
-            city: "Kannur",
-            state: "Kerala",
-            country: "India",
-            pincode: "670602",
-            phone1: "9744980849",
-            phone2: "9744980849",
-            ext: "-",
-            fax: "-",
-            mobileNo: "9744980849",
-            email: "Arjun113kv@gmail.com",
-        },
+    const handleProfilePicChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0]
+        if (file) {
+            setTempProfilePicSrc(URL.createObjectURL(file))
+            setIsProfileCropperOpen(true)
+        }
+        if (e.target) e.target.value = ""
+    }
 
-        // Address - Contact
-        contactAddress: {
-            name: "-",
-            address: "-",
-            city: "-",
-            state: "-",
-            country: "-",
-            pincode: "-",
-            phone1: "-",
-            phone2: "-",
-            ext: "-",
-            fax: "-",
-            mobileNo: "-",
-            email: "-",
-        },
+    const handleProfileCropComplete = (croppedBlob: Blob) => {
+        const croppedFile = new File([croppedBlob], "profile_picture.png", { type: "image/png" })
+        setProfilePicFile(croppedFile)
+        setProfilePicPreview(URL.createObjectURL(croppedBlob))
+        setIsProfileCropperOpen(false)
+        setTempProfilePicSrc(null)
+    }
+
+    const handleSignatureChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0]
+        if (file) {
+            setSignatureFile(file)
+            setSignaturePreview(URL.createObjectURL(file))
+        }
+        if (e.target) e.target.value = ""
+    }
+
+    const handleDiscardProfilePic = () => {
+        setProfilePicFile(null)
+        setProfilePicPreview(emp?.profilePic || null)
+    }
+
+    const handleDiscardSignature = () => {
+        setSignatureFile(null)
+        setSignaturePreview(emp?.digitalSignature || null)
+    }
+
+    const handleRemoveProfilePic = async () => {
+        if (!employeeDetail) return
+        setIsRemovingFile(true)
+        try {
+            await dispatch(removeEmployeeFile({ id: "1", type: "profile_picture" })).unwrap()
+            setProfilePicPreview(null)
+            setProfilePicFile(null)
+            setShowRemoveProfilePic(false)
+            toast.success("Profile picture removed")
+            dispatch(fetchEmployeeDetail("1"))
+        } catch (error) {
+            toast.error("Failed to remove profile picture")
+        } finally {
+            setIsRemovingFile(false)
+        }
+    }
+
+    const handleRemoveSignature = async () => {
+        if (!employeeDetail) return
+        setIsRemovingFile(true)
+        try {
+            await dispatch(removeEmployeeFile({ id: "1", type: "signature" })).unwrap()
+            setSignaturePreview(null)
+            setSignatureFile(null)
+            setShowRemoveSignature(false)
+            toast.success("Signature removed")
+            dispatch(fetchEmployeeDetail("1"))
+        } catch (error) {
+            toast.error("Failed to remove signature")
+        } finally {
+            setIsRemovingFile(false)
+        }
+    }
+
+    const handleSaveContact = () => {
+        handleUnifiedSave({ 
+            personalMobile: contactForm.personalMobile,
+            personalEmail: contactForm.personalEmail
+        })
+        setIsEditContactOpen(false)
+    }
+
+    const handleUnifiedSave = async (overrides?: any) => {
+        if (!employeeDetail) return
+
+        setIsSavingProfilePic(true)
+        setIsSavingSignature(true)
+
+        const formatISOZeroTime = (dateStr?: string) => {
+            if (!dateStr) return undefined;
+            if (dateStr.includes('T')) return dateStr;
+            return `${dateStr}T00:00:00Z`;
+        };
+
+        const fullData = {
+            ...employeeDetail,
+            ...overrides,
+            greathrId: employeeDetail.greathrId ? Number(employeeDetail.greathrId) : undefined,
+            roleId: employeeDetail.roleId ? Number(employeeDetail.roleId) : undefined,
+            reportingManager: employeeDetail.reportingManager ? Number(employeeDetail.reportingManager) : undefined,
+            probationPeriod: employeeDetail.probationPeriod ? Number(employeeDetail.probationPeriod) : undefined,
+            country: employeeDetail.country ? Number(employeeDetail.country) : undefined,
+            dateOfBirth: formatISOZeroTime(employeeDetail.dateOfBirth),
+            dateOfJoin: formatISOZeroTime(employeeDetail.dateOfJoin),
+            confirmationDate: formatISOZeroTime(employeeDetail.confirmationDate),
+        }
+
+        // Clean out undefined or empty string values from payload
+        Object.keys(fullData).forEach(key => {
+            if (fullData[key] === undefined || fullData[key] === "") {
+                delete fullData[key];
+            }
+        });
+
+        const formData = new FormData()
+        formData.append("data", JSON.stringify(fullData))
+
+        // Attach files if they exist locally
+        if (profilePicFile) formData.append("profile_picture", profilePicFile)
+        if (signatureFile) formData.append("signature", signatureFile)
+
+        try {
+            const resultAction = await dispatch(editEmployee({ id: "1", payload: formData }))
+            if (editEmployee.fulfilled.match(resultAction)) {
+                toast.success("Profile updated successfully!")
+                setProfilePicFile(null)
+                setSignatureFile(null)
+                // Refresh local data
+                dispatch(fetchEmployeeDetail("1"))
+            } else {
+                toast.error(resultAction.payload as string || "Failed to update profile")
+            }
+        } catch (error) {
+            console.error("Error updating profile:", error)
+            toast.error("Internal Server Error")
+        } finally {
+            setIsSavingProfilePic(false)
+            setIsSavingSignature(false)
+        }
+    }
+
+    const handleSaveProfilePic = async () => {
+        handleUnifiedSave()
+    }
+
+    const handleSaveSignature = async () => {
+        handleUnifiedSave()
     }
 
     // Reusable section header
-    const SectionHeader = ({ title }: { title: string }) => (
-        <div className="flex items-center gap-2 mb-4">
-            <div className="w-0.5 h-4 bg-slate-800 rounded-full" />
-            <h3 className="text-xs font-bold text-slate-800 tracking-wide">{title}</h3>
+    const SectionHeader = ({ title, action }: { title: string; action?: React.ReactNode }) => (
+        <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+                <div className="w-0.5 h-4 bg-slate-800 rounded-full" />
+                <h3 className="text-xs font-bold text-slate-800 tracking-wide">{title}</h3>
+            </div>
+            {action && <div>{action}</div>}
         </div>
     )
 
     // Reusable info item
-    const InfoItem = ({ label, value, maskedValue, realValue, show, onToggle }: { label: string; value?: string; maskedValue?: string; realValue?: string; show?: boolean; onToggle?: () => void }) => (
+    const InfoItem = ({ label, value }: { label: string; value?: string | number | null }) => (
         <div className="space-y-0.5">
             <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">{label}</p>
             <div className="flex items-center gap-1.5">
-                <p className="text-sm text-slate-700">{maskedValue ? (show ? realValue : maskedValue) : value}</p>
-                {maskedValue && onToggle && (
-                    <button onClick={onToggle} className="text-slate-400 hover:text-slate-600 transition-colors">
-                        {show ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                    </button>
-                )}
+                <p className="text-sm text-slate-700">{value || "-"}</p>
             </div>
         </div>
     )
 
-    // Reusable address section
-    const AddressSection = ({ title, addr }: { title: string; addr: typeof employee.presentAddress }) => (
-        <div className="mb-6">
-            <SectionHeader title={title} />
-            <div className="grid grid-cols-4 gap-x-6 gap-y-3">
-                <InfoItem label="Name" value={addr.name} />
-                <InfoItem label="Address" value={addr.address} />
-                <InfoItem label="City" value={addr.city} />
-                <InfoItem label="State" value={addr.state} />
-                <InfoItem label="Country" value={addr.country} />
-                <InfoItem label="Pincode" value={addr.pincode} />
-                <InfoItem label="Phone1" value={addr.phone1} />
-                <InfoItem label="Phone2" value={addr.phone2} />
-                <InfoItem label="Ext" value={addr.ext} />
-                <InfoItem label="Fax" value={addr.fax} />
-                <InfoItem label="Mobile no" value={addr.mobileNo} />
-                <InfoItem label="Email" value={addr.email} />
-            </div>
-        </div>
-    )
+    const formatDate = (dateStr?: string) => {
+        if (!dateStr) return "-"
+        return new Date(dateStr).toLocaleDateString("en-GB")
+    }
+
+    if (loading && !employeeDetail) {
+        return (
+            <SidebarInset>
+                <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+                    <div className="flex w-full items-center gap-2">
+                        <SidebarTrigger className="-ml-1" />
+                        <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
+                        <h1 className="text-base font-semibold">Account</h1>
+                    </div>
+                </header>
+                <main className="flex-1 bg-white flex items-center justify-center">
+                    <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
+                </main>
+            </SidebarInset>
+        )
+    }
+
+    const emp = employeeDetail
 
     return (
         <SidebarInset>
@@ -181,22 +281,90 @@ export default function ProfilePage() {
                 <div className="max-w-7xl mx-auto px-6 -mt-18 pb-12">
                     {/* Avatar + Name Row */}
                     <div className="flex items-end gap-6 mb-8">
-                        <div className="relative group">
-                            <img
-                                src={employee.avatar}
-                                alt={employee.name}
-                                className="h-40 w-40 rounded-md border-4 border-white shadow-md object-cover bg-slate-100"
-                            />
-                            <button className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-md opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer">
-                                <Camera className="h-5 w-5 text-white" />
-                            </button>
+                        <div className="relative inline-block">
+                            {/* Profile image with hover overlay */}
+                            <div className="relative group">
+                                <img
+                                    src={profilePicPreview || "https://i.pravatar.cc/200?img=21"}
+                                    alt={emp?.name || "Profile"}
+                                    className="h-40 w-40 rounded-md border-4 border-white shadow-md object-cover bg-slate-100 transition-all"
+                                />
+                                {/* Hover overlay with Change + Remove */}
+                                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50 rounded-md opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                                    {/* Change button (triggers file input) */}
+                                    <label className="flex items-center gap-1.5 px-3 py-1.5 bg-white/90 hover:bg-white rounded-md cursor-pointer transition-colors shadow-sm">
+                                        <Camera className="h-3.5 w-3.5 text-slate-700" />
+                                        <span className="text-[11px] font-semibold text-slate-700">Change</span>
+                                        <input
+                                            type="file"
+                                            accept="image/*"
+                                            onChange={handleProfilePicChange}
+                                            className="hidden"
+                                        />
+                                    </label>
+                                    {/* Remove button (with confirmation popover) */}
+                                    {profilePicPreview && !profilePicFile && (
+                                        <Popover open={showRemoveProfilePic} onOpenChange={setShowRemoveProfilePic}>
+                                            <PopoverTrigger asChild>
+                                                <button
+                                                    type="button"
+                                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white/90 hover:bg-white rounded-md cursor-pointer transition-colors shadow-sm"
+                                                >
+                                                    <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                                                    <span className="text-[11px] font-semibold text-red-500">Remove</span>
+                                                </button>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-56 p-3 rounded-lg" side="right" align="start">
+                                                <p className="text-xs font-semibold text-slate-700 mb-3">Remove profile picture?</p>
+                                                <div className="flex items-center gap-2 justify-end">
+                                                    <Button variant="ghost" size="sm" className="h-7 text-xs px-3" onClick={() => setShowRemoveProfilePic(false)}>Cancel</Button>
+                                                    <Button
+                                                        size="sm"
+                                                        className="h-7 text-xs px-3 bg-red-500 hover:bg-red-600 text-white"
+                                                        onClick={handleRemoveProfilePic}
+                                                        disabled={isRemovingFile}
+                                                    >
+                                                        {isRemovingFile ? <Loader2 className="h-3 w-3 animate-spin" /> : "Remove"}
+                                                    </Button>
+                                                </div>
+                                            </PopoverContent>
+                                        </Popover>
+                                    )}
+                                </div>
+                            </div>
+                            {/* Minimal Professional Action Row */}
+                            {profilePicFile && (
+                                <div className="mt-4 flex items-center justify-center gap-3 animate-in fade-in duration-300">
+                                    <Button
+                                        onClick={handleDiscardProfilePic}
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-7 px-2 text-slate-400 hover:text-red-500 hover:bg-transparent text-[10px] font-bold transition-all"
+                                        disabled={isSavingProfilePic}
+                                    >
+                                        Discard
+                                    </Button>
+                                    <Button
+                                        onClick={handleSaveProfilePic}
+                                        disabled={isSavingProfilePic}
+                                        size="sm"
+                                        className="h-7 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-md text-[10px] font-bold shadow-sm transition-all"
+                                    >
+                                        {isSavingProfilePic ? (
+                                            <Loader2 className="h-3 w-3 animate-spin" />
+                                        ) : (
+                                            "Save Photo"
+                                        )}
+                                    </Button>
+                                </div>
+                            )}
                         </div>
                         <div className="pb-1 pt-18 flex-1">
                             <div className="flex items-center justify-between">
                                 <div>
-                                    <h2 className="text-2xl font-bold text-slate-900 tracking-tight">{employee.name}</h2>
-                                    <p className="text-sm text-slate-500 font-medium">{employee.role} · {employee.department}</p>
-                                    <p className="text-xs text-slate-400 mt-0.5">{employee.employeeId}</p>
+                                    <h2 className="text-2xl font-bold text-slate-900 tracking-tight">{emp?.name || "-"}</h2>
+                                    <p className="text-sm text-slate-500 font-medium">{emp?.role || "-"}</p>
+                                    <p className="text-xs text-slate-400 mt-0.5">{emp?.employeeNo || "-"}</p>
                                 </div>
                             </div>
                         </div>
@@ -231,14 +399,17 @@ export default function ProfilePage() {
                             <div>
                                 <SectionHeader title="Employee Information" />
                                 <div className="grid grid-cols-4 gap-x-6 gap-y-4">
-                                    <InfoItem label="Title" value={employee.title} />
-                                    <InfoItem label="Nick Name" value={employee.nickName} />
-                                    <InfoItem label="Gender" value={employee.gender} />
-                                    <InfoItem label="Name" value={employee.fullName} />
-                                    <InfoItem label="Employee Login Username" value={employee.loginUsername} />
-                                    <InfoItem label="Mobile" value={employee.mobile} />
-                                    <InfoItem label="Email" value={employee.email} />
-                                    <InfoItem label="Extension" value={employee.extension} />
+                                    <InfoItem label="GreatHR ID" value={emp?.greathrId} />
+                                    <InfoItem label="Name" value={emp?.name} />
+                                    <InfoItem label="Employee No" value={emp?.employeeNo} />
+                                    <InfoItem label="Type" value={emp?.type} />
+                                    <InfoItem label="Status" value={emp?.status} />
+                                    <InfoItem label="Pay Scale" value={emp?.payScale} />
+                                    <InfoItem label="Role" value={emp?.role} />
+                                    <InfoItem label="Reporting Manager" value={emp?.reportingManager} />
+                                    <InfoItem label="Date of Join" value={formatDate(emp?.dateOfJoin)} />
+                                    <InfoItem label="Probation Period" value={emp?.probationPeriod ? `${emp.probationPeriod} Months` : undefined} />
+                                    <InfoItem label="Confirmation Date" value={formatDate(emp?.confirmationDate)} />
                                 </div>
                             </div>
 
@@ -246,137 +417,153 @@ export default function ProfilePage() {
 
                             {/* Personal Information */}
                             <div>
-                                <SectionHeader title="Personal Information" />
+                                <SectionHeader 
+                                    title="Personal Information" 
+                                    action={
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-slate-600 rounded-full">
+                                                    <MoreHorizontal className="h-4 w-4" />
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end" className="w-48 rounded-xl shadow-lg border-slate-100">
+                                                <DropdownMenuItem 
+                                                    className="text-xs font-semibold rounded-lg cursor-pointer text-slate-600"
+                                                    onClick={() => {
+                                                        setContactForm({
+                                                            personalMobile: emp?.personalMobile || "",
+                                                            personalEmail: emp?.personalEmail || ""
+                                                        })
+                                                        setIsEditContactOpen(true)
+                                                    }}
+                                                >
+                                                    Edit Contact Information
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    }
+                                />
                                 <div className="grid grid-cols-4 gap-x-6 gap-y-4">
-                                    <InfoItem label="DOB" maskedValue={employee.dob.masked} realValue={employee.dob.real} show={showDOB} onToggle={() => setShowDOB(!showDOB)} />
-                                    <InfoItem label="Birthday" value={employee.birthday} />
-                                    <InfoItem label="Blood Group" value={employee.bloodGroup} />
-                                    <InfoItem label="Father's Name" value={employee.fatherName} />
-                                    <InfoItem label="Marital Status" maskedValue={employee.maritalStatus.masked} realValue={employee.maritalStatus.real} show={showMarital} onToggle={() => setShowMarital(!showMarital)} />
-                                    <InfoItem label="Marriage Date" value={employee.marriageDate} />
-                                    <InfoItem label="Spouse Name" value={employee.spouseName} />
-                                    <InfoItem label="Nationality" value={employee.nationality} />
-                                    <InfoItem label="Residential Status" value={employee.residentialStatus} />
-                                    <InfoItem label="Place Of Birth" value={employee.placeOfBirth} />
-                                    <InfoItem label="Country Of Origin" value={employee.countryOfOrigin} />
-                                    <InfoItem label="Religion" value={employee.religion} />
-                                    <InfoItem label="International Employee" value={employee.internationalEmployee} />
-                                    <InfoItem label="Physically Challenged" value={employee.physicallyChallenged} />
-                                    <InfoItem label="Is Director" value={employee.isDirector} />
-                                    <InfoItem label="Personal Email" maskedValue={employee.personalEmail.masked} realValue={employee.personalEmail.real} show={showPersonalEmail} onToggle={() => setShowPersonalEmail(!showPersonalEmail)} />
-                                    <InfoItem label="Height" value={employee.height} />
-                                    <InfoItem label="Weight" value={employee.weight} />
-                                    <InfoItem label="Identification Mark" value={employee.identificationMark} />
-                                    <InfoItem label="Hobby" value={employee.hobby} />
-                                    <InfoItem label="Caste" value={employee.caste} />
+                                    <InfoItem label="Gender" value={emp?.gender} />
+                                    <InfoItem label="Date of Birth" value={formatDate(emp?.dateOfBirth)} />
+                                    <InfoItem label="Work Email" value={emp?.email} />
+                                    <InfoItem label="Work Mobile" value={emp?.mobile} />
+                                    <InfoItem label="Personal Email" value={emp?.personalEmail} />
+                                    <InfoItem label="Personal Mobile" value={emp?.personalMobile} />
                                 </div>
                             </div>
-
+                            
                             <Separator />
 
-                            {/* Current Position */}
+                            {/* Address Information */}
                             <div>
-                                <SectionHeader title="Current Position" />
+                                <SectionHeader title="Address Information" />
                                 <div className="grid grid-cols-4 gap-x-6 gap-y-4">
-                                    <InfoItem label="Location" value={employee.location} />
-                                    <InfoItem label="Designation" value={employee.designation} />
-                                    <InfoItem label="Reporting To" value={employee.reportingTo} />
-                                    <InfoItem label="Shift" value={employee.shift} />
+                                    <InfoItem label="Address 1" value={emp?.address1} />
+                                    <InfoItem label="Address 2" value={emp?.address2} />
+                                    <InfoItem label="City" value={emp?.city} />
+                                    <InfoItem label="State" value={emp?.state} />
+                                    <InfoItem label="Country Code" value={emp?.country} />
                                 </div>
                             </div>
-
+                            
                             <Separator />
 
-                            {/* Employee Identity */}
+                            {/* Digital Signature */}
                             <div>
-                                <div className="flex items-center mb-4">
-                                    <h3 className="text-xs font-bold text-slate-800 tracking-wide">Employee Identity</h3>
-                                </div>
-
-                                {/* AADHAAR */}
-                                <div className="mb-4">
-                                    <SectionHeader title="AADHAAR" />
-                                    <div className="flex items-center gap-1.5">
-                                        <p className="text-sm text-slate-700">{showAadhaar ? employee.aadhaar.real : employee.aadhaar.masked}</p>
-                                        <button onClick={() => setShowAadhaar(!showAadhaar)} className="text-slate-400 hover:text-slate-600 transition-colors">
-                                            {showAadhaar ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                                        </button>
+                                <SectionHeader title="Digital Signature" />
+                                <div className="flex flex-col items-start gap-3">
+                                    <div className="relative group w-full max-w-sm h-32 md:h-40 rounded-xl border-2 border-dashed border-slate-300 bg-white flex flex-col items-center justify-center overflow-hidden transition-all cursor-pointer">
+                                        {signaturePreview ? (
+                                            <div className="relative w-full h-full">
+                                                <img src={signaturePreview} className="h-full w-full object-contain p-4 bg-white" />
+                                                {/* Hover overlay with Change + Remove */}
+                                                <div className="absolute inset-0 flex flex-row items-center justify-center gap-3 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                                                    {/* Change button */}
+                                                    <label className="flex items-center gap-1.5 px-3 py-1.5 bg-white/90 hover:bg-white rounded-md cursor-pointer transition-colors shadow-sm">
+                                                        <Upload className="h-3.5 w-3.5 text-slate-700" />
+                                                        <span className="text-[11px] font-semibold text-slate-700">Change</span>
+                                                        <input
+                                                            type="file"
+                                                            accept="image/*"
+                                                            onChange={handleSignatureChange}
+                                                            className="hidden"
+                                                        />
+                                                    </label>
+                                                    {/* Remove button */}
+                                                    {!signatureFile && (
+                                                        <Popover open={showRemoveSignature} onOpenChange={setShowRemoveSignature}>
+                                                            <PopoverTrigger asChild>
+                                                                <button
+                                                                    type="button"
+                                                                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white/90 hover:bg-white rounded-md cursor-pointer transition-colors shadow-sm"
+                                                                >
+                                                                    <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                                                                    <span className="text-[11px] font-semibold text-red-500">Remove</span>
+                                                                </button>
+                                                            </PopoverTrigger>
+                                                            <PopoverContent className="w-56 p-3 rounded-lg" side="right" align="start">
+                                                                <p className="text-xs font-semibold text-slate-700 mb-3">Remove digital signature?</p>
+                                                                <div className="flex items-center gap-2 justify-end">
+                                                                    <Button variant="ghost" size="sm" className="h-7 text-xs px-3" onClick={() => setShowRemoveSignature(false)}>Cancel</Button>
+                                                                    <Button
+                                                                        size="sm"
+                                                                        className="h-7 text-xs px-3 bg-red-500 hover:bg-red-600 text-white"
+                                                                        onClick={handleRemoveSignature}
+                                                                        disabled={isRemovingFile}
+                                                                    >
+                                                                        {isRemovingFile ? <Loader2 className="h-3 w-3 animate-spin" /> : "Remove"}
+                                                                    </Button>
+                                                                </div>
+                                                            </PopoverContent>
+                                                        </Popover>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <div className="flex flex-col items-center justify-center p-8 bg-slate-50 border border-transparent rounded-xl max-w-sm group-hover:bg-transparent">
+                                                    <PenTool className="h-8 w-8 text-slate-300 mb-2 group-hover:text-[#90D3CD] transition-colors" />
+                                                    <p className="text-sm font-medium text-slate-500 group-hover:text-[#90D3CD]">Upload signature image</p>
+                                                </div>
+                                                <input
+                                                    type="file"
+                                                    accept="image/*"
+                                                    onChange={handleSignatureChange}
+                                                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                                                />
+                                            </>
+                                        )}
                                     </div>
-                                </div>
-
-                                <Separator className="my-4" />
-
-                                {/* Permanent Account Number */}
-                                <div className="mb-4">
-                                    <SectionHeader title="Permanent Account Number" />
-                                    <p className="text-sm text-slate-700">{employee.pan}</p>
-                                </div>
-
-                                <Separator className="my-4" />
-
-                                {/* Bank Details */}
-                                <div>
-                                    <SectionHeader title="Bank Details for Identification" />
-                                    <div className="grid grid-cols-3 gap-x-6 gap-y-3">
-                                        <InfoItem label="Account Number" value={employee.bankAccount} />
-                                        <InfoItem label="IFSC Code" value={employee.ifscCode} />
-                                    </div>
-                                </div>
-                            </div>
-
-                            <Separator />
-
-                            {/* Education */}
-                            <div>
-                                <h3 className="text-xs font-bold text-slate-800 tracking-wide">Education</h3>
-                            </div>
-
-                            <Separator />
-
-                            {/* Course Details */}
-                            <div>
-                                <h3 className="text-xs font-bold text-slate-800 tracking-wide">Course Details</h3>
-                            </div>
-
-                            <Separator />
-
-                            {/* Address */}
-                            <div>
-                                <h3 className="text-xs font-bold text-slate-800 tracking-wide mb-6">Address</h3>
-                                <AddressSection title="Present" addr={employee.presentAddress} />
-                                <Separator className="my-5" />
-                                <AddressSection title="Permanent" addr={employee.permanentAddress} />
-                                <Separator className="my-5" />
-                                <AddressSection title="Contact" addr={employee.contactAddress} />
-                            </div>
-
-                            <Separator />
-
-                            {/* Emergency Contact */}
-                            <div>
-                                <SectionHeader title="Emergency Contact" />
-                            </div>
-
-                            <Separator />
-
-                            {/* Background Check */}
-                            <div>
-                                <SectionHeader title="Background Check" />
-                                <div className="grid grid-cols-4 gap-x-6 gap-y-4">
-                                    <InfoItem label="Verification Status" value="-" />
-                                    <InfoItem label="Verification Completed on" value="-" />
-                                    <InfoItem label="Agency Name" value="-" />
-                                    <InfoItem label="Remarks" value="-" />
+                                    {/* Minimal Professional Actions Row at Bottom */}
+                                    {signatureFile && (
+                                        <div className="flex items-center gap-3 animate-in fade-in duration-300">
+                                            <Button
+                                                onClick={handleDiscardSignature}
+                                                variant="ghost"
+                                                size="sm"
+                                                disabled={isSavingSignature}
+                                                className="text-slate-400 hover:text-red-500 hover:bg-transparent h-8 px-2 text-xs font-bold transition-all"
+                                            >
+                                                Discard
+                                            </Button>
+                                            <Button
+                                                onClick={handleSaveSignature}
+                                                disabled={isSavingSignature}
+                                                size="sm"
+                                                className="bg-slate-900 hover:bg-slate-800 text-white rounded-md h-8 px-5 text-xs font-bold shadow-sm transition-all"
+                                            >
+                                                {isSavingSignature ? (
+                                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                                ) : (
+                                                    "Save Signature"
+                                                )}
+                                            </Button>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
 
-                            <Separator />
-
-                            {/* Remarks */}
-                            <div>
-                                <SectionHeader title="Remarks" />
-                                <p className="text-sm text-slate-500">-</p>
-                            </div>
                         </div>
                     )}
 
@@ -387,6 +574,48 @@ export default function ProfilePage() {
                     )}
                 </div>
             </main>
+
+            <ProfilePicCropperModal 
+                isOpen={isProfileCropperOpen}
+                onClose={() => {
+                    setIsProfileCropperOpen(false)
+                    setTempProfilePicSrc(null)
+                }}
+                imageSrc={tempProfilePicSrc}
+                onCrop={handleProfileCropComplete}
+            />
+
+            {/* Edit Contact Info Modal */}
+            <Dialog open={isEditContactOpen} onOpenChange={setIsEditContactOpen}>
+                <DialogContent className="sm:max-w-md bg-white">
+                    <DialogHeader>
+                        <DialogTitle className="text-lg font-bold text-slate-900">Edit Contact Information</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                            <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Personal Mobile</Label>
+                            <PhoneInput 
+                                value={contactForm.personalMobile}
+                                onChange={(val) => setContactForm({ ...contactForm, personalMobile: val })}
+                                className="w-full"
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Personal Email</Label>
+                            <Input 
+                                value={contactForm.personalEmail}
+                                onChange={(e) => setContactForm({ ...contactForm, personalEmail: e.target.value })}
+                                className="h-11 rounded-lg border-slate-200"
+                                placeholder="email@example.com"
+                            />
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsEditContactOpen(false)} className="rounded-lg h-10 px-6">Cancel</Button>
+                        <Button onClick={handleSaveContact} className="bg-slate-900 hover:bg-slate-800 text-white rounded-lg h-10 px-6">Save Changes</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </SidebarInset>
     )
 }

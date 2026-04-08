@@ -81,7 +81,7 @@ export function BankTable({ data, companies, onEdit, onDelete, pageCount, rowCou
                         className="flex flex-col gap-0.5 cursor-pointer group/name hover:text-primary transition-colors"
                         onClick={() => navigate(`/banks/${row.original.id}`)}
                     >
-                        <div className="flex items-center gap-1.5 font-bold text-[12px] text-foreground/90">
+                        <div className="flex items-center capitalize gap-1.5 font-bold text-[12px] text-foreground/90">
                             {row.getValue("name")}
                             <IconExternalLink className="h-2.5 w-2.5 opacity-0 group-hover/name:opacity-100 transition-opacity" />
                         </div>
@@ -116,12 +116,18 @@ export function BankTable({ data, companies, onEdit, onDelete, pageCount, rowCou
         {
             accessorKey: "swiftCode",
             header: "SWIFT / Routing",
-            cell: ({ row }) => (
-                <div className="flex flex-col gap-0.5 text-[10px] text-muted-foreground font-mono">
-                    {row.original.swiftCode && <div>SWIFT: {row.original.swiftCode}</div>}
-                    {row.original.ibsRoutingCode && <div>Routing: {row.original.ibsRoutingCode}</div>}
-                </div>
-            ),
+            cell: ({ row }) => {
+                const { swiftCode, ibsRoutingCode } = row.original
+                if (!swiftCode && !ibsRoutingCode) {
+                    return <div className="text-[11px] text-muted-foreground font-mono">-</div>
+                }
+                return (
+                    <div className="flex flex-col gap-0.5 text-[10px] text-muted-foreground font-mono">
+                        {swiftCode && <div>SWIFT: {swiftCode}</div>}
+                        {ibsRoutingCode && <div>Routing: {ibsRoutingCode}</div>}
+                    </div>
+                )
+            },
         },
         {
             accessorKey: "companyId",

@@ -38,6 +38,9 @@ const StaffScopeDetailPage = React.lazy(() => import("./pages/staff/StaffScopeDe
 // Employees & Team
 const RolePermissionPage = React.lazy(() => import("./pages/employees/RolePermissionPage"));
 const EmployeesPage = React.lazy(() => import("./pages/employees/EmployeesPage"));
+const EmployeeCreatePage = React.lazy(() => import("./pages/employees/EmployeeCreatePage"));
+const EmployeeEditPage = React.lazy(() => import("./pages/employees/EmployeeEditPage"));
+const EmployeeDetailPage = React.lazy(() => import("./pages/employees/EmployeeDetailPage"));
 const TeamPage = React.lazy(() => import("./pages/team/TeamPage"));
 
 // Customers
@@ -102,7 +105,6 @@ export function App() {
         <Route path='/create/newproject' element={<ProjectCreatePage />} />
         <Route path="/scopeDetails" element={<ScopeDetailPage />} />
         <Route path="/role" element={<RolePermissionPage />} />
-        <Route path="/employees" element={<EmployeesPage />} />
         <Route path="/team" element={<TeamPage />} />
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/customers/add" element={<CustomerCreatePage />} />
@@ -111,6 +113,10 @@ export function App() {
         <Route path="/invoice/:id" element={<InvoiceDetailPage />} />
 
         <Route element={<SidebarLayout />}>
+          <Route path="/employees" element={<EmployeesPage />} />
+          <Route path="/employees/add" element={<EmployeeCreatePage />} />
+          <Route path="/employees/:id" element={<EmployeeDetailPage />} />
+          <Route path="/employees/:id/edit" element={<EmployeeEditPage />} />
           <Route path="/asset-registry" element={<AssetsPage />} />
           <Route path="/asset-registry/add" element={<AssetCreatePage />} />
           <Route path="/assets/hr/*" element={<HrAssetDetailPage />} />

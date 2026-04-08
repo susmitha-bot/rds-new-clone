@@ -87,7 +87,7 @@ export function CompanyTable({ data, onEdit, onStatusChange, pageCount, rowCount
                         className="flex flex-col gap-0.5 cursor-pointer group/name hover:text-primary transition-colors"
                         onClick={() => navigate(`/companies/${row.original.id}`)}
                     >
-                        <div className="flex items-center gap-1.5 font-bold text-[12px] text-foreground/90">
+                        <div className="flex items-center capitalize gap-1.5 font-bold text-[12px] text-foreground/90">
                             {row.getValue("name")}
                             <IconExternalLink className="h-2.5 w-2.5 opacity-0 group-hover/name:opacity-100 transition-opacity" />
                         </div>
@@ -134,7 +134,7 @@ export function CompanyTable({ data, onEdit, onStatusChange, pageCount, rowCount
             header: "Currency",
             filterFn: (row, id, value) => value.includes(row.getValue(id)),
             cell: ({ row }) => (
-                <span className="text-[11px] font-bold text-foreground/70">{row.getValue("currencyType")}</span>
+                <span className="text-[11px] font-bold text-foreground/70">{row.getValue("currencyType") || "-"}</span>
             ),
         },
         {

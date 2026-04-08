@@ -46,11 +46,6 @@ const data = {
       url: "/",
       icon: IconDashboard,
     },
-    // {
-    //   title: "Lifecycle",
-    //   url: "#",
-    //   icon: IconListDetails,
-    // },
     {
       title: "Analytics",
       url: "/analytics",
@@ -60,6 +55,7 @@ const data = {
       title: "Projects",
       url: "/projects",
       icon: IconFolder,
+      matchPrefixes: ["/projects", "/project", "/create/newproject"]
     },
     {
       title: "Customers",
@@ -70,6 +66,7 @@ const data = {
       title: "Vendors",
       url: "/vendors",
       icon: IconBuildingStore,
+      matchPrefixes: ["/vendors", "/vendor-create"]
     },
     {
       title: "Banks",
@@ -80,6 +77,7 @@ const data = {
       title: "Companies",
       url: "/companies",
       icon: IconBuilding,
+      matchPrefixes: ["/companies", "/create-company"]
     },
 
     // {
@@ -178,16 +176,13 @@ const data = {
       name: "Invoices",
       url: "/invoices",
       icon: IconInvoice,
+      matchPrefixes: ["/invoices", "/invoice"]
     },
-    // {
-    //   name: "Reports",
-    //   url: "/reports",
-    //   icon: IconGraph,
-    // },
     {
       name: "Assets",
       url: "/asset-registry",
       icon: IconBox,
+      matchPrefixes: ["/asset-registry", "/assets"]
     },
     {
       name: "Purchase Orders",
@@ -209,7 +204,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 asChild
                 className="data-[slot=sidebar-menu-button]:p-1.5! mt-6"
               >
-                <a href="#">
+                <a href="/">
                   {/* <IconInnerShadowTop className="size-5!" />
                 <span className="text-base font-semibold">Acme Inc.</span> */}
                   <img

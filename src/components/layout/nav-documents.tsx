@@ -1,8 +1,7 @@
 "use client"
 
-import {
-  type Icon,
-} from "@tabler/icons-react"
+import { type Icon } from "@tabler/icons-react"
+import { useNavigate, useLocation } from "react-router-dom"
 
 
 import {
@@ -20,66 +19,34 @@ export function NavDocuments({
     name: string
     url: string
     icon: Icon
+    matchPrefixes?: string[]
   }[]
 }) {
-  // const { isMobile } = useSidebar()
+  const navigate = useNavigate()
+  const location = useLocation()
 
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
       <SidebarGroupLabel>Documents</SidebarGroupLabel>
       <SidebarMenu>
-        {items.map((item) => (
-          <SidebarMenuItem key={item.name}>
-            <SidebarMenuButton asChild tooltip={item.name}>
-              <a href={item.url} className="relative">
+        {items.map((item) => {
+          const isActive = location.pathname === item.url || 
+            (item.matchPrefixes 
+              ? item.matchPrefixes.some(p => location.pathname === p || location.pathname.startsWith(`${p}/`)) 
+              : (item.url !== "/" && location.pathname.startsWith(`${item.url}/`)))
+          return (
+            <SidebarMenuItem key={item.name}>
+              <SidebarMenuButton
+                tooltip={item.name}
+                isActive={isActive}
+                onClick={() => navigate(item.url)}
+              >
                 <item.icon />
                 <span>{item.name}</span>
-                {/* {item.name === "Assets" && (
-                  <span className="absolute z-50 top-0 right-0 flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full z-100 w-full rounded-full bg-red-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-red-600"></span>
-                  </span>
-                )} */}
-              </a>
-            </SidebarMenuButton>
-            {/* <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <SidebarMenuAction
-                  showOnHover
-                  className="data-[state=open]:bg-accent rounded-sm"
-                >
-                  <IconDots />
-                  <span className="sr-only">More</span>
-                </SidebarMenuAction>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                className="w-24 rounded-lg"
-                side={isMobile ? "bottom" : "right"}
-                align={isMobile ? "end" : "start"}
-              >
-                <DropdownMenuItem>
-                  <IconFolder />
-                  <span>Open</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <IconShare3 />
-                  <span>Share</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem variant="destructive">
-                  <IconTrash />
-                  <span>Delete</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu> */}
-          </SidebarMenuItem>
-        ))}
-        <SidebarMenuItem>
-          {/* <SidebarMenuButton className="text-sidebar-foreground/70">
-            <IconDots className="text-sidebar-foreground/70" />
-            <span>More</span>
-          </SidebarMenuButton> */}
-        </SidebarMenuItem>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )
+        })}
       </SidebarMenu>
     </SidebarGroup>
   )

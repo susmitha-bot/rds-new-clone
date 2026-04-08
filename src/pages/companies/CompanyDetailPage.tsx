@@ -142,7 +142,7 @@ export default function CompanyDetailPage() {
                                         >
                                             {company.logo ? (
                                                 <>
-                                                    <img src={company.logo} alt={company.name} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110" />
+                                                    <img src={company.logo} alt={company.name} className="h-full w-full object-cover  transition-transform duration-500 group-hover:scale-110" />
                                                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
                                                         <Maximize2 className="text-white opacity-0 group-hover:opacity-100 w-6 h-6 drop-shadow-md transition-all duration-300 transform scale-75 group-hover:scale-100" />
                                                     </div>
@@ -154,7 +154,7 @@ export default function CompanyDetailPage() {
 
                                         <div className="flex flex-col flex-1 pt-1">
                                             <div className="flex items-center gap-4 flex-wrap mb-1">
-                                                <h1 className="text-3xl font-bold tracking-tight text-slate-900">{company.name}</h1>
+                                                <h1 className="text-3xl font-bold capitalize tracking-tight text-slate-900">{company.name}</h1>
                                                 <div className="flex gap-2">
                                                     <Badge className={`shadow-none border-none py-0.5 px-2.5 ${isActive ? "bg-emerald-50 text-emerald-600" : "bg-slate-50 text-slate-500"}`}>
                                                         <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${isActive ? "bg-emerald-400" : "bg-slate-300"}`} />
@@ -165,7 +165,7 @@ export default function CompanyDetailPage() {
                                                 </Badge>
                                                 </div>
                                             </div>
-                                            <p className="text-sm text-slate-500 font-medium mb-4">{company.legalName}</p>
+                                            <p className="text-sm text-slate-500 font-medium mb-4">{company.legalName || ""}</p>
 
                                             <div className="flex flex-col gap-2 -m-3 p-3 pt-0">
                                                 {website && (
@@ -182,7 +182,7 @@ export default function CompanyDetailPage() {
                                                 )}
                                                 <div className="flex items-center gap-2.5 text-sm text-slate-600 font-medium bg-slate-50 border border-slate-100 py-1.5 px-3 rounded-lg w-fit">
                                                     <MapPin className="h-4 w-4 text-slate-400 shrink-0" />
-                                                    <span>{place}</span>
+                                                    <span>{place || "Location not specified"}</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -193,14 +193,14 @@ export default function CompanyDetailPage() {
                                             <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Office Number</p>
                                             <div className="flex items-center gap-2">
                                                 <IconPhone className="h-3.5 w-3.5 text-slate-400" />
-                                                <span className="font-bold text-foreground text-sm">{phone}</span>
+                                                <span className="font-bold text-foreground text-sm">{phone || "N/A"}</span>
                                             </div>
                                         </div>
                                         <div className="space-y-1">
                                             <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Office Mail</p>
                                             <div className="flex items-center gap-2">
                                                 <IconMail className="h-3.5 w-3.5 text-slate-400" />
-                                                <span className="font-bold text-foreground text-sm">{email}</span>
+                                                <span className="font-bold text-foreground text-sm">{email || "N/A"}</span>
                                             </div>
                                         </div>
                                         {company.taxType && (
@@ -208,7 +208,7 @@ export default function CompanyDetailPage() {
                                                 <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">{company.taxType} Number</p>
                                                 <div className="flex items-center gap-2">
                                                     <Hash className="h-3.5 w-3.5 text-slate-400" />
-                                                    <span className="font-mono font-bold text-foreground uppercase text-sm">{company.taxNumber || "N/A"}</span>
+                                                    <span className={`font-bold text-foreground uppercase text-sm ${company.taxNumber ? 'font-mono' : ''}`}>{company.taxNumber || "N/A"}</span>
                                                 </div>
                                             </div>
                                         )}
@@ -217,13 +217,13 @@ export default function CompanyDetailPage() {
                                                 <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">{company.taxDetails.field_title} Number</p>
                                                 <div className="flex items-center gap-2">
                                                     <Hash className="h-3.5 w-3.5 text-slate-400" />
-                                                    <span className="font-mono font-bold text-foreground uppercase text-sm">{company.taxDetails.field_value || "N/A"}</span>
+                                                    <span className={`font-bold text-foreground uppercase text-sm ${company.taxDetails.field_value ? 'font-mono' : ''}`}>{company.taxDetails.field_value || "N/A"}</span>
                                                 </div>
                                             </div>
                                         )}
                                         <div className="space-y-1">
                                             <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Currency</p>
-                                            <span className="font-bold text-foreground text-sm">{company.currencyType}</span>
+                                            <span className="font-bold text-foreground text-sm">{company.currencyType || "N/A"}</span>
                                         </div>
                                        {address?.custom_fields && address.custom_fields.length > 0 && (
                                             address.custom_fields.map((field) => (
@@ -255,28 +255,28 @@ export default function CompanyDetailPage() {
                                             Edit Company
                                         </Button>
                                     </div>
-                                    <Card className="border-slate-100 shadow-none bg-slate-50/10">
+                                    <Card className="border-slate-100 shadow-md bg-slate-50/10">
                                         <CardContent className="p-6">
                                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-6">
                                                 <div>
                                                     <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Company Name</Label>
-                                                    <p className="text-sm font-bold text-slate-900">{company.name}</p>
+                                                    <p className="text-sm capitalize font-bold text-slate-900">{company.name}</p>
                                                 </div>
                                                 <div>
                                                     <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Legal Name</Label>
-                                                    <p className="text-sm font-bold text-slate-900">{company.legalName}</p>
+                                                    <p className="text-sm font-bold text-slate-900">{company.legalName || "N/A"}</p>
                                                 </div>
                                                 <div>
                                                     <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Registration Number</Label>
-                                                    <p className="text-sm font-mono font-bold text-slate-900">{company.registrationNumber}</p>
+                                                    <p className={`text-sm font-bold text-slate-900 ${company.registrationNumber ? 'font-mono' : ''}`}>{company.registrationNumber || "N/A"}</p>
                                                 </div>
                                                 <div>
                                                     <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Industry</Label>
-                                                    <p className="text-sm font-bold text-slate-900">{company.industry}</p>
+                                                    <p className="text-sm font-bold text-slate-900">{company.industry || "N/A"}</p>
                                                 </div>
                                                 <div>
                                                     <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Incorporation Date</Label>
-                                                    <p className="text-sm font-bold text-slate-900">{company.incorporationDate ? new Date(company.incorporationDate).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-') : '-'}</p>
+                                                    <p className="text-sm font-bold text-slate-900">{company.incorporationDate ? new Date(company.incorporationDate).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-') : 'N/A'}</p>
                                                 </div>
                                                 {company.additional_information && company.additional_information.map((field) => (
                                                     <div key={field.id}>

@@ -111,7 +111,7 @@ export default function BankDetailPage() {
 
                                         <div className="flex flex-col flex-1 pt-1">
                                             <div className="flex items-center gap-4 flex-wrap mb-1">
-                                                <h1 className="text-3xl font-bold tracking-tight text-slate-900">{bank.name}</h1>
+                                                <h1 className="text-3xl capitalize font-bold tracking-tight text-slate-900">{bank.name}</h1>
                                                 <div className="flex gap-2">
                                                     <Badge className="shadow-none border-none py-0.5 px-2.5 bg-emerald-50 text-emerald-600">
                                                         <div className="w-1.5 h-1.5 rounded-full mr-1.5 bg-emerald-400" />
@@ -184,12 +184,12 @@ export default function BankDetailPage() {
                                             Edit Bank
                                         </Button>
                                     </div>
-                                    <Card className="border-slate-100 shadow-none bg-slate-50/10">
+                                    <Card className="border-slate-100 shadow-md bg-slate-50/10">
                                         <CardContent className="p-6">
                                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-8 gap-y-6">
                                                 <div>
                                                     <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Bank Name</Label>
-                                                    <p className="text-sm font-bold text-slate-900">{bank.name}</p>
+                                                    <p className="text-sm font-bold capitalize text-slate-900">{bank.name}</p>
                                                 </div>
                                                 <div>
                                                     <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Branch</Label>
