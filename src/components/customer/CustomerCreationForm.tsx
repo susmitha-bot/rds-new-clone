@@ -11,7 +11,15 @@ import { createCustomer } from "@/store/slices/customerSlice"
 import { useAppDispatch } from "@/store/hooks"
 import { toast } from "sonner"
 
-const CustomerCreationForm = () => {
+const CustomerCreationForm = ({ 
+  onSuccess, 
+  onCancel, 
+  hideHeader = false 
+}: { 
+  onSuccess?: (customerData: any) => void, 
+  onCancel?: () => void,
+  hideHeader?: boolean
+}) => {
   const navigate = useNavigate()
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
   const [logoFile, setLogoFile] = useState<File | null>(null)
@@ -37,7 +45,8 @@ const CustomerCreationForm = () => {
     accountName: "",
     accountNumber: "",
     bsbOrRoutingCode: "",
-    swiftOrIfscCode: "",
+    swiftCode: "",
+    ifscCode: "",
     taxId: ""
   })
 
@@ -69,29 +78,47 @@ const CustomerCreationForm = () => {
 
   const handleSubmit = async () => {
 
-    const payload = {
-      orgName: form.orgName,
-      type: form.type,
-      logo: logoFile ? logoFile.name : "",
-      shortWord: form.shortWord,
-      website: form.website,
-      description: form.description,
-      addressLine1: form.addressLine1,
-      addressLine2: form.addressLine2,
-      city: form.city,
-      state: form.state,
-      pincode: form.pincode,
-      isActive: true,
-      bankDetails: {
+const bankFields = [
+  form.bankName, form.accountName, form.accountNumber,
+  form.bsbOrRoutingCode, form.ifscCode, form.swiftCode, form.taxId,
+];
+const hasBankData = bankFields.some(v => v?.trim());
+
+const payload = {
+  orgName: form.orgName,
+  type: form.type,
+  logo: logoFile ? logoFile.name : "",
+  shortWord: form.shortWord,
+  website: form.website,
+  description: form.description,
+  addressLine1: form.addressLine1,
+  addressLine2: form.addressLine2,
+  city: form.city,
+  state: form.state,
+  pincode: form.pincode,
+  isActive: true,
+
+  bankDetails: hasBankData
+    ? {
         bankName: form.bankName,
         accountName: form.accountName,
         accountNumber: form.accountNumber,
         bsbOrRoutingCode: form.bsbOrRoutingCode,
-        swiftOrIfscCode: form.swiftOrIfscCode,
+        swiftOrIfscCode: form.ifscCode,
+        // swiftCode: form.swiftCode, // Excluded from payload as requested
         taxId: form.taxId,
-      },
-      contacts: contacts.map(({ id, ...rest }) => rest),
-    }
+      }
+    : {},
+
+ contacts: contacts
+  ? contacts
+      .map(({ id, ...rest }) => rest)
+      .filter(c => {
+        const { isPrimary, ...stringFields } = c;
+        return Object.values(stringFields).some(v => String(v ?? "").trim() !== "");
+      })
+  : [],
+};
 
 
     console.log("Submitting customer data:", payload)
@@ -105,24 +132,30 @@ const CustomerCreationForm = () => {
     setIsSubmitting(true)
 
     try {
-      await dispatch(createCustomer(formData)).unwrap()
+      const response = await dispatch(createCustomer(formData)).unwrap()
       toast.success("Customer created successfully!")
-      navigate("/customers")
+      
+      if (onSuccess) {
+        onSuccess(response);
+      } else {
+        navigate("/customers")
+      }
     } catch (err: any) {
       console.error("Failed:", err)
-      toast.error(err?.response?.data?.error || "Failed to create customer.")
+      toast.error(err || "Failed to create customer.")
     } finally {
       setIsSubmitting(false)
     }
   }
 
   return (
-    <form className="space-y-10 pb-20 w-full max-w-6xl mx-auto">
-      {/* SECTION 1: ORGANIZATION DETAILS */}
+    <form className={`space-y-10 pb-20 w-full ${!hideHeader ? 'max-w-6xl mx-auto' : ''}`}>
       <section>
-        <div className="flex items-center gap-2 mb-6">
-          <h2 className="text-lg font-bold text-slate-800">Organization Information</h2>
-        </div>
+        {!hideHeader && (
+          <div className="flex items-center gap-2 mb-6">
+            <h2 className="text-lg font-bold text-slate-800">Organization Information</h2>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 items-start">
           <div className="flex flex-col items-center gap-3">
@@ -272,12 +305,16 @@ const CustomerCreationForm = () => {
             <Input onChange={(e) => handleChange("accountNumber", e.target.value)} placeholder="0000 0000 0000" className="bg-white rounded-lg border-slate-200" />
           </div>
           <div className="space-y-2">
-            <Label className="text-xs font-semibold text-slate-600">BSB / Routing Code</Label>
+            <Label className="text-xs font-semibold text-slate-600">IBS / Routing Code</Label>
             <Input onChange={(e) => handleChange("bsbOrRoutingCode", e.target.value)} placeholder="000-000" className="bg-white rounded-lg border-slate-200" />
           </div>
           <div className="space-y-2">
-            <Label className="text-xs font-semibold text-slate-600">SWIFT / IFSC Code</Label>
-            <Input onChange={(e) => handleChange("swiftOrIfscCode", e.target.value)} placeholder="SWIFT123" className="bg-white rounded-lg border-slate-200" />
+            <Label className="text-xs font-semibold text-slate-600">IFSC Code</Label>
+            <Input onChange={(e) => handleChange("ifscCode", e.target.value)} placeholder="IFSC123" className="bg-white rounded-lg border-slate-200" />
+          </div>
+          <div className="space-y-2">
+            <Label className="text-xs font-semibold text-slate-600">SWIFT Code</Label>
+            <Input onChange={(e) => handleChange("swiftCode", e.target.value)} placeholder="SWIFT123" className="bg-white rounded-lg border-slate-200" />
           </div>
           <div className="space-y-2">
             <Label className="text-xs font-semibold text-slate-600">VAT / Tax ID</Label>
@@ -288,7 +325,7 @@ const CustomerCreationForm = () => {
 
       {/* ACTIONS */}
       <div className="flex items-center justify-end gap-3 pt-6 border-t border-slate-100">
-        <Button type="button" onClick={() => navigate('/customers')} size="sm" variant="outline" className="rounded-md px-8 h-11 text-slate-600">Cancel</Button>
+        <Button type="button" onClick={() => onCancel ? onCancel() : navigate('/customers')} size="sm" variant="outline" className="rounded-md px-8 h-11 text-slate-600">Cancel</Button>
         <Button type="button" onClick={handleSubmit} size="sm" className="rounded-md px-10 h-11 bg-slate-900 hover:bg-slate-800">
           {isSubmitting ? (
             <div className="flex items-center gap-2">

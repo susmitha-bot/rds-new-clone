@@ -9,7 +9,8 @@ import {
   ZoomIn,
   ZoomOut,
   Maximize,
-  X
+  X,
+  Building2
 } from "lucide-react"
 
 
@@ -20,6 +21,9 @@ import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { ProjectGauge } from "@/components/projects/project-gauge"
+import { useDispatch, useSelector } from "react-redux"
+import type { RootState, AppDispatch } from "@/store/store"
+import { fetchProjectDetail } from "@/store/slices/projectSlice"
 
 
 import ProjectAnalyticsWidget from "@/components/projects/project-analytics-widget"
@@ -465,8 +469,15 @@ function AssigneesCard({ initial }: { initial: Assignee[] }) {
 
 const ProjectDetails = () => {
   const { id } = useParams()
+  const dispatch = useDispatch<AppDispatch>()
+  const { projectDetail, detailLoading } = useSelector((state: RootState) => state.project)
 
-  const project = projects.find((p) => p.id === id) || projects[0]
+  React.useEffect(() => {
+    if (id) {
+      dispatch(fetchProjectDetail(id))
+    }
+  }, [id, dispatch])
+
   const [showFullDesc, setShowFullDesc] = React.useState(false)
   const [searchParams] = useSearchParams();
   const admin = searchParams.get("admin") === "true";
@@ -474,6 +485,7 @@ const ProjectDetails = () => {
   const [isFinancial, setIsFinancial] = useState(true)
   const [zoomLevel, setZoomLevel] = useState(1)
   const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false)
+  const [imageError, setImageError] = useState(false)
 
   // Drag State
   const [imagePos, setImagePos] = useState({ x: 0, y: 0 })
@@ -500,6 +512,42 @@ const ProjectDetails = () => {
     setIsImagePreviewOpen(true);
     setZoomLevel(1);
     setImagePos({ x: 0, y: 0 });
+  }
+
+  if (detailLoading) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div>
+      </div>
+    )
+  }
+
+  if (!projectDetail) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center flex-col gap-4">
+        <p className="text-slate-500">Project Not Found</p>
+        <button onClick={() => window.history.back()} className="text-teal-600 font-bold uppercase text-xs hover:underline">Go Back</button>
+      </div>
+    )
+  }
+
+  const mockProject = projects.find((p) => p.id === id) || projects[0]
+  const project = {
+    ...mockProject,
+    title: projectDetail.projectTitle,
+    category: projectDetail.industryType,
+    description: projectDetail.projectDescription,
+    startDate: projectDetail.startDate ? new Date(projectDetail.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : "-",
+    deliveryDate: projectDetail.endDate ? new Date(projectDetail.endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : "-",
+    projectManager: projectDetail.projectManager?.map(m => m.name).join(', ') || "Unassigned",
+    clientName: projectDetail.customer?.orgName || "-",
+    location: projectDetail.address || null,
+    assigneeStrength: projectDetail.projectManager?.length || 0,
+    shortCode: projectDetail.projectShortWord,
+    image: projectDetail.projectImage && projectDetail.projectImage !== 'erp.png' ? projectDetail.projectImage : null,
+    progress: projectDetail.visibilityPercentage || 0,
+    priority: projectDetail.priority,
+    totalBudget: projectDetail.contractAmount
   }
 
   return (
@@ -556,12 +604,24 @@ const ProjectDetails = () => {
                   <div className="flex flex-col md:flex-row justify-between gap-10">
                     <div className="flex-1">
                       <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 border border-teal-100">
-                        {project.category}
+                        {displayProject.category}
                       </span>
 
-                      <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">
-                        {project.title}
-                      </h2>
+                      <div className="flex items-center gap-3 mt-5">
+                          <h2 className="text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">
+                            {displayProject.title}
+                          </h2>
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                            {displayProject.shortCode}
+                          </span>
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] uppercase font-bold tracking-wider ${
+                            displayProject.priority === 'High' ? 'bg-red-50 text-red-600 border-red-100' : 
+                            displayProject.priority === 'Medium' ? 'bg-amber-50 text-amber-600 border-amber-100' : 
+                            'bg-blue-50 text-blue-600 border-blue-100'
+                          } border`}>
+                            {displayProject.priority} Priority
+                          </span>
+                      </div>
 
                       <div className="mt-5 space-y-3">
                         <div className="flex items-center gap-6 text-xs text-slate-500">
@@ -655,33 +715,68 @@ const ProjectDetails = () => {
                   {/* LEFT: Project Brief */}
                   <div className="flex-1 flex flex-col sm:flex-row gap-6">
 
-                    {/* Profile Picture with Dialog */}
                     <div className="shrink-0">
                       <div
-                        className="relative group cursor-pointer p-0.5 overflow-hidden rounded shadow-md border border-slate-200 w-32 h-32 md:w-40 md:h-40 bg-slate-100"
-                        onClick={openPreview}
+                        className={`relative group p-0.5 overflow-hidden rounded shadow-md border border-slate-200 w-32 h-32 md:w-40 md:h-40 bg-slate-100 ${project.image && !imageError ? "cursor-pointer" : ""
+                          }`}
+                        onClick={() => project.image && !imageError && openPreview()}
                       >
-                        <img
-                          src={(project as any).image}
-                          alt={project.title}
-                          className="w-full h-full rounded object-cover transition-transform duration-500 group-hover:scale-110"
-                        />
-                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
-                          <Maximize2 className="text-white opacity-0 group-hover:opacity-100 w-6 h-6 drop-shadow-md transition-all duration-300 transform scale-75 group-hover:scale-100" />
-                        </div>
+                        {project.image && !imageError ? (
+                          <img
+                            src={project.image}
+                            alt={project.title}
+                            className="w-full h-full rounded object-cover transition-transform duration-500 group-hover:scale-110"
+                            onError={() => setImageError(true)}
+                          />
+                        ) : (
+                          <div className="w-full h-full flex flex-col items-center justify-center bg-slate-50 border border-slate-200 rounded">
+                            <Building2 className="w-12 h-12 text-slate-300 opacity-60 mb-1" />
+                          </div>
+                        )}
+                        {project.image && !imageError && (
+                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
+                            <Maximize2 className="text-white opacity-0 group-hover:opacity-100 w-6 h-6 drop-shadow-md transition-all duration-300 transform scale-75 group-hover:scale-100" />
+                          </div>
+                        )}
                       </div>
                     </div>
 
                     <div className="flex-1">
-                      <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 border border-teal-100">
-                        {project.category}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {project.category && (
+                          <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 border border-teal-100">
+                            {project.category}
+                          </span>
+                        )}
+                        {project.priority && (() => {
+                          const getPriorityStyles = (priority: string) => {
+                            switch (priority.toLowerCase()) {
+                              case 'high':
+                                return "bg-red-50 text-red-700 border-red-100";
+                              case 'medium':
+                                return "bg-amber-50 text-amber-700 border-amber-100";
+                              case 'low':
+                                return "bg-slate-100 text-slate-600 border-slate-200";
+                              default:
+                                return "bg-teal-50 text-teal-700 border-teal-100";
+                            }
+                          };
+                          return (
+                            <span className={`rounded-md px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider border ${getPriorityStyles(project.priority)}`}>
+                              {project.priority}
+                            </span>
+                          );
+                        })()}
+                      </div>
+
 
                       <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">
                         {project.title}
-                        <span className="ml-3 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                          {(project as any).shortCode}
-                        </span>
+                        {project.shortCode ? (
+                          <span className="ml-3 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                            {(project as any).shortCode}
+                          </span>
+                        ) : null}
                       </h2>
 
                       {/* LOGISTICS SECTION */}
@@ -700,6 +795,8 @@ const ProjectDetails = () => {
                         </div>
 
                         {/* Row 2: Location (Own line for long addresses) */}
+                        {project.location && (
+                        console.log(project.location),
                         <a
                           href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((project as any).location ?? "")}`}
                           target="_blank"
@@ -717,6 +814,7 @@ const ProjectDetails = () => {
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                           </svg>
                         </a>
+                        )}
                       </div>
                     </div>
 
@@ -758,12 +856,14 @@ const ProjectDetails = () => {
                   >
                     {project.description}
                   </p>
-                  <button
-                    onClick={() => setShowFullDesc(!showFullDesc)}
-                    className="mt-2 text-[11px] font-black uppercase tracking-widest text-teal-700 hover:underline"
-                  >
-                    {showFullDesc ? "Read less" : "Read full brief"}
-                  </button>
+                  {project.description && project.description.length > 180 && (
+                    <button
+                      onClick={() => setShowFullDesc(!showFullDesc)}
+                      className="mt-2 text-[11px] font-black uppercase tracking-widest text-teal-700 hover:underline"
+                    >
+                      {showFullDesc ? "Read less" : "Read full brief"}
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -776,7 +876,7 @@ const ProjectDetails = () => {
                   </div>
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Client Partner</p>
-                    <p className="text-[13px] font-bold text-slate-800 mt-1">{(project as any).clientName ?? "-"}</p>
+                    <p className="text-[13px] font-bold text-slate-800 mt-1">{project.clientName}</p>
                   </div>
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Project Structure</p>
@@ -784,7 +884,7 @@ const ProjectDetails = () => {
                   </div>
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Team Strength</p>
-                    <p className="text-[13px] font-bold text-slate-800 mt-1">{(project as any).assigneeStrength ?? 0} Members Assigned</p>
+                    <p className="text-[13px] font-bold text-slate-800 mt-1">{project.assigneeStrength} Members Assigned</p>
                   </div>
                 </div>
               </div>

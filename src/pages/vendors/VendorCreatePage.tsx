@@ -41,6 +41,8 @@ export default function VendorCreatePage() {
     const [bankName, setBankName] = useState("")
     const [accountNumber, setAccountNumber] = useState("")
     const [ifscCode, setIfscCode] = useState("")
+    const [swiftcode, setSwiftCode] = useState("")
+    const [ibscode, setIbsCode] = useState("")
     const [branch, setBranch] = useState("")
     const [vendorLoading, setVendorLoading] = useState(false);
 
@@ -66,7 +68,7 @@ export default function VendorCreatePage() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (phone && !isValidPhoneNumber(phone)) {
-            setPhoneError("Invalid phone number")
+            setPhoneError("Enter a valid phone number with country code (e.g., +91 9876543210)");
             return;
         }
         const data = {
@@ -88,7 +90,9 @@ export default function VendorCreatePage() {
                 "accountNumber": accountNumber,
                 "accountHolderName": accountName,
                 "ifscCode": ifscCode,
-                "branch": branch
+                "branch": branch,
+                "swiftcode": swiftcode,
+                "ibscode": ibscode
             }
         }
         try {
@@ -110,13 +114,13 @@ export default function VendorCreatePage() {
                 <div className="flex w-full items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
                     <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
-                    <div className="flex items-center gap-2">
+                    <nav className="flex items-center gap-2 text-sm">
                         <button onClick={() => navigate("/vendors")} className="text-sm text-slate-500 hover:text-slate-900 font-medium">
                             Vendors
                         </button>
-                        <span className="text-slate-300">/</span>
+                        <span className="text-300">/</span>
                         <h1 className="text-sm font-semibold text-slate-900">Create New Vendor</h1>
-                    </div>
+                    </nav>
                 </div>
             </header>
 
@@ -373,8 +377,8 @@ export default function VendorCreatePage() {
                             </div>
 
                             <div className="col-span-6 space-y-2">
-                                <Label htmlFor="branch" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Branch / SWIFT</Label>
-                                <Input id="branch" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Branch name or SWIFT code" className="h-9 shadow-sm border-slate-200" />
+                                <Label htmlFor="branch" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Branch </Label>
+                                <Input id="branch" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Enter branch name " className="h-9 shadow-sm border-slate-200" />
                             </div>
 
                             <div className="col-span-6 space-y-2">
@@ -386,6 +390,15 @@ export default function VendorCreatePage() {
                                 <Label htmlFor="ifscCode" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">IFSC / IBAN Code</Label>
                                 <Input id="ifscCode" value={ifscCode} onChange={(e) => setIfscCode(e.target.value)} placeholder="IFSC or IBAN Code" className="h-9 shadow-sm border-slate-200" />
                             </div>
+                            <div className="col-span-6 space-y-2">
+                                <Label htmlFor="swiftcode" className="text-xs font-semibold text-slate-500 uppercase tracking-wide"> SWIFT Code</Label>
+                                <Input id="ifscCode" value={swiftcode} onChange={(e) => setSwiftCode(e.target.value)} placeholder="Enter swift code" className="h-9 shadow-sm border-slate-200" />
+                            </div>
+                            <div className="col-span-6 space-y-2">
+                                <Label htmlFor="ifscCode" className="text-xs font-semibold text-slate-500 uppercase tracking-wide"> IBS / Routing code</Label>
+                                <Input id="ifscCode" value={ibscode} onChange={(e) => setIbsCode(e.target.value)} placeholder="Enter swift code" className="h-9 shadow-sm border-slate-200" />
+                            </div>
+
                         </div>
                     </Card>
 

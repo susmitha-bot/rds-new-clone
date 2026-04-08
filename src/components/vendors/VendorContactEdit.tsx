@@ -4,7 +4,7 @@ import { Input } from "../ui/input"
 import { Button } from "../ui/button"
 import { useEffect, useState } from "react"
 import { useAppDispatch } from "@/store/hooks"
-import { editContactPerson, } from "@/store/slices/vendorslice"
+import { editContactPerson } from "@/store/slices/vendorslice"
 import { toast } from "sonner"
 
 

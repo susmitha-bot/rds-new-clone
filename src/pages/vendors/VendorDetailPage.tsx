@@ -176,15 +176,16 @@ const VendorDetailPage = () => {
 
     return (
         <SidebarInset className="bg-white ">
-            <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+            <header className=" flex h-12 shrink-0 items-center gap-2 border-b px-4">
                 <div className="flex w-full items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
                     <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <nav className="flex items-center gap-2 text-sm">
                         <span className="cursor-pointer hover:text-primary transition-colors" onClick={() => navigate("/vendors")}>Vendors</span>
-                        <Separator orientation="vertical" className="h-3" />
+
+                        <span className="text-300">/</span>
                         <span className="font-semibold text-foreground">{vendor?.name}</span>
-                    </div>
+                    </nav>
                 </div>
             </header>
             <div className="flex flex-1 flex-col p-8 lg:p-12  max-w-350 w-full mx-auto">
@@ -201,36 +202,38 @@ const VendorDetailPage = () => {
                         <div className="flex flex-col gap-5 items-start">
                             <div className="flex-1 space-y-4 w-full">
                                 <div className="flex items-center justify-between w-full mb-0">
-                                    <div>
-                                        <div className="flex items-center gap-4 flex-wrap">
+                                   
+                                        <div className="flex items-center gap-4 w-full ">
                                             <h1 className="text-3xl font-semibold tracking-tight text-slate-900">{vendor?.name}</h1>
-                                            <div className="flex gap-2">
-                                                <DropdownMenu>
-                                                    <DropdownMenuTrigger className="cursor-pointer outline-none">
-                                                        <Badge
-                                                            className={`shadow-none border-none py-0.5 px-2.5 flex items-center transition-colors ${config.container}`}
-                                                        >
-                                                            <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${config.dot}`} />
-                                                            {config.label}
-                                                        </Badge>
-                                                    </DropdownMenuTrigger>
-
-                                                    <DropdownMenuContent align="start" className="w-40">
-                                                        {Object.entries(statusConfig).map(([key, value]) => (
-                                                            <DropdownMenuItem
-                                                                key={key}
-                                                                className="capitalize cursor-pointer"
-                                                                onClick={() => handleUpdateStatus(key)}
+                                            <div className="flex justify-between w-full">
+                                                <div className=" flex items-center gap-2">
+                                                    <DropdownMenu>
+                                                        <DropdownMenuTrigger className="cursor-pointer outline-none">
+                                                            <Badge
+                                                                className={`shadow-none border-none py-0.5 px-2.5 flex items-center transition-colors ${config.container}`}
                                                             >
+                                                                <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${config.dot}`} />
+                                                                {config.label}
+                                                            </Badge>
+                                                        </DropdownMenuTrigger>
 
-                                                                {value.label}
-                                                            </DropdownMenuItem>
-                                                        ))}
-                                                    </DropdownMenuContent>
-                                                </DropdownMenu>
-                                                <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 border-slate-100 bg-slate-50/50 shadow-none">
-                                                    {vendor?.region}
-                                                </Badge>
+                                                        <DropdownMenuContent align="start" className="w-40">
+                                                            {Object.entries(statusConfig).map(([key, value]) => (
+                                                                <DropdownMenuItem
+                                                                    key={key}
+                                                                    className="capitalize cursor-pointer"
+                                                                    onClick={() => handleUpdateStatus(key)}
+                                                                >
+
+                                                                    {value.label}
+                                                                </DropdownMenuItem>
+                                                            ))}
+                                                        </DropdownMenuContent>
+                                                    </DropdownMenu>
+                                                    <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 border-slate-100 bg-slate-50/50 shadow-none">
+                                                        {vendor?.region}
+                                                    </Badge>
+                                                </div>
                                                 <div>
                                                     {vendor &&
                                                         <VendorEditMain data={vendor} />}
@@ -258,7 +261,7 @@ const VendorDetailPage = () => {
                                                 )
                                             }
                                         </div>
-                                    </div>
+                                   
                                 </div>
                                 <div className="grid grid-cols-2 md:grid-cols-4 gap-6 pt-2">
                                     <div className="space-y-1">
@@ -459,6 +462,14 @@ const VendorDetailPage = () => {
                                                         </div>
                                                         <div>
                                                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">IFSC / IBAN</Label>
+                                                            <p className="text-sm  font-bold text-slate-900 uppercase">{vendor?.bankDetails.ifscCode ? vendor?.bankDetails.ifscCode : "N/A"}</p>
+                                                        </div>
+                                                        <div>
+                                                            <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">SWIFT </Label>
+                                                            <p className="text-sm  font-bold text-slate-900 uppercase">{vendor?.bankDetails.ifscCode ? vendor?.bankDetails.ifscCode : "N/A"}</p>
+                                                        </div>
+                                                        <div>
+                                                            <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">IBS/ROUTING CODE </Label>
                                                             <p className="text-sm  font-bold text-slate-900 uppercase">{vendor?.bankDetails.ifscCode ? vendor?.bankDetails.ifscCode : "N/A"}</p>
                                                         </div>
                                                     </div>

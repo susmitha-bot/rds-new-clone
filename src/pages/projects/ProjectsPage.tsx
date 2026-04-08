@@ -1,11 +1,13 @@
 "use client"
 
-import { useState, useMemo } from "react"
-import { Search, Filter } from "lucide-react"
+import { useState, useEffect } from "react"
+import { Search, Filter, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -15,270 +17,33 @@ import {
 } from "@/components/ui/select"
 import { ProjectListItem } from "@/components/projects/project-list-item"
 
-import type { Project } from "@/types/project";
-
-// Data sourced from your construction project list
-const baseDummyProjects = [
-  {
-    id: "p1",
-    title: "High Street Preston",
-    category: "Construction",
-    price: 2999000,
-    credits: 100, // Matching completedSheets
-    deliveryDate: "Oct 15, 2025",
-    status: "Completed",
-    assignee: {
-      type: "user",
-      name: "Bjorn Jönsson",
-      title: "Project Manager",
-      avatarUrl: "https://i.pravatar.cc/150?u=p1"
-    }
-  },
-  {
-    id: "p2",
-    title: "Next DC M3S2",
-    category: "Data Center",
-    price: 1350000,
-    credits: 45,
-    deliveryDate: "Dec 20, 2024",
-    status: "In Progress",
-    assignee: {
-      type: "user",
-      name: "Sarah Jenkins",
-      title: "Project Manager",
-      avatarUrl: "https://i.pravatar.cc/150?u=p2"
-    }
-  },
-  {
-    id: "p3",
-    title: "Next DC M3S4",
-    category: "Data Center",
-    price: 1299000,
-    credits: 65,
-    deliveryDate: "Jan 05, 2025",
-    status: "In Progress",
-    assignee: {
-      type: "user",
-      name: "Marcus Dev",
-      title: "Project Manager",
-      avatarUrl: "https://i.pravatar.cc/150?u=p3"
-    }
-  },
-  {
-    id: "p4",
-    title: "511 SRC",
-    category: "Fitout",
-    price: 999000,
-    credits: 35,
-    deliveryDate: "Jan 10, 2025",
-    status: "Needs Review",
-    assignee: {
-      type: "user",
-      name: "David Kim",
-      title: "Project Manager"
-    }
-  },
-  {
-    id: "p5",
-    title: "LINDRUM",
-    category: "Residential",
-    price: 980000,
-    credits: 72,
-    deliveryDate: "Feb 28, 2025",
-    status: "In Progress",
-    assignee: {
-      type: "user",
-      name: "Tom H.",
-      title: "Project Manager",
-      avatarUrl: "https://i.pravatar.cc/150?u=p5"
-    }
-  },
-  {
-    id: "p6",
-    title: "MLCSPR",
-    category: "Commercial",
-    price: 900000,
-    credits: 90,
-    deliveryDate: "Mar 15, 2025",
-    status: "In Progress",
-    assignee: {
-      type: "user",
-      name: "Alex Rivera",
-      title: "Project Manager",
-      avatarUrl: "https://i.pravatar.cc/150?u=p6"
-    }
-  },
-  {
-    id: "p7",
-    title: "Hanwha",
-    category: "Industrial",
-    price: 750000,
-    credits: 65,
-    deliveryDate: "Apr 20, 2025",
-    status: "In Progress",
-    assignee: {
-      type: "user",
-      name: "Chen Wei",
-      title: "Project Manager"
-    }
-  },
-  {
-    id: "p8",
-    title: "Next DC D1S2",
-    category: "Data Center",
-    price: 1100000,
-    credits: 40,
-    deliveryDate: "May 12, 2025",
-    status: "In Progress",
-    assignee: {
-      type: "user",
-      name: "Anna S.",
-      title: "Project Manager",
-      avatarUrl: "https://i.pravatar.cc/150?u=p8"
-    }
-  },
-  {
-    id: "p9",
-    title: "Spark NEL MCC",
-    category: "Infrastructure",
-    price: 540000,
-    credits: 100,
-    deliveryDate: "Completed",
-    status: "Completed",
-    assignee: {
-      type: "user",
-      name: "Sarah J.",
-      title: "Project Manager",
-      avatarUrl: "https://i.pravatar.cc/150?u=p9"
-    }
-  },
-  {
-    id: "p10",
-    title: "Chappel Street",
-    category: "Residential",
-    price: 430000,
-    credits: 50,
-    deliveryDate: "Jun 30, 2025",
-    status: "In Progress",
-    assignee: {
-      type: "user",
-      name: "Mike Ross",
-      title: "Project Manager"
-    }
-  },
-  {
-    id: "p11",
-    title: "GreyStar",
-    category: "Development",
-    price: 890000,
-    credits: 30,
-    deliveryDate: "Jul 15, 2025",
-    status: "Needs Review",
-    assignee: {
-      type: "user",
-      name: "Lara B.",
-      title: "Project Manager",
-      avatarUrl: "https://i.pravatar.cc/150?u=p11"
-    }
-  },
-  {
-    id: "p12",
-    title: "District Living",
-    category: "Residential",
-    price: 670000,
-    credits: 15,
-    deliveryDate: "Aug 01, 2025",
-    status: "On Hold",
-    assignee: {
-      type: "user",
-      name: "Ben Dover",
-      title: "Project Manager"
-    }
-  },
-  {
-    id: "p13",
-    title: "Wynn Rak",
-    category: "Hospitality",
-    price: 2100000,
-    credits: 12,
-    deliveryDate: "Sep 22, 2025",
-    status: "In Progress",
-    assignee: {
-      type: "user",
-      name: "Oscar Wilde",
-      title: "Lead"
-    }
-  },
-  {
-    id: "p14",
-    title: "RUH062",
-    category: "Infrastructure",
-    price: 320000,
-    credits: 40,
-    deliveryDate: "Oct 10, 2025",
-    status: "In Progress",
-    assignee: {
-      type: "user",
-      name: "Ray P.",
-      title: "Engineer"
-    }
-  },
-  {
-    id: "p15",
-    title: "SIAEP | Phase 3 | Phase 2",
-    category: "Industrial",
-    price: 4500000,
-    credits: 55,
-    deliveryDate: "Nov 30, 2025",
-    status: "In Progress",
-    assignee: {
-      type: "user",
-      name: "J. Doe",
-      title: "Project Manager",
-      avatarUrl: "https://i.pravatar.cc/150?u=p15"
-    }
-  },
-  {
-    id: "p16",
-    title: "DIFC Square | ID As-built",
-    category: "Commercial",
-    price: 120000,
-    credits: 60,
-    deliveryDate: "Dec 15, 2024",
-    status: "Completed",
-    assignee: {
-      type: "user",
-      name: "Harvey S.",
-      title: "Project Manager",
-      avatarUrl: "https://i.pravatar.cc/150?u=p16"
-    }
-  }
-];
-
-const dummyProjects: Project[] = baseDummyProjects.map(p => ({
-  ...p,
-  shortCode: p.id.toUpperCase()
-} as Project));
+import { useDispatch, useSelector } from "react-redux"
+import { fetchProjects } from "@/store/slices/projectSlice"
+import type { AppDispatch, RootState } from "@/store/store"
 
 const ProjectList = () => {
+  const dispatch = useDispatch<AppDispatch>();
+  const { projects, loading, pagination } = useSelector((state: RootState) => state.project);
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("all")
+  const [pageSize, setPageSize] = useState(10)
+  const [currentPage, setCurrentPage] = useState(1)
 
-  // Filter logic for Search and Status
-  const filteredProjects = useMemo(() => {
-    return dummyProjects.filter((project) => {
-      const matchesSearch = project.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        project.category.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesStatus = statusFilter === "all" || project.status === statusFilter;
+  useEffect(() => {
+    const params: any = {
+      limit: pageSize,
+      page: currentPage
+    };
+    if (searchQuery.trim()) params.search = searchQuery;
+    if (statusFilter !== 'all') params.status = statusFilter;
 
-      return matchesSearch && matchesStatus;
-    });
-  }, [searchQuery, statusFilter]);
+    dispatch(fetchProjects(params));
+  }, [dispatch, searchQuery, statusFilter, pageSize, currentPage]);
 
   return (
-    <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
+    <SidebarProvider className="h-svh overflow-hidden shadow-none" style={{ "--header-height": "48px" } as React.CSSProperties}>
       <AppSidebar variant="inset" />
-      <SidebarInset>
+      <SidebarInset >
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <div className="flex w-full items-center gap-2">
             <SidebarTrigger className="-ml-1" />
@@ -290,7 +55,7 @@ const ProjectList = () => {
           </div>
         </header>
 
-        <div className="flex flex-1 flex-col ">
+        <div className="flex flex-1 flex-col overflow-hidden">
           {/* Search and Filter Bar */}
           <div className=" bg-white px-6 py-3">
             <div className="mx-auto flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -306,27 +71,34 @@ const ProjectList = () => {
 
               <div className="flex items-center gap-2">
                 <Filter className="h-4 w-4 text-gray-400" />
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <Select value={statusFilter} onValueChange={(val) => {
+                  setStatusFilter(val);
+                  setCurrentPage(1);
+                }}>
                   <SelectTrigger className="w-40 h-9 text-sm border-gray-200">
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Statuses</SelectItem>
-                    <SelectItem value="In Progress">In Progress</SelectItem>
-                    <SelectItem value="Completed">Completed</SelectItem>
-                    <SelectItem value="Needs Review">Needs Review</SelectItem>
-                    <SelectItem value="On Hold">On Hold</SelectItem>
+                    <SelectItem value="in progress">In Progress</SelectItem>
+                    <SelectItem value="completed">Completed</SelectItem>
+                    <SelectItem value="on hold">On Hold</SelectItem>
+                    <SelectItem value="need review">Need Review</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             </div>
           </div>
 
-          {/* Project List Content */}
-          <div className="p-4 lg:p-6 overflow-auto max-h-[80vh]">
-            <div className="mx-auto flex flex-col gap-2">
-              {filteredProjects.length > 0 ? (
-                filteredProjects.map((project) => (
+          {/* Project List Content - Scrollable area */}
+          <div className="px-4 lg:px-6 flex-1 overflow-y-auto min-h-0">
+            <div className="mx-auto flex flex-col gap-2 py-4">
+              {loading ? (
+                <div className="flex justify-center py-20">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div>
+                </div>
+              ) : projects.length > 0 ? (
+                projects.map((project) => (
                   <ProjectListItem key={project.id} project={project} />
                 ))
               ) : (
@@ -336,6 +108,76 @@ const ProjectList = () => {
               )}
             </div>
           </div>
+
+          {/* Pagination Controls - Fixed at bottom */}
+          {projects.length > 0 && (
+            <div className=" px-6 py-4">
+              <div className="mx-auto flex items-center justify-between">
+                <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
+                  Displaying {projects.length} of {pagination.total_projects} projects
+                </div>
+                <div className="flex items-center gap-6">
+                  {/* ... pagination details ... */}
+                  <div className="items-center gap-3 lg:flex hidden">
+                    <Label htmlFor="rows-per-page" className="text-[11px] font-bold text-muted-foreground/70 uppercase">Per page</Label>
+                    <Select
+                      value={pageSize.toString()}
+                      onValueChange={(val) => {
+                        setPageSize(Number(val));
+                        setCurrentPage(1);
+                      }}
+                    >
+                      <SelectTrigger size="sm" className="h-8 w-16 text-[11px] font-semibold border-muted-foreground/10 shadow-none" id="rows-per-page">
+                        <SelectValue placeholder={pageSize} />
+                      </SelectTrigger>
+                      <SelectContent side="top">
+                        {[10, 20, 30, 40, 50].map((size) => (
+                          <SelectItem key={size} value={size.toString()} className="text-xs">{size}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="outline"
+                      className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-gray-300 hover:text-slate-900 transition-all border-gray-200"
+                      onClick={() => setCurrentPage(1)}
+                      disabled={currentPage === 1}
+                    >
+                      <ChevronsLeft className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-gray-300 hover:text-slate-900 transition-all border-gray-200"
+                      onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                      disabled={currentPage === 1}
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                    </Button>
+                    <div className="px-3 text-[11px] font-bold text-slate-500">
+                      {currentPage} / {pagination.total_pages}
+                    </div>
+                    <Button
+                      variant="outline"
+                      className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-gray-300 hover:text-slate-900 transition-all border-gray-200"
+                      onClick={() => setCurrentPage(prev => Math.min(pagination.total_pages, prev + 1))}
+                      disabled={currentPage === pagination.total_pages}
+                    >
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-gray-300 hover:text-slate-900 transition-all border-gray-200"
+                      onClick={() => setCurrentPage(pagination.total_pages)}
+                      disabled={currentPage === pagination.total_pages}
+                    >
+                      <ChevronsRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </SidebarInset>
     </SidebarProvider>
