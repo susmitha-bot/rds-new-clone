@@ -1,22 +1,35 @@
-export type ProjectStatus = 'In Progress' | 'Completed' | 'Needs Review' | 'On Hold';
+export type ProjectStatus = 'in progress' | 'completed' | 'on hold' | 'cancelled';
 
-export interface TeamMember {
+export interface ProjectManager {
+  id: number;
   name: string;
-  avatarUrl?: string;
+  profilePic: string;
+  role: string;
+  email?: string;
+  mobile?: string;
 }
 
-export type Assignee =
-  | { type: 'user'; name: string; avatarUrl?: string; title: string }
-  | { type: 'team'; name: string; members: TeamMember[] };
-
 export interface Project {
-  id: string;
-  title: string;
-  category: string;
-  price: number;
-  credits: number;
-  deliveryDate: string; // Using string for simplicity in dummy data, could be Date object
-  assignee: Assignee;
+  id: number;
+  projectTitle: string;
+  projectImage: string;
+  projectShortWord: string;
+  industryType: string;
+  priority: string;
   status: ProjectStatus;
-  shortCode: string;
+  address: string;
+  projectDescription: string;
+  companyId: string;
+  currencyId: number;
+  customerId: number;
+  contractAmount: number;
+  indianBudget: number;
+  visibilityPercentage: number;
+  visibileAmount: number;
+  projectManager: ProjectManager[];
+  startDate: string;
+  endDate: string;
+  customer?: {
+    orgName: string;
+  };
 }
