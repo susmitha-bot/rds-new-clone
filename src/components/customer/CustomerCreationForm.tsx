@@ -37,7 +37,8 @@ const CustomerCreationForm = () => {
     accountName: "",
     accountNumber: "",
     bsbOrRoutingCode: "",
-    swiftOrIfscCode: "",
+    swiftCode: "",
+    ifscCode: "",
     taxId: ""
   })
 
@@ -69,29 +70,47 @@ const CustomerCreationForm = () => {
 
   const handleSubmit = async () => {
 
-    const payload = {
-      orgName: form.orgName,
-      type: form.type,
-      logo: logoFile ? logoFile.name : "",
-      shortWord: form.shortWord,
-      website: form.website,
-      description: form.description,
-      addressLine1: form.addressLine1,
-      addressLine2: form.addressLine2,
-      city: form.city,
-      state: form.state,
-      pincode: form.pincode,
-      isActive: true,
-      bankDetails: {
+const bankFields = [
+  form.bankName, form.accountName, form.accountNumber,
+  form.bsbOrRoutingCode, form.ifscCode, form.swiftCode, form.taxId,
+];
+const hasBankData = bankFields.some(v => v?.trim());
+
+const payload = {
+  orgName: form.orgName,
+  type: form.type,
+  logo: logoFile ? logoFile.name : "",
+  shortWord: form.shortWord,
+  website: form.website,
+  description: form.description,
+  addressLine1: form.addressLine1,
+  addressLine2: form.addressLine2,
+  city: form.city,
+  state: form.state,
+  pincode: form.pincode,
+  isActive: true,
+
+  bankDetails: hasBankData
+    ? {
         bankName: form.bankName,
         accountName: form.accountName,
         accountNumber: form.accountNumber,
         bsbOrRoutingCode: form.bsbOrRoutingCode,
-        swiftOrIfscCode: form.swiftOrIfscCode,
+        swiftOrIfscCode: form.ifscCode,
+        // swiftCode: form.swiftCode, // Excluded from payload as requested
         taxId: form.taxId,
-      },
-      contacts: contacts.map(({ id, ...rest }) => rest),
-    }
+      }
+    : {},
+
+ contacts: contacts
+  ? contacts
+      .map(({ id, ...rest }) => rest)
+      .filter(c => {
+        const { isPrimary, ...stringFields } = c;
+        return Object.values(stringFields).some(v => String(v ?? "").trim() !== "");
+      })
+  : [],
+};
 
 
     console.log("Submitting customer data:", payload)
@@ -110,7 +129,7 @@ const CustomerCreationForm = () => {
       navigate("/customers")
     } catch (err: any) {
       console.error("Failed:", err)
-      toast.error(err?.response?.data?.error || "Failed to create customer.")
+      toast.error(err || "Failed to create customer.")
     } finally {
       setIsSubmitting(false)
     }
@@ -272,12 +291,16 @@ const CustomerCreationForm = () => {
             <Input onChange={(e) => handleChange("accountNumber", e.target.value)} placeholder="0000 0000 0000" className="bg-white rounded-lg border-slate-200" />
           </div>
           <div className="space-y-2">
-            <Label className="text-xs font-semibold text-slate-600">BSB / Routing Code</Label>
+            <Label className="text-xs font-semibold text-slate-600">IBS / Routing Code</Label>
             <Input onChange={(e) => handleChange("bsbOrRoutingCode", e.target.value)} placeholder="000-000" className="bg-white rounded-lg border-slate-200" />
           </div>
           <div className="space-y-2">
-            <Label className="text-xs font-semibold text-slate-600">SWIFT / IFSC Code</Label>
-            <Input onChange={(e) => handleChange("swiftOrIfscCode", e.target.value)} placeholder="SWIFT123" className="bg-white rounded-lg border-slate-200" />
+            <Label className="text-xs font-semibold text-slate-600">IFSC Code</Label>
+            <Input onChange={(e) => handleChange("ifscCode", e.target.value)} placeholder="IFSC123" className="bg-white rounded-lg border-slate-200" />
+          </div>
+          <div className="space-y-2">
+            <Label className="text-xs font-semibold text-slate-600">SWIFT Code</Label>
+            <Input onChange={(e) => handleChange("swiftCode", e.target.value)} placeholder="SWIFT123" className="bg-white rounded-lg border-slate-200" />
           </div>
           <div className="space-y-2">
             <Label className="text-xs font-semibold text-slate-600">VAT / Tax ID</Label>

@@ -13,16 +13,16 @@ createRoot(document.getElementById("root")!).render(
     <Provider store={store}>
       <StrictMode>
         <Toaster
-          toastOptions={{
-            classNames: {
-              toast: "bg-white text-slate-900 border border-slate-200 shadow-md",
-              title: "text-slate-900 font-semibold",
-              description: "text-slate-500",
-              error: " !border-[#e9a6a8] !text-[#e9a6a8] [&_[data-title]]:!text-[e9a6a8] [&_[data-description]]:!text-[#e9a6a8]",
-              success: "!bg-white !border-[#91d5cf] !text-[#91d5cf]",
-            }
-          }}
-        />
+  toastOptions={{
+    classNames: {
+      toast: "bg-white text-slate-900 border border-slate-200 shadow-md",
+      title: "text-slate-900 font-semibold",
+      description: "text-slate-500",
+      error: " !border-[#f06569] !text-[#f06569] [&_[data-title]]:!text-[f06569] [&_[data-description]]:!text-[#f06569]",
+      success: "!bg-white !border-[#44a69d] !text-[#44a69d]",
+    }
+  }}
+/>
         <App />
       </StrictMode>
     </Provider>

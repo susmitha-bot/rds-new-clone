@@ -1,7 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import companyReducer from "./slices/companyslice";
 import bankReducer from "./slices/bankslice";
-import customerSlice from "./slices/customerSlice";
+import customerReducer from "./slices/customerSlice";
 
 import currencyReducer from "./slices/currencyslice";
 
@@ -13,7 +13,7 @@ export const store = configureStore({
   reducer: {
     company: companyReducer,
     bank: bankReducer,
-    customer: customerSlice,
+    customer: customerReducer,
     vendor: vendorReducer,
     currency: currencyReducer,
     project: projectReducer,
