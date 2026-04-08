@@ -11,7 +11,15 @@ import { createCustomer } from "@/store/slices/customerSlice"
 import { useAppDispatch } from "@/store/hooks"
 import { toast } from "sonner"
 
-const CustomerCreationForm = () => {
+const CustomerCreationForm = ({ 
+  onSuccess, 
+  onCancel, 
+  hideHeader = false 
+}: { 
+  onSuccess?: (customerData: any) => void, 
+  onCancel?: () => void,
+  hideHeader?: boolean
+}) => {
   const navigate = useNavigate()
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
   const [logoFile, setLogoFile] = useState<File | null>(null)
@@ -124,9 +132,14 @@ const payload = {
     setIsSubmitting(true)
 
     try {
-      await dispatch(createCustomer(formData)).unwrap()
+      const response = await dispatch(createCustomer(formData)).unwrap()
       toast.success("Customer created successfully!")
-      navigate("/customers")
+      
+      if (onSuccess) {
+        onSuccess(response);
+      } else {
+        navigate("/customers")
+      }
     } catch (err: any) {
       console.error("Failed:", err)
       toast.error(err || "Failed to create customer.")
@@ -136,12 +149,13 @@ const payload = {
   }
 
   return (
-    <form className="space-y-10 pb-20 w-full max-w-6xl mx-auto">
-      {/* SECTION 1: ORGANIZATION DETAILS */}
+    <form className={`space-y-10 pb-20 w-full ${!hideHeader ? 'max-w-6xl mx-auto' : ''}`}>
       <section>
-        <div className="flex items-center gap-2 mb-6">
-          <h2 className="text-lg font-bold text-slate-800">Organization Information</h2>
-        </div>
+        {!hideHeader && (
+          <div className="flex items-center gap-2 mb-6">
+            <h2 className="text-lg font-bold text-slate-800">Organization Information</h2>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 items-start">
           <div className="flex flex-col items-center gap-3">
@@ -311,7 +325,7 @@ const payload = {
 
       {/* ACTIONS */}
       <div className="flex items-center justify-end gap-3 pt-6 border-t border-slate-100">
-        <Button type="button" onClick={() => navigate('/customers')} size="sm" variant="outline" className="rounded-md px-8 h-11 text-slate-600">Cancel</Button>
+        <Button type="button" onClick={() => onCancel ? onCancel() : navigate('/customers')} size="sm" variant="outline" className="rounded-md px-8 h-11 text-slate-600">Cancel</Button>
         <Button type="button" onClick={handleSubmit} size="sm" className="rounded-md px-10 h-11 bg-slate-900 hover:bg-slate-800">
           {isSubmitting ? (
             <div className="flex items-center gap-2">

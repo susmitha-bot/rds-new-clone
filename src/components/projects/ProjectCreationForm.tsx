@@ -36,6 +36,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog"
+import CustomerCreationForm from '@/components/customer/CustomerCreationForm';
 
 // --- UI PRIMITIVES (SHADCN STYLE) ---
 const Card = ({ children, className }: { children: React.ReactNode, className?: string }) => (
@@ -79,7 +86,7 @@ const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLI
 const Textarea = (props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => (
   <textarea {...props} className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm transition-all min-h-[100px]" />
 );
-const Select = ({ value, onChange, options, disabled = false, placeholder, className, onAddCustom, searchPlaceholder = "Add new industry type...", showSearch = false, disableFilter = false }: {
+const Select = ({ value, onChange, options, disabled = false, placeholder, className, onAddCustom, searchPlaceholder = "Add new industry type...", showSearch = false }: {
   value: string | number,
   onChange: (val: string) => void,
   options: (string | { label: string; value: string | number })[],
@@ -111,11 +118,20 @@ const Select = ({ value, onChange, options, disabled = false, placeholder, class
     const isPlaceholder = typeof opt !== 'string' && (opt.value === "" || opt.value === undefined || opt.value === null);
     if (isPlaceholder) return false;
     
-    if (disableFilter) return true; // Show all options if filtering is disabled
-    
+    const val = typeof opt === 'string' ? opt : opt.value?.toString();
+    // Always show the "Add New" button so it's available even when search has no matches
+    if (val === '__NEW__') return true;
+
     const label = typeof opt === 'string' ? opt : opt.label;
     return label.toLowerCase().includes(searchValue.toLowerCase());
   });
+
+  const isDuplicate = options.some(opt => {
+    const label = typeof opt === 'string' ? opt : (opt as any).label;
+    return label.toLowerCase() === searchValue.trim().toLowerCase();
+  });
+
+  const isAddDisabled = !searchValue.trim() || isDuplicate;
 
   // Clear search and manage focus
   useEffect(() => {
@@ -160,11 +176,11 @@ const Select = ({ value, onChange, options, disabled = false, placeholder, class
             onPointerDownCapture={(e) => e.stopPropagation()}
           >
             <div className="relative">
-              {!disableFilter && <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-slate-400" />}
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
               <Input 
                 ref={inputRef}
                 placeholder={searchPlaceholder}
-                className={`h-8 pr-8 text-xs border-slate-200 focus:ring-1 focus:ring-slate-400 ${!disableFilter ? 'pl-8' : 'pl-3'}`}
+                className="h-8 pl-8 pr-8 text-xs border-slate-200 focus:ring-1 focus:ring-slate-400"
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
                 onKeyDownCapture={(e) => {
@@ -181,9 +197,9 @@ const Select = ({ value, onChange, options, disabled = false, placeholder, class
               />
               {onAddCustom && (
                 <button 
-                  disabled={!searchValue.trim()}
+                  disabled={isAddDisabled}
                   onClick={(e) => {
-                    if (!searchValue.trim()) return;  
+                    if (isAddDisabled) return;
                     e.preventDefault();
                     e.stopPropagation();
                     onAddCustom(searchValue.trim());
@@ -191,8 +207,8 @@ const Select = ({ value, onChange, options, disabled = false, placeholder, class
                     setOpen(false);
                   }}
                   onPointerDownCapture={(e) => e.stopPropagation()}
-                  className={`absolute right-2 top-2 h-4 w-4 transition-colors ${!searchValue.trim() ? 'text-slate-300 cursor-not-allowed' : 'text-slate-500 hover:text-slate-600'}`}
-                  title="Add new"
+                  className={`absolute right-2 top-2 h-4 w-4 transition-colors ${isAddDisabled ? 'text-slate-200 cursor-not-allowed' : 'text-slate-400 hover:text-slate-600'}`}
+                  title={isDuplicate ? "Already in list" : "Add new"}
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
@@ -220,7 +236,7 @@ const Select = ({ value, onChange, options, disabled = false, placeholder, class
           ) : (
             <SelectItem value="none" disabled className="justify-center py-2">
               <span className="text-[11px] text-slate-400 font-medium italic">
-                {searchValue ? "Click + to add new" : "No options available"}
+                {searchValue ? (onAddCustom ? "Click + to add new" : "No results found") : "No options available"}
               </span>
             </SelectItem>
           )}
@@ -261,9 +277,10 @@ export default function ProjectCreationForm() {
   const isEditMode = !!editId;
 
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
+  const [showCustomerDialog, setShowCustomerDialog] = useState(false);
+  const [customerCreateError, setCustomerCreateError] = useState<string | null>(null);
+  const [selectKey, setSelectKey] = useState(0);
 
-  const [isCreatingNewCustomer, setIsCreatingNewCustomer] = useState(false);
-  const [newCustomerData, setNewCustomerData] = useState({ orgName: '', contact: '', email: '' });
   const [showValidationErrors, setShowValidationErrors] = useState(false);
 
   const initialFormState = {
@@ -357,14 +374,9 @@ export default function ProjectCreationForm() {
   const hiddenBudget = Number(formData.totalBudget || 0) - pmVisibleBudget;
 
   const handleClientChange = (val: string) => {
-    if (val === '__NEW__') {
-      setIsCreatingNewCustomer(true);
-      setFormData({ ...formData, clientName: '', clientContactPerson: '', clientEmail: '' });
-    } else if (val === '') {
-      setIsCreatingNewCustomer(false);
+    if (val === '') {
       setFormData({ ...formData, clientName: '', clientContactPerson: '', clientEmail: '' });
     } else {
-      setIsCreatingNewCustomer(false);
       const customer = customers.find(c => c.orgName === val);
       if (customer) {
         const primaryContact = customer.contacts.find(c => c.isPrimary) || customer.contacts[0];
@@ -380,18 +392,23 @@ export default function ProjectCreationForm() {
     }
   };
 
-  const handleSaveNewCustomer = () => {
-    if (newCustomerData.orgName.trim() === '') return;
-    // Note: In a real app, you'd dispatch createCustomer here
-    // For now, we'll just update the local state-like behavior
+  const handleCustomerSuccess = (customerResponse: any) => {
+    // Based on the user's provided response structure
+    const newCustomer = customerResponse.response.data;
+    const primaryContact = newCustomer.contacts?.find((c: any) => c.isPrimary) || newCustomer.contacts?.[0];
+
+    // Refresh the customer list so the new customer appears in selectors
+    dispatch(fetchCustomerList({ page: 1, limit: 100 }));
+
     setFormData({
       ...formData,
-      clientName: newCustomerData.orgName,
-      clientContactPerson: newCustomerData.contact,
-      clientEmail: newCustomerData.email
+      clientName: newCustomer.orgName,
+      clientContactPerson: primaryContact?.name || '',
+      clientEmail: primaryContact?.email || ''
     });
-    setIsCreatingNewCustomer(false);
-    setNewCustomerData({ orgName: '', contact: '', email: '' });
+
+    setShowCustomerDialog(false);
+    setCustomerCreateError(null);
   };
 
   const handleInitializeProject = async () => {
@@ -485,7 +502,15 @@ export default function ProjectCreationForm() {
       {/* SECTION 1: REGIONAL SETTINGS */}
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-slate-900">{isEditMode ? 'Edit Project' : 'Project Creation Form'}</h1>
-        <p className="text-slate-500 mt-2">{isEditMode ? `Updating ${formData.projectName} configuration and financial parameters.` : 'Executive control panel for project initiation and financial governance.'}</p>
+        <p className="text-slate-500 mt-2">
+          {isEditMode ? (
+            <>
+              Updating <span className="text-slate-900 font-semibold">{(projectDetail as any)?.projectTitle || formData.projectName}</span> configuration and financial parameters.
+            </>
+          ) : (
+            'Executive control panel for project initiation and financial governance.'
+          )}
+        </p>
       </div>
       <Card>
         <CardHeader title="Regional Settings" icon={Globe} />
@@ -534,24 +559,38 @@ export default function ProjectCreationForm() {
             <div className="md:col-span-2">
               <Label required>Client Organization</Label>
               <Select
+                key={`client-org-select-${selectKey}`}
+                showSearch={true}
+                searchPlaceholder="Search client..."
                 options={[
                   { label: 'Select Client...', value: '' },
                   ...customers.map(c => ({ label: c.orgName, value: c.orgName })),
                   { label: '+ Add New Customer', value: '__NEW__' }
                 ]}
-                className={showValidationErrors && !formData.clientName && !isCreatingNewCustomer ? "border-red-500 ring-0.5 ring-red-500 bg-red-50/10" : ""}
-                value={isCreatingNewCustomer ? '__NEW__' : formData.clientName}
-                onChange={handleClientChange}
+                className={showValidationErrors && !formData.clientName ? "border-red-500 ring-0.5 ring-red-500 bg-red-50/10" : ""}
+                value={formData.clientName}
+                onChange={(val) => {
+                  if (val === '__NEW__') {
+                    setShowCustomerDialog(true);
+                    setSelectKey(prev => prev + 1); 
+                  } else {
+                    handleClientChange(val);
+                  }
+                }}
               />
-              {showValidationErrors && !formData.clientName && !isCreatingNewCustomer && (
+              {showValidationErrors && !formData.clientName && (
                 <p className="text-[11px] text-red-500 mt-1.5 flex items-center gap-1">
                   Please select an existing client or create a new one
+                </p>
+              )}
+              {customerCreateError && (
+                <p className="text-[11px] text-red-500 mt-1.5 flex items-center gap-1 italic">
+                  Failed to create new customer: {customerCreateError}
                 </p>
               )}
             </div>
           </div>
 
-          {!isCreatingNewCustomer && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
               <div>
                 <Label>Point of Contact</Label>
@@ -580,67 +619,6 @@ export default function ProjectCreationForm() {
                 </InputGroup>
               </div>
             </div>
-          )}
-
-          {isCreatingNewCustomer && (
-            <div className="bg-slate-50 border border-slate-200 p-4 rounded-lg space-y-4">
-              <h4 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-                Create New Customer
-              </h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="md:col-span-2">
-                  <Label>New Organization Name</Label>
-                  <InputGroup>
-                    <InputGroupAddon><Building2 className="w-4 h-4 text-slate-400" /></InputGroupAddon>
-                    <InputGroupInput
-                      placeholder="Organization Name"
-                      value={newCustomerData.orgName}
-                      onChange={(e) => setNewCustomerData({ ...newCustomerData, orgName: e.target.value })}
-                    />
-                  </InputGroup>
-                </div>
-                <div>
-                  <Label>Point of Contact</Label>
-                  <InputGroup>
-                    <InputGroupAddon><User className="w-4 h-4 text-slate-400" /></InputGroupAddon>
-                    <InputGroupInput
-                      placeholder="Full Name"
-                      value={newCustomerData.contact}
-                      onChange={(e) => setNewCustomerData({ ...newCustomerData, contact: e.target.value })}
-                    />
-                  </InputGroup>
-                </div>
-                <div>
-                  <Label>Contact Email</Label>
-                  <InputGroup>
-                    <InputGroupAddon><Mail className="w-4 h-4 text-slate-400" /></InputGroupAddon>
-                    <InputGroupInput
-                      placeholder="email@client.com"
-                      value={newCustomerData.email}
-                      onChange={(e) => setNewCustomerData({ ...newCustomerData, email: e.target.value })}
-                    />
-                  </InputGroup>
-                </div>
-                <div className="md:col-span-2 flex justify-end gap-2 mt-2">
-                  <button
-                    type="button"
-                    onClick={() => { setIsCreatingNewCustomer(false); handleClientChange(''); }}
-                    className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200 rounded-md transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveNewCustomer}
-                    disabled={!newCustomerData.orgName.trim()}
-                    className="px-4 py-2 text-sm bg-slate-800 text-white rounded-md hover:bg-slate-700 transition-colors disabled:opacity-50"
-                  >
-                    Save & Select Customer
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </CardContent>
       </Card>
 
@@ -727,8 +705,7 @@ export default function ProjectCreationForm() {
                   <Label>Industry Type</Label>
                   <Select
                     showSearch={true}
-                    disableFilter={true}
-                    searchPlaceholder="Add new industry type..."
+                    searchPlaceholder="Search or add industry type..."
                     placeholder="Select industry..."
                     options={industryTypes}
                     value={formData.projectType || ''}
@@ -906,6 +883,8 @@ export default function ProjectCreationForm() {
               <Label>Project Management Team</Label>
               <Select
                 key={`pm-select-${formData.pmAssigned.length}`}
+                showSearch={true}
+                searchPlaceholder="Search managers..."
                 placeholder="Add Manager..."
                 options={managers
                   .filter(m => !formData.pmAssigned.includes(Number(m.id)))
@@ -1009,7 +988,18 @@ export default function ProjectCreationForm() {
 
       {/* FOOTER ACTIONS */}
       <div className="flex justify-end gap-4 pt-6 border-t border-slate-200">
-        <button className="px-8 py-2.5 rounded-lg text-slate-600 hover:bg-slate-100 font-semibold transition-all">Cancel</button>
+        <button
+          type="button"
+          onClick={() => {
+            setFormData(initialFormState);
+            setImageFile(null);
+            setShowValidationErrors(false);
+            navigate(-1);
+          }}
+          className="px-8 py-2.5 rounded-lg text-slate-600 hover:bg-slate-100 font-semibold transition-all"
+        >
+          Cancel
+        </button>
         <button
           onClick={handleInitializeProject}
           disabled={projectLoading}
@@ -1084,6 +1074,26 @@ export default function ProjectCreationForm() {
           </div>
         </div>
       )}
+
+      <Dialog open={showCustomerDialog} onOpenChange={setShowCustomerDialog}>
+        <DialogContent 
+          className="max-w-[95vw] sm:max-w-[90vw] md:max-w-7xl h-[92vh] rounded-2xl p-0 border-none shadow-2xl transition-all duration-150 will-change-transform overflow-hidden flex flex-col bg-white"
+        >
+          <div className="z-50 border-b border-slate-100 px-10 py-6 flex flex-col gap-1 bg-white shrink-0">
+            <DialogTitle className="text-2xl font-black text-slate-900 tracking-tight">Create New Customer</DialogTitle>
+            <DialogDescription className="text-slate-500 text-sm">
+              Provide organization and contact details to register this customer in the system.
+            </DialogDescription>
+          </div>
+          <div className="px-10 py-8 flex-1 overflow-y-auto custom-scrollbar">
+            <CustomerCreationForm 
+              hideHeader={true}
+              onSuccess={handleCustomerSuccess}
+              onCancel={() => setShowCustomerDialog(false)}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
