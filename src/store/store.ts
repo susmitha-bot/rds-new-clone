@@ -4,6 +4,7 @@ import bankReducer from "./slices/bankslice";
 import customerReducer from "./slices/customerSlice";
 
 import currencyReducer from "./slices/currencyslice";
+import rolesReducer from "./slices/rolesSlice";
 
 import vendorReducer from "./slices/vendorslice"
 import projectReducer from "./slices/projectSlice";
@@ -16,6 +17,7 @@ export const store = configureStore({
     customer: customerReducer,
     vendor: vendorReducer,
     currency: currencyReducer,
+    roles: rolesReducer,
     project: projectReducer,
     microsoftTeam: microsoftTeamReducer,
     // Add slices here as they are created
