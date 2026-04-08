@@ -1,7 +1,5 @@
-
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Button } from "../ui/button"
-import { MoreHorizontal } from "lucide-react"
+import { Edit } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -91,7 +89,7 @@ const VendorEditMain = ({ data }: vendorEditMainProps) => {
             return;
         }
         if (phone && !isValidPhoneNumber(phone)) {
-            setPhoneError("Invalid phone number")
+            setPhoneError("Enter a valid phone number with country code (e.g., +91 9876543210)");
             return;
         }
         if (email && !isValidEmail(email)) {
@@ -124,7 +122,7 @@ const VendorEditMain = ({ data }: vendorEditMainProps) => {
     }
     return (
         <div>
-            <DropdownMenu>
+            {/* <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-slate-900">
                         <MoreHorizontal className="h-4 w-4" />
@@ -138,7 +136,18 @@ const VendorEditMain = ({ data }: vendorEditMainProps) => {
                         Edit Details
                     </DropdownMenuItem>
                 </DropdownMenuContent>
-            </DropdownMenu>
+            </DropdownMenu> */}
+            <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                    openMainDetailsEdit()
+                    handleClear()
+                }}
+                className="h-9 text-xs font-bold rounded-lg px-4 gap-2 border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100 transition-all"
+            >
+                <Edit className="h-3.5 w-3.5" /> Edit Details
+            </Button>
             <Dialog open={isEditMainDetailsOpen} onOpenChange={setIsEditMainDetailsOpen}>
                 <DialogContent className="sm:max-w-md border-none shadow-2xl rounded-3xl">
                     <DialogHeader>

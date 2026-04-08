@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   DollarSign,
   MapPin,
@@ -14,8 +14,35 @@ import {
   Globe,
   Search,
   ImagePlus,
-  X
+  X,
+  Loader2,
+  Plus
 } from 'lucide-react';
+import { useDispatch, useSelector } from 'react-redux';
+import type { AppDispatch, RootState } from '@/store/store';
+import { fetchCompanyList } from '@/store/slices/companyslice';
+import { fetchCurrencyList } from '@/store/slices/currencyslice';
+import { fetchCustomerList } from '@/store/slices/customerSlice';
+import { fetchMicrosoftTeams } from '@/store/slices/microsoftTeamSlice';
+import { createProject, resetProjectStatus, fetchProjectManagers, fetchProjectDetail, updateProject, fetchIndustryTypes } from '@/store/slices/projectSlice';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { getCurrencySymbol, formatCurrency } from '@/utils/currencyUtils';
+import { toast } from "sonner";
+import {
+  Select as ShadcnSelect,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog"
+import CustomerCreationForm from '@/components/customer/CustomerCreationForm';
 
 // --- UI PRIMITIVES (SHADCN STYLE) ---
 const Card = ({ children, className }: { children: React.ReactNode, className?: string }) => (
@@ -30,8 +57,11 @@ const CardHeader = ({ title, icon: Icon }: { title: string, icon?: any }) => (
 const CardContent = ({ children, className }: { children: React.ReactNode, className?: string }) => (
   <div className={`p-6 ${className}`}>{children}</div>
 );
-const Label = ({ children }: { children: React.ReactNode }) => (
-  <label className="block text-sm font-medium text-slate-700 mb-1.5">{children}</label>
+const Label = ({ children, required }: { children: React.ReactNode, required?: boolean }) => (
+  <label className="block text-sm font-medium text-slate-700 mb-1.5">
+    {children}
+    {required && <span className="text-red-500 ml-1">*</span>}
+  </label>
 );
 
 // --- UPDATED INPUT GROUP COMPONENTS ---
@@ -50,27 +80,171 @@ const InputGroupInput = (props: React.InputHTMLAttributes<HTMLInputElement>) => 
   />
 );
 
-const Input = (props: React.InputHTMLAttributes<HTMLInputElement>) => (
-  <input {...props} className={`w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm transition-all ${props.className}`} />
-);
+const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>((props, ref) => (
+  <input ref={ref} {...props} className={`w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm transition-all ${props.className}`} />
+));
 const Textarea = (props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => (
   <textarea {...props} className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm transition-all min-h-[100px]" />
 );
-const Select = ({ value, onChange, options, disabled = false }: { value: string, onChange: (val: string) => void, options: (string | { label: string, value: string })[], disabled?: boolean }) => (
-  <select
-    value={value}
-    onChange={(e) => onChange(e.target.value)}
-    disabled={disabled}
-    className={`w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm bg-white ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
-  >
-    {options.map((opt, i) => {
-      const isString = typeof opt === 'string';
-      const val = isString ? opt : (opt as any).value;
-      const label = isString ? opt : (opt as any).label;
-      return <option key={i} value={val}>{label}</option>;
-    })}
-  </select>
-);
+const Select = ({ value, onChange, options, disabled = false, placeholder, className, onAddCustom, searchPlaceholder = "Add new industry type...", showSearch = false }: {
+  value: string | number,
+  onChange: (val: string) => void,
+  options: (string | { label: string; value: string | number })[],
+  disabled?: boolean,
+  placeholder?: string,
+  className?: string,
+  onAddCustom?: (val: string) => void,
+  searchPlaceholder?: string,
+  showSearch?: boolean,
+  disableFilter?: boolean
+}) => {
+  const [searchValue, setSearchValue] = useState("");
+  const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const placeholderOption = options.find(opt => typeof opt !== 'string' && (opt.value === "" || opt.value === undefined || opt.value === null)) as { label: string, value: string } | undefined;
+  const effectivePlaceholder = placeholder || placeholderOption?.label || "Select...";
+  const safeValue = (value === "" || value === undefined || value === null) ? undefined : value.toString();
+
+  const displayOptions = [...options];
+  if (safeValue && !displayOptions.some(opt => {
+    const val = typeof opt === 'string' ? opt : opt.value?.toString();
+    return val === safeValue;
+  })) {
+    displayOptions.push(safeValue);
+  }
+
+  const filteredOptions = displayOptions.filter(opt => {
+    const isPlaceholder = typeof opt !== 'string' && (opt.value === "" || opt.value === undefined || opt.value === null);
+    if (isPlaceholder) return false;
+    
+    const val = typeof opt === 'string' ? opt : opt.value?.toString();
+    // Always show the "Add New" button so it's available even when search has no matches
+    if (val === '__NEW__') return true;
+
+    const label = typeof opt === 'string' ? opt : opt.label;
+    return label.toLowerCase().includes(searchValue.toLowerCase());
+  });
+
+  const isDuplicate = options.some(opt => {
+    const label = typeof opt === 'string' ? opt : (opt as any).label;
+    return label.toLowerCase() === searchValue.trim().toLowerCase();
+  });
+
+  const isAddDisabled = !searchValue.trim() || isDuplicate;
+
+  // Clear search and manage focus
+  useEffect(() => {
+    if (!open) {
+      setSearchValue("");
+    } else if (showSearch) {
+      // Small timeout to ensure Radix has finished its initial focus management
+      const timer = setTimeout(() => {
+        inputRef.current?.focus();
+      }, 10);
+      return () => clearTimeout(timer);
+    }
+  }, [open, showSearch]);
+
+  return (
+    <ShadcnSelect
+      key={safeValue || "empty"}
+      open={open}
+      onOpenChange={setOpen}
+      value={safeValue}
+      onValueChange={(val) => {
+        if (val === 'clear_selection_internal') {
+          onChange('');
+        } else {
+          onChange(val);
+        }
+        setOpen(false);
+      }}
+      disabled={disabled}
+    >
+      <SelectTrigger className={`w-full bg-white border-slate-300 rounded-md h-9 text-sm focus:ring-2 focus:ring-slate-500 transition-all ${className}`}>
+        <SelectValue placeholder={effectivePlaceholder} />
+      </SelectTrigger>
+      <SelectContent 
+        className="bg-white border-slate-200" 
+        position="popper" 
+        sideOffset={4}
+        fixedHeader={showSearch ? (
+          <div 
+            className="p-2 bg-white" 
+            onKeyDownCapture={(e) => e.stopPropagation()}
+            onPointerDownCapture={(e) => e.stopPropagation()}
+          >
+            <div className="relative">
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <Input 
+                ref={inputRef}
+                placeholder={searchPlaceholder}
+                className="h-8 pl-8 pr-8 text-xs border-slate-200 focus:ring-1 focus:ring-slate-400"
+                value={searchValue}
+                onChange={(e) => setSearchValue(e.target.value)}
+                onKeyDownCapture={(e) => {
+                  e.stopPropagation(); 
+                  if (e.key === 'Enter' && onAddCustom && searchValue.trim()) {
+                    e.preventDefault();
+                    onAddCustom(searchValue.trim());
+                    setSearchValue("");
+                    setOpen(false);
+                  }
+                }}
+                onKeyPressCapture={(e) => e.stopPropagation()}
+                onKeyUpCapture={(e) => e.stopPropagation()}
+              />
+              {onAddCustom && (
+                <button 
+                  disabled={isAddDisabled}
+                  onClick={(e) => {
+                    if (isAddDisabled) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onAddCustom(searchValue.trim());
+                    setSearchValue("");
+                    setOpen(false);
+                  }}
+                  onPointerDownCapture={(e) => e.stopPropagation()}
+                  className={`absolute right-2 top-2 h-4 w-4 transition-colors ${isAddDisabled ? 'text-slate-200 cursor-not-allowed' : 'text-slate-400 hover:text-slate-600'}`}
+                  title={isDuplicate ? "Already in list" : "Add new"}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        ) : undefined}
+      >
+        <SelectGroup className="pt-1">
+          {value && value !== '' && (
+            <SelectItem value="clear_selection_internal" className="text-xs text-slate-400 italic mb-1 border-b border-slate-50 pb-2">
+              Clear selection
+            </SelectItem>
+          )}
+          {filteredOptions.length > 0 ? (
+            filteredOptions.map((opt, i) => {
+              const label = typeof opt === 'string' ? opt : (opt as any).label;
+              const val = typeof opt === 'string' ? opt : (opt as any).value.toString();
+              return (
+                <SelectItem key={i} value={val} className="text-sm">
+                  {label}
+                </SelectItem>
+              );
+            })
+          ) : (
+            <SelectItem value="none" disabled className="justify-center py-2">
+              <span className="text-[11px] text-slate-400 font-medium italic">
+                {searchValue ? (onAddCustom ? "Click + to add new" : "No results found") : "No options available"}
+              </span>
+            </SelectItem>
+          )}
+        </SelectGroup>
+      </SelectContent>
+    </ShadcnSelect>
+  );
+};
 // const Switch = ({ checked, onCheckedChange }: { checked: boolean, onCheckedChange: (c: boolean) => void }) => (
 //   <button 
 //     type="button"
@@ -85,35 +259,110 @@ const Badge = ({ children, variant = 'default' }: { children: React.ReactNode, v
   return <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${styles}`}>{children}</span>;
 };
 
-const LOCATION_CONFIG: Record<string, { currency: string, locale: string, symbol: string, code: string }> = {
-  'USA': { currency: 'USD', locale: 'en-US', symbol: '$', code: 'US' },
-  'Australia': { currency: 'AUD', locale: 'en-AU', symbol: '$', code: 'AU' },
-  'UAE': { currency: 'AED', locale: 'en-AE', symbol: 'د.إ', code: 'AE' },
-  'India': { currency: 'INR', locale: 'en-IN', symbol: '₹', code: 'IN' },
-};
+
 
 export default function ProjectCreationForm() {
-  const [customersList, setCustomersList] = useState([
-    { id: 'CUST-001', orgName: 'Preston City Developments', contact: 'Alex Rivera', email: 'alex@skyline.com' },
-    { id: 'CUST-002', orgName: 'Green Valley Estates', contact: 'Michael Ross', email: 'm.ross@gvalley.com' },
-    { id: 'CUST-003', orgName: 'TechHub Global', contact: 'Emily White', email: 'emily@techhub.io' },
-  ]);
-  const [isCreatingNewCustomer, setIsCreatingNewCustomer] = useState(false);
-  const [newCustomerData, setNewCustomerData] = useState({ orgName: '', contact: '', email: '' });
+  const dispatch = useDispatch<AppDispatch>();
+  const navigate = useNavigate();
 
-  const [formData, setFormData] = useState({
-    location: 'USA', siteAddress: '', clientName: '', clientContactPerson: '',
-    clientEmail: '', projectName: '', projectDescription: '', projectType: 'Construction',
-    totalBudget: 1000000, totalBudgetIndia: 0, visibilityPercent: 100, variationAllowed: false, variationLimit: 0,
-    pmAssigned: '', startDate: '', endDate: '', shortCode: '',
+
+  const { companies } = useSelector((state: RootState) => state.company);
+  const { currencies } = useSelector((state: RootState) => state.currency);
+  const { customers } = useSelector((state: RootState) => state.customer);
+  const { teams: microsoftTeams } = useSelector((state: RootState) => state.microsoftTeam);
+  const { loading: projectLoading, success: projectSuccess, managers, createdProject, projectDetail, industryTypes } = useSelector((state: RootState) => state.project);
+
+  const [searchParams] = useSearchParams();
+  const editId = searchParams.get('editProject');
+  const isEditMode = !!editId;
+
+  const [showSuccessDialog, setShowSuccessDialog] = useState(false);
+  const [showCustomerDialog, setShowCustomerDialog] = useState(false);
+  const [customerCreateError, setCustomerCreateError] = useState<string | null>(null);
+  const [selectKey, setSelectKey] = useState(0);
+
+  const [showValidationErrors, setShowValidationErrors] = useState(false);
+
+  const initialFormState = {
+    location: '', siteAddress: '', clientName: '', clientContactPerson: '',
+    clientEmail: '', projectName: '', projectDescription: '', projectType: '',
+    totalBudget: 0 as number | string, totalBudgetIndia: 0 as number | string, visibilityPercent: 100 as number | string, variationAllowed: false, variationLimit: 0,
+    pmAssigned: [] as number[], startDate: '', endDate: '', shortCode: '',
     profileImage: '' as string,
-  });
+    currency: '',
+    microsoftTeamId: '',
+    priority: '',
+  };
+
+  const [formData, setFormData] = useState(initialFormState);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+
+  useEffect(() => {
+    dispatch(fetchCompanyList({ page: 1, limit: 100 }));
+    dispatch(fetchCurrencyList());
+    dispatch(fetchCustomerList({ page: 1, limit: 100 }));
+    dispatch(fetchMicrosoftTeams());
+    dispatch(fetchProjectManagers());
+    dispatch(fetchIndustryTypes());
+
+    if (editId) {
+      dispatch(fetchProjectDetail(editId));
+    } else {
+      // If we're not in edit mode, ensure form is clean
+      setFormData(initialFormState);
+      setImageFile(null);
+      setShowValidationErrors(false);
+    }
+  }, [dispatch, editId]);
+
+  useEffect(() => {
+    if (isEditMode && projectDetail) {
+      const pd = projectDetail as any;
+      setFormData({
+        ...initialFormState,
+        projectName: pd.projectTitle || "",
+        shortCode: pd.projectShortWord || "",
+        projectType: pd.industryType || "",
+        siteAddress: pd.address || "",
+        projectDescription: pd.projectDescription || "",
+        location: pd.companyId || "",
+        currency: pd.currency?.currencyCode || "",
+        microsoftTeamId: pd.teamId || "",
+        clientName: pd.customer?.orgName || "",
+        clientContactPerson: (pd.customer?.contacts?.find((c: any) => c.isPrimary) || pd.customer?.contacts?.[0])?.name || "",
+        clientEmail: (pd.customer?.contacts?.find((c: any) => c.isPrimary) || pd.customer?.contacts?.[0])?.email || "",
+        totalBudget: pd.contractAmount || 0,
+        totalBudgetIndia: pd.indianBudget || 0,
+        visibilityPercent: pd.visibilityPercentage || 100,
+        startDate: pd.startDate ? pd.startDate.split('T')[0] : "",
+        endDate: pd.endDate ? pd.endDate.split('T')[0] : "",
+        pmAssigned: pd.projectManager?.map((pm: any) => Number(pm.id)) || [],
+        profileImage: pd.projectImage && pd.projectImage !== 'erp.png' ? pd.projectImage : "",
+        priority: pd.priority || ""
+      });
+    }
+  }, [projectDetail, isEditMode]);
+
+  useEffect(() => {
+    if (projectSuccess && createdProject) {
+      setShowSuccessDialog(true);
+      // We don't reset project status here yet, let the dialog handle it or do it on close
+    }
+  }, [projectSuccess, createdProject]);
+
+  const handleCloseDialog = () => {
+    setShowSuccessDialog(false);
+    setFormData(initialFormState);
+    setImageFile(null);
+    dispatch(resetProjectStatus());
+  };
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setImageFile(file);
     const reader = new FileReader();
     reader.onloadend = () => {
       setFormData(prev => ({ ...prev, profileImage: reader.result as string }));
@@ -121,76 +370,183 @@ export default function ProjectCreationForm() {
     reader.readAsDataURL(file);
   };
 
-  const currentConfig = LOCATION_CONFIG[formData.location];
+  const pmVisibleBudget = Number(formData.totalBudget || 0) * (Number(formData.visibilityPercent || 0) / 100);
+  const hiddenBudget = Number(formData.totalBudget || 0) - pmVisibleBudget;
 
   const handleClientChange = (val: string) => {
-    if (val === '__NEW__') {
-      setIsCreatingNewCustomer(true);
-      setFormData({ ...formData, clientName: '', clientContactPerson: '', clientEmail: '' });
-    } else if (val === '') {
-      setIsCreatingNewCustomer(false);
+    if (val === '') {
       setFormData({ ...formData, clientName: '', clientContactPerson: '', clientEmail: '' });
     } else {
-      setIsCreatingNewCustomer(false);
-      const customer = customersList.find(c => c.orgName === val);
+      const customer = customers.find(c => c.orgName === val);
       if (customer) {
-        setFormData({ ...formData, clientName: customer.orgName, clientContactPerson: customer.contact, clientEmail: customer.email });
+        const primaryContact = customer.contacts.find(c => c.isPrimary) || customer.contacts[0];
+        setFormData({
+          ...formData,
+          clientName: customer.orgName,
+          clientContactPerson: primaryContact?.name || '',
+          clientEmail: primaryContact?.email || ''
+        });
       } else {
         setFormData({ ...formData, clientName: val, clientContactPerson: '', clientEmail: '' });
       }
     }
   };
 
-  const handleSaveNewCustomer = () => {
-    if (newCustomerData.orgName.trim() === '') return;
-    const newCustomer = {
-      id: `CUST-00${customersList.length + 1}`,
-      orgName: newCustomerData.orgName,
-      contact: newCustomerData.contact,
-      email: newCustomerData.email
-    };
-    setCustomersList([...customersList, newCustomer]);
+  const handleCustomerSuccess = (customerResponse: any) => {
+    // Based on the user's provided response structure
+    const newCustomer = customerResponse.response.data;
+    const primaryContact = newCustomer.contacts?.find((c: any) => c.isPrimary) || newCustomer.contacts?.[0];
+
+    // Refresh the customer list so the new customer appears in selectors
+    dispatch(fetchCustomerList({ page: 1, limit: 100 }));
+
     setFormData({
       ...formData,
       clientName: newCustomer.orgName,
-      clientContactPerson: newCustomer.contact,
-      clientEmail: newCustomer.email
+      clientContactPerson: primaryContact?.name || '',
+      clientEmail: primaryContact?.email || ''
     });
-    setIsCreatingNewCustomer(false);
-    setNewCustomerData({ orgName: '', contact: '', email: '' });
+
+    setShowCustomerDialog(false);
+    setCustomerCreateError(null);
   };
 
-  const formatMoney = (amount: number) => new Intl.NumberFormat(currentConfig.locale, { style: 'currency', currency: currentConfig.currency, maximumFractionDigits: 0 }).format(amount);
-  const pmVisibleBudget = formData.totalBudget * (formData.visibilityPercent / 100);
-  const hiddenBudget = formData.totalBudget - pmVisibleBudget;
+  const handleInitializeProject = async () => {
+    // Validation
+    const isMissingTitle = !formData.projectName.trim();
+    const isMissingStart = !formData.startDate;
+    const isMissingEnd = !formData.endDate;
+    const isMissingRegion = !formData.location;
+    const isMissingCurrency = !formData.currency;
+    const isMissingClient = !formData.clientName;
+
+    if (isMissingTitle || isMissingStart || isMissingEnd || isMissingRegion || isMissingCurrency || isMissingClient) {
+      setShowValidationErrors(true);
+      return;
+    }
+
+    setShowValidationErrors(false);
+    const selectedCurrency = currencies.find(c => c.currencyCode === formData.currency);
+    const selectedCustomer = customers.find(c => c.orgName === formData.clientName);
+
+    // Dummy mapping for managers to IDs since we don't have an employee list in store yet
+    const projectData = {
+      projectTitle: formData.projectName,
+      projectImage: imageFile ? imageFile.name : "",
+      projectShortWord: formData.shortCode,
+      industryType: formData.projectType,
+      priority: formData.priority,
+      address: formData.siteAddress,
+      projectDescription: formData.projectDescription,
+      companyId: formData.location,
+      currencyId: Number(selectedCurrency?.id || 0),
+      teamId: formData.microsoftTeamId,
+      customerId: Number(selectedCustomer?.id || 0),
+      contractAmount: Number(formData.totalBudget || 0),
+      indianBudget: Number(formData.totalBudgetIndia || 0),
+      visibilityPercentage: Number(formData.visibilityPercent || 0),
+      visibileAmount: pmVisibleBudget,
+      projectManager: formData.pmAssigned.map(id => ({ id })),
+      startDate: formData.startDate ? new Date(formData.startDate).toISOString() : "",
+      endDate: formData.endDate ? new Date(formData.endDate).toISOString() : ""
+    };
+
+    const submitData = new FormData();
+    submitData.append("data", JSON.stringify(projectData));
+    if (imageFile) {
+      submitData.append("projectImage", imageFile);
+    }
+
+    try {
+      if (isEditMode && editId) {
+        await dispatch(updateProject({ projectId: editId, payload: submitData })).unwrap();
+        toast.success("Project updated successfully");
+        navigate(-1);
+      } else {
+        await dispatch(createProject(submitData)).unwrap();
+      }
+    } catch (err: any) {
+      toast.error(err || "Failed to create project");
+    }
+  };
+
+  const formatMoney = (amount: number, code?: string) => {
+    return formatCurrency(amount, code || formData.currency || 'USD');
+  };
 
   const calculateDuration = () => {
     if (!formData.startDate || !formData.endDate) return 'TBD';
     const start = new Date(formData.startDate);
     const end = new Date(formData.endDate);
+    if (end <= start) return 'Invalid Range';
     const diffDays = Math.ceil(Math.abs(end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
     return `${Math.floor(diffDays / 30)} Months (${diffDays} Days)`;
+  };
+
+  const getNextDay = (dateStr: string) => {
+    if (!dateStr) return undefined;
+    const date = new Date(dateStr);
+    date.setDate(date.getDate() + 1);
+    return date.toISOString().split('T')[0];
+  };
+
+  const getPreviousDay = (dateStr: string) => {
+    if (!dateStr) return undefined;
+    const date = new Date(dateStr);
+    date.setDate(date.getDate() - 1);
+    return date.toISOString().split('T')[0];
   };
 
   return (
     <div className="space-y-6">
       {/* SECTION 1: REGIONAL SETTINGS */}
       <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-900">Project Creation Form</h1>
-        <p className="text-slate-500 mt-2">Executive control panel for project initiation and financial governance.</p>
+        <h1 className="text-3xl font-bold text-slate-900">{isEditMode ? 'Edit Project' : 'Project Creation Form'}</h1>
+        <p className="text-slate-500 mt-2">
+          {isEditMode ? (
+            <>
+              Updating <span className="text-slate-900 font-semibold">{(projectDetail as any)?.projectTitle || formData.projectName}</span> configuration and financial parameters.
+            </>
+          ) : (
+            'Executive control panel for project initiation and financial governance.'
+          )}
+        </p>
       </div>
       <Card>
         <CardHeader title="Regional Settings" icon={Globe} />
         <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
-            <Label>Operating Region</Label>
-            <Select options={Object.keys(LOCATION_CONFIG)} value={formData.location} onChange={(val) => setFormData(p => ({ ...p, location: val }))} />
+            <Label required>Operating Region</Label>
+            <Select
+              options={[
+                { label: 'Select region...', value: '' },
+                ...companies.map(c => ({ label: c.name, value: c.id.toString() }))
+              ]}
+              className={showValidationErrors && !formData.location ? "border-red-500 ring-0.5 ring-red-500 bg-red-50/10" : ""}
+              value={formData.location}
+              onChange={(val) => {
+                const comp = companies.find(c => c.id.toString() === val);
+                setFormData(p => ({ ...p, location: val, currency: comp?.currencyType || p.currency }));
+              }}
+            />
+            {showValidationErrors && !formData.location && (
+              <p className="text-[11px] text-red-500 mt-1.5">Please select an operating region</p>
+            )}
           </div>
           <div>
-            <Label>Currency</Label>
-            <div className="px-3 py-2 bg-slate-100 border border-slate-200 rounded-md text-slate-500 text-sm font-mono flex items-center justify-between">
-              <span>{currentConfig.currency}</span><span className="font-bold">{currentConfig.symbol}</span>
-            </div>
+            <Label required>Currency</Label>
+            <Select
+              options={[
+                { label: 'Select currency...', value: '' },
+                ...currencies.map(c => ({ label: `${c.currencyName} (${c.currencyCode})`, value: c.currencyCode }))
+              ]}
+              className={showValidationErrors && !formData.currency ? "border-red-500 ring-0.5 ring-red-500 bg-red-50/10" : ""}
+              value={formData.currency}
+              onChange={(val) => setFormData(p => ({ ...p, currency: val }))}
+            />
+            {showValidationErrors && !formData.currency && (
+              <p className="text-[11px] text-red-500 mt-1.5">Please select a currency</p>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -201,20 +557,40 @@ export default function ProjectCreationForm() {
         <CardContent className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div className="md:col-span-2">
-              <Label>Client Organization</Label>
+              <Label required>Client Organization</Label>
               <Select
+                key={`client-org-select-${selectKey}`}
+                showSearch={true}
+                searchPlaceholder="Search client..."
                 options={[
                   { label: 'Select Client...', value: '' },
-                  ...customersList.map(c => ({ label: c.orgName, value: c.orgName })),
+                  ...customers.map(c => ({ label: c.orgName, value: c.orgName })),
                   { label: '+ Add New Customer', value: '__NEW__' }
                 ]}
-                value={isCreatingNewCustomer ? '__NEW__' : formData.clientName}
-                onChange={handleClientChange}
+                className={showValidationErrors && !formData.clientName ? "border-red-500 ring-0.5 ring-red-500 bg-red-50/10" : ""}
+                value={formData.clientName}
+                onChange={(val) => {
+                  if (val === '__NEW__') {
+                    setShowCustomerDialog(true);
+                    setSelectKey(prev => prev + 1); 
+                  } else {
+                    handleClientChange(val);
+                  }
+                }}
               />
+              {showValidationErrors && !formData.clientName && (
+                <p className="text-[11px] text-red-500 mt-1.5 flex items-center gap-1">
+                  Please select an existing client or create a new one
+                </p>
+              )}
+              {customerCreateError && (
+                <p className="text-[11px] text-red-500 mt-1.5 flex items-center gap-1 italic">
+                  Failed to create new customer: {customerCreateError}
+                </p>
+              )}
             </div>
           </div>
 
-          {!isCreatingNewCustomer && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
               <div>
                 <Label>Point of Contact</Label>
@@ -243,67 +619,6 @@ export default function ProjectCreationForm() {
                 </InputGroup>
               </div>
             </div>
-          )}
-
-          {isCreatingNewCustomer && (
-            <div className="bg-slate-50 border border-slate-200 p-4 rounded-lg space-y-4">
-              <h4 className="text-sm font-semibold text-slate-800 flex items-center gap-2">
-                Create New Customer
-              </h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="md:col-span-2">
-                  <Label>New Organization Name</Label>
-                  <InputGroup>
-                    <InputGroupAddon><Building2 className="w-4 h-4 text-slate-400" /></InputGroupAddon>
-                    <InputGroupInput
-                      placeholder="Organization Name"
-                      value={newCustomerData.orgName}
-                      onChange={(e) => setNewCustomerData({ ...newCustomerData, orgName: e.target.value })}
-                    />
-                  </InputGroup>
-                </div>
-                <div>
-                  <Label>Point of Contact</Label>
-                  <InputGroup>
-                    <InputGroupAddon><User className="w-4 h-4 text-slate-400" /></InputGroupAddon>
-                    <InputGroupInput
-                      placeholder="Full Name"
-                      value={newCustomerData.contact}
-                      onChange={(e) => setNewCustomerData({ ...newCustomerData, contact: e.target.value })}
-                    />
-                  </InputGroup>
-                </div>
-                <div>
-                  <Label>Contact Email</Label>
-                  <InputGroup>
-                    <InputGroupAddon><Mail className="w-4 h-4 text-slate-400" /></InputGroupAddon>
-                    <InputGroupInput
-                      placeholder="email@client.com"
-                      value={newCustomerData.email}
-                      onChange={(e) => setNewCustomerData({ ...newCustomerData, email: e.target.value })}
-                    />
-                  </InputGroup>
-                </div>
-                <div className="md:col-span-2 flex justify-end gap-2 mt-2">
-                  <button
-                    type="button"
-                    onClick={() => { setIsCreatingNewCustomer(false); handleClientChange(''); }}
-                    className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200 rounded-md transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSaveNewCustomer}
-                    disabled={!newCustomerData.orgName.trim()}
-                    className="px-4 py-2 text-sm bg-slate-800 text-white rounded-md hover:bg-slate-700 transition-colors disabled:opacity-50"
-                  >
-                    Save & Select Customer
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </CardContent>
       </Card>
 
@@ -360,15 +675,21 @@ export default function ProjectCreationForm() {
             </div>
             <div className="flex-1 space-y-4">
               <div>
-                <Label>Project Title</Label>
+                <Label required>Project Title</Label>
                 <InputGroup>
                   <InputGroupAddon><Search className="w-4 h-4 text-slate-400" /></InputGroupAddon>
                   <InputGroupInput
                     placeholder="Formal name of the project"
+                    className={showValidationErrors && !formData.projectName.trim() ? "border-red-500 ring-1 ring-red-500 bg-red-50/10" : ""}
                     value={formData.projectName}
                     onChange={(e) => setFormData({ ...formData, projectName: e.target.value })}
                   />
                 </InputGroup>
+                {showValidationErrors && !formData.projectName.trim() && (
+                  <p className="text-[11px] text-red-500 mt-1.5 flex items-center gap-1">
+                    Please provide a formal title for this project
+                  </p>
+                )}
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
@@ -382,11 +703,25 @@ export default function ProjectCreationForm() {
                 </div>
                 <div>
                   <Label>Industry Type</Label>
-                  <Select options={['Hospitality', 'Interior', 'Villas', 'BIM Implementation']} value={formData.projectType} onChange={(val) => setFormData({ ...formData, projectType: val })} />
+                  <Select
+                    showSearch={true}
+                    searchPlaceholder="Search or add industry type..."
+                    placeholder="Select industry..."
+                    options={industryTypes}
+                    value={formData.projectType || ''}
+                    onAddCustom={(newType) => {
+                      setFormData(p => ({ ...p, projectType: newType }));
+                    }}
+                    onChange={(val) => setFormData({ ...formData, projectType: val })}
+                  />
                 </div>
                 <div>
                   <Label>Internal Priority</Label>
-                  <Select options={['Standard', 'High Priority', 'Critical Path']} value={'High Priority'} onChange={() => { }} />
+                  <Select 
+                    options={['Low', 'Medium', 'High']} 
+                    value={formData.priority} 
+                    onChange={(val) => setFormData({ ...formData, priority: val })} 
+                  />
                 </div>
               </div>
             </div>
@@ -421,15 +756,26 @@ export default function ProjectCreationForm() {
               <div>
                 <Label>Total Approved Project Budget</Label>
                 <InputGroup>
-                  <InputGroupAddon><span className="text-slate-500 text-sm font-bold">{currentConfig.symbol}</span></InputGroupAddon>
+                  <InputGroupAddon><span className="text-slate-500 text-sm font-bold">{getCurrencySymbol(formData.currency)}</span></InputGroupAddon>
                   <InputGroupInput
                     type="number"
                     className="font-bold border-slate-200"
+                    placeholder="0.00"
                     value={formData.totalBudget}
-                    onChange={(e) => setFormData({ ...formData, totalBudget: Number(e.target.value) })}
+                    onChange={(e) => setFormData({ ...formData, totalBudget: e.target.value === '' ? '' : Number(e.target.value) })}
                   />
                 </InputGroup>
-                <p className="text-xs text-slate-600 mt-2 font-medium">Equivalent to: {formatMoney(formData.totalBudget)}</p>
+                <p className="text-xs text-slate-600 mt-2 font-medium">
+                  {formData.currency && currencies.find(c => c.currencyCode === formData.currency) ? (
+                    (() => {
+                      const selectedRate = Number(currencies.find(c => c.currencyCode === formData.currency)?.conversionRate || 1);
+                      const inrEquivalent = Number(formData.totalBudget || 0) * selectedRate;
+                      return `Equivalent to: ${formatCurrency(inrEquivalent, 'INR')}`;
+                    })()
+                  ) : (
+                    `Equivalent to: ${formatCurrency(Number(formData.totalBudget || 0), 'INR')}`
+                  )}
+                </p>
               </div>
 
               <div>
@@ -439,11 +785,22 @@ export default function ProjectCreationForm() {
                   <InputGroupInput
                     type="number"
                     className="font-bold border-slate-200"
+                    placeholder="0.00"
                     value={formData.totalBudgetIndia}
-                    onChange={(e) => setFormData({ ...formData, totalBudgetIndia: Number(e.target.value) })}
+                    onChange={(e) => setFormData({ ...formData, totalBudgetIndia: e.target.value === '' ? '' : Number(e.target.value) })}
                   />
                 </InputGroup>
-                <p className="text-xs text-slate-600 mt-2 font-medium"> Equivalent to: {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(formData.totalBudgetIndia || 0)}</p>
+                <p className="text-xs text-slate-600 mt-2 font-medium">
+                  {formData.currency && currencies.find(c => c.currencyCode === formData.currency) ? (
+                    (() => {
+                      const selectedRate = Number(currencies.find(c => c.currencyCode === formData.currency)?.conversionRate || 1);
+                      const selectedEquivalent = Number(formData.totalBudgetIndia || 0) / selectedRate;
+                      return `Equivalent to: ${formatCurrency(selectedEquivalent, formData.currency)}`;
+                    })()
+                  ) : (
+                    `Equivalent to: ${formatMoney(Number(formData.totalBudgetIndia || 0))}`
+                  )}
+                </p>
               </div>
             </div>
 
@@ -456,9 +813,14 @@ export default function ProjectCreationForm() {
                     type="number"
                     min="0"
                     max="100"
+                    placeholder='100'
                     className="w-full pl-3 pr-8 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500 text-sm transition-all"
                     value={formData.visibilityPercent}
                     onChange={(e) => {
+                      if (e.target.value === '') {
+                        setFormData({ ...formData, visibilityPercent: '' });
+                        return;
+                      }
                       const val = Math.min(100, Math.max(0, Number(e.target.value)));
                       setFormData({ ...formData, visibilityPercent: val });
                     }}
@@ -478,7 +840,7 @@ export default function ProjectCreationForm() {
                 <Label>Operational Budget Visibility</Label>
                 <p className="text-xs text-slate-500">Adjust the slider or enter percentage above to control PM access.</p>
               </div>
-              {formData.visibilityPercent < 100 ? <Badge variant="default"> Restricted</Badge> : <Badge>Full View</Badge>}
+              {Number(formData.visibilityPercent || 0) < 100 ? <Badge variant="default"> Restricted</Badge> : <Badge>Full View</Badge>}
             </div>
 
             <div className="bg-slate-50 p-6 rounded-xl border border-slate-200">
@@ -489,12 +851,12 @@ export default function ProjectCreationForm() {
                   min="0"
                   max="100"
                   step="1"
-                  value={formData.visibilityPercent}
+                  value={Number(formData.visibilityPercent || 0)}
                   onChange={(e) => setFormData({ ...formData, visibilityPercent: Number(e.target.value) })}
                   className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-slate-600"
                 />
                 <Eye className="w-5 h-5 text-slate-600" />
-                <span className="font-bold text-xl w-16 text-right">{formData.visibilityPercent}%</span>
+                <span className="font-bold text-xl w-16 text-right">{Number(formData.visibilityPercent || 0)}%</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -515,26 +877,106 @@ export default function ProjectCreationForm() {
       {/* SECTION 5: OWNERSHIP & TIMELINE */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>
-          <CardHeader title="Ownership" icon={Users} />
-          <CardContent className="space-y-4">
+          <CardHeader title="Ownership & Integration" icon={Users} />
+          <CardContent className="space-y-6">
             <div>
-              <Label>Primary Project Manager</Label>
-              <Select options={['Assign Manager...', 'Alice Johnson', 'Bob Smith']} value={formData.pmAssigned} onChange={(val) => setFormData({ ...formData, pmAssigned: val })} />
-            </div>
-            {/* <div className="pt-2">
-              <Label>Executive Stakeholders</Label>
-              <div className="flex -space-x-2">
-                {[1, 2].map(i => <div key={i} className="h-8 w-8 rounded-full ring-2 ring-white bg-slate-200 flex items-center justify-center text-[10px] font-bold">DIR</div>)}
+              <Label>Project Management Team</Label>
+              <Select
+                key={`pm-select-${formData.pmAssigned.length}`}
+                showSearch={true}
+                searchPlaceholder="Search managers..."
+                placeholder="Add Manager..."
+                options={managers
+                  .filter(m => !formData.pmAssigned.includes(Number(m.id)))
+                  .map(m => ({ label: m.name, value: m.id }))
+                }
+                value={''}
+                onChange={(val) => {
+                  if (val) {
+                    setFormData(p => ({ ...p, pmAssigned: [...p.pmAssigned, Number(val)] }));
+                  }
+                }}
+              />
+              <div className="flex flex-wrap gap-2 mt-3">
+                {formData.pmAssigned.map((pmId: number) => {
+                  const pm = managers.find(m => Number(m.id) === pmId);
+                  if (!pm) return null;
+                  return (
+                    <div key={pmId} className="flex items-center gap-1.5 bg-slate-100 px-2 py-1 rounded-md border border-slate-200">
+                      <span className="text-xs font-medium text-slate-700">{pm.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setFormData(p => ({ ...p, pmAssigned: p.pmAssigned.filter(item => item !== pmId) }))}
+                        className="text-slate-400 hover:text-red-500 transition-colors"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
-            </div> */}
+            </div>
+
+            <div className="pt-2 border-t border-slate-100">
+              <Label>Microsoft Team</Label>
+              <Select
+                options={microsoftTeams.map(team => ({ label: team.displayName, value: team.id }))}
+                value={formData.microsoftTeamId}
+                placeholder="Select team..."
+                onChange={(val) => setFormData(p => ({ ...p, microsoftTeamId: val }))}
+              />
+              <p className="text-[10px] text-slate-400 mt-2 flex items-center gap-1">
+                <Globe className="w-3 h-3" /> Connect this project to a specific MS Teams workspace.
+              </p>
+            </div>
           </CardContent>
         </Card>
         <Card>
           <CardHeader title="Timeline" icon={Clock} />
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              <div><Label>Start Date</Label><Input type="date" value={formData.startDate} onChange={(e) => setFormData({ ...formData, startDate: e.target.value })} /></div>
-              <div><Label>Projected End</Label><Input type="date" value={formData.endDate} onChange={(e) => setFormData({ ...formData, endDate: e.target.value })} /></div>
+              <div>
+                <Label required>Start Date</Label>
+                <Input
+                  type="date"
+                  className={showValidationErrors && !formData.startDate ? "border-red-500 ring-1 ring-red-500 bg-red-50/10" : ""}
+                  value={formData.startDate}
+                  max={getPreviousDay(formData.endDate)}
+                  onChange={(e) => {
+                    const newStart = e.target.value;
+                    setFormData(prev => ({
+                      ...prev,
+                      startDate: newStart,
+                      // Clear end date if it's now before or same as start date
+                      endDate: (newStart && prev.endDate && prev.endDate <= newStart) ? '' : prev.endDate
+                    }));
+                  }}
+                />
+                {showValidationErrors && !formData.startDate && (
+                  <p className="text-[11px] text-red-500 mt-1.5">Required</p>
+                )}
+              </div>
+              <div>
+                <Label required>Projected End</Label>
+                <Input
+                  type="date"
+                  className={showValidationErrors && !formData.endDate ? "border-red-500 ring-1 ring-red-500 bg-red-50/10" : ""}
+                  value={formData.endDate}
+                  min={getNextDay(formData.startDate)}
+                  onChange={(e) => {
+                    const newEnd = e.target.value;
+                    setFormData(prev => ({
+                      ...prev,
+                      endDate: newEnd,
+                      // Clear start date if it's now after or same as end date
+                      startDate: (newEnd && prev.startDate && prev.startDate >= newEnd) ? '' : prev.startDate
+                    }));
+                  }}
+                />
+                {showValidationErrors && !formData.endDate && (
+                  <p className="text-[11px] text-red-500 mt-1.5">Required</p>
+                )}
+              </div>
             </div>
             <div className="bg-slate-50 p-3 rounded-md flex justify-between items-center border border-slate-100">
               <span className="text-xs font-semibold text-slate-700 uppercase tracking-wider">Est. Duration:</span>
@@ -546,11 +988,112 @@ export default function ProjectCreationForm() {
 
       {/* FOOTER ACTIONS */}
       <div className="flex justify-end gap-4 pt-6 border-t border-slate-200">
-        <button className="px-8 py-2.5 rounded-lg text-slate-600 hover:bg-slate-100 font-semibold transition-all">Cancel</button>
-        <button className="px-8 py-2.5 rounded-lg bg-slate-900 text-white shadow-lg hover:bg-slate-700 font-semibold flex items-center gap-2 transition-all">
-          <CheckCircle2 className="w-5 h-5" /> Initialize Project
+        <button
+          type="button"
+          onClick={() => {
+            setFormData(initialFormState);
+            setImageFile(null);
+            setShowValidationErrors(false);
+            navigate(-1);
+          }}
+          className="px-8 py-2.5 rounded-lg text-slate-600 hover:bg-slate-100 font-semibold transition-all"
+        >
+          Cancel
+        </button>
+        <button
+          onClick={handleInitializeProject}
+          disabled={projectLoading}
+          className="px-8 py-2.5 rounded-lg bg-slate-900 text-white shadow-lg hover:bg-slate-700 font-semibold flex items-center gap-2 transition-all disabled:opacity-50"
+        >
+          {projectLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
+          {isEditMode ? 'Update Project' : 'Initialize Project'}
         </button>
       </div>
+
+      {showSuccessDialog && createdProject && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[2px] animate-in fade-in duration-300">
+          <div className="max-w-md w-full bg-white rounded-2xl shadow-2xl animate-in zoom-in-95 duration-300 relative border-0 overflow-hidden">
+            <button
+              onClick={handleCloseDialog}
+              className="absolute right-4 top-4 text-slate-400 hover:text-slate-600 transition-colors bg-slate-100/50 p-1.5 rounded-full z-10"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="p-8 text-center">
+              <h2 className="text-2xl font-bold text-slate-900 mb-2">Project Created!</h2>
+              <p className="text-slate-500 mb-8 italic">"{createdProject.projectTitle}" has been successfully initialized.</p>
+
+              <div className="bg-slate-50 rounded-xl p-6 text-left mb-8 space-y-4 border border-slate-100">
+                <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+                  <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">Name</span>
+                  <span className="text-sm font-bold text-slate-800">{createdProject.projectTitle}</span>
+                </div>
+                {createdProject.projectShortWord && (
+                  <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+                    <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">Code</span>
+                    <span className="text-xs font-mono bg-slate-200/50 px-2 py-0.5 rounded text-slate-700">{createdProject.projectShortWord}</span>
+                  </div>
+                )}
+                <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+                  <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">Region</span>
+                  <span className="text-sm font-semibold text-slate-700 truncate ml-4 max-w-[200px] text-right">
+                    {companies.find(c => c.id === createdProject.companyId)?.name || createdProject.companyId}
+                  </span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">Client</span>
+                  <span className="text-sm font-semibold text-slate-700">
+                    {customers.find(c => c.id === createdProject.customerId)?.orgName || createdProject.customerId}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <button
+                  onClick={() => {
+                    handleCloseDialog();
+                    navigate(-1);
+                  }}
+                  className="px-4 py-3 bg-white border border-slate-200 text-slate-700 rounded-xl font-bold text-sm hover:bg-slate-50 transition-all active:scale-95 flex items-center justify-center gap-2"
+                >
+                  Back
+                </button>
+                <button
+                  onClick={() => {
+                    const id = createdProject.id;
+                    handleCloseDialog();
+                    navigate(`/project/${id}`);
+                  }}
+                  className="px-4 py-3 bg-slate-900 text-white rounded-xl font-bold text-sm hover:bg-slate-800 transition-all shadow-lg shadow-slate-200 active:scale-95 flex items-center justify-center gap-2"
+                >
+                  Details
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Dialog open={showCustomerDialog} onOpenChange={setShowCustomerDialog}>
+        <DialogContent 
+          className="max-w-[95vw] sm:max-w-[90vw] md:max-w-7xl h-[92vh] rounded-2xl p-0 border-none shadow-2xl transition-all duration-150 will-change-transform overflow-hidden flex flex-col bg-white"
+        >
+          <div className="z-50 border-b border-slate-100 px-10 py-6 flex flex-col gap-1 bg-white shrink-0">
+            <DialogTitle className="text-2xl font-black text-slate-900 tracking-tight">Create New Customer</DialogTitle>
+            <DialogDescription className="text-slate-500 text-sm">
+              Provide organization and contact details to register this customer in the system.
+            </DialogDescription>
+          </div>
+          <div className="px-10 py-8 flex-1 overflow-y-auto custom-scrollbar">
+            <CustomerCreationForm 
+              hideHeader={true}
+              onSuccess={handleCustomerSuccess}
+              onCancel={() => setShowCustomerDialog(false)}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

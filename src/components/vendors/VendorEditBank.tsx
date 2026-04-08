@@ -1,6 +1,5 @@
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Button } from "../ui/button"
-import { Hash, MoreHorizontal } from "lucide-react"
+import { Hash } from "lucide-react"
 import { useEffect, useState } from "react"
 
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -70,11 +69,23 @@ const VendorEditBank = ({ data }: vendorEditBankProps) => {
             setIfsc("")
         }
     }, [isEditBankDetailsOpen, openType])
+
     return (
         <div>
             {data.bankDetails ? (
                 <>
-                    <DropdownMenu>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                            openBankDetailsEdit()
+                            setOpenType("edit")
+                        }}
+                        className="h-9 text-xs font-bold rounded-lg px-4 gap-2 border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100 transition-all"
+                    >
+                        <Hash className="h-3.5 w-3.5" /> Edit Bank
+                    </Button>
+                    {/* <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-slate-900">
                                 <MoreHorizontal className="h-4 w-4" />
@@ -88,7 +99,7 @@ const VendorEditBank = ({ data }: vendorEditBankProps) => {
                                 Edit Bank Details
                             </DropdownMenuItem>
                         </DropdownMenuContent>
-                    </DropdownMenu >
+                    </DropdownMenu > */}
                 </>
             ) : (
                 <div>
@@ -111,7 +122,7 @@ const VendorEditBank = ({ data }: vendorEditBankProps) => {
                 <DialogContent className="sm:max-w-md border-none shadow-2xl rounded-3xl">
                     <DialogHeader>
                         <DialogTitle className="text-xl font-bold">
-                            Edit Bank Details
+                            {openType == "edit" ? "Edit" : "Add"} Bank Details
                         </DialogTitle>
                     </DialogHeader>
                     <div className="grid gap-4 py-4">
@@ -146,12 +157,26 @@ const VendorEditBank = ({ data }: vendorEditBankProps) => {
                                     placeholder="Enter branch name" />
                             </div>
                             <div className="space-y-1">
+                                <Label className="text-[10px] uppercase font-bold text-slate-500">SWIFT Code</Label>
+                                <Input value={branch || ""}
+                                    onChange={e => setBranch(e.target.value)}
+                                    className="h-11 rounded-xl"
+                                    placeholder="Enter branch name" />
+                            </div>
+                            <div className="space-y-1">
                                 <Label className="text-[10px] uppercase font-bold text-slate-500">IFSC / IBAN</Label>
                                 <Input value={ifsc || ""}
                                     onChange={e => setIfsc(e.target.value)}
                                     className="h-11 rounded-xl"
                                     placeholder="Enter IFSC/IBAN"
                                 />
+                            </div>
+                            <div className="space-y-1">
+                                <Label className="text-[10px] uppercase font-bold text-slate-500">IBS/Routing code</Label>
+                                <Input value={branch || ""}
+                                    onChange={e => setBranch(e.target.value)}
+                                    className="h-11 rounded-xl"
+                                    placeholder="Enter branch name" />
                             </div>
                         </div>
                     </div>
