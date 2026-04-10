@@ -17,6 +17,7 @@ interface CreationSuccessDialogProps {
     details: SuccessDetail[];
     onViewDetails: () => void;
     onBackToList: () => void;
+    onClose?: () => void;
 }
 
 export function CreationSuccessDialog({
@@ -26,22 +27,26 @@ export function CreationSuccessDialog({
     message,
     details,
     onViewDetails,
-    onBackToList
+    onBackToList,
+    onClose
 }: CreationSuccessDialogProps) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-md bg-white rounded-2xl shadow-2xl border-0 overflow-hidden p-0">
-                {/* <button
-                    onClick={() => onOpenChange(false)}
-                    className="absolute right-4 top-4 text-slate-400 hover:text-slate-600 transition-colors bg-slate-100/50 p-1.5 rounded-full z-10"
+            <DialogContent showCloseButton={false} className="sm:max-w-md bg-white rounded-2xl shadow-2xl border-0 overflow-hidden p-0 outline-none">
+                <button
+                    onClick={() => {
+                        onClose?.();
+                        onOpenChange(false);
+                    }}
+                    className="absolute right-4 top-4 text-slate-400 hover:text-slate-600 transition-colors bg-slate-100/50 p-2 rounded-full z-20"
                 >
                     <X className="w-4 h-4" />
-                </button> */}
+                </button>
 
                 <div className="p-8 text-center bg-white">
-                    <div className="flex justify-center mb-4">
-                        <div className="bg-green-100 p-3 rounded-full">
-                            <CheckCircle2 className="w-10 h-10 text-green-600" />
+                    <div className="flex justify-center pt-4 mb-2">
+                        <div className="bg-emerald-100 p-3 rounded-full">
+                            <CheckCircle2 className="w-8 h-8 text-emerald-600" />
                         </div>
                     </div>
                     <h2 className="text-2xl font-bold text-slate-900 mb-2">{title}</h2>

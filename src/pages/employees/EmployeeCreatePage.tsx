@@ -169,6 +169,37 @@ export default function EmployeeCreatePage() {
         }
     }
 
+    const resetForm = () => {
+        setForm({
+            type: "",
+            employeeNo: "",
+            greathrId: "",
+            name: "",
+            roleId: "",
+            reportingManager: "",
+            dateOfBirth: "",
+            gender: "",
+            status: "",
+            dateOfJoin: "",
+            probationPeriod: "",
+            confirmationDate: "",
+            email: "",
+            mobile: "",
+            personalEmail: "",
+            personalMobile: "",
+            address1: "",
+            address2: "",
+            city: "",
+            state: "",
+            country: "91",
+            payScale: "",
+        })
+        setProfilePicPreview(null)
+        setProfilePicFile(null)
+        setCreatedEmployee(null)
+        setErrors({})
+    }
+
     return (
         <SidebarInset className="bg-[#f6f8fb] max-h-[95vh] overflow-hidden flex flex-col">
             <header className="flex h-12 bg-white shrink-0 items-center gap-2 border-b px-4">
@@ -263,7 +294,7 @@ export default function EmployeeCreatePage() {
                                     </div>
                                     <div className="space-y-2">
                                         <Label className="text-xs font-semibold text-slate-600 flex gap-1">Employee Type <span className="text-red-500">*</span></Label>
-                                        <Select onValueChange={(v) => handleChange("type", v)}>
+                                        <Select value={form.type} onValueChange={(v) => handleChange("type", v)}>
                                             <SelectTrigger className="rounded-md border-slate-200"><SelectValue placeholder="Select type" /></SelectTrigger>
                                             <SelectContent>
                                                 <SelectItem value="permanent">Permanent</SelectItem>
@@ -283,7 +314,7 @@ export default function EmployeeCreatePage() {
                                     </div>
                                     <div className="space-y-2">
                                         <Label className="text-xs font-semibold text-slate-600 flex gap-1">Role <span className="text-red-500">*</span></Label>
-                                        <Select onValueChange={(v) => handleChange("roleId", v)}>
+                                        <Select value={form.roleId} onValueChange={(v) => handleChange("roleId", v)}>
                                             <SelectTrigger className="rounded-md border-slate-200"><SelectValue placeholder="Select Role" /></SelectTrigger>
                                             <SelectContent>
                                                 {roles?.map((r: any) => (
@@ -308,7 +339,7 @@ export default function EmployeeCreatePage() {
                                     </div>
                                     <div className="space-y-2">
                                         <Label className="text-xs font-semibold text-slate-600">Gender</Label>
-                                        <Select onValueChange={(v) => handleChange("gender", v)}>
+                                        <Select value={form.gender} onValueChange={(v) => handleChange("gender", v)}>
                                             <SelectTrigger className="rounded-md border-slate-200"><SelectValue placeholder="Select gender" /></SelectTrigger>
                                             <SelectContent>
                                                 <SelectItem value="male">Male</SelectItem>
@@ -319,7 +350,7 @@ export default function EmployeeCreatePage() {
                                     </div>
                                     <div className="space-y-2">
                                         <Label className="text-xs font-semibold text-slate-600">Status</Label>
-                                        <Select onValueChange={(v) => handleChange("status", v)}>
+                                        <Select value={form.status} onValueChange={(v) => handleChange("status", v)}>
                                             <SelectTrigger className="rounded-md border-slate-200"><SelectValue placeholder="Select status" /></SelectTrigger>
                                             <SelectContent>
                                                 <SelectItem value="confirmed">Confirmed</SelectItem>
@@ -441,7 +472,7 @@ export default function EmployeeCreatePage() {
                     details={[
                         { label: "Name", value: createdEmployee.name },
                         { label: "Emp No", value: createdEmployee.employeeNo || "N/A", isMono: true },
-                        { label: "Role", value: roles.find((r: any) => r.id === createdEmployee.roleId)?.title || "N/A" },
+                        { label: "Role", value: createdEmployee.role || "N/A" },
                         { label: "Email", value: createdEmployee.email || "N/A" }
                     ]}
                     onViewDetails={() => {
@@ -452,6 +483,7 @@ export default function EmployeeCreatePage() {
                         setShowSuccessDialog(false)
                         navigate("/employees")
                     }}
+                    onClose={resetForm}
                 />
             )}
         </SidebarInset>
