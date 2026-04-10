@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { PhoneInput } from "../common/PhoneInput"
 import type { Vendor, VendorRegion } from "./vendor-types"
 import { toast } from "sonner"
 import { useAppDispatch } from "@/store/hooks"
@@ -214,11 +215,11 @@ const VendorEditMain = ({ data }: vendorEditMainProps) => {
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1">
                                 <Label className="text-[10px] uppercase font-bold text-slate-500">Primary Phone</Label>
-                                <Input
+                                <PhoneInput
                                     value={phone || ""}
                                     placeholder="Enter phone number"
-                                    onChange={e => {
-                                        setPhone(e.target.value)
+                                    onChange={val => {
+                                        setPhone(val)
                                         setPhoneError("")
                                     }}
                                     className="h-11 rounded-xl" />

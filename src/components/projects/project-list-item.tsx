@@ -72,15 +72,15 @@ export const ProjectListItem = ({ project }: ProjectListItemProps) => {
                 <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                     <Popover>
                         <PopoverTrigger asChild>
-                            <div className="cursor-pointer transition-transform hover:-translate-y-1">
-                                <Avatar className="h-8 w-8 grayscale opacity-50 border-2 border-white shadow-sm ring-1 ring-black/5 bg-slate-50">
+                            <div className="cursor-pointer transition-all hover:opacity-80">
+                                <Avatar className="h-8 w-8 grayscale opacity-50 border-2 border-white shadow-sm ring-1 ring-slate-100 bg-slate-50">
                                     <AvatarFallback>
                                         <User className="h-4 w-4 text-slate-400" />
                                     </AvatarFallback>
                                 </Avatar>
                             </div>
                         </PopoverTrigger>
-                        <PopoverContent className="w-fit p-3 shadow-xl border-slate-200" side="top" align="center">
+                        <PopoverContent className="w-fit p-3 shadow-xl border-slate-200 rounded-xl" side="top" align="center">
                             <p className="text-[11px] font-bold text-slate-600 whitespace-nowrap">No project manager assigned</p>
                         </PopoverContent>
                     </Popover>
@@ -88,60 +88,66 @@ export const ProjectListItem = ({ project }: ProjectListItemProps) => {
             );
         }
 
-        const displayManagers = managers.slice(0, 4);
-        const remainingCount = managers.length - 4;
+        const displayLimit = 3;
+        const overflowCount = managers.length - displayLimit;
 
         return (
-            <div className="flex -space-x-2.5 overflow-hidden items-center group/avatars" onClick={(e) => e.stopPropagation()}>
-                {displayManagers.map((pm, idx) => (
-                    <Popover key={idx}>
-                        <PopoverTrigger asChild>
-                            <div className="cursor-pointer transition-transform hover:-translate-y-1 hover:z-20">
-                                <Avatar className="h-8 w-8 border-2 border-white shadow-sm ring-1 ring-black/5">
-                                    <AvatarImage src={pm.profilePic} />
-                                    <AvatarFallback className="bg-slate-100 text-slate-600 text-[10px] font-bold">
+            <div onClick={(e) => e.stopPropagation()}>
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <button className="flex items-center -space-x-2.5 hover:opacity-80 transition-opacity group p-1 rounded-full outline-none">
+                            {managers.slice(0, displayLimit).map((pm, i) => (
+                                <Avatar key={i} className="h-8 w-8 border-2 border-white ring-1 ring-slate-200 cursor-pointer shadow-sm">
+                                    <AvatarImage src={pm.profilePic || undefined} />
+                                    <AvatarFallback className="bg-slate-50 text-slate-600 text-[10px] font-bold uppercase">
                                         {getInitials(pm.name)}
                                     </AvatarFallback>
                                 </Avatar>
-                            </div>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-64 p-4 shadow-xl border-slate-200" side="top" align="center">
-                            <div className="flex items-start gap-4">
-                                <Avatar className="h-12 w-12 border shadow-sm">
-                                    <AvatarImage src={pm.profilePic} />
-                                    <AvatarFallback className="bg-slate-50 text-slate-600 text-sm font-bold">
-                                        {getInitials(pm.name)}
-                                    </AvatarFallback>
-                                </Avatar>
-                                <div className="flex-1 space-y-1.5">
-                                    <div>
-                                        <p className="text-xs font-bold text-slate-900 leading-none">{pm.name}</p>
-                                        <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-wider font-semibold">{pm.role || 'Project Manager'}</p>
-                                    </div>
-                                    <div className="space-y-1 pt-1.5 border-t border-slate-50 mt-2">
-                                        {pm.mobile && (
-                                            <div className="flex items-center gap-2 text-[10px] text-slate-600">
-                                                <Phone className="h-2.5 w-2.5 text-slate-400" />
-                                                {pm.mobile}
-                                            </div>
-                                        )}
-                                        {pm.email && (
-                                            <div className="flex items-center gap-2 text-[10px] text-slate-600">
-                                                <Mail className="h-2.5 w-2.5 text-slate-400" />
-                                                <span className="truncate max-w-[140px]">{pm.email}</span>
-                                            </div>
-                                        )}
+                            ))}
+                            {overflowCount > 0 && (
+                                <div className="h-8 w-8 rounded-full border-2 border-white bg-slate-50 flex items-center justify-center text-[10px] font-bold text-slate-500 ring-1 ring-slate-200 shadow-sm z-10">
+                                    +{overflowCount}
+                                </div>
+                            )}
+                        </button>
+                    </PopoverTrigger>
+                    <PopoverContent align="center" className="w-80 p-0 shadow-xl border-slate-200 rounded-xl overflow-hidden">
+                        <div className="bg-slate-50/50 px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                            <span className="text-xs font-semibold text-slate-900">Project Managers</span>
+                            <Badge variant="outline" className="bg-white text-[10px] font-normal text-slate-500 h-5 px-2 border-slate-100">
+                                {managers.length} Members
+                            </Badge>
+                        </div>
+                        <div className="flex flex-col max-h-75 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200">
+                            {managers.map((pm, i) => (
+                                <div key={i} className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0 group text-left">
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex items-center justify-between mb-0.5">
+                                            <span className="text-sm font-semibold text-slate-900 truncate">{pm.name}</span>
+                                            <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wider bg-slate-50 px-1.5 py-0.5 rounded border border-slate-100">
+                                                {pm.role || 'Manager'}
+                                            </span>
+                                        </div>
+                                        <div className="flex flex-col gap-1 mt-1.5">
+                                            {pm.email && (
+                                                <div className="flex items-center gap-2 text-[11px] text-slate-500 group-hover:text-slate-700 transition-colors">
+                                                    <Mail className="h-3 w-3 shrink-0" />
+                                                    <span className="truncate">{pm.email}</span>
+                                                </div>
+                                            )}
+                                            {pm.mobile && (
+                                                <div className="flex items-center gap-2 text-[11px] text-slate-500 group-hover:text-slate-700 transition-colors">
+                                                    <Phone className="h-3 w-3 shrink-0" />
+                                                    <span className="truncate">{pm.mobile}</span>
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
-                        </PopoverContent>
-                    </Popover>
-                ))}
-                {remainingCount > 0 && (
-                    <div className="h-8 w-8 rounded-full bg-slate-50 border-2 border-white flex items-center justify-center text-[10px] font-bold text-slate-500 z-10 shadow-sm">
-                        +{remainingCount}
-                    </div>
-                )}
+                            ))}
+                        </div>
+                    </PopoverContent>
+                </Popover>
             </div>
         );
     };
@@ -219,7 +225,7 @@ export const ProjectListItem = ({ project }: ProjectListItemProps) => {
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-36">
-                                <DropdownMenuItem 
+                                <DropdownMenuItem
                                     className="gap-2 text-xs"
                                     onClick={(e) => {
                                         e.stopPropagation();
@@ -228,7 +234,7 @@ export const ProjectListItem = ({ project }: ProjectListItemProps) => {
                                 >
                                     <Edit className="h-3.5 w-3.5" /> Edit Project
                                 </DropdownMenuItem>
-                                <DropdownMenuItem 
+                                <DropdownMenuItem
                                     className="gap-2 text-red-600 text-xs focus:text-red-600 focus:bg-red-50"
                                     onClick={(e) => {
                                         e.stopPropagation();
@@ -252,13 +258,13 @@ export const ProjectListItem = ({ project }: ProjectListItemProps) => {
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter className="mt-8 gap-3 flex-row justify-end space-x-0">
-                        <AlertDialogCancel 
+                        <AlertDialogCancel
                             onClick={(e) => e.stopPropagation()}
                             className="flex-1 rounded-xl border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-bold text-[11px] uppercase tracking-wider h-11 transition-all"
                         >
                             Keep Project
                         </AlertDialogCancel>
-                        <AlertDialogAction 
+                        <AlertDialogAction
                             onClick={(e) => {
                                 e.stopPropagation();
                                 dispatch(deleteProject(project.id));

@@ -64,28 +64,28 @@ const ThemeStyle = () => (
 /* Keep startDate/deliveryDate because UI uses them (no layout change)         */
 /* -------------------------------------------------------------------------- */
 
-const projects = [
-  {
-    id: "p1",
-    title: "High Street Preston",
-    category: "Construction",
-    description:
-      "This comprehensive large-scale infrastructure development initiative represents a multi-phase construction lifecycle, specifically engineered to integrate high-density structural frameworks with sophisticated mechanical, electrical, and plumbing (MEP) systems across a diverse urban site. The project delivery model utilizes a state-of-the-art Building Information Modeling (BIM) workflow to facilitate real-time coordination between architectural design intent and on-site engineering execution. Throughout the construction duration, our team manages rigorous milestone-based claim cycles, ensuring that every monthly budget allocation is directly cross-referenced against validated physical progress and sheet-based task completion. This specific implementation phase involves complex foundational stabilization and sub-grade waterproofing, followed by the rapid deployment of a reinforced concrete skeleton and a high-performance curtain wall facade system. By centralizing all stakeholder communications and resource distribution through this digital dashboard, the project remains aligned with strict compliance standards while maintaining the agility required to navigate the logistical challenges of a highly constrained metropolitan environment.",
-    startDate: "Jan 10, 2024",
-    deliveryDate: "Oct 15, 2025",
-    projectManager: "Akhil Kunjumon",
-    teamLead: "Anita Thomas",
-    progress: 80,
+// const projects = [
+//   {
+//     id: "p1",
+//     title: "High Street Preston",
+//     category: "Construction",
+//     description:
+//       "This comprehensive large-scale infrastructure development initiative represents a multi-phase construction lifecycle, specifically engineered to integrate high-density structural frameworks with sophisticated mechanical, electrical, and plumbing (MEP) systems across a diverse urban site. The project delivery model utilizes a state-of-the-art Building Information Modeling (BIM) workflow to facilitate real-time coordination between architectural design intent and on-site engineering execution. Throughout the construction duration, our team manages rigorous milestone-based claim cycles, ensuring that every monthly budget allocation is directly cross-referenced against validated physical progress and sheet-based task completion. This specific implementation phase involves complex foundational stabilization and sub-grade waterproofing, followed by the rapid deployment of a reinforced concrete skeleton and a high-performance curtain wall facade system. By centralizing all stakeholder communications and resource distribution through this digital dashboard, the project remains aligned with strict compliance standards while maintaining the agility required to navigate the logistical challenges of a highly constrained metropolitan environment.",
+//     startDate: "Jan 10, 2024",
+//     deliveryDate: "Oct 15, 2025",
+//     projectManager: "Akhil Kunjumon",
+//     teamLead: "Anita Thomas",
+//     progress: 80,
 
-    // ✅ added
-    clientName: "Preston City Developments",
-    location: "High Street, Preston, UK",
-    assigneeStrength: 7,
-    shortCode: "MLC",
-    image: "https://libraryrevit.com/wp-content/webp-express/webp-images/uploads/2025/08/Multi-Story-Office-Building.png.webp",
-  },
+//     // ✅ added
+//     clientName: "Preston City Developments",
+//     location: "High Street, Preston, UK",
+//     assigneeStrength: 7,
+//     shortCode: "MLC",
+//     image: "https://libraryrevit.com/wp-content/webp-express/webp-images/uploads/2025/08/Multi-Story-Office-Building.png.webp",
+//   },
 
-]
+// ]
 
 /* -------------------------------------------------------------------------- */
 /* INVOICE DATE RULE (completed <= invoiceDate => claimed)                     */
@@ -531,9 +531,9 @@ const ProjectDetails = () => {
     )
   }
 
-  const mockProject = projects.find((p) => p.id === id) || projects[0]
+  // const mockProject = projects.find((p) => p.id === id) || projects[0]
   const project = {
-    ...mockProject,
+    // ...mockProj ect,
     title: projectDetail.projectTitle,
     category: projectDetail.industryType,
     description: projectDetail.projectDescription,
@@ -754,7 +754,7 @@ const ProjectDetails = () => {
                               case 'high':
                                 return "bg-red-50 text-red-700 border-red-100";
                               case 'medium':
-                                return "bg-amber-50 text-amber-700 border-amber-100";
+                                return "bg-amber-50 text-amber-700 border-amber-1 00";
                               case 'low':
                                 return "bg-slate-100 text-slate-600 border-slate-200";
                               default:
