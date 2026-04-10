@@ -27,21 +27,29 @@ export const getCurrencySymbol = (currencyCode: string): string => {
 export const formatCurrency = (amount: number, currencyCode: string = 'USD', locale: string = 'en-US'): string => {
   if (isNaN(amount)) return '0.00';
   
-  const formatter = new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: currencyCode,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  try {
+    const formatter = new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency: currencyCode,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
 
-  return formatter.formatToParts(amount || 0).map((part, index, arr) => {
-    if (part.type === 'currency') {
-      const isFirst = index === 0;
-      const isLast = index === arr.length - 1;
-      if (isFirst) return part.value + ' ';
-      if (isLast) return ' ' + part.value;
+    return formatter.formatToParts(amount || 0).map((part, index, arr) => {
+      if (part.type === 'currency') {
+        const isFirst = index === 0;
+        const isLast = index === arr.length - 1;
+        if (isFirst) return part.value + ' ';
+        if (isLast) return ' ' + part.value;
+        return part.value;
+      }
       return part.value;
-    }
-    return part.value;
-  }).join('');
+    }).join('');
+  } catch (error) {
+    console.error(`Error formatting currency for ${currencyCode}:`, error);
+    return currencyCode + " " + (amount || 0).toLocaleString(locale, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
 };
