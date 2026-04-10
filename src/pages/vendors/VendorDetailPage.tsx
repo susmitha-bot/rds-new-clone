@@ -183,7 +183,6 @@ const VendorDetailPage = () => {
                     <nav className="flex items-center gap-2 text-sm">
                         <span className="cursor-pointer hover:text-primary transition-colors" onClick={() => navigate("/vendors")}>Vendors</span>
 
-                        <span className="text-300">/</span>
                         <span className="font-semibold text-foreground">{vendor?.name}</span>
                     </nav>
                 </div>
@@ -201,11 +200,10 @@ const VendorDetailPage = () => {
                     <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6 lg:px-6 px-4 max-w-400 mx-auto w-full">
                         <div className="flex flex-col gap-5 items-start">
                             <div className="flex-1 space-y-4 w-full">
-                                <div className="flex items-center justify-between w-full mb-0">
-                                   
-                                        <div className="flex items-center gap-4 w-full ">
+                                <div className="w-full mb-0"> 
+                                        <div className="flex items-center gap-4 w-full">
                                             <h1 className="text-3xl font-semibold tracking-tight text-slate-900">{vendor?.name}</h1>
-                                            <div className="flex justify-between w-full">
+                                            <div className="flex justify-between flex-1">
                                                 <div className=" flex items-center gap-2">
                                                     <DropdownMenu>
                                                         <DropdownMenuTrigger className="cursor-pointer outline-none">
@@ -245,7 +243,7 @@ const VendorDetailPage = () => {
                                                 vendor?.website?.startsWith("http")
                                                     ? vendor.website
                                                     : `https://${vendor.website}`
-                                            } target="_blank" rel="noreferrer" className="flex items-center py-2 gap-2 text-sm font-medium text-indigo-600 hover:underline">
+                                            } target="_blank" rel="noreferrer" className="flex w-fit items-center py-2 gap-2 text-sm font-medium text-indigo-600 hover:underline">
                                                 <Globe size={14} />
                                                 <span>{vendor?.website.replace("https://", "")}</span>
                                                 <ExternalLink className="h-3.5 w-3.5 opacity-40" />
@@ -502,11 +500,11 @@ const VendorDetailPage = () => {
                                         </div>
                                         <Card className="border-border bg-slate-50/20 shadow-none relative transition-colors hover:bg-slate-50/40 border-none group">
                                             <CardContent className="p-6">
-                                                <p className="text-sm leading-relaxed text-slate-600 font-medium italic">
+                                                <div className="text-sm leading-relaxed text-slate-600 font-medium italic">
                                                     {vendor?.notes?.trim() ? vendor?.notes : <p className="text-xs text-slate-400 flex items-center justify-center font-medium italic">No internal notes available yet.</p>
                                                     }
 
-                                                </p>
+                                                </div>
                                             </CardContent>
                                         </Card>
                                     </section>

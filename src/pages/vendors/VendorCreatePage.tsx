@@ -5,8 +5,9 @@ import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { PhoneInput } from "@/components/common/PhoneInput"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Mail, Phone, Globe, MapPin, Hash, X, Loader2 } from "lucide-react"
+import { Mail, Globe, MapPin, Hash, X, Loader2 } from "lucide-react"
 import { Textarea } from "@/components/ui/textarea"
 import { Card } from "@/components/ui/card"
 import type { ContactPerson, VendorRegion } from "@/components/vendors/vendor-types"
@@ -124,7 +125,7 @@ export default function VendorCreatePage() {
                 </div>
             </header>
 
-            <main className="flex-1 max-w-6xl mx-auto w-full p-8 pb-32">
+            <main className="flex-1  max-w-320 mx-auto w-full p-8 pb-32">
                 <div className="mb-8 border-b pb-6">
                     <h1 className="text-3xl font-bold tracking-tight text-slate-900">Create Vendor Profile</h1>
                     <p className="text-slate-500 mt-2">Register a new partner organization with complete contact and financial profiling.</p>
@@ -211,19 +212,15 @@ export default function VendorCreatePage() {
                                     Primary Phone
                                 </Label>
 
-                                <div className="relative">
-                                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-
-                                    <Input
-                                        id="phone"
+                                <div className="">
+                                    <PhoneInput
                                         value={phone}
-                                        onChange={(e) => {
-                                            setPhone(e.target.value)
+                                        onChange={(value) => {
+                                            setPhone(value)
                                             setPhoneError("")
                                         }}
                                         placeholder="Enter phone number"
-                                        className={`h-9 pl-10 shadow-sm border-slate-200 ${phoneError ? "border-red-500 focus-visible:ring-red-500" : ""
-                                            }`}
+                                        className={phoneError ? "ring-2 ring-red-500 rounded-md" : ""}
                                     />
                                 </div>
 
@@ -344,8 +341,8 @@ export default function VendorCreatePage() {
                                         </div>
                                         <div className="space-y-2">
                                             <Label className="text-xs font-semibold text-slate-600">Phone</Label>
-                                            <Input value={cp.phone} onChange={(e) => handleUpdateContact(index, "phone", e.target.value)}
-                                                placeholder="Enter phone number" className="rounded-md" />
+                                            <PhoneInput value={cp.phone} onChange={(val) => handleUpdateContact(index, "phone", val)}
+                                                placeholder="Enter phone number" />
                                         </div>
                                     </div>
                                 ))}
@@ -396,7 +393,7 @@ export default function VendorCreatePage() {
                             </div>
                             <div className="col-span-6 space-y-2">
                                 <Label htmlFor="ifscCode" className="text-xs font-semibold text-slate-500 uppercase tracking-wide"> IBS / Routing code</Label>
-                                <Input id="ifscCode" value={ibscode} onChange={(e) => setIbsCode(e.target.value)} placeholder="Enter swift code" className="h-9 shadow-sm border-slate-200" />
+                                <Input id="ifscCode" value={ibscode} onChange={(e) => setIbsCode(e.target.value)} placeholder="Enter IBS / Routing code" className="h-9 shadow-sm border-slate-200" />
                             </div>
 
                         </div>

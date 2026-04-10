@@ -45,15 +45,38 @@ export const getVendors = createAsyncThunk(
     "vendor/getvendor",
     async (params: GetVendorsParams, { rejectWithValue }) => {
         try {
+            const queryParams: any = {
+                page: params.page,
+                limit: params.limit,
+            };
+
+            // Only add search if it's not empty
+            if (params.search && params.search.trim() !== "") {
+                queryParams.search = params.search;
+            }
+
+            // Only add sorting if it's not empty
+            if (params.sorting && params.sorting.length > 0) {
+                queryParams.sorting = JSON.stringify(params.sorting);
+            }
+
+            // If there are filters, spread them into the params object
+            // Only add if the filter value is not empty
+            if (params.filters && params.filters.length > 0) {
+                params.filters.forEach((filter) => {
+                    const value = filter.value;
+                    const isValid = Array.isArray(value) ? value.length > 0 : (value !== undefined && value !== null && value !== "");
+                    
+                    if (isValid) {
+                        queryParams[filter.id] = value;
+                    }
+                });
+            }
+
             const response = await api.getEvents("/api/v1/vendor", {
-                params: {
-                    page: params.page,
-                    limit: params.limit,
-                    search: params.search,
-
-
-                    filters: JSON.stringify(params.filters || []),
-                    sorting: JSON.stringify(params.sorting || []),
+                params: queryParams,
+                paramsSerializer: {
+                    indexes: null, 
                 }
             });
 
