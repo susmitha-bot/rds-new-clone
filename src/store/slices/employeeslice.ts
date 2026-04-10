@@ -25,12 +25,24 @@ const initialState: EmployeeState = {
 
 export const fetchEmployeeList = createAsyncThunk(
   "employee/fetchList",
-  async (params: { page?: number; limit?: number; search?: string } = {}, { rejectWithValue }) => {
+  async (params: { page?: number; limit?: number; search?: string; filters?: any[] } = {}, { rejectWithValue }) => {
     try {
       const queryParams = new URLSearchParams();
       if (params.page) queryParams.append("page", params.page.toString());
       if (params.limit) queryParams.append("limit", params.limit.toString());
       if (params.search) queryParams.append("search", params.search);
+
+      if (params.filters && params.filters.length > 0) {
+        params.filters.forEach(filter => {
+          if (Array.isArray(filter.value)) {
+            if (filter.value.length > 0) {
+              queryParams.append(filter.id, filter.value.join(","));
+            }
+          } else if (filter.value !== undefined && filter.value !== null) {
+            queryParams.append(filter.id, filter.value.toString());
+          }
+        });
+      }
 
       const queryString = queryParams.toString();
       const url = `/api/v1/employee${queryString ? `?${queryString}` : ""}`;
@@ -42,6 +54,7 @@ export const fetchEmployeeList = createAsyncThunk(
     }
   }
 );
+
 
 export const fetchEmployeeDetail = createAsyncThunk(
   "employee/fetchDetail",

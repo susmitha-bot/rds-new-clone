@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useEffect, useState, useMemo } from "react"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
@@ -19,23 +19,55 @@ export default function EmployeesPage() {
     const navigate = useNavigate()
     const { employees, loading, pagination: serverPagination } = useAppSelector((state) => state.employee)
     
+    const [searchParams, setSearchParams] = useSearchParams()
+    
+    // Initialize state from URL params
     const [pagination, setPagination] = useState({
-        pageIndex: 0,
-        pageSize: 10,
+        pageIndex: Number(searchParams.get("page")) ? Number(searchParams.get("page")) - 1 : 0,
+        pageSize: Number(searchParams.get("limit")) || 10,
     })
-    const [search, setSearch] = useState("")
-    const [columnFilters, setColumnFilters] = useState<any[]>([])
+    const [search, setSearch] = useState(searchParams.get("search") || "")
+    const [columnFilters, setColumnFilters] = useState<any[]>(() => {
+        const filters: any[] = []
+        // Possible filters based on EmployeeTable
+        const filterKeys = ["status", "type", "gender"]
+        filterKeys.forEach(key => {
+            const val = searchParams.get(key)
+            if (val) {
+                filters.push({ id: key, value: val.split(",") })
+            }
+        })
+        return filters
+    })
     const debouncedSearch = useDebounce(search, 500)
+
+    // Sync state to URL
+    useEffect(() => {
+        const params = new URLSearchParams()
+        if (pagination.pageIndex > 0) params.set("page", (pagination.pageIndex + 1).toString())
+        if (pagination.pageSize !== 10) params.set("limit", pagination.pageSize.toString())
+        if (search) params.set("search", search)
+        
+        columnFilters.forEach(filter => {
+            if (Array.isArray(filter.value) && filter.value.length > 0) {
+                params.set(filter.id, filter.value.join(","))
+            } else if (filter.value !== undefined && filter.value !== null) {
+                params.set(filter.id, filter.value.toString())
+            }
+        })
+        
+        setSearchParams(params, { replace: true })
+    }, [pagination.pageIndex, pagination.pageSize, search, columnFilters, setSearchParams])
 
     useEffect(() => {
         dispatch(fetchEmployeeList({ 
             page: pagination.pageIndex + 1, 
             limit: pagination.pageSize,
-            search: debouncedSearch
-            // Note: Server-side filtering not explicitly implemented in backend URL yet, but can be added:
-            // filters: columnFilters
+            search: debouncedSearch,
+            filters: columnFilters
         }))
-    }, [dispatch, pagination.pageIndex, pagination.pageSize, debouncedSearch])
+    }, [dispatch, pagination.pageIndex, pagination.pageSize, debouncedSearch, columnFilters])
+
 
     const handleEdit = (employee: Employee) => {
         navigate(`/employees/${employee.id}/edit`)

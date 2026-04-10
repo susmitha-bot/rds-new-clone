@@ -1,4 +1,5 @@
 import * as React from "react"
+import { cn } from "@/lib/utils"
 import {
     flexRender,
     getCoreRowModel,
@@ -77,7 +78,9 @@ export function EmployeeTable({ data, onEdit, onDelete, pageCount, rowCount, pag
         },
         {
             accessorKey: "name",
-            header: "Employee",
+            header: ({ column }) => (
+                <div className={cn("min-w-[300px] w-[400px]")}>Employee</div>
+            ),
             cell: ({ row }) => {
                 const navigate = useNavigate()
                 return (
@@ -338,7 +341,7 @@ export function EmployeeTable({ data, onEdit, onDelete, pageCount, rowCount, pag
                                 table.getRowModel().rows.map((row) => (
                                     <TableRow key={row.id} className="group transition-colors hover:bg-slate-50 border-b border-slate-100 last:border-0 cursor-pointer">
                                         {row.getVisibleCells().map((cell) => (
-                                            <TableCell key={cell.id} className="py-3 px-4 border-none">
+                                            <TableCell key={cell.id} className={cn("py-3 px-4 border-none", cell.column.id === 'name' && "min-w-[300px] w-[400px]")}>
                                                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                             </TableCell>
                                         ))}
