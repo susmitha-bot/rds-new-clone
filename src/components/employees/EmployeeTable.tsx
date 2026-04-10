@@ -78,9 +78,10 @@ export function EmployeeTable({ data, onEdit, onDelete, pageCount, rowCount, pag
         },
         {
             accessorKey: "name",
-            header: ({ column }) => (
+            header: () => (
                 <div className={cn("min-w-[300px] w-[400px]")}>Employee</div>
             ),
+            enableHiding: false,
             cell: ({ row }) => {
                 const navigate = useNavigate()
                 return (
@@ -324,13 +325,27 @@ export function EmployeeTable({ data, onEdit, onDelete, pageCount, rowCount, pag
                 </div>
 
                 <div className="bg-white mt-4 overflow-hidden shadow-sm border border-slate-100 sm:rounded-xl">
-                    <Table className="relative border-spacing-0" containerClassName="max-h-[50vh] xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+                    <Table className="relative border-spacing-0 table-fixed w-full" containerClassName="max-h-[50vh] xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
                         <TableHeader className="bg-slate-50 sticky top-0 z-20 shadow-sm border-b border-slate-200">
                             {table.getHeaderGroups().map((headerGroup) => (
                                 <TableRow key={headerGroup.id} className="hover:bg-transparent border-none">
                                     {headerGroup.headers.map((header) => (
-                                        <TableHead key={header.id} className="py-3 px-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest leading-tight border-none">
-                                            {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                                        <TableHead 
+                                            key={header.id} 
+                                            className={cn(
+                                                "py-3 px-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest leading-tight border-none",
+                                                header.id === "employeeNo" && "w-[100px]",
+                                                header.id === "name" && "w-[300px]",
+                                                header.id === "type" && "w-[120px]",
+                                                header.id === "contactInfo" && "w-[220px]",
+                                                header.id === "gender" && "w-[100px]",
+                                                header.id === "status" && "w-[120px]",
+                                                header.id === "actions" && "w-[60px]"
+                                            )}
+                                        >
+                                            <div className={cn(header.id === "actions" && "text-right pr-2")}>
+                                                {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                                            </div>
                                         </TableHead>
                                     ))}
                                 </TableRow>
@@ -341,7 +356,13 @@ export function EmployeeTable({ data, onEdit, onDelete, pageCount, rowCount, pag
                                 table.getRowModel().rows.map((row) => (
                                     <TableRow key={row.id} className="group transition-colors hover:bg-slate-50 border-b border-slate-100 last:border-0 cursor-pointer">
                                         {row.getVisibleCells().map((cell) => (
-                                            <TableCell key={cell.id} className={cn("py-3 px-4 border-none", cell.column.id === 'name' && "min-w-[300px] w-[400px]")}>
+                                            <TableCell 
+                                                key={cell.id} 
+                                                className={cn(
+                                                    "py-2 px-4 border-none",
+                                                    cell.column.id === "actions" && "text-right"
+                                                )}
+                                            >
                                                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                             </TableCell>
                                         ))}

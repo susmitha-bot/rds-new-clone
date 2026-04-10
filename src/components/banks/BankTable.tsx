@@ -11,6 +11,7 @@ import {
     type ColumnFiltersState,
     type VisibilityState,
 } from "@tanstack/react-table"
+import { cn } from "@/lib/utils"
 import {
     Table,
     TableBody,
@@ -74,6 +75,7 @@ export function BankTable({ data, companies, onEdit, onDelete, pageCount, rowCou
         {
             accessorKey: "name",
             header: "Bank Name",
+            enableHiding: false,
             cell: ({ row }) => {
                 const navigate = useNavigate();
                 return (
@@ -334,14 +336,29 @@ export function BankTable({ data, companies, onEdit, onDelete, pageCount, rowCou
                     </div>
                 </div>
 
-                <div className="bg-white mt-4 overflow-hidden">
-                    <Table className="relative border-spacing-0" containerClassName="max-h-[50vh] 2xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
-                        <TableHeader className="bg-slate-100 sticky top-0 z-20 shadow-sm">
+                <div className="bg-white mt-4 overflow-hidden border border-slate-100 rounded-xl shadow-sm">
+                    <Table className="relative border-spacing-0 table-fixed w-full" containerClassName="max-h-[50vh] 2xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+                        <TableHeader className="bg-slate-50 sticky top-0 z-20 shadow-sm">
                             {table.getHeaderGroups().map((headerGroup) => (
-                                <TableRow key={headerGroup.id} className="hover:bg-transparent  border-b-2 border-slate-400/20">
+                                <TableRow key={headerGroup.id} className="hover:bg-transparent border-b border-slate-200">
                                     {headerGroup.headers.map((header) => (
-                                        <TableHead key={header.id} className="py-3 text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest leading-tight border-none">
-                                            {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                                        <TableHead 
+                                            key={header.id} 
+                                            className={cn(
+                                                "py-3 px-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest leading-tight border-none",
+                                                header.id === "name" && "w-[220px]",
+                                                header.id === "accountName" && "w-[200px]",
+                                                header.id === "accountNumber" && "w-[180px]",
+                                                header.id === "branch" && "w-[150px]",
+                                                header.id === "ifscCode" && "w-[120px]",
+                                                header.id === "swiftCode" && "w-[150px]",
+                                                header.id === "companyId" && "w-[180px]",
+                                                header.id === "actions" && "w-[60px]"
+                                            )}
+                                        >
+                                            <div className={cn(header.id === "actions" && "text-right pr-2")}>
+                                                {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                                            </div>
                                         </TableHead>
                                     ))}
                                 </TableRow>
@@ -350,9 +367,15 @@ export function BankTable({ data, companies, onEdit, onDelete, pageCount, rowCou
                         <TableBody>
                             {table.getRowModel().rows?.length ? (
                                 table.getRowModel().rows.map((row) => (
-                                    <TableRow key={row.id} className="group transition-colors hover:bg-muted/5 border-b-muted-foreground/10 last:border-0">
+                                    <TableRow key={row.id} className="group transition-colors hover:bg-slate-50 border-b border-slate-100 last:border-0">
                                         {row.getVisibleCells().map((cell) => (
-                                            <TableCell key={cell.id} className="py-2.5 border-none">
+                                            <TableCell 
+                                                key={cell.id} 
+                                                className={cn(
+                                                    "py-2 px-4 border-none",
+                                                    cell.column.id === "actions" && "text-right"
+                                                )}
+                                            >
                                                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                             </TableCell>
                                         ))}

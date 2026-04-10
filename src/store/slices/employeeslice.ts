@@ -4,8 +4,10 @@ import type { Employee } from "@/pages/employees/employee-types";
 
 interface EmployeeState {
   employees: Employee[];
+  managerList: Employee[];
   employeeDetail: Employee | null;
   loading: boolean;
+  managerLoading: boolean;
   error: string | null;
   pagination: {
     page?: number;
@@ -17,11 +19,14 @@ interface EmployeeState {
 
 const initialState: EmployeeState = {
   employees: [],
+  managerList: [],
   employeeDetail: null,
   loading: false,
+  managerLoading: false,
   error: null,
   pagination: { total: 0, totalPages: 1 },
 };
+
 
 export const fetchEmployeeList = createAsyncThunk(
   "employee/fetchList",
@@ -54,6 +59,19 @@ export const fetchEmployeeList = createAsyncThunk(
     }
   }
 );
+
+export const fetchManagerList = createAsyncThunk(
+  "employee/fetchManagerList",
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await api.getEvents("/api/v1/employee?limit=1000&type=permanent");
+      return response.data.response.employees || [];
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "failed");
+    }
+  }
+);
+
 
 
 export const fetchEmployeeDetail = createAsyncThunk(
@@ -184,7 +202,19 @@ const employeeSlice = createSlice({
 
       .addCase(deleteEmployee.fulfilled, (state, action) => {
         state.employees = state.employees.filter((emp) => emp.id.toString() !== action.payload.toString());
+      })
+      
+      .addCase(fetchManagerList.pending, (state) => {
+        state.managerLoading = true;
+      })
+      .addCase(fetchManagerList.fulfilled, (state, action) => {
+        state.managerLoading = false;
+        state.managerList = action.payload;
+      })
+      .addCase(fetchManagerList.rejected, (state) => {
+        state.managerLoading = false;
       });
+
   },
 });
 

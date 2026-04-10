@@ -14,6 +14,7 @@ import { editEmployee, fetchEmployeeDetail, removeEmployeeFile } from "@/store/s
 import { fetchRoleList as fetchRolesList } from "@/store/slices/rolesSlice"
 import { toast } from "sonner"
 import { ProfilePicCropperModal } from "@/components/employees/ProfilePicCropperModal"
+import { EmployeeSearchSelect } from "@/components/employees/EmployeeSearchSelect"
 
 export default function EmployeeEditPage() {
     const { id } = useParams()
@@ -94,7 +95,7 @@ export default function EmployeeEditPage() {
         }
     }, [employeeDetail, id])
 
-    const handleChange = (field: string, value: string) => {
+    const handleChange = (field: string, value: any) => {
         setForm((prev: any) => ({ ...prev, [field]: value }))
         if (errors[field]) {
             setErrors((prev) => {
@@ -315,8 +316,14 @@ export default function EmployeeEditPage() {
                                         {errors.roleId && <span className="text-xs text-red-500">{errors.roleId}</span>}
                                     </div>
                                     <div className="space-y-2">
-                                        <Label className="text-xs font-semibold text-slate-600">Reporting Manager ID</Label>
-                                        <Input type="number" value={form.reportingManager} onChange={(e) => handleChange("reportingManager", e.target.value)} placeholder="Manager ID" className="rounded-md border-slate-200" />
+                                        <Label className="text-xs font-semibold text-slate-600">Reporting Manager</Label>
+                                        <EmployeeSearchSelect
+                                            value={form.reportingManager}
+                                            excludeId={employeeDetail?.id}
+                                            onChange={(val) => handleChange("reportingManager", val)}
+                                            placeholder="Select Reporting Manager"
+                                        />
+
                                     </div>
                                     <div className="space-y-2">
                                         <Label className="text-xs font-semibold text-slate-600">Pay Scale</Label>
