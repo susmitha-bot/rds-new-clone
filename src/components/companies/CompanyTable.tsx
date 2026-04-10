@@ -1,6 +1,5 @@
 import * as React from "react"
-import {
-    flexRender,
+import { flexRender,
     getCoreRowModel,
     getFilteredRowModel,
     getPaginationRowModel,
@@ -13,6 +12,7 @@ import {
     type ColumnFiltersState,
     type VisibilityState,
 } from "@tanstack/react-table"
+import { cn } from "@/lib/utils"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchFilterOptions } from "@/store/slices/companyslice"
 import {
@@ -319,7 +319,13 @@ export function CompanyTable({ data, onEdit, onStatusChange, pageCount, rowCount
                             {table.getHeaderGroups().map((headerGroup) => (
                                 <TableRow key={headerGroup.id} className="hover:bg-transparent  border-b-2 border-slate-400/20">
                                     {headerGroup.headers.map((header) => (
-                                        <TableHead key={header.id} className="py-3 text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest leading-tight border-none">
+                                        <TableHead 
+                                            key={header.id} 
+                                            className={cn(
+                                                "py-3 text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest leading-tight border-none",
+                                                header.id === "name" && "min-w-[400px] w-[400px]"
+                                            )}
+                                        >
                                             {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                                         </TableHead>
                                     ))}
@@ -331,7 +337,13 @@ export function CompanyTable({ data, onEdit, onStatusChange, pageCount, rowCount
                                 table.getRowModel().rows.map((row) => (
                                     <TableRow key={row.id} className="group transition-colors  hover:bg-muted/5 border-b-muted-foreground/10 last:border-0">
                                         {row.getVisibleCells().map((cell) => (
-                                            <TableCell key={cell.id} className="py-2.5 border-none">
+                                            <TableCell 
+                                                key={cell.id} 
+                                                className={cn(
+                                                    "py-2.5 border-none",
+                                                    cell.column.id === "name" && "min-w-[400px] w-[400px]"
+                                                )}
+                                            >
                                                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                             </TableCell>
                                         ))}
