@@ -847,7 +847,7 @@ export default function CompanyEditPage() {
                                         </div>
                                         <div className="space-y-1.5">
                                             <Label className="text-[10px] uppercase font-bold text-slate-500">Phone</Label>
-                                            <PhoneInput value={form.phone || ""} onChange={(val) => handleChange("phone", val)} className="w-full" />
+                                            <PhoneInput value={form.phone || ""} onChange={(val) => handleChange("phone", val)} className="h-11 rounded-xl" />
                                         </div>
                                         <div className="space-y-1.5">
                                             <Label className="text-[10px] uppercase font-bold text-slate-500">Email</Label>

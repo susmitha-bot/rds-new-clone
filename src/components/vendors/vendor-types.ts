@@ -42,7 +42,7 @@ export interface Vendor {
         ifscCode: string;
         branch: string;
         swiftCode: string;
-        bsbOrRoutingCode: string;
+        ibsRoutingCode: string;
     };
     purchaseOrders?: PurchaseOrder[];
 }

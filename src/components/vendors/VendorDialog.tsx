@@ -36,6 +36,8 @@ export function VendorDialog({ open, onOpenChange, onSave, editingVendor }: Vend
     const [accountNumber, setAccountNumber] = useState("");
     const [ifscCode, setIfscCode] = useState("");
     const [branch, setBranch] = useState("");
+    const [swiftCode, setSwiftCode] = useState("");
+    const [ibsRoutingCode, setIbsRoutingCode] = useState("");
 
     useEffect(() => {
         if (editingVendor) {
@@ -56,6 +58,8 @@ export function VendorDialog({ open, onOpenChange, onSave, editingVendor }: Vend
             setAccountNumber(editingVendor.bankDetails?.accountNumber || "");
             setIfscCode(editingVendor.bankDetails?.ifscCode || "");
             setBranch(editingVendor.bankDetails?.branch || "");
+            setSwiftCode(editingVendor.bankDetails?.swiftCode || "");
+            setIbsRoutingCode(editingVendor.bankDetails?.ibsRoutingCode || "");
         } else {
             setName("");
             setRegion("India");
@@ -72,6 +76,8 @@ export function VendorDialog({ open, onOpenChange, onSave, editingVendor }: Vend
             setAccountNumber("");
             setIfscCode("");
             setBranch("");
+            setSwiftCode("");
+            setIbsRoutingCode("");
         }
     }, [editingVendor, open]);
 
@@ -124,7 +130,9 @@ export function VendorDialog({ open, onOpenChange, onSave, editingVendor }: Vend
                 bankName,
                 accountNumber,
                 ifscCode,
-                branch
+                branch,
+                swiftCode,
+                ibsRoutingCode
             }
         };
         onSave(vendor);
@@ -353,6 +361,16 @@ export function VendorDialog({ open, onOpenChange, onSave, editingVendor }: Vend
                                 <div className="col-span-6 space-y-2">
                                     <Label htmlFor="ifscCode" className="text-xs font-semibold text-muted-foreground/80 uppercase tracking-wide">IFSC / IBAN Code</Label>
                                     <Input id="ifscCode" value={ifscCode} onChange={(e) => setIfscCode(e.target.value)} placeholder="IFSC or IBAN Code" className="h-11 shadow-sm border-muted-foreground/20" />
+                                </div>
+
+                                <div className="col-span-6 space-y-2">
+                                    <Label htmlFor="swiftCode" className="text-xs font-semibold text-muted-foreground/80 uppercase tracking-wide">SWIFT Code</Label>
+                                    <Input id="swiftCode" value={swiftCode} onChange={(e) => setSwiftCode(e.target.value)} placeholder="Enter SWIFT code" className="h-11 shadow-sm border-muted-foreground/20" />
+                                </div>
+
+                                <div className="col-span-6 space-y-2">
+                                    <Label htmlFor="ibsRoutingCode" className="text-xs font-semibold text-muted-foreground/80 uppercase tracking-wide">IBS / Routing Code</Label>
+                                    <Input id="ibsRoutingCode" value={ibsRoutingCode} onChange={(e) => setIbsRoutingCode(e.target.value)} placeholder="Enter IBS or Routing code" className="h-11 shadow-sm border-muted-foreground/20" />
                                 </div>
                             </div>
                         </div>

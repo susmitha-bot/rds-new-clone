@@ -27,10 +27,11 @@ interface PhoneInputProps {
   onChange: (value: string) => void
   placeholder?: string
   className?: string
+  containerClassName?: string
   disabled?: boolean
 }
 
-export function PhoneInput({ value, onChange, placeholder, className, disabled }: PhoneInputProps) {
+export function PhoneInput({ value, onChange, placeholder, className, containerClassName, disabled }: PhoneInputProps) {
   const [open, setOpen] = useState(false)
   const [countries, setCountries] = useState<CountryData[]>(COMMON_COUNTRIES)
   const [loading, setLoading] = useState(true)
@@ -131,10 +132,11 @@ export function PhoneInput({ value, onChange, placeholder, className, disabled }
   }
 
   return (
-    <div className={cn("relative flex flex-col w-full", className)}>
+    <div className={cn("relative flex flex-col w-full", containerClassName)}>
       <div 
         className={cn(
-          "flex h-9 w-full rounded-md border border-slate-200 overflow-hidden bg-white ring-offset-white transition-all focus-within:ring-2 focus-within:ring-slate-400 focus-within:ring-offset-1",
+          "grid grid-cols-[52px_1fr] h-9 w-full rounded-md border border-slate-200 overflow-hidden bg-white ring-offset-white transition-[box-shadow,ring] focus-within:ring-2 focus-within:ring-slate-400 focus-within:ring-offset-1",
+          className,
           disabled && "opacity-50 pointer-events-none"
         )}
       >
@@ -142,21 +144,23 @@ export function PhoneInput({ value, onChange, placeholder, className, disabled }
         <button
           ref={triggerRef}
           type="button"
-          className="flex items-center justify-center w-[50px] bg-[#f8f9fc] border-r border-slate-200 hover:bg-[#f0f2f8] transition-colors gap-1 shrink-0 cursor-pointer"
+          className="flex items-center justify-between w-full h-full px-2 bg-[#f8f9fc] border-r border-slate-200 hover:bg-[#f0f2f8] transition-colors shrink-0 cursor-pointer"
           disabled={loading}
           onClick={() => setOpen(prev => !prev)}
         >
-          <img 
-            src={selectedCountry?.flags?.svg} 
-            alt={selectedCountry?.name?.common} 
-            className="w-4 h-2.5 object-cover shadow-sm" 
-          />
+          <div className="flex items-center justify-center w-5 h-5 shrink-0 overflow-hidden">
+             <img 
+              src={selectedCountry?.flags?.svg} 
+              alt={selectedCountry?.name?.common} 
+              className="w-full h-3 object-cover shadow-sm rounded-[1px]" 
+            />
+          </div>
           <ChevronDown className={cn("h-3 w-3 text-slate-500 transition-transform duration-200", open && "rotate-180")} />
         </button>
 
         {/* Right Side: Input Area */}
-        <div className="flex items-center flex-1 px-3 bg-white">
-          <span className="text-sm font-medium text-slate-600 select-none mr-1.5 shrink-0">
+        <div className="flex items-center h-full px-3 bg-white overflow-hidden">
+          <span className="text-sm font-semibold text-slate-600 select-none mr-1.5 shrink-0 min-w-[32px]">
             {parsedValue.dialCode}
           </span>
           <input
@@ -165,7 +169,7 @@ export function PhoneInput({ value, onChange, placeholder, className, disabled }
             value={parsedValue.number}
             onChange={handleNumberChange}
             placeholder={placeholder || "Enter number"}
-            className="flex-1 bg-transparent border-none outline-none focus:ring-0 text-sm font-medium text-slate-900 placeholder:text-slate-300 h-full p-0 leading-none"
+            className="flex-1 min-w-0 bg-transparent border-none outline-none focus:ring-0 text-sm font-medium text-slate-900 placeholder:text-slate-300 h-full p-0 pb-0.5 leading-none"
             disabled={disabled}
           />
         </div>

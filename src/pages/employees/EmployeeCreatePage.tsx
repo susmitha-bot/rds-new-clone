@@ -17,6 +17,7 @@ import { fetchRoleList as fetchRolesList } from "@/store/slices/rolesSlice"
 import { toast } from "sonner"
 import { ProfilePicCropperModal } from "@/components/employees/ProfilePicCropperModal"
 import { EmployeeSearchSelect } from "@/components/employees/EmployeeSearchSelect"
+import { CreationSuccessDialog } from "@/components/common/CreationSuccessDialog"
 
 export default function EmployeeCreatePage() {
     const navigate = useNavigate()
@@ -60,6 +61,8 @@ export default function EmployeeCreatePage() {
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [errors, setErrors] = useState<Record<string, string>>({})
     const [showRemoveConfirm, setShowRemoveConfirm] = useState(false)
+    const [showSuccessDialog, setShowSuccessDialog] = useState(false)
+    const [createdEmployee, setCreatedEmployee] = useState<any>(null)
 
     const handleChange = (field: string, value: any) => {
         setForm((prev: any) => ({ ...prev, [field]: value }))
@@ -150,9 +153,11 @@ export default function EmployeeCreatePage() {
         setIsSubmitting(true)
         try {
             const resultAction = await dispatch(createEmployee(formData))
+            console.log(resultAction)
             if (createEmployee.fulfilled.match(resultAction)) {
-                toast.success("Employee created successfully!")
-                navigate("/employees")
+                console.log("resultAction", resultAction)
+                setCreatedEmployee(resultAction.payload?.response?.data)
+                setShowSuccessDialog(true)
             } else {
                 toast.error(resultAction.payload as string || "Failed to create employee")
             }
@@ -426,6 +431,29 @@ export default function EmployeeCreatePage() {
                 imageSrc={tempProfilePicSrc}
                 onCrop={handleProfileCropComplete}
             />
+
+            {createdEmployee && (
+                <CreationSuccessDialog
+                    open={showSuccessDialog}
+                    onOpenChange={setShowSuccessDialog}
+                    title="Employee Created!"
+                    message={`"${createdEmployee.name}" has been successfully added to the team.`}
+                    details={[
+                        { label: "Name", value: createdEmployee.name },
+                        { label: "Emp No", value: createdEmployee.employeeNo || "N/A", isMono: true },
+                        { label: "Role", value: roles.find((r: any) => r.id === createdEmployee.roleId)?.title || "N/A" },
+                        { label: "Email", value: createdEmployee.email || "N/A" }
+                    ]}
+                    onViewDetails={() => {
+                        setShowSuccessDialog(false)
+                        navigate(`/employees/${createdEmployee.id}`)
+                    }}
+                    onBackToList={() => {
+                        setShowSuccessDialog(false)
+                        navigate("/employees")
+                    }}
+                />
+            )}
         </SidebarInset>
     )
 }

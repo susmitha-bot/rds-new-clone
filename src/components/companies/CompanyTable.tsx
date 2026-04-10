@@ -147,10 +147,10 @@ export function CompanyTable({ data, onEdit, onStatusChange, pageCount, rowCount
                 let color = "bg-zinc-400/60"
                 let textColor = "text-zinc-500/70"
 
-                if (status.toLowerCase() === "active") {
-                    color = "bg-[#8FD2CC]"
-                    textColor = "text-[#8FD2CC]"
-                } else if (status.toLowerCase() === "inactive") {
+                  if (status === "active") {
+                    color = "bg-emerald-500/40"
+                    textColor = "text-emerald-600/70"
+                } else if (status === "inactive") {
                     color = "bg-zinc-500/30"
                     textColor = "text-zinc-500/60"
                 }

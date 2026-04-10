@@ -23,8 +23,8 @@ const VendorEditBank = ({ data }: vendorEditBankProps) => {
     const [accountnumber, setAccountNumber] = useState("")
     const [openType, setOpenType] = useState("")
     const [ifsc, setIfsc] = useState("")
-    const [swift, setSwift] = useState("")
-    const [bsbOrRoutingCode, setBsbOrRoutingCode] = useState("")
+    const [swiftCode, setSwiftCode] = useState("")
+    const [ibsRoutingCode, setIbsCode] = useState("")
     const openBankDetailsEdit = () => {
         setIsEditBankDetailsOpen(true)
     }
@@ -35,8 +35,8 @@ const VendorEditBank = ({ data }: vendorEditBankProps) => {
             "accountNumber": accountnumber,
             "ifscCode": ifsc,
             "branch": branch,
-            "swiftCode": swift,
-            "bsbOrRoutingCode": bsbOrRoutingCode
+            "swiftCode": swiftCode,
+            "ibsRoutingCode": ibsRoutingCode
         }
         if (openType === "add" && !accountholdername.trim() && !bankname.trim() && !accountnumber.trim() && !ifsc.trim() && !branch.trim()) {
             setIsEditBankDetailsOpen(false)
@@ -62,8 +62,8 @@ const VendorEditBank = ({ data }: vendorEditBankProps) => {
             setBranch(data.bankDetails?.branch || "")
             setAccountNumber(data.bankDetails?.accountNumber || "")
             setIfsc(data.bankDetails?.ifscCode || "")
-            setSwift(data.bankDetails?.swiftCode || "")
-            setBsbOrRoutingCode(data.bankDetails?.bsbOrRoutingCode || "")
+            setSwiftCode(data.bankDetails?.swiftCode || "")
+            setIbsCode(data.bankDetails?.ibsRoutingCode || "")
         }
     }, [isEditBankDetailsOpen, data])
     useEffect(() => {
@@ -73,8 +73,8 @@ const VendorEditBank = ({ data }: vendorEditBankProps) => {
             setBranch("")
             setAccountNumber("")
             setIfsc("")
-            setSwift("")
-            setBsbOrRoutingCode("")
+            setSwiftCode("")
+            setIbsCode("")
         }
     }, [isEditBankDetailsOpen, openType])
 
@@ -166,8 +166,8 @@ const VendorEditBank = ({ data }: vendorEditBankProps) => {
                             </div>
                             <div className="space-y-1">
                                 <Label className="text-[10px] uppercase font-bold text-slate-500">SWIFT Code</Label>
-                                <Input value={swift || ""}
-                                    onChange={e => setSwift(e.target.value)}
+                                <Input value={swiftCode || ""}
+                                    onChange={e => setSwiftCode(e.target.value)}
                                     className="h-11 rounded-xl"
                                     placeholder="Enter swift code" />
                             </div>
@@ -181,8 +181,8 @@ const VendorEditBank = ({ data }: vendorEditBankProps) => {
                             </div>
                             <div className="space-y-1">
                                 <Label className="text-[10px] uppercase font-bold text-slate-500">IBS/Routing code</Label>
-                                <Input value={bsbOrRoutingCode || ""}
-                                    onChange={e => setBsbOrRoutingCode(e.target.value)}
+                                <Input value={ibsRoutingCode || ""}
+                                    onChange={e => setIbsCode(e.target.value)}
                                     className="h-11 rounded-xl"
                                     placeholder="Enter IBS/Routing code" />
                             </div>

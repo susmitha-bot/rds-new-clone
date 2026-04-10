@@ -17,6 +17,7 @@ import { createCompany } from "@/store/slices/companyslice"
 import { fetchCurrencyList } from "@/store/slices/currencyslice"
 import { LogoCropperModal } from "@/components/companies/LogoCropperModal"
 import { toast } from "sonner"
+import { CreationSuccessDialog } from "@/components/common/CreationSuccessDialog"
 
 const CustomFieldsDisplay = ({ 
     fields, 
@@ -201,6 +202,8 @@ export default function CompanyNewPage() {
     const [tempLogoSrc, setTempLogoSrc] = useState<string | null>(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [errors, setErrors] = useState<Record<string, string>>({})
+    const [showSuccessDialog, setShowSuccessDialog] = useState(false)
+    const [createdCompany, setCreatedCompany] = useState<any>(null)
 
     const handleChange = (field: keyof CompanyFormValues, value: string) => {
         setForm(prev => ({ ...prev, [field]: value }))
@@ -384,11 +387,13 @@ export default function CompanyNewPage() {
         setIsSubmitting(true)
         try {
             // Dispatch the create company action
-            const result = await dispatch(createCompany(formData))
-            if (result.payload && (result.payload as any).id) {
-                // Success - navigate to detail page
-                navigate(`/companies/${(result.payload as any).id}`)
-            } else if (result.payload) {
+            const result = await dispatch(createCompany(formData)).unwrap()
+            const company = result.company || result.data || result
+            if (company && company.id) {
+                // Success - show success dialog
+                setCreatedCompany(company)
+                setShowSuccessDialog(true)
+            } else {
                 // Fallback if id is not directly in payload
                 navigate("/companies")
             }
@@ -760,7 +765,7 @@ export default function CompanyNewPage() {
                                         </div>
                                         <div className="space-y-1.5">
                                             <Label className="text-[10px] uppercase font-bold text-slate-500">Phone</Label>
-                                            <PhoneInput value={form.phone || ""} onChange={(val) => handleChange("phone", val)} className="w-full" />
+                                            <PhoneInput value={form.phone || ""} onChange={(val) => handleChange("phone", val)} className="h-11 rounded-xl" />
                                         </div>
                                         <div className="space-y-1.5">
                                             <Label className="text-[10px] uppercase font-bold text-slate-500">Email</Label>
@@ -823,6 +828,29 @@ export default function CompanyNewPage() {
                 imageSrc={tempLogoSrc}
                 onCrop={handleCropComplete}
             />
+
+            {createdCompany && (
+                <CreationSuccessDialog
+                    open={showSuccessDialog}
+                    onOpenChange={setShowSuccessDialog}
+                    title="Company Created!"
+                    message={`"${createdCompany.name}" has been successfully registered.`}
+                    details={[
+                        { label: "Name", value: createdCompany.name },
+                        { label: "Legal Name", value: createdCompany.legalName || "N/A" },
+                        { label: "Registration", value: createdCompany.registrationNumber || "N/A", isMono: true },
+                        { label: "Industry", value: createdCompany.industry || "N/A" }
+                    ]}
+                    onViewDetails={() => {
+                        setShowSuccessDialog(false)
+                        navigate(`/companies/${createdCompany.id}`)
+                    }}
+                    onBackToList={() => {
+                        setShowSuccessDialog(false)
+                        navigate("/companies")
+                    }}
+                />
+            )}
         </SidebarInset>
     )
 }

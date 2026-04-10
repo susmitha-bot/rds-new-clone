@@ -150,7 +150,7 @@ const VendorEditMain = ({ data }: vendorEditMainProps) => {
                 <Edit className="h-3.5 w-3.5" /> Edit Details
             </Button>
             <Dialog open={isEditMainDetailsOpen} onOpenChange={setIsEditMainDetailsOpen}>
-                <DialogContent className="sm:max-w-md border-none shadow-2xl rounded-3xl">
+                <DialogContent className="sm:max-w-xl border-none shadow-2xl rounded-3xl">
                     <DialogHeader>
                         <DialogTitle className="text-xl font-bold">Edit Main Details
                         </DialogTitle>

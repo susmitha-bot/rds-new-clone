@@ -14,6 +14,8 @@ import type { ContactPerson, VendorRegion } from "@/components/vendors/vendor-ty
 import { useAppDispatch } from "@/store/hooks"
 import { createVendor } from "@/store/slices/vendorslice"
 import { toast } from "sonner"
+import { cn } from "@/lib/utils"
+import { CreationSuccessDialog } from "@/components/common/CreationSuccessDialog"
 
 
 const isValidPhoneNumber = (phone: string) => {
@@ -42,10 +44,12 @@ export default function VendorCreatePage() {
     const [bankName, setBankName] = useState("")
     const [accountNumber, setAccountNumber] = useState("")
     const [ifscCode, setIfscCode] = useState("")
-    const [swiftcode, setSwiftCode] = useState("")
-    const [ibscode, setIbsCode] = useState("")
+    const [swiftCode, setSwiftCode] = useState("")
+    const [ibsRoutingCode, setIbsCode] = useState("")
     const [branch, setBranch] = useState("")
     const [vendorLoading, setVendorLoading] = useState(false);
+    const [showSuccessDialog, setShowSuccessDialog] = useState(false)
+    const [createdVendor, setCreatedVendor] = useState<any>(null)
 
     const handleAddContact = () => {
         setContactPersons([...contactPersons, { name: "", phone: "", email: "", role: "" }])
@@ -92,15 +96,20 @@ export default function VendorCreatePage() {
                 "accountHolderName": accountName,
                 "ifscCode": ifscCode,
                 "branch": branch,
-                "swiftcode": swiftcode,
-                "ibscode": ibscode
+                "swiftCode": swiftCode,
+                "ibsRoutingCode": ibsRoutingCode
             }
         }
         try {
             setVendorLoading(true)
-            await dispatch(createVendor({ data: data })).unwrap();
-            navigate("/vendors")
-            toast.success("vendor created successfully!");
+            const result = await dispatch(createVendor({ data: data })).unwrap();
+            const vendor = result.response?.data || result.data || result;
+            if (vendor && (vendor.id || vendor.vendorId)) {
+                setCreatedVendor(vendor)
+                setShowSuccessDialog(true)
+            } else {
+                navigate("/vendors")
+            }
         } catch (error) {
             toast.error(error as string);
         } finally {
@@ -155,7 +164,7 @@ export default function VendorCreatePage() {
                                     value={name}
                                     onChange={(e) => setName(e.target.value)}
                                     required
-                                    placeholder="Enter vendor name" className="h-9 shadow-sm border-slate-200"
+                                    placeholder="Enter vendor name" className="h-11 rounded-xl shadow-sm border-slate-200"
                                 />
                             </div>
 
@@ -170,7 +179,7 @@ export default function VendorCreatePage() {
                                     onValueChange={(val: VendorRegion) => setRegion(val)}
                                 >
                                     <SelectTrigger
-                                        className="h-11 w-full shadow-sm border-slate-200">
+                                        className="h-11 w-full rounded-xl shadow-sm border-slate-200">
                                         <div className="flex items-center gap-2">
                                             <Globe
                                                 className="h-4 w-4 text-slate-400" />
@@ -199,7 +208,7 @@ export default function VendorCreatePage() {
                                         value={address}
                                         onChange={(e) => setAddress(e.target.value)}
                                         placeholder="Full street address, city, and state..."
-                                        className="min-h-22.5 pl-10 pt-2.5 shadow-sm border-slate-200"
+                                        className="min-h-22.5 rounded-xl pl-10 pt-2.5 shadow-sm border-slate-200"
                                     />
                                 </div>
                             </div>
@@ -220,7 +229,7 @@ export default function VendorCreatePage() {
                                             setPhoneError("")
                                         }}
                                         placeholder="Enter phone number"
-                                        className={phoneError ? "ring-2 ring-red-500 rounded-md" : ""}
+                                        className={cn("h-11 rounded-xl", phoneError && "ring-2 ring-red-500")}
                                     />
                                 </div>
 
@@ -245,7 +254,7 @@ export default function VendorCreatePage() {
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
                                         placeholder="Enter email"
-                                        className="h-9 pl-10 shadow-sm border-slate-200" />
+                                        className="h-11 rounded-xl pl-10 shadow-sm border-slate-200" />
                                 </div>
                             </div>
 
@@ -258,7 +267,7 @@ export default function VendorCreatePage() {
                                         value={gstNo}
                                         onChange={(e) => setGstNo(e.target.value)}
                                         placeholder="22AAAAA0000A1Z5"
-                                        className="h-9 pl-10 shadow-sm border-slate-200" />
+                                        className="h-11 rounded-xl pl-10 shadow-sm border-slate-200" />
                                 </div>
                             </div>
                             <div className="col-span-8 space-y-2">
@@ -271,7 +280,7 @@ export default function VendorCreatePage() {
                                     value={website}
                                     onChange={(e) => setWebsite(e.target.value)}
                                     placeholder="Enter your website (e.g., www.example.com)"
-                                    className="h-9 shadow-sm border-slate-200"
+                                    className="h-11 rounded-xl shadow-sm border-slate-200"
                                 />
                             </div>
 
@@ -285,7 +294,7 @@ export default function VendorCreatePage() {
                                     value={vendorType}
                                     onChange={(e) => setVendorType(e.target.value)}
 
-                                    placeholder="Enter vendor type" className="h-9 shadow-sm border-slate-200"
+                                    placeholder="Enter vendor type" className="h-11 rounded-xl shadow-sm border-slate-200"
                                 />
                             </div>
                         </div>
@@ -325,24 +334,24 @@ export default function VendorCreatePage() {
                                             </Label>
                                             <Input value={cp.name}
                                                 onChange={(e) => handleUpdateContact(index, "name", e.target.value)}
-                                                placeholder="Enter name" className="rounded-md" />
+                                                placeholder="Enter name" className="h-11 rounded-xl" />
                                         </div>
                                         <div className="space-y-2">
                                             <Label className="text-xs font-semibold text-slate-600">Role</Label>
                                             <Input value={cp.role}
                                                 onChange={(e) => handleUpdateContact(index, "role", e.target.value)}
-                                                placeholder="Enter role" className="rounded-md" />
+                                                placeholder="Enter role" className="h-11 rounded-xl" />
                                         </div>
                                         <div className="space-y-2">
                                             <Label className="text-xs font-semibold text-slate-600">Email</Label>
                                             <Input type="email" value={cp.email}
                                                 onChange={(e) => handleUpdateContact(index, "email", e.target.value)}
-                                                placeholder="Enter email" className="rounded-md" />
+                                                placeholder="Enter email" className="h-11 rounded-xl" />
                                         </div>
                                         <div className="space-y-2">
                                             <Label className="text-xs font-semibold text-slate-600">Phone</Label>
                                             <PhoneInput value={cp.phone} onChange={(val) => handleUpdateContact(index, "phone", val)}
-                                                placeholder="Enter phone number" />
+                                                placeholder="Enter phone number" className="h-11 rounded-xl" />
                                         </div>
                                     </div>
                                 ))}
@@ -365,35 +374,35 @@ export default function VendorCreatePage() {
                         <div className="grid grid-cols-12 gap-6 ">
                             <div className="col-span-12 space-y-2">
                                 <Label htmlFor="accountName" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Account Holder Name</Label>
-                                <Input id="accountName" value={accountName} onChange={(e) => setAccountName(e.target.value)} placeholder="Full name as per bank records" className="h-9 shadow-sm border-slate-200" />
+                                <Input id="accountName" value={accountName} onChange={(e) => setAccountName(e.target.value)} placeholder="Full name as per bank records" className="h-11 rounded-xl shadow-sm border-slate-200" />
                             </div>
 
                             <div className="col-span-6 space-y-2">
                                 <Label htmlFor="bankName" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Bank Name</Label>
-                                <Input id="bankName" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="e.g. HDFC Bank, HSBC" className="h-9 shadow-sm border-slate-200" />
+                                <Input id="bankName" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="e.g. HDFC Bank, HSBC" className="h-11 rounded-xl shadow-sm border-slate-200" />
                             </div>
 
                             <div className="col-span-6 space-y-2">
                                 <Label htmlFor="branch" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Branch </Label>
-                                <Input id="branch" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Enter branch name " className="h-9 shadow-sm border-slate-200" />
+                                <Input id="branch" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Enter branch name " className="h-11 rounded-xl shadow-sm border-slate-200" />
                             </div>
 
                             <div className="col-span-6 space-y-2">
                                 <Label htmlFor="accountNumber" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Account Number</Label>
-                                <Input id="accountNumber" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} placeholder="Enter account number" className="h-9 shadow-sm border-slate-200" />
+                                <Input id="accountNumber" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} placeholder="Enter account number" className="h-11 rounded-xl shadow-sm border-slate-200" />
                             </div>
 
                             <div className="col-span-6 space-y-2">
                                 <Label htmlFor="ifscCode" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">IFSC / IBAN Code</Label>
-                                <Input id="ifscCode" value={ifscCode} onChange={(e) => setIfscCode(e.target.value)} placeholder="IFSC or IBAN Code" className="h-9 shadow-sm border-slate-200" />
+                                <Input id="ifscCode" value={ifscCode} onChange={(e) => setIfscCode(e.target.value)} placeholder="IFSC or IBAN Code" className="h-11 rounded-xl shadow-sm border-slate-200" />
                             </div>
                             <div className="col-span-6 space-y-2">
-                                <Label htmlFor="swiftcode" className="text-xs font-semibold text-slate-500 uppercase tracking-wide"> SWIFT Code</Label>
-                                <Input id="ifscCode" value={swiftcode} onChange={(e) => setSwiftCode(e.target.value)} placeholder="Enter swift code" className="h-9 shadow-sm border-slate-200" />
+                                <Label htmlFor="swiftCode" className="text-xs font-semibold text-slate-500 uppercase tracking-wide"> SWIFT Code</Label>
+                                <Input id="swiftCode" value={swiftCode} onChange={(e) => setSwiftCode(e.target.value)} placeholder="Enter swift code" className="h-11 rounded-xl shadow-sm border-slate-200" />
                             </div>
                             <div className="col-span-6 space-y-2">
-                                <Label htmlFor="ifscCode" className="text-xs font-semibold text-slate-500 uppercase tracking-wide"> IBS / Routing code</Label>
-                                <Input id="ifscCode" value={ibscode} onChange={(e) => setIbsCode(e.target.value)} placeholder="Enter IBS / Routing code" className="h-9 shadow-sm border-slate-200" />
+                                <Label htmlFor="ibsRoutingCode" className="text-xs font-semibold text-slate-500 uppercase tracking-wide"> IBS / Routing code</Label>
+                                <Input id="ibsRoutingCode" value={ibsRoutingCode} onChange={(e) => setIbsCode(e.target.value)} placeholder="Enter IBS / Routing code" className="h-11 rounded-xl shadow-sm border-slate-200" />
                             </div>
 
                         </div>
@@ -415,7 +424,7 @@ export default function VendorCreatePage() {
                                 value={notes}
                                 onChange={(e) => setNotes(e.target.value)}
                                 placeholder="Add context about partnership history, project preferences, or risk assessments..."
-                                className="min-h-30 shadow-sm border-slate-200 p-4 leading-relaxed"
+                                className="min-h-30 rounded-xl shadow-sm border-slate-200 p-4 leading-relaxed"
                             />
                         </div>
                     </Card>
@@ -425,12 +434,12 @@ export default function VendorCreatePage() {
                             type="button"
                             variant="outline"
                             // disabled={vendorLoading}
-                            onClick={() => navigate("/vendors")} className="h-11 font-bold">
+                            onClick={() => navigate("/vendors")} className="h-11 rounded-xl font-bold">
                             Cancel Setup
                         </Button>
                         <Button
                             type="submit"
-                            className="h-11 px-8 font-bold shadow-lg shadow-slate-900/20 bg-slate-900 text-white hover:bg-slate-800 transition-all"
+                            className="h-11 px-8 rounded-xl font-bold shadow-lg shadow-slate-900/20 bg-slate-900 text-white hover:bg-slate-800 transition-all"
                             disabled={vendorLoading}
                         >
                             {vendorLoading ?
@@ -443,6 +452,29 @@ export default function VendorCreatePage() {
                     </div>
                 </form>
             </main>
+
+            {createdVendor && (
+                <CreationSuccessDialog
+                    open={showSuccessDialog}
+                    onOpenChange={setShowSuccessDialog}
+                    title="Vendor Registered!"
+                    message={`"${createdVendor.name}" has been successfully added to your network.`}
+                    details={[
+                        { label: "Vendor Name", value: createdVendor.name },
+                        { label: "Region", value: createdVendor.region },
+                        { label: "Vendor ID", value: createdVendor.vendorId || createdVendor.id, isMono: true },
+                        { label: "Email", value: createdVendor.email || "N/A" }
+                    ]}
+                    onViewDetails={() => {
+                        setShowSuccessDialog(false)
+                        navigate(`/vendors/${createdVendor.id}`)
+                    }}
+                    onBackToList={() => {
+                        setShowSuccessDialog(false)
+                        navigate("/vendors")
+                    }}
+                />
+            )}
         </SidebarInset>
     )
 }

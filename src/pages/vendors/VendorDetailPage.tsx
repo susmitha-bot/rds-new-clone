@@ -460,15 +460,15 @@ const VendorDetailPage = () => {
                                                         </div>
                                                         <div>
                                                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">IFSC / IBAN</Label>
-                                                            <p className="text-sm  font-bold text-slate-900 uppercase">{vendor?.bankDetails.ifscCode ? vendor?.bankDetails.ifscCode : "N/A"}</p>
+                                                            <p className="text-sm  font-bold text-slate-900 uppercase">{vendor?.bankDetails?.ifscCode ? vendor?.bankDetails?.ifscCode : "N/A"}</p>
                                                         </div>
                                                         <div>
                                                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">SWIFT </Label>
-                                                            <p className="text-sm  font-bold text-slate-900 uppercase">{vendor?.bankDetails.ifscCode ? vendor?.bankDetails.ifscCode : "N/A"}</p>
+                                                            <p className="text-sm  font-bold text-slate-900 uppercase">{vendor?.bankDetails?.swiftCode ? vendor?.bankDetails?.swiftCode : "N/A"}</p>
                                                         </div>
                                                         <div>
                                                             <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">IBS/ROUTING CODE </Label>
-                                                            <p className="text-sm  font-bold text-slate-900 uppercase">{vendor?.bankDetails.ifscCode ? vendor?.bankDetails.ifscCode : "N/A"}</p>
+                                                            <p className="text-sm  font-bold text-slate-900 uppercase">{vendor?.bankDetails?.ibsRoutingCode ? vendor?.bankDetails?.ibsRoutingCode : "N/A"}</p>
                                                         </div>
                                                     </div>
                                                 </CardContent>
