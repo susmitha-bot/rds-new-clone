@@ -198,6 +198,7 @@ export default function EmployeeCreatePage() {
         setProfilePicFile(null)
         setCreatedEmployee(null)
         setErrors({})
+        setShowSuccessDialog(false)
     }
 
     return (

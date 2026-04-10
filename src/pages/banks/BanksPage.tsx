@@ -43,6 +43,13 @@ export default function BanksPage() {
         dispatch(fetchCompanyList({ limit: 1000 }))
     }, [dispatch])
 
+    const resetForm = () => {
+        setCreatedBank(null)
+        setEditingBank(null)
+        setDialogOpen(true)
+        setShowSuccessDialog(false)
+    }
+
     const handleAdd = () => {
         setEditingBank(null)
         setDialogOpen(true)
@@ -143,6 +150,7 @@ export default function BanksPage() {
                         onBackToList={() => {
                             setShowSuccessDialog(false)
                         }}
+                        onClose={resetForm}
                     />
                 )}
             </div>
