@@ -9,8 +9,7 @@ import {
     ZoomOut,
     Maximize,
     X,
-    User,
-    PenTool
+    User
 } from "lucide-react"
 import { IconPhone, IconMail, IconBriefcase } from "@tabler/icons-react"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"

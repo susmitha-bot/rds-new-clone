@@ -210,7 +210,6 @@ export function ProfilePicCropperModal({ isOpen, onClose, imageSrc, onCrop }: Pr
                             </Button>
                             <Button 
                                 variant="outline" 
-                                onClose={onClose} 
                                 className="w-full h-12 rounded-xl text-sm font-medium hover:bg-slate-50 transition-colors"
                                 onClick={onClose}
                             >

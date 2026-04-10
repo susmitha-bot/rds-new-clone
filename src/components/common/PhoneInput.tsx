@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react"
-import { Check, ChevronDown, Search, Loader2 } from "lucide-react"
+import { Check, ChevronDown, Search } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface CountryData {

@@ -6,12 +6,8 @@ import {
     PenTool,
     MoreHorizontal,
     Upload,
-    X,
     Loader2,
-    Check,
-    RotateCcw,
     Trash2,
-    Save
 } from "lucide-react"
 import { UserActivity } from "@/components/common/UserActivity"
 import { ProfilePicCropperModal } from "@/components/employees/ProfilePicCropperModal"
