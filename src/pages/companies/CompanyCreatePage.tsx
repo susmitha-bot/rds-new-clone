@@ -404,6 +404,35 @@ export default function CompanyNewPage() {
         }
     }
 
+    const resetForm = () => {
+        setForm({
+            name: "",
+            legalName: "",
+            registrationNumber: "",
+            industry: "",
+            incorporationDate: "",
+            status: "Active",
+            currencyType: "",
+            taxType: "GST",
+            taxNumber: "",
+            addressline1: "",
+            addressline2: "",
+            city: "",
+            state: "",
+            country: "",
+            pincode: "",
+            phone: "",
+            email: "",
+            website: "",
+            additional_information: []
+        })
+        setLogoPreview(null)
+        setLogoFile(null)
+        setCreatedCompany(null)
+        setShowSuccessDialog(false)
+        setErrors({})
+    }
+
     return (
         <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
             <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
@@ -849,6 +878,7 @@ export default function CompanyNewPage() {
                         setShowSuccessDialog(false)
                         navigate("/companies")
                     }}
+                    onClose={resetForm}
                 />
             )}
         </SidebarInset>

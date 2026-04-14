@@ -115,7 +115,29 @@ export default function VendorCreatePage() {
         } finally {
             setVendorLoading(false)
         }
+    }
 
+    const resetForm = () => {
+        setName("")
+        setRegion("India")
+        setAddress("")
+        setPhone("")
+        setPhoneError("")
+        setEmail("")
+        setGstNo("")
+        setWebsite("")
+        setNotes("")
+        setContactPersons([{ name: "", phone: "", email: "", role: "" }])
+        setVendorType("")
+        setAccountName("")
+        setBankName("")
+        setAccountNumber("")
+        setIfscCode("")
+        setSwiftCode("")
+        setIbsCode("")
+        setBranch("")
+        setCreatedVendor(null)
+        setShowSuccessDialog(false)
     }
 
     return (
@@ -473,6 +495,7 @@ export default function VendorCreatePage() {
                         setShowSuccessDialog(false)
                         navigate("/vendors")
                     }}
+                    onClose={resetForm}
                 />
             )}
         </SidebarInset>
