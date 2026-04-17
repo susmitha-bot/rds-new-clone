@@ -486,6 +486,7 @@ const ProjectDetails = () => {
   const [zoomLevel, setZoomLevel] = useState(1)
   const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false)
   const [imageError, setImageError] = useState(false)
+  const navigate = useNavigate()
 
   // Drag State
   const [imagePos, setImagePos] = useState({ x: 0, y: 0 })
@@ -551,32 +552,38 @@ const ProjectDetails = () => {
   }
 
   return (
-    <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
+    <>
       <ThemeStyle />
-      <AppSidebar variant="inset" />
 
-      <SidebarInset >
+      <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
         {/* HEADER */}
-        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4 bg-white z-10 w-full relative">
           <div className="flex w-full items-center gap-2">
             <SidebarTrigger className="-ml-1" />
             <Separator
               orientation="vertical"
               className="mx-2 data-[orientation=vertical]:h-4"
             />
-            <h1 className="text-base font-semibold"> {project.title}</h1>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <span className="cursor-pointer hover:text-primary transition-colors" onClick={() => navigate("/projects")}>Projects</span>
+              <Separator orientation="vertical" className="h-3">/</Separator>
+
+              <span className="font-semibold text-foreground">{project?.title || "Loading..."}</span>
+
+            </div>
           </div>
         </header>
 
         {/* CONTENT */}
-        <div className=" flex justify-center">
+        <div className="overflow-y-auto flex-1 w-full bg-slate-50/20">
+          <div className="flex justify-center w-full min-h-full pb-10">
 
-          <main className="flex flex-1 flex-col  gap-8 p-4 lg:p-6 max-w-400">
-            {/* OVERVIEW */}
-            {/* PROJECT OVERVIEW */}
+            <main className="flex flex-1 flex-col  gap-8 p-4 lg:p-6 max-w-400">
+              {/* OVERVIEW */}
+              {/* PROJECT OVERVIEW */}
 
-            {/* PROJECT OVERVIEW */}
-            {/* <section
+              {/* PROJECT OVERVIEW */}
+              {/* <section
               className="rounded-2xl border drop-shadow-sm overflow-hidden"
               style={{
                 background: "var(--card)",
@@ -701,128 +708,129 @@ const ProjectDetails = () => {
                 </div>
               </div>
             </section> */}
-            <section
-              className="rounded-2xl border drop-shadow-xs overflow-hidden"
-              style={{
-                background: "var(--card)",
-                borderColor: "var(--card-border)",
-                boxShadow: "var(--card-shadow)",
-              }}
-            >
-              <div className="p-6 lg:p-10">
-                <div className="flex flex-col md:flex-row justify-between gap-10">
+              <section
+                className="rounded-2xl border drop-shadow-xs overflow-hidden"
+                style={{
+                  background: "var(--card)",
+                  borderColor: "var(--card-border)",
+                  boxShadow: "var(--card-shadow)",
+                }}
+              >
+                <div className="p-6 lg:p-10">
+                  <div className="flex flex-col md:flex-row justify-between gap-10">
 
-                  {/* LEFT: Project Brief */}
-                  <div className="flex-1 flex flex-col sm:flex-row gap-6">
+                    {/* LEFT: Project Brief */}
+                    <div className="flex-1 flex flex-col sm:flex-row gap-6">
 
-                    <div className="shrink-0">
-                      <div
-                        className={`relative group p-0.5 overflow-hidden rounded shadow-md border border-slate-200 w-32 h-32 md:w-40 md:h-40 bg-slate-100 ${project.image && !imageError ? "cursor-pointer" : ""
-                          }`}
-                        onClick={() => project.image && !imageError && openPreview()}
-                      >
-                        {project.image && !imageError ? (
-                          <img
-                            src={project.image}
-                            alt={project.title}
-                            className="w-full h-full rounded object-cover transition-transform duration-500 group-hover:scale-110"
-                            onError={() => setImageError(true)}
-                          />
-                        ) : (
-                          <div className="w-full h-full flex flex-col items-center justify-center bg-slate-50 border border-slate-200 rounded">
-                            <Building2 className="w-12 h-12 text-slate-300 opacity-60 mb-1" />
-                          </div>
-                        )}
-                        {project.image && !imageError && (
-                          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
-                            <Maximize2 className="text-white opacity-0 group-hover:opacity-100 w-6 h-6 drop-shadow-md transition-all duration-300 transform scale-75 group-hover:scale-100" />
-                          </div>
-                        )}
+                      <div className="shrink-0">
+                        <div
+                          className={`relative group p-0.5 overflow-hidden rounded shadow-md border border-slate-200 w-32 h-32 md:w-40 md:h-40 bg-slate-100 ${project.image && !imageError ? "cursor-pointer" : ""
+                            }`}
+                          onClick={() => project.image && !imageError && openPreview()}
+                        >
+                          {project.image && !imageError ? (
+                            <img
+                              src={project.image}
+                              alt={project.title}
+                              className="w-full h-full rounded object-cover transition-transform duration-500 group-hover:scale-110"
+                              onError={() => setImageError(true)}
+                            />
+                          ) : (
+                            <div className="w-full h-full flex flex-col items-center justify-center bg-slate-50 border border-slate-200 rounded">
+                              <Building2 className="w-12 h-12 text-slate-300 opacity-60 mb-1" />
+                            </div>
+                          )}
+                          {project.image && !imageError && (
+                            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors flex items-center justify-center">
+                              <Maximize2 className="text-white opacity-0 group-hover:opacity-100 w-6 h-6 drop-shadow-md transition-all duration-300 transform scale-75 group-hover:scale-100" />
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2">
-                        {project.category && (
-                          <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 border border-teal-100">
-                            {project.category}
-                          </span>
-                        )}
-                        {project.priority && (() => {
-                          const getPriorityStyles = (priority: string) => {
-                            switch (priority.toLowerCase()) {
-                              case 'high':
-                                return "bg-red-50 text-red-700 border-red-100";
-                              case 'medium':
-                                return "bg-amber-50 text-amber-700 border-amber-1 00";
-                              case 'low':
-                                return "bg-slate-100 text-slate-600 border-slate-200";
-                              default:
-                                return "bg-teal-50 text-teal-700 border-teal-100";
-                            }
-                          };
-                          return (
-                            <span className={`rounded-md px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider border ${getPriorityStyles(project.priority)}`}>
-                              {project.priority}
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          {project.category && (
+                            <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#2f7d78] border border-teal-100">
+                              {project.category}
                             </span>
-                          );
-                        })()}
-                      </div>
-
-
-                      <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">
-                        {project.title}
-                        {project.shortCode ? (
-                          <span className="ml-3 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                            {(project as any).shortCode}
-                          </span>
-                        ) : null}
-                      </h2>
-
-                      {/* LOGISTICS SECTION */}
-                      <div className="mt-5 space-y-3">
-                        {/* Row 1: Dates */}
-                        <div className="flex items-center gap-6 text-xs text-slate-500">
-                          <div className="flex items-center gap-2">
-                            <Calendar className="h-4 w-4 opacity-70" />
-                            <span>Started: <b className="text-slate-700">{project.startDate}</b></span>
-                          </div>
-                          <div className="h-4 w-px bg-slate-200" />
-                          <div className="flex items-center gap-2">
-                            <Target className="h-4 w-4 text-orange-500" />
-                            <span className="font-medium text-orange-600">Due: {project.deliveryDate}</span>
-                          </div>
+                          )}
+                          {project.priority && (() => {
+                            const getPriorityStyles = (priority: string) => {
+                              switch (priority.toLowerCase()) {
+                                case 'high':
+                                  return "bg-red-50 text-[#cf7676ff] border-red-100";
+                                case 'medium':
+                                  return "bg-amber-50 text-amber-600/80 border-amber-1 00";
+                                case 'low':
+                                  return "bg-slate-100 text-slate-600 border-slate-200";
+                                default:
+                                  return "bg-teal-50 text-[#74bdb6] border-teal-100";
+                              }
+                            };
+                            return (
+                              <span className={`rounded-md px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider border ${getPriorityStyles(project.priority)}`}>
+                                {project.priority}
+                              </span>
+                            );
+                          })()}
                         </div>
 
-                        {/* Row 2: Location (Own line for long addresses) */}
-                        {project.location && (
-                        console.log(project.location),
-                        <a
-                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((project as any).location ?? "")}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="group inline-flex items-start gap-2 text-xs text-teal-700 hover:text-teal-800 transition-colors max-w-xl"
-                        >
-                          <svg className="h-4 w-4 mt-0.5 opacity-70 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                          </svg>
-                          <span className="font-bold underline underline-offset-4 leading-relaxed">
-                            {(project as any).location ?? "Set Project Location"}
-                          </span>
-                          <svg className="h-3 w-3 mt-1 opacity-40 group-hover:opacity-100 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                          </svg>
-                        </a>
-                        )}
+
+                        <h2 className="mt-5 text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">
+                          {project.title}
+                          {project.shortCode ? (
+                            <span className="ml-3 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                              {(project as any).shortCode}
+                            </span>
+                          ) : null}
+                        </h2>
+
+                        {/* LOGISTICS SECTION */}
+                        <div className="mt-5 space-y-3">
+                          {/* Row 1: Dates */}
+                          <div className="flex items-center gap-6 text-xs text-slate-500">
+                            <div className="flex items-center gap-2">
+                              <Calendar className="h-4 w-4 opacity-70" />
+                              <span>Started: <b className="text-slate-700">{project.startDate}</b></span>
+                            </div>
+                            <div className="h-4 w-px bg-slate-200" />
+                            <div className="flex items-center gap-2">
+                              <Target className="h-4 w-4 text-[#cf7676ff]" />
+                              <span className="font-medium text-[#cf7676ff]">Due: {project.deliveryDate}</span>
+                            </div>
+                          </div>
+
+                          {/* Row 2: Location (Own line for long addresses) */}
+                          {project.location && (
+                            console.log(project.location),
+                            <a
+                              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((project as any).location ?? "")}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group inline-flex items-start gap-2 text-xs text-[#459e98ff] transition-colors max-w-xl"
+
+                            >
+                              <svg className="h-4 w-4 mt-0.5 opacity-70 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                              </svg>
+                              <span className="font-bold underline underline-offset-4 leading-relaxed">
+                                {(project as any).location ?? "Set Project Location"}
+                              </span>
+                              <svg className="h-3 w-3 mt-1 opacity-40 group-hover:opacity-100 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                              </svg>
+                            </a>
+                          )}
+                        </div>
                       </div>
+
                     </div>
 
-                  </div>
-
-                  {/* RIGHT: Progress Circle */}
-                  <div className="flex flex-col items-center justify-center lg:min-w-[200px]">
-                    {/* <div className="relative flex items-center justify-center">
+                    {/* RIGHT: Progress Circle */}
+                    <div className="flex flex-col items-center justify-center lg:min-w-[200px]">
+                      {/* <div className="relative flex items-center justify-center">
           <svg className="h-32 w-32 transform -rotate-90">
             <circle cx="64" cy="64" r="58" stroke="#f1f5f9" strokeWidth="10" fill="transparent" />
             <circle
@@ -838,77 +846,77 @@ const ProjectDetails = () => {
             <span className="text-[9px] font-bold uppercase text-slate-400 tracking-tighter">Completed</span>
           </div>
         </div> */}
-                    <ProjectGauge value={project.progress} />
-                    {/* <button className="mt-6 text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-slate-600 transition-colors">
+                      <ProjectGauge value={project.progress} />
+                      {/* <button className="mt-6 text-[11px] font-bold uppercase tracking-widest text-slate-400 hover:text-slate-600 transition-colors">
           Edit Project
         </button> */}
+                    </div>
                   </div>
-                </div>
-                <div className="mt-6">
-                  <p
-                    className="text-sm leading-relaxed text-slate-600 "
-                    style={{
-                      display: "-webkit-box",
-                      WebkitBoxOrient: "vertical",
-                      WebkitLineClamp: showFullDesc ? "unset" : 2,
-                      overflow: "hidden",
-                    }}
-                  >
-                    {project.description}
-                  </p>
-                  {project.description && project.description.length > 180 && (
-                    <button
-                      onClick={() => setShowFullDesc(!showFullDesc)}
-                      className="mt-2 text-[11px] font-black uppercase tracking-widest text-teal-700 hover:underline"
+                  <div className="mt-6">
+                    <p
+                      className="text-sm leading-relaxed text-slate-600 "
+                      style={{
+                        display: "-webkit-box",
+                        WebkitBoxOrient: "vertical",
+                        WebkitLineClamp: showFullDesc ? "unset" : 2,
+                        overflow: "hidden",
+                      }}
                     >
-                      {showFullDesc ? "Read less" : "Read full brief"}
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* BOTTOM FULL-WIDTH INFO BAR */}
-              <div className="bg-slate-50 border-t border-slate-100 px-6 py-5 lg:px-10">
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Project Manager</p>
-                    <p className="text-[13px] font-bold text-slate-800 mt-1">{project.projectManager}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Client Partner</p>
-                    <p className="text-[13px] font-bold text-slate-800 mt-1">{project.clientName}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Project Structure</p>
-                    <p className="text-[13px] font-bold text-slate-800 mt-1">{isFinancial ? subProjectsFinancial.length : subProjectsHourly.length} Scopes Included</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Team Strength</p>
-                    <p className="text-[13px] font-bold text-slate-800 mt-1">{project.assigneeStrength} Members Assigned</p>
+                      {project.description}
+                    </p>
+                    {project.description && project.description.length > 180 && (
+                      <button
+                        onClick={() => setShowFullDesc(!showFullDesc)}
+                        className="mt-2 text-[11px] font-black uppercase tracking-widest text-[#459e98ff] hover:underline"
+                      >
+                        {showFullDesc ? "Read less" : "Read full brief"}
+                      </button>
+                    )}
                   </div>
                 </div>
-              </div>
-            </section>
 
-            <div className=" grid  lg:grid-col-2 xl:grid-cols-3 gap-4">
-              <div className=" lg:col-span-1 xl:col-span-2">
+                {/* BOTTOM FULL-WIDTH INFO BAR */}
+                <div className="bg-slate-50 border-t border-slate-100 px-6 py-5 lg:px-10">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Project Manager</p>
+                      <p className="text-[13px] font-bold text-slate-800 mt-1">{project.projectManager}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Client Partner</p>
+                      <p className="text-[13px] font-bold text-slate-800 mt-1">{project.clientName}</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Project Structure</p>
+                      <p className="text-[13px] font-bold text-slate-800 mt-1">{isFinancial ? subProjectsFinancial.length : subProjectsHourly.length} Scopes Included</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Team Strength</p>
+                      <p className="text-[13px] font-bold text-slate-800 mt-1">{project.assigneeStrength} Members Assigned</p>
+                    </div>
+                  </div>
+                </div>
+              </section>
 
-                <ProjectFinancialOverview admin={admin} />
-                <ProjectAnalyticsWidget subProjects={isFinancial ? subProjectsFinancial : subProjectsHourly as any} setIsFinancial={setIsFinancial} />
-              </div>
-              <div>
-                <AssigneesCard initial={assigneesSeed} />
-              </div>
+              <div className=" grid  lg:grid-col-2 xl:grid-cols-3 gap-4">
+                <div className=" lg:col-span-1 xl:col-span-2">
 
-            </div>
-            {/* ANALYTICS + TOTAL GROWTH */}
-            {/* <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  <ProjectFinancialOverview admin={admin} />
+                  <ProjectAnalyticsWidget subProjects={isFinancial ? subProjectsFinancial : subProjectsHourly as any} setIsFinancial={setIsFinancial} />
+                </div>
+                <div>
+                  <AssigneesCard initial={assigneesSeed} />
+                </div>
+
+              </div>
+              {/* ANALYTICS + TOTAL GROWTH */}
+              {/* <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-3">
               <ProjectAnalyticsWidget subProjects={subProjects as any}  />
               
             </div> */}
 
-            {/* <div
+              {/* <div
               className="rounded-2xl border p-5"
               style={{
                 background: "var(--card)",
@@ -979,14 +987,14 @@ const ProjectDetails = () => {
                 are considered claimed.
               </div>
             </div> */}
-            {/* </section> */}
-            {
-              admin &&
-              <InvoiceTable />
-            }
+              {/* </section> */}
+              {
+                admin &&
+                <InvoiceTable />
+              }
 
-            <ProjectStatusPanel setIsOpen={setIsModalOpen} tasks={tasks as any} admin={admin} />
-            {/* <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <ProjectStatusPanel setIsOpen={setIsModalOpen} tasks={tasks as any} admin={admin} />
+              {/* <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2">
             </div>
 
@@ -994,7 +1002,8 @@ const ProjectDetails = () => {
               <AssigneesCard initial={assigneesSeed} />
             </div>
           </section> */}
-          </main>
+            </main>
+          </div>
         </div>
       </SidebarInset>
       <CreateScopeModal
@@ -1087,7 +1096,7 @@ const ProjectDetails = () => {
           </div>
         </div>
       )}
-    </SidebarProvider>
+    </>
   )
 }
 

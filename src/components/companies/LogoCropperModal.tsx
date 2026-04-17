@@ -15,9 +15,10 @@ interface LogoCropperModalProps {
     onClose: () => void
     imageSrc: string | null
     onCrop: (croppedBlob: Blob, originalFile?: File) => void
+    shape?: 'circle' | 'square'
 }
 
-export function LogoCropperModal({ isOpen, onClose, imageSrc, onCrop }: LogoCropperModalProps) {
+export function LogoCropperModal({ isOpen, onClose, imageSrc, onCrop, shape = 'circle' }: LogoCropperModalProps) {
     const [zoom, setZoom] = useState(1)
     const [rotation, setRotation] = useState(0)
     const [offset, setOffset] = useState({ x: 0, y: 0 })
@@ -74,7 +75,7 @@ export function LogoCropperModal({ isOpen, onClose, imageSrc, onCrop }: LogoCrop
 
         const img = imageRef.current
         const container = containerRef.current
-        const apertureSize = container.offsetWidth * 0.8
+        const apertureSize = shape === 'square' ? container.offsetWidth : container.offsetWidth * 0.8
         const viewportToCanvasScale = size / apertureSize
 
         const imgDomWidth = img.width * zoom
@@ -139,24 +140,31 @@ export function LogoCropperModal({ isOpen, onClose, imageSrc, onCrop }: LogoCrop
                                 draggable={false}
                                 className="absolute pointer-events-none transition-transform duration-75 ease-out origin-center"
                                 style={{
-                                    transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom}) rotate(${rotation}deg)`,
+                                    transform: `translate(calc(-50% + ${offset.x}px), calc(-50% + ${offset.y}px)) scale(${zoom}) rotate(${rotation}deg)`,
                                     top: '50%',
                                     left: '50%',
-                                    marginTop: '-25%', // Half of natural-ish size
-                                    marginLeft: '-25%',
                                     maxWidth: 'none',
                                     width: '50%'
                                 }}
                             />
 
                             {/* Aperture Overlay */}
-                            <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                                <div className="w-[80%] aspect-square rounded-full border-2 border-white shadow-[0_0_0_9999px_rgba(15,23,42,0.6)] z-10 relative">
-                                    <div className="absolute inset-0 border border-white/20 rounded-full" />
-                                    <div className="absolute top-1/2 left-0 w-full h-px bg-white/30" />
-                                    <div className="absolute left-1/2 top-0 h-full w-px bg-white/30" />
+                            {shape === 'circle' ? (
+                                <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                                    <div className="w-[80%] aspect-square rounded-full border-2 border-white shadow-[0_0_0_9999px_rgba(15,23,42,0.6)] z-10 relative">
+                                        <div className="absolute inset-0 border border-white/20 rounded-full" />
+                                        <div className="absolute top-1/2 left-0 w-full h-px bg-white/30" />
+                                        <div className="absolute left-1/2 top-0 h-full w-px bg-white/30" />
+                                    </div>
                                 </div>
-                            </div>
+                            ) : (
+                                <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                                    <div className="w-full h-full border-2 border-white/40 z-10 relative">
+                                        <div className="absolute top-1/2 left-0 w-full h-px bg-white/30" />
+                                        <div className="absolute left-1/2 top-0 h-full w-px bg-white/30" />
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Helper Hint */}
                             <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-slate-900/80 text-white text-[10px] font-medium px-4 py-2 rounded-full backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-2 pointer-events-none">

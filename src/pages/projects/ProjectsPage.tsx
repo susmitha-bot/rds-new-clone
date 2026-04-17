@@ -41,9 +41,8 @@ const ProjectList = () => {
   }, [dispatch, searchQuery, statusFilter, pageSize, currentPage]);
 
   return (
-    <SidebarProvider className="h-svh overflow-hidden shadow-none" style={{ "--header-height": "48px" } as React.CSSProperties}>
-      <AppSidebar variant="inset" />
-      <SidebarInset >
+    <>
+      <SidebarInset className="bg-white max-h-[95vh] overflow-hidden flex flex-col" style={{ "--header-height": "48px" } as React.CSSProperties}>
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <div className="flex w-full items-center gap-2">
             <SidebarTrigger className="-ml-1" />
@@ -55,9 +54,21 @@ const ProjectList = () => {
           </div>
         </header>
 
-        <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="flex flex-1 flex-col overflow-hidden px-12">
+          {/* Header */}
+          <div className="bg-white px-6 pt-6 shrink-0">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-4">
+                <div className="flex items-center gap-4">
+                <div>
+                    <h1 className="text-2xl font-bold tracking-tight text-primary">Projects</h1>
+                    <p className="text-muted-foreground text-sm hidden sm:block">Manage project details, tracking, and allocations.</p>
+                </div>
+                </div>
+            </div>
+          </div>
+
           {/* Search and Filter Bar */}
-          <div className=" bg-white px-6 py-3">
+          <div className=" bg-white px-6 pt-6 pb-1">
             <div className="mx-auto flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative flex-1 max-w-md">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-400" />
@@ -70,7 +81,7 @@ const ProjectList = () => {
               </div>
 
               <div className="flex items-center gap-2">
-                <Filter className="h-4 w-4 text-gray-400" />
+                <Filter className="h-6 w-6 text-gray-400" />
                 <Select value={statusFilter} onValueChange={(val) => {
                   setStatusFilter(val);
                   setCurrentPage(1);
@@ -180,7 +191,7 @@ const ProjectList = () => {
           )}
         </div>
       </SidebarInset>
-    </SidebarProvider>
+    </>
   )
 }
 
