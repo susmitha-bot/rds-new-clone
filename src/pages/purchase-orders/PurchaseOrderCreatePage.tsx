@@ -2,6 +2,10 @@
 
 import { useState, useEffect } from "react"
 import { useParams, useNavigate } from "react-router-dom"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { createPurchaseOrder, getPurchaseOrders, updatePurchaseOrder } from "@/store/slices/purchaseOrderSlice"
+import { getSpecifications } from "@/store/slices/specificationSlice"
+import { toast } from "sonner"
 import {
     ChevronLeft,
     X,
@@ -26,29 +30,55 @@ import PurchaseOrderForm from "@/components/purchase-orders/PurchaseOrderForm"
 import { getVendorById } from "@/components/vendors/vendors"
 
 const CreatePurchaseOrder = () => {
-    const { ventureId } = useParams()
+    const { ventureId, id: POId } = useParams()
     const navigate = useNavigate()
+    const dispatch = useAppDispatch()
+    const { purchaseOrders } = useAppSelector((state) => state.purchaseOrder) || { purchaseOrders: [] }
+
+    const isEditing = !!POId;
 
     const selectedventure = ventureId ? getVendorById(ventureId) : null
 
-    const [po, setPo] = useState<PurchaseOrder>({
-        id: DEFAULT_PO_ID,
-        date: new Date().toISOString().split('T')[0],
-        ventureId: ventureId || "",
-        clientDetails: {
-            name: selectedventure?.name || "",
-            address: selectedventure?.address || "",
-            attn: selectedventure?.contactPersons?.find(p => p.isPrimary)?.name || "",
-            email: selectedventure?.email || "",
-            phone: selectedventure?.contactPersons?.find(p => p.isPrimary)?.phone || ""
-        },
-        items: [],
-        totalAmount: 0,
-        paymentTerms: DEFAULT_PAYMENT_TERMS,
-        gst: DEFAULT_GST_TEXT,
-        notes: DEFAULT_NOTES_TEXT,
-        status: "Waiting for Approval"
+    useEffect(() => {
+        dispatch(getSpecifications());
+        if (isEditing && purchaseOrders.length === 0) {
+            dispatch(getPurchaseOrders());
+        }
+    }, [dispatch, isEditing, purchaseOrders.length]);
+
+    const [po, setPo] = useState<PurchaseOrder>(() => {
+        if (isEditing && POId && purchaseOrders.length > 0) {
+            const existingPO = purchaseOrders.find((p: any) => p.id === POId)
+            if (existingPO) return existingPO;
+        }
+
+        return {
+            id: DEFAULT_PO_ID,
+            date: new Date().toISOString().split('T')[0],
+            ventureId: ventureId || "",
+            clientDetails: {
+                name: selectedventure?.name || "",
+                address: selectedventure?.address || "",
+                attn: selectedventure?.contactPersons?.find(p => p.isPrimary)?.name || "",
+                email: selectedventure?.email || "",
+                phone: selectedventure?.contactPersons?.find(p => p.isPrimary)?.phone || ""
+            },
+            items: [],
+            totalAmount: 0,
+            paymentTerms: DEFAULT_PAYMENT_TERMS,
+            gst: DEFAULT_GST_TEXT,
+            notes: DEFAULT_NOTES_TEXT,
+            status: "Waiting for Approval"
+        }
     })
+
+    // Update PO when store list completes loading if we are editing and hit refresh directly
+    useEffect(() => {
+        if (isEditing && POId && purchaseOrders.length > 0) {
+            const existingPO = purchaseOrders.find((p: any) => p.id === POId)
+            if (existingPO) setPo(existingPO);
+        }
+    }, [isEditing, POId, purchaseOrders])
 
     // Load Pending Assets from Local Storage
     useEffect(() => {
@@ -59,55 +89,41 @@ const CreatePurchaseOrder = () => {
                 const items = assetFormValues.map((val: any, idx: number) => {
                     let descriptionLines: string[] = [];
 
-                    if (val.purchaseType === "system") {
+                    // Unified Description Generation via Custom Fields
+                    if (val.purchaseType === "system" && val.type) {
                         const type = val.type.replace("Workstation ", "").replace("Admin ", "");
                         if (type && type !== 'N/A') descriptionLines.push(type);
-
-                        const brandModel = `${val.brand && val.brand !== 'N/A' ? val.brand : ''} ${val.model && val.model !== 'N/A' ? val.model : ''}`.trim();
-                        if (brandModel) descriptionLines.push(brandModel);
-
-                        const specs = [val.processor, val.ram, val.storage, val.gfx]
-                            .filter(v => v && v !== 'N/A')
-                            .join(" / ");
-                        if (specs) descriptionLines.push(specs);
-
-                        if (val.warranty && val.warranty !== 'N/A') descriptionLines.push(val.warranty);
-                    } else if (val.purchaseType === "software") {
-                        if (val.swName && val.swName !== 'N/A') descriptionLines.push(val.swName);
-                        if (val.swVersion && val.swVersion !== 'N/A') descriptionLines.push(`Version: ${val.swVersion}`);
-                        if (val.swManufacturer && val.swManufacturer !== 'N/A') descriptionLines.push(`Manufacturer: ${val.swManufacturer}`);
-                        if (val.swExpiryDate && val.swExpiryDate !== 'N/A') descriptionLines.push(`Expires: ${val.swExpiryDate}`);
-                    } else if (val.purchaseType === "custom") {
-                        if (val.brand && val.brand !== 'N/A') descriptionLines.push(val.brand);
-                        if (val.model && val.model !== 'N/A') descriptionLines.push(val.model);
-                        if (val.serialNumber && val.serialNumber !== 'N/A') descriptionLines.push(`S/N: ${val.serialNumber}`);
-
-                        if (val.customFields && Array.isArray(val.customFields)) {
-                            val.customFields.forEach((field: any) => {
-                                if (field.value) {
-                                    let displayValue = field.value;
-                                    if (field.fieldType === 'boolean') displayValue = field.value ? 'Yes' : 'No';
-                                    descriptionLines.push(`${field.name}: ${displayValue}`);
-                                }
-                            });
-                        }
                     } else if (val.purchaseType === "hr") {
                         descriptionLines.push("Supplies");
-                        const brandModel = `${val.brand && val.brand !== 'N/A' ? val.brand : ''}${val.model && val.model !== 'N/A' ? val.model : ''}`.trim();
-                        if (brandModel) descriptionLines.push(brandModel);
-                        if (val.warranty && val.warranty !== 'N/A') descriptionLines.push(val.warranty);
+                    }
+
+                    // Always prioritize custom fields if present
+                    if (val.customFields && Array.isArray(val.customFields)) {
+                        val.customFields.forEach((field: any) => {
+                            if (field.value !== undefined && field.value !== "" && field.value !== null) {
+                                let displayValue = field.value;
+                                if (field.fieldType === 'boolean') displayValue = field.value ? 'Yes' : 'No';
+                                descriptionLines.push(`${field.name}: ${displayValue}`);
+                            }
+                        });
                     } else {
-                        const basicDesc = val.purchaseType === "software"
-                            ? `${val.swName} v${val.swVersion} License`
-                            : `${val.purchaseType === "hr" ? val.model : `${val.brand} ${val.model}`}${val.processor ? ` (${val.processor}/${val.ram})` : ''}`;
-                        descriptionLines.push(basicDesc.replace(/N\/A/g, "").replace(/\s\s+/g, ' ').trim());
+                        // Fallback for objects that might still have legacy flat properties
+                        const brandModel = `${val.brand && val.brand !== 'N/A' ? val.brand : ''} ${val.model && val.model !== 'N/A' ? val.model : ''}`.trim();
+                        if (brandModel) descriptionLines.push(brandModel);
+                        
+                        if (val.purchaseType === "system") {
+                            const specs = [val.processor, val.ram, val.storage, val.gfx]
+                                .filter(v => v && v !== 'N/A')
+                                .join(" / ");
+                            if (specs) descriptionLines.push(specs);
+                        }
                     }
 
                     return {
                         id: idx + 1,
                         description: descriptionLines.join('\n').trim(),
-                        qty: val.poQty,
-                        rate: val.poRate,
+                        no_of_items: val.poQty,
+                        price_per_quantity: val.poRate,
                         total: val.poQty * val.poRate,
                         assetDetails: val
                     };
@@ -206,18 +222,47 @@ const CreatePurchaseOrder = () => {
         reader.readAsDataURL(file);
     };
 
-    const savePO = () => {
-        const storedPOs = localStorage.getItem('purchaseOrders')
-        const pos: PurchaseOrder[] = storedPOs ? JSON.parse(storedPOs) : []
+    const savePO = async () => {
+        const payload = {
+            vendor_id: po.ventureId, // Ensure mapped to backend spec
+            company_id: "C-0001",
+            gst: po.gst,
+            notes: po.notes,
+            payment_terms: po.paymentTerms,
+            items: po.items.map(item => ({
+                specification_id: item.specification_id,
+                no_of_items: item.no_of_items,
+                price_per_quantity: item.price_per_quantity,
+                specification_values: item.specification_values || []
+            }))
+        };
 
-        // Check if editing or creating new (for simplicity, we always push here as it's the create page)
-        const updatedPOs = [...pos, { ...po, status: 'Waiting for Approval' as const }]
-        localStorage.setItem('purchaseOrders', JSON.stringify(updatedPOs))
-        localStorage.removeItem('pendingPOAssets')
-        localStorage.removeItem(`po_draft_${ventureId}`)
-        localStorage.removeItem('temp_po_vendor_details')
-
-        navigate("/purchase-orders")
+        try {
+            let resultAction;
+            if (isEditing && POId) {
+                resultAction = await dispatch(updatePurchaseOrder({ poId: POId, payload }));
+                if (updatePurchaseOrder.fulfilled.match(resultAction)) {
+                    toast.success("Purchase Order Updated Successfully!");
+                    navigate("/purchase-orders")
+                } else {
+                    toast.error(resultAction.payload as string || "Failed to update PO");
+                }
+            } else {
+                resultAction = await dispatch(createPurchaseOrder(payload));
+                if (createPurchaseOrder.fulfilled.match(resultAction)) {
+                    toast.success("Purchase Order Created Successfully!");
+                    localStorage.removeItem('pendingPOAssets')
+                    localStorage.removeItem(`po_draft_${ventureId}`)
+                    localStorage.removeItem('temp_po_vendor_details')
+                    navigate("/purchase-orders")
+                } else {
+                    toast.error(resultAction.payload as string || "Failed to create PO");
+                }
+            }
+        } catch (error) {
+            toast.error("Internal Server Error");
+            console.error(error);
+        }
     }
 
 
@@ -229,11 +274,12 @@ const CreatePurchaseOrder = () => {
                         <ChevronLeft className="h-4 w-4" />
                     </Button>
                     <Separator orientation="vertical" className="h-4 mx-1" />
-                    <h1 className="text-sm font-bold">New Purchase Order</h1>
+                    <h1 className="text-sm font-bold">{isEditing ? `Edit Purchase Order #${POId}` : "New Purchase Order"}</h1>
                 </div>
-                {/* Mobile/Compact View Header Actions (can keep simple or hide) */}
                 <div className="hidden md:flex items-center gap-2">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Drafting mode</span>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                        {isEditing ? "Editing Mode" : "Drafting mode"}
+                    </span>
                 </div>
             </header>
 

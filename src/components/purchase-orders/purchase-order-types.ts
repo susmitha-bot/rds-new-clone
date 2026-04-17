@@ -1,9 +1,16 @@
+export interface SpecificationValue {
+    custom_specification_id: number;
+    field_value: string;
+}
+
 export interface PurchaseOrderItem {
     id: number;
-    description: string;
-    qty: number;
-    rate: number;
+    specification_id?: number;
+    no_of_items: number;
+    price_per_quantity: number;
+    specification_values?: SpecificationValue[];
     total: number;
+    description?: string;
     assetDetails?: any; // Stores raw asset form values for inventory injection
 }
 
@@ -22,6 +29,7 @@ export interface PurchaseOrder {
     };
     items: PurchaseOrderItem[];
     totalAmount: number;
+    company_id?: string; // Add company_id support
     description?: string; // Project/Subject description
     paymentTerms: string;
     gst: string;

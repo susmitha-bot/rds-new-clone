@@ -18,6 +18,9 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from "@/components/ui/popover"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Input } from "@/components/ui/input"
+import { useAppSelector } from "@/store/hooks"
 
 /**
  * A specialized TextArea component that auto-adjusts its height based on content.
@@ -81,6 +84,7 @@ interface PurchaseOrderFormProps {
 const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, readOnly = false }) => {
     const [open, setOpen] = useState(false)
     const [isNewVendorDialogOpen, setIsNewVendorDialogOpen] = useState(false)
+    const { specifications } = useAppSelector((state) => state.specification) || { specifications: [] };
     const [vendorSearchQuery, setVendorSearchQuery] = useState("")
 
     const filteredVendors = vendors.filter(vendor =>
@@ -111,14 +115,20 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
     }, []);
 
 
-    const handleItemChange = (id: number, field: keyof PurchaseOrderItem, value: string | number) => {
+    const handleItemChange = (id: number, field: keyof PurchaseOrderItem, value: string | number | undefined) => {
         if (readOnly || !onPoChange) return
 
         const newItems = po.items.map((item: PurchaseOrderItem) => {
             if (item.id === id) {
-                const updated = { ...item, [field]: value }
-                if (field === 'qty' || field === 'rate') {
-                    updated.total = (Number(updated.qty) || 0) * (Number(updated.rate) || 0)
+                const updated: any = { ...item, [field]: value }
+                
+                // If spec changed, clear values
+                if (field === 'specification_id') {
+                    updated.specification_values = [];
+                }
+
+                if (field === 'no_of_items' || field === 'price_per_quantity') {
+                    updated.total = (Number(updated.no_of_items) || 0) * (Number(updated.price_per_quantity) || 0)
                 }
                 return updated
             }
@@ -128,12 +138,31 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
         onPoChange({ ...po, items: newItems, totalAmount: total })
     }
 
+    const handleSpecValueChange = (itemId: number, customSpecId: number, value: string) => {
+        if (readOnly || !onPoChange) return
+
+        const newItems = po.items.map(item => {
+            if (item.id === itemId) {
+                const specValues = [...(item.specification_values || [])];
+                const existingIdx = specValues.findIndex(sv => sv.custom_specification_id === customSpecId);
+                if (existingIdx >= 0) {
+                    specValues[existingIdx].field_value = value;
+                } else {
+                    specValues.push({ custom_specification_id: customSpecId, field_value: value });
+                }
+                return { ...item, specification_values: specValues };
+            }
+            return item;
+        });
+        onPoChange({ ...po, items: newItems });
+    };
+
     const addItem = () => {
         if (readOnly || !onPoChange) return
         const newId = po.items.length > 0 ? Math.max(...po.items.map((i: PurchaseOrderItem) => i.id)) + 1 : 1
         onPoChange({
             ...po,
-            items: [...po.items, { id: newId, description: "", qty: 1, rate: 0, total: 0 }]
+            items: [...po.items, { id: newId, no_of_items: 1, price_per_quantity: 0, total: 0, specification_values: [] }]
         })
     }
 
@@ -259,49 +288,107 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                 {(items.length > 0 ? items : [{ id: -1, description: "", qty: 0, rate: 0, total: 0 } as PurchaseOrderItem]).map((item, index) => (
                     <div key={item.id} className="flex border-b-[0.5px] border-black/20 text-[11px] group relative h-fit min-h-[60px]">
                         <div className="w-[10%] border-r-[0.5px] border-black text-center py-4 px-1">{startIndex + index + 1}</div>
-                        <div className="w-[50%] relative border-r-[0.5px] border-black py-4 px-3 flex flex-col">
-                            <AutoResizeTextArea
-                                className={cn(inputBase, "font-medium")}
-                                value={item.description}
-                                onChange={(val) => handleItemChange(item.id, 'description', val)}
-                                placeholder="Item description..."
-                                readOnly={readOnly}
-                            /> {!readOnly && item.id !== -1 && (
+                        <div className="w-[50%] relative border-r-[0.5px] border-black py-4 px-3 flex flex-col gap-3">
+                            {readOnly ? (
+                                <div className="font-bold text-sm">
+                                    {specifications.find((s: any) => s.id === item.specification_id)?.specification || "Unknown Specification"}
+                                </div>
+                            ) : (
+                                <Select value={String(item.specification_id || "")} onValueChange={(val) => handleItemChange(item.id, 'specification_id', Number(val))}>
+                                    <SelectTrigger className="w-full h-8 text-xs font-bold border-none bg-slate-50 shadow-none">
+                                        <SelectValue placeholder="Select Specification..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {specifications.map((s: any) => (
+                                            <SelectItem key={s.id} value={String(s.id)}>{s.specification}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
+                            
+                            {/* Render custom properties dynamically */}
+                            {item.specification_id && specifications.find((s: any) => s.id === item.specification_id)?.custom_properties?.length > 0 && (
+                                <div className="mt-2 pl-2 border-l-2 border-slate-200 space-y-2 flex flex-col">
+                                    {specifications.find((s: any) => s.id === item.specification_id)?.custom_properties.map((prop: any) => {
+                                        const currentValue = item.specification_values?.find(sv => sv.custom_specification_id === prop.id)?.field_value || "";
+                                        
+                                        if (readOnly) {
+                                            return currentValue ? (
+                                                <div key={prop.id} className="flex gap-2 text-[10px]">
+                                                    <span className="font-bold text-slate-500 w-24">{prop.field_title}:</span>
+                                                    <span className="font-medium text-slate-900">{currentValue}</span>
+                                                </div>
+                                            ) : null;
+                                        }
+
+                                        return (
+                                            <div key={prop.id} className="flex flex-col gap-1">
+                                                <label className="text-[9px] font-bold uppercase text-slate-400">{prop.field_title}</label>
+                                                {prop.field_type === 'select' && prop.field_select ? (
+                                                    <Select value={currentValue} onValueChange={(val) => handleSpecValueChange(item.id, prop.id, val)}>
+                                                        <SelectTrigger className="w-full h-7 text-xs border-slate-200">
+                                                            <SelectValue placeholder={`Select ${prop.field_title}`} />
+                                                        </SelectTrigger>
+                                                        <SelectContent>
+                                                            {prop.field_select.map((opt: any) => (
+                                                                <SelectItem key={opt.id || opt.options} value={opt.options}>{opt.options}</SelectItem>
+                                                            ))}
+                                                        </SelectContent>
+                                                    </Select>
+                                                ) : prop.field_type === 'number' ? (
+                                                    <Input 
+                                                        type="number"
+                                                        value={currentValue}
+                                                        onChange={(e) => handleSpecValueChange(item.id, prop.id, e.target.value)}
+                                                        className="h-7 text-xs"
+                                                        placeholder={`Enter ${prop.field_title}`}
+                                                    />
+                                                ) : (
+                                                    <Input 
+                                                        type="text"
+                                                        value={currentValue}
+                                                        onChange={(e) => handleSpecValueChange(item.id, prop.id, e.target.value)}
+                                                        className="h-7 text-xs"
+                                                        placeholder={`Enter ${prop.field_title}`}
+                                                    />
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+
+                            {!readOnly && item.id !== -1 && (
                                 <button
                                     onClick={() => removeItem(item.id)}
-                                    className="absolute cursor-pointer right-5 top-1/2 -translate-y-2/3 opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-500 transition-opacity p-1 no-print"
+                                    className="absolute cursor-pointer right-2 top-2 opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-500 transition-opacity p-1 no-print bg-white rounded-full shadow-sm"
                                 >
                                     <Trash2 className="h-3 w-3" />
                                 </button>
                             )}
-                            {/* {item.assetDetails && (
-                                <div className="mt-1 flex items-center gap-1 text-[8px] font-bold text-violet-600 uppercase tracking-tighter bg-violet-50 w-fit px-1.5 py-0.5 rounded-full border border-violet-200">
-                                    <IconLink className="h-2 w-2" /> Asset Specification Linked
-                                </div>
-                            )} */}
                         </div>
                         <div className="w-[10%] border-r-[0.5px] border-black py-4 px-1">
                             {readOnly ? (
-                                <div className="text-center font-bold py-2">{item.id === -1 ? "" : item.qty}</div>
+                                <div className="text-center font-bold py-2">{item.id === -1 ? "" : item.no_of_items}</div>
                             ) : (
                                 <input
                                     type="number"
                                     className={`${inputBase} text-center font-bold`}
-                                    value={item.qty}
-                                    onChange={(e) => handleItemChange(item.id, 'qty', parseInt(e.target.value) || 0)}
+                                    value={item.no_of_items || ""}
+                                    onChange={(e) => handleItemChange(item.id, 'no_of_items', parseInt(e.target.value) || 0)}
                                 />
                             )}
                         </div>
                         <div className="w-[15%] border-r-[0.5px] border-black py-4 px-1 flex items-center justify-center gap-1">
                             <span className="text-[9px] text-slate-400">INR</span>
                             {readOnly ? (
-                                <div className="text-center font-bold py-2">{item.id === -1 ? "" : item.rate.toLocaleString()}</div>
+                                <div className="text-center font-bold py-2">{item.id === -1 ? "" : item.price_per_quantity?.toLocaleString()}</div>
                             ) : (
                                 <input
                                     type="number"
                                     className={`${inputBase} text-center font-bold`}
-                                    value={item.rate}
-                                    onChange={(e) => handleItemChange(item.id, 'rate', parseInt(e.target.value) || 0)}
+                                    value={item.price_per_quantity || ""}
+                                    onChange={(e) => handleItemChange(item.id, 'price_per_quantity', parseInt(e.target.value) || 0)}
                                 />
                             )}
                         </div>

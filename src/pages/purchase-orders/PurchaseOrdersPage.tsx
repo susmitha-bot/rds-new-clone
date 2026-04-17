@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { getPurchaseOrders, updatePurchaseOrder } from "@/store/slices/purchaseOrderSlice"
+import { getSpecifications } from "@/store/slices/specificationSlice"
 import {
     Plus,
 } from "lucide-react"
@@ -66,43 +69,13 @@ const PurchaseOrderPage = () => {
         setAllAssets([...systems, ...software, ...hr]);
     }, [version])
 
-    const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>(() => {
-        // Use version to trigger re-init
-        const storedPOs = localStorage.getItem('purchaseOrders')
-        if (storedPOs) {
-            try {
-                return JSON.parse(storedPOs)
-            } catch (e) {
-                console.error("Failed to parse stored POs:", e)
-            }
-        }
-        return [
-            {
-                id: DEFAULT_PO_ID,
-                date: "2024-03-20",
-                ventureId: "V-0003",
-                clientDetails: {
-                    name: "Cloud House Technologies",
-                    address: "789 Tech Park, TX",
-                    attn: "John Smith",
-                    email: "support@cloudhouse.com"
-                },
-                items: [],
-                totalAmount: 1345500,
-                paymentTerms: DEFAULT_PAYMENT_TERMS,
-                gst: DEFAULT_GST_TEXT,
-                notes: DEFAULT_NOTES_TEXT,
-                status: "Waiting for Approval"
-            }
-        ]
-    })
+    const dispatch = useAppDispatch()
+    const { purchaseOrders, loadingList } = useAppSelector((state) => state.purchaseOrder) || { purchaseOrders: [], loadingList: false }
 
     useEffect(() => {
-        const storedPOs = localStorage.getItem('purchaseOrders')
-        if (!storedPOs) {
-            localStorage.setItem('purchaseOrders', JSON.stringify(purchaseOrders))
-        }
-    }, [])
+        dispatch(getPurchaseOrders());
+        dispatch(getSpecifications());
+    }, [dispatch])
 
     const handleAssetsProceed = (selectedItems: AssetFormValues[]) => {
         localStorage.setItem('pendingPOAssets', JSON.stringify(selectedItems))
@@ -120,15 +93,14 @@ const PurchaseOrderPage = () => {
         }
     }
 
-    const handleStatusChange = (id: string, newStatus: PurchaseOrder['status']) => {
+    const handleStatusChange = async (id: string, newStatus: PurchaseOrder['status']) => {
         const po = purchaseOrders.find(p => p.id === id);
         if (!po) return;
 
-        const updatedPOs = purchaseOrders.map(p =>
-            p.id === id ? { ...p, status: newStatus } : p
-        );
-        setPurchaseOrders(updatedPOs);
-        localStorage.setItem('purchaseOrders', JSON.stringify(updatedPOs));
+        // Map status to backed expected format if needed
+        let backendStatus = newStatus === 'Waiting for Approval' ? 'waiting_for_approval' : newStatus.toLowerCase();
+
+        await dispatch(updatePurchaseOrder({ poId: id, payload: { status: backendStatus } }));
 
         if (newStatus === 'Purchased') {
             injectAssetsFromPO(po);
@@ -138,9 +110,8 @@ const PurchaseOrderPage = () => {
 
     const handleDeletePO = (id: string) => {
         if (confirm(`Are you sure you want to cancel/delete PO: ${id}?`)) {
-            const updatedPOs = purchaseOrders.filter(po => po.id !== id)
-            setPurchaseOrders(updatedPOs)
-            localStorage.setItem('purchaseOrders', JSON.stringify(updatedPOs))
+           // Wait, backend has NO delete API in user examples, but I can dispatch a cancel payload
+           dispatch(updatePurchaseOrder({ poId: id, payload: { status: 'cancelled' } }));
         }
     }
 
