@@ -16,6 +16,9 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { type PurchaseOrder } from "./purchase-order-types"
 import PurchaseOrderForm from "./PurchaseOrderForm"
+import { QuotePreview } from "./QuotePreview"
+import { buildMergedPurchaseOrderPdf, downloadBlob, printPdfBlob } from "@/lib/poToPdf"
+import { toast } from "sonner"
 
 interface PurchaseOrderPreviewModalProps {
     isOpen: boolean
@@ -26,7 +29,9 @@ interface PurchaseOrderPreviewModalProps {
 
 const PurchaseOrderPreviewModal = ({ isOpen, onOpenChange, po, onStatusChange }: PurchaseOrderPreviewModalProps) => {
     const [zoom, setZoom] = React.useState(0.8)
+    const [isBusy, setIsBusy] = React.useState(false)
     const [searchParams] = useSearchParams()
+    const poRootRef = React.useRef<HTMLDivElement | null>(null)
 
     React.useEffect(() => {
         if (isOpen) {
@@ -46,9 +51,27 @@ const PurchaseOrderPreviewModal = ({ isOpen, onOpenChange, po, onStatusChange }:
 
     if (!isOpen || !po) return null
 
-    const handlePrint = () => {
-        window.print()
+    const withPdf = async (action: "print" | "download") => {
+        if (!poRootRef.current) return
+        try {
+            setIsBusy(true)
+            const blob = await buildMergedPurchaseOrderPdf(poRootRef.current, po.quoteFile)
+            if (action === "print") {
+                printPdfBlob(blob)
+            } else {
+                const safeId = (po.id || "purchase-order").replace(/[^a-z0-9_-]/gi, "_")
+                downloadBlob(blob, `${safeId}.pdf`)
+            }
+        } catch (e) {
+            console.error(e)
+            toast.error("Failed to generate PDF")
+        } finally {
+            setIsBusy(false)
+        }
     }
+
+    const handlePrint = () => withPdf("print")
+    const handleDownload = () => withPdf("download")
 
     const isAdmin = searchParams.get('admin') === 'true';
 
@@ -126,13 +149,16 @@ const PurchaseOrderPreviewModal = ({ isOpen, onOpenChange, po, onStatusChange }:
                     <Button
                         className="cursor-pointer bg-slate-700 hover:bg-slate-900 text-white font-bold text-xs pr-4 pl-3 h-9"
                         onClick={handlePrint}
+                        disabled={isBusy}
                     >
-                        <Printer className="h-4 w-4 mr-2" /> PRINT
+                        <Printer className="h-4 w-4 mr-2" /> {isBusy ? "PREPARING..." : "PRINT"}
                     </Button>
                     <Button
                         variant="outline"
                         size="icon"
-                        onClick={() => onOpenChange(false)}
+                        onClick={handleDownload}
+                        disabled={isBusy}
+                        title="Download merged PDF"
                         className=" rounded-full hover:bg-slate-200 hover:text-black border-slate-200"
                     >
                         <Download className="h-4 w-4" />
@@ -150,37 +176,33 @@ const PurchaseOrderPreviewModal = ({ isOpen, onOpenChange, po, onStatusChange }:
             </nav>
 
             {/* VIEWPORT AREA */}
-            <div className="flex-1 overflow-auto p-12 flex justify-center custom-scrollbar bg-transparent" onClick={(e) => {
+            {/* pt/px stay at 48px; pb is a fixed 25px that lives OUTSIDE the zoom so it
+                never changes size regardless of zoom level. */}
+            <div className="flex-1 overflow-auto pt-12 px-12 pb-[25px] flex justify-center custom-scrollbar bg-transparent" onClick={(e) => {
                 if (e.target === e.currentTarget) onOpenChange(false)
             }}>
+                {/* Use CSS `zoom` instead of `transform: scale` so the element's layout size
+                    shrinks/grows with the visual size — no phantom whitespace below the content. */}
                 <div
-                    className="relative transition-all duration-200 ease-out origin-top mb-20 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.5)] bg-white"
+                    className="relative transition-all duration-200 ease-out self-start"
                     style={{
-                        transform: `scale(${zoom})`,
+                        zoom: zoom,
                         width: 'fit-content',
-                        height: 'fit-content'
                     }}
                 >
-                    <PurchaseOrderForm po={po} readOnly={true} />
+                    <div className="flex flex-col items-center gap-3 print:gap-0">
+                        <div ref={poRootRef}>
+                            <PurchaseOrderForm po={po} readOnly={true} />
+                        </div>
+
+                        {po.quoteFile && (
+                            <div className="bg-transparent">
+                                <QuotePreview file={po.quoteFile} readOnly={true} />
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
-
-            <style>{`
-                @media print {
-                    .no-print {
-                        display: none !important;
-                    }
-                    body {
-                        background: white !important;
-                        margin: 0 !important;
-                        padding: 0 !important;
-                    }
-                    * {
-                        -webkit-print-color-adjust: exact !important;
-                        print-color-adjust: exact !important;
-                    }
-                }
-            `}</style>
         </div>
     )
 }

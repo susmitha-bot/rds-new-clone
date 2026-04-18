@@ -6,6 +6,7 @@ export interface SpecificationValue {
 export interface PurchaseOrderItem {
     id: number;
     specification_id?: number;
+    asset_type_id?: number;
     no_of_items: number;
     price_per_quantity: number;
     specification_values?: SpecificationValue[];

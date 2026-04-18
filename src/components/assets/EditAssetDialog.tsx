@@ -9,7 +9,7 @@ import type { Asset, AssetType, SoftwareAsset, CustomField } from "./asset-types
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Plus, Trash2, Store, Settings } from "lucide-react"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { createCustomField, updateCustomFieldOption } from "@/store/slices/specificationSlice"
+import { createCustomField, updateCustomFieldOption, getSpecifications, fetchAssetTypes } from "@/store/slices/specificationSlice"
 
 interface EditAssetDialogProps {
     asset: Asset | SoftwareAsset | null;
@@ -71,6 +71,11 @@ export function EditAssetDialog({ asset, open, onOpenChange, onSave, existingAss
     const { purchaseOrders } = useAppSelector((state) => state.purchaseOrder) || { purchaseOrders: [] };
     
     useEffect(() => {
+        dispatch(getSpecifications());
+        dispatch(fetchAssetTypes());
+    }, [dispatch]);
+
+    useEffect(() => {
         if (specifications && specifications.length > 0) {
             setCustomTypes(specifications.map((s: any) => s.specification));
         }
@@ -126,10 +131,62 @@ export function EditAssetDialog({ asset, open, onOpenChange, onSave, existingAss
                 setQuantity(asset.quantity?.toString() || "")
                 setRemainingQuantity(asset.remainingQuantity?.toString() || asset.quantity?.toString() || "")
                 setCost(asset.cost?.toString() || "")
-                setCustomFields(asset.customFields || [])
+                
+                // Merge asset custom fields with missing ones from the current spec
+                // System assets store spec under "system", not under the asset type name (e.g. "Workstation Desktop")
+                const currentType = asset.type === "HR" ? "hr" :
+                    (asset.type === "Custom" ? "custom" :
+                    (customTypes.includes(asset.type as string) ? (asset.type as string) : "system"));
+                const specDef = specifications.find((s: any) => s.specification.toLowerCase() === currentType.toLowerCase());
+                
+                let mergedFields = asset.customFields || [];
+                if (specDef && specDef.custom_properties) {
+                    const existingFieldNames = new Set(mergedFields.map((f: any) => f.name.toLowerCase()));
+                    const missingFields = specDef.custom_properties
+                        .filter((fieldDef: any) => !existingFieldNames.has(fieldDef.field_title.toLowerCase()))
+                        .map((fieldDef: any) => ({
+                            id: fieldDef.id?.toString() || crypto.randomUUID(),
+                            name: fieldDef.field_title,
+                            fieldType: fieldDef.field_type,
+                            value: fieldDef.field_type === "number" ? 0 : fieldDef.field_type === "boolean" ? false : "",
+                            options: fieldDef.field_select || []
+                        }));
+                    mergedFields = [...mergedFields, ...missingFields];
+                }
+                setCustomFields(mergedFields);
             }
         }
-    }, [asset, customTypes])
+    }, [asset, customTypes, specifications])
+
+    // Load and merge custom fields schema when purchaseType changes
+    useEffect(() => {
+        if (!purchaseType || !specifications) return;
+
+        const specDef = specifications.find((s: any) => s.specification.toLowerCase() === purchaseType.toLowerCase());
+        
+        if (specDef && specDef.custom_properties) {
+            // Identify fields in the specification that aren't already in the local customFields
+            const existingFieldNames = new Set((customFields || []).map((f: any) => f.name.toLowerCase()));
+            
+            const missingFields = specDef.custom_properties
+                .filter((fieldDef: any) => !existingFieldNames.has(fieldDef.field_title.toLowerCase()))
+                .map((fieldDef: any) => ({
+                    id: fieldDef.id?.toString() || crypto.randomUUID(),
+                    name: fieldDef.field_title,
+                    fieldType: fieldDef.field_type,
+                    value: fieldDef.field_type === "number" ? 0 : fieldDef.field_type === "boolean" ? false : "",
+                    options: fieldDef.field_select?.map((opt: any) => ({
+                        id: opt.id?.toString() || crypto.randomUUID(),
+                        name: opt.name,
+                        options: opt.options
+                    }))
+                }));
+
+            if (missingFields.length > 0) {
+                setCustomFields(prev => [...prev, ...missingFields]);
+            }
+        }
+    }, [purchaseType, specifications]);
 
     const handleSave = (e: React.FormEvent) => {
         e.preventDefault()
@@ -149,8 +206,11 @@ export function EditAssetDialog({ asset, open, onOpenChange, onSave, existingAss
             }
             onSave(updatedSoftware)
         } else {
-            const isCustom = customTypes.includes(purchaseType);
-            const assetType = purchaseType === "hr" ? "HR" : (purchaseType === "system" ? type : purchaseType);
+            const lowerPurchaseType = purchaseType.toLowerCase();
+            const isCustom = customTypes.some(t => t.toLowerCase() === lowerPurchaseType) && 
+                            !["system", "software", "hr"].includes(lowerPurchaseType);
+            
+            const assetType = lowerPurchaseType === "hr" ? "HR" : (lowerPurchaseType === "system" ? type : purchaseType);
 
             const updatedAsset: Asset = {
                 ...asset,
@@ -158,17 +218,17 @@ export function EditAssetDialog({ asset, open, onOpenChange, onSave, existingAss
                 brand: isCustom ? undefined : brand,
                 model: isCustom ? undefined : model,
                 serialNumber: isCustom ? undefined : serialNumber,
-                processor: (purchaseType === "hr" || isCustom) ? undefined : processor,
-                ram: (purchaseType === "hr" || isCustom) ? undefined : ram,
-                gfx: (purchaseType === "hr" || isCustom) ? undefined : gfx,
-                storage: (purchaseType === "hr" || isCustom) ? undefined : storage,
+                processor: (lowerPurchaseType === "hr" || isCustom) ? undefined : processor,
+                ram: (lowerPurchaseType === "hr" || isCustom) ? undefined : ram,
+                gfx: (lowerPurchaseType === "hr" || isCustom) ? undefined : gfx,
+                storage: (lowerPurchaseType === "hr" || isCustom) ? undefined : storage,
                 warranty: isCustom ? undefined : warranty,
                 status: status as Asset["status"],
                 assignedTo: assignedTo === "unassigned" ? undefined : assignedTo,
-                quantity: (purchaseType === "hr" || isCustom) ? parseInt(quantity) || 1 : undefined,
-                remainingQuantity: (purchaseType === "hr" || isCustom) ? parseInt(remainingQuantity) || parseInt(quantity) || 0 : undefined,
+                quantity: (lowerPurchaseType === "hr" || isCustom) ? parseInt(quantity) || 1 : undefined,
+                remainingQuantity: (lowerPurchaseType === "hr" || isCustom) ? parseInt(remainingQuantity) || parseInt(quantity) || 0 : undefined,
                 cost: isCustom ? parseFloat(cost) || 0 : undefined,
-                customFields: isCustom ? customFields : undefined,
+                customFields: (isCustom || customFields.length > 0) ? customFields : undefined,
                 vendorId: vendorId || undefined
             }
             onSave(updatedAsset)
@@ -319,7 +379,8 @@ export function EditAssetDialog({ asset, open, onOpenChange, onSave, existingAss
         setTempOptions(tempOptions.filter(o => o.name !== name));
     };
 
-    const isCustomType = customTypes.includes(purchaseType) && !["system", "software", "hr"].includes(purchaseType);
+    const isCustomType = customTypes.some(t => t.toLowerCase() === purchaseType.toLowerCase()) && 
+                        !["system", "software", "hr"].includes(purchaseType.toLowerCase());
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>

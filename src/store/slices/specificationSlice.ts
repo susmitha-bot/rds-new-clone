@@ -5,12 +5,14 @@ interface SpecificationState {
     loading: boolean;
     error: string | null;
     specifications: any[];
+    assetTypes: { id: number | string; name: string; shortKey: string }[];
 }
 
 const initialState: SpecificationState = {
     loading: false,
     error: null,
     specifications: [],
+    assetTypes: [],
 };
 
 const getUserId = () => {
@@ -96,6 +98,61 @@ export const updateCustomFieldOption = createAsyncThunk(
     }
 );
 
+export const deleteSpecification = createAsyncThunk(
+    "specification/delete",
+    async (id: number | string, { rejectWithValue }) => {
+        try {
+            const userId = getUserId();
+            await api.deleteEvents(`/api/v1/users/${userId}/purchase/spec/${id}`);
+            return id;
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || err.message || "Failed to delete specification");
+        }
+    }
+);
+
+export const fetchAssetTypes = createAsyncThunk(
+    "specification/fetchAssetTypes",
+    async (_, { rejectWithValue }) => {
+        try {
+            const userId = getUserId();
+            const response = await api.getEvents(`/api/v1/users/${userId}/purchase/asset-type`);
+            return response.data.data;
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || err.message || "Failed to fetch asset types");
+        }
+    }
+);
+
+export const createAssetType = createAsyncThunk(
+    "specification/createAssetType",
+    async (payload: { name: string; shortKey: string }, { rejectWithValue }) => {
+        try {
+            const userId = getUserId();
+            const response = await api.postEvents(`/api/v1/users/${userId}/purchase/asset-type`, {
+                name: payload.name,
+                short_key: payload.shortKey
+            });
+            return response.data;
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || err.message || "Failed to create asset type");
+        }
+    }
+);
+
+export const deleteAssetType = createAsyncThunk(
+    "specification/deleteAssetType",
+    async (id: number | string, { rejectWithValue }) => {
+        try {
+            const userId = getUserId();
+            await api.deleteEvents(`/api/v1/users/${userId}/purchase/asset-type/${id}/delete`);
+            return id;
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || err.message || "Failed to delete asset type");
+        }
+    }
+);
+
 const specificationSlice = createSlice({
     name: "specification",
     initialState,
@@ -144,6 +201,21 @@ const specificationSlice = createSlice({
                         }
                     }
                 }
+            })
+            .addCase(deleteSpecification.fulfilled, (state, action) => {
+                state.specifications = state.specifications.filter(s => s.id != action.payload);
+            })
+            .addCase(fetchAssetTypes.fulfilled, (state, action) => {
+                state.assetTypes = action.payload || [];
+            })
+            .addCase(createAssetType.fulfilled, (state, action) => {
+                const newType = action.payload?.data;
+                if (newType) {
+                    state.assetTypes.push(newType);
+                }
+            })
+            .addCase(deleteAssetType.fulfilled, (state, action) => {
+                state.assetTypes = state.assetTypes.filter(t => t.id != action.payload);
             });
     }
 });

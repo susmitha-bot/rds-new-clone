@@ -23,7 +23,13 @@ const getUserId = () => {
 };
 
 // Helper to map backend PO to frontend Type
-const mapBackendToFrontendPO = (backendPo: any) => ({
+const mapBackendToFrontendPO = (backendPo: any) => {
+    // Try to extract an attached quote file from a few possible backend field names
+    const rawFileUrl = backendPo.file_url || backendPo.quote_file || backendPo.attachment_url || backendPo.file || null;
+    const rawFileName = backendPo.file_name || backendPo.quote_file_name || (typeof rawFileUrl === 'string' ? rawFileUrl.split('/').pop() : null) || null;
+    const quoteFile = rawFileUrl ? { name: rawFileName || 'quotation.pdf', url: rawFileUrl } : undefined;
+
+    return {
     id: backendPo.id,
     date: backendPo.issue_date?.split('T')[0] || new Date().toISOString().split('T')[0],
     ventureId: backendPo.vendor_id,
@@ -32,6 +38,7 @@ const mapBackendToFrontendPO = (backendPo: any) => ({
     paymentTerms: backendPo.payment_terms || "",
     gst: backendPo.gst || "",
     notes: backendPo.notes || "",
+    quoteFile,
     status: backendPo.status === 'waiting_for_approval' ? 'Waiting for Approval' :
             backendPo.status === 'approved' ? 'Approved' :
             backendPo.status === 'rejected' ? 'Rejected' :
@@ -46,17 +53,21 @@ const mapBackendToFrontendPO = (backendPo: any) => ({
     items: backendPo.items?.map((item: any) => ({
         id: item.id,
         specification_id: item.specification_id,
+        asset_type_id: item.asset_type_id,
+        // Preserve newlines exactly as returned by the backend (\n stays \n)
+        description: item.description || "",
         no_of_items: item.no_of_items,
         price_per_quantity: item.price_per_quantity,
         total: (item.no_of_items || 0) * (item.price_per_quantity || 0),
-        specification_values: item.SpecificationValues?.map((sv: any) => ({
+        specification_values: (item.SpecificationValues || item.specification_values)?.map((sv: any) => ({
             custom_specification_id: sv.custom_specification_id,
             field_value: sv.field_value,
             field_title: sv.field_title,
             field_type: sv.field_type
         })) || []
     })) || []
-});
+    };
+};
 
 export const createPurchaseOrder = createAsyncThunk(
     "purchaseOrder/create",

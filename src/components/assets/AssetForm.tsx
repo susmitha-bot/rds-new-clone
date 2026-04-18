@@ -1,6 +1,14 @@
 import { useState, useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { createSpecification, getSpecifications, createCustomField, updateCustomFieldOption } from "@/store/slices/specificationSlice";
+import { 
+    createSpecification, 
+    getSpecifications, 
+    createCustomField, 
+    updateCustomFieldOption, 
+    fetchAssetTypes, 
+    createAssetType, 
+    deleteAssetType 
+} from "@/store/slices/specificationSlice";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -15,6 +23,13 @@ import {
     DialogTitle,
     DialogFooter,
 } from "@/components/ui/dialog"
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@/components/ui/popover"
+import { Search, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 export interface AssetFormValues {
     purchaseType: "system" | "software" | "hr" | "custom" | string;
@@ -47,7 +62,7 @@ export interface AssetFormValues {
 
 export const initialAssetFormValues: AssetFormValues = {
     purchaseType: "system",
-    type: "Workstation Desktop",
+    type: "",
     brand: "",
     model: "",
     serialNumber: "",
@@ -91,13 +106,14 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
     const [newOptionValue, setNewOptionValue] = useState("");
 
     const dispatch = useAppDispatch();
-    const { specifications } = useAppSelector((state) => state.specification) || { specifications: [] };
+    const { specifications, assetTypes } = useAppSelector((state) => state.specification) || { specifications: [], assetTypes: [] };
     const { vendor: backendVendors } = useAppSelector((state) => state.vendor) || { vendor: [] };
     const { employees: backendEmployees } = useAppSelector((state) => state.employee) || { employees: [] };
     const { purchaseOrders } = useAppSelector((state) => state.purchaseOrder) || { purchaseOrders: [] };
     
     // Dynamic Specification Types
     const [customTypes, setCustomTypes] = useState<string[]>([]);
+    const [typePerSpec, setTypePerSpec] = useState<Record<string, string>>({});
     const [isAddTypeDialogOpen, setIsAddTypeDialogOpen] = useState(false);
     const [newTypeName, setNewTypeName] = useState("");
     const [isEditOptionsDialogOpen, setIsEditOptionsDialogOpen] = useState(false);
@@ -106,19 +122,50 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
     const [newTempOptionName, setNewTempOptionName] = useState("");
     const [newTempOptionValue, setNewTempOptionValue] = useState("");
 
-    // Load Specifications from Redux Backend
+    // Load Specifications and Asset Types from Redux
     useEffect(() => {
         dispatch(getSpecifications());
+        dispatch(fetchAssetTypes());
     }, [dispatch]);
+
+    const handleAddAssetType = async (typeName: string, shortKey: string) => {
+        if (!typeName.trim() || !shortKey.trim()) return;
+        try {
+            await dispatch(createAssetType({ name: typeName.trim(), shortKey: shortKey.trim() })).unwrap();
+            handleChange("type", typeName.trim());
+            toast.success("Asset type created successfully");
+        } catch (error: any) {
+            console.error("Failed to create asset type:", error);
+            toast.error(error || "Failed to create asset type");
+            throw error;
+        }
+    };
+
+    const handleDeleteAssetType = async (id: number | string) => {
+        try {
+            const typeToDelete = assetTypes.find(t => t.id === id);
+            await dispatch(deleteAssetType(id)).unwrap();
+            if (values.type === typeToDelete?.name) {
+                handleChange("type", "");
+            }
+        } catch (error) {
+            console.error("Failed to delete asset type:", error);
+        }
+    };
 
     useEffect(() => {
         if (specifications && specifications.length > 0) {
             const types = specifications.map((s: any) => s.specification);
             setCustomTypes(types);
+
+            const matchingType = types.find(t => t.toLowerCase() === values.purchaseType?.toLowerCase());
             
-            // Automatically select the first specification as default if it's a new form
-            if (values.purchaseType === initialAssetFormValues.purchaseType || !values.purchaseType) {
-                if (types.length > 0 && values.purchaseType !== types[0]) {
+            if (matchingType && matchingType !== values.purchaseType) {
+                // Normalize case, handleChange will handle this safely
+                handleChange("purchaseType", matchingType);
+            } else if (!values.purchaseType) {
+                // Only select default if completely missing
+                if (types.length > 0) {
                     handleChange("purchaseType", types[0]);
                 }
             }
@@ -169,9 +216,13 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
         if (!values.purchaseType) return;
 
         const specDef = specifications.find((s: any) => s.specification === values.purchaseType);
-        if (specDef && specDef.custom_properties && specDef.custom_properties.length > 0) {
-            if (values.customFields.length === 0) {
-                const newFields = specDef.custom_properties.map((fieldDef: any) => ({
+        if (specDef && specDef.custom_properties) {
+            // Identify fields in the specification that aren't already in the asset values
+            const existingFieldNames = new Set((values.customFields || []).map((f: any) => f.name.toLowerCase()));
+            
+            const missingFields = specDef.custom_properties
+                .filter((fieldDef: any) => !existingFieldNames.has(fieldDef.field_title.toLowerCase()))
+                .map((fieldDef: any) => ({
                     id: fieldDef.id?.toString() || crypto.randomUUID(),
                     name: fieldDef.field_title,
                     fieldType: fieldDef.field_type,
@@ -182,7 +233,13 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                         options: opt.options
                     }))
                 }));
-                onChange({ ...values, customFields: newFields });
+
+            if (missingFields.length > 0) {
+                // Merge current fields with missing ones from the spec
+                onChange({ 
+                    ...values, 
+                    customFields: [...(values.customFields || []), ...missingFields] 
+                });
             }
         }
     }, [values.purchaseType, specifications]); // Dependency on specifications and purchaseType
@@ -190,17 +247,20 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
 
     const handleChange = (field: keyof AssetFormValues, value: any) => {
         if (field === "purchaseType") {
-            // Only trigger updates if the value has actually changed
-            if (value !== values.purchaseType) {
-                // Call the list API to get fresh specs/fields when the type changes
-                dispatch(getSpecifications());
-                
-                // Reset custom fields when spec type changes so they can be re-populated
-                onChange({ 
-                    ...values, 
+            if (String(value).toLowerCase() !== String(values.purchaseType).toLowerCase()) {
+                // Save the current type selection for the outgoing spec
+                setTypePerSpec(prev => ({ ...prev, [String(values.purchaseType)]: values.type }));
+                // Restore the saved type for the incoming spec (or empty if never selected)
+                const savedType = typePerSpec[String(value)] ?? "";
+                onChange({
+                    ...values,
                     [field]: value,
-                    customFields: [] 
+                    type: savedType as AssetType,
+                    customFields: []
                 });
+            } else if (value !== values.purchaseType) {
+                // Normalize case without wiping out type and customFields
+                onChange({ ...values, [field]: value });
             }
         } else {
             onChange({ ...values, [field]: value });
@@ -231,7 +291,9 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                 name: newField.name,
                 fieldType: newField.fieldType,
                 value: newField.fieldType === "number" ? 0 : newField.fieldType === "boolean" ? false : "",
-                options: newField.fieldType === "select" ? newField.options : undefined
+                options: newField.fieldType === "select" 
+                    ? newField.options.map(opt => ({ ...opt, id: crypto.randomUUID() })) 
+                    : undefined
             };
 
             const updatedFields = [...(values.customFields || []), field];
@@ -401,6 +463,17 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                 </div>
 
                 <div className="grid grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                        <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Asset Type</Label>
+                        <AssetTypeSelect 
+                            value={values.type}
+                            onChange={(val) => handleChange("type", val)}
+                            options={assetTypes}
+                            onAdd={handleAddAssetType}
+                            onDelete={handleDeleteAssetType}
+                        />
+                    </div>
+
                     {!isPO && (
                         <div className="space-y-2">
                             <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Asset ID</Label>
@@ -842,5 +915,173 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                 </DialogContent>
             </Dialog>
         </div>
+    );
+}
+
+// --- Searchable Asset Type Select Component ---
+export function AssetTypeSelect({ value, onChange, options, onAdd, onDelete }: {
+    value: string;
+    onChange: (val: string) => void;
+    options: { id: number | string; name: string; shortKey: string }[];
+    onAdd: (name: string, shortKey: string) => void;
+    onDelete: (id: number | string) => void;
+}) {
+    const [searchValue, setSearchValue] = useState("");
+    const [shortKey, setShortKey] = useState("");
+    const [isCreating, setIsCreating] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const [open, setOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState<number | string | null>(null);
+    const [deletePopoverId, setDeletePopoverId] = useState<number | string | null>(null);
+
+    const filteredOptions = options.filter(opt => 
+        opt.name.toLowerCase().includes(searchValue.toLowerCase())
+    );
+
+    const isDuplicate = options.some(opt => opt.name.toLowerCase() === searchValue.trim().toLowerCase());
+    const isAddDisabled = !searchValue.trim() || !shortKey.trim() || isDuplicate;
+
+    // Reset state when closing
+    useEffect(() => {
+        if (!open) {
+            setIsCreating(false);
+            setSearchValue("");
+            setShortKey("");
+        }
+    }, [open]);
+
+    return (
+        <Select open={open} onOpenChange={setOpen} value={value} onValueChange={onChange}>
+            <SelectTrigger className="w-full h-9 bg-white border-slate-200">
+                {value ? <span className="text-sm">{value}</span> : <span className="text-sm text-muted-foreground">Select asset type</span>}
+            </SelectTrigger>
+            <SelectContent className="max-h-[350px]">
+                <div className="p-2 border-b sticky top-0 bg-white z-10" onClick={(e) => e.stopPropagation()}>
+                    <div className="relative">
+                        <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                        <Input 
+                            placeholder="Search asset type..."
+                            className="h-8 pl-8 pr-12 text-xs focus-visible:ring-1"
+                            value={searchValue}
+                            onChange={(e) => setSearchValue(e.target.value)}
+                        />
+                        <div className="absolute right-1 top-1">
+                            <Popover open={isCreating} onOpenChange={setIsCreating}>
+                                <PopoverTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-primary">
+                                        <Plus className="h-3.5 w-3.5" />
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-56 p-3 shadow-xl border-slate-200" side="bottom" align="end" sideOffset={10}>
+                                    <div className="space-y-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-bold text-slate-500 uppercase">Asset Type Name</Label>
+                                            <Input 
+                                                placeholder="e.g. Workstation Laptop"
+                                                className="h-8 text-xs"
+                                                value={searchValue}
+                                                onChange={(e) => setSearchValue(e.target.value)}
+                                                autoFocus
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-bold text-slate-500 uppercase">Short Key</Label>
+                                            <Input 
+                                                placeholder="e.g. LTP"
+                                                className="h-8 text-xs uppercase"
+                                                value={shortKey}
+                                                onChange={(e) => setShortKey(e.target.value.toUpperCase())}
+                                            />
+                                        </div>
+                                        <div className="pt-1">
+                                                <Button 
+                                                    size="sm" 
+                                                    className="h-8 w-full text-xs font-bold"
+                                                    disabled={isAddDisabled || submitting}
+                                                    onClick={async () => {
+                                                        setSubmitting(true);
+                                                        try {
+                                                            await onAdd(searchValue, shortKey);
+                                                            setOpen(false);
+                                                            setIsCreating(false);
+                                                        } catch (err) {
+                                                            // Error handled by parent onAdd
+                                                        } finally {
+                                                            setSubmitting(false);
+                                                        }
+                                                    }}
+                                                >
+                                                    {submitting ? (
+                                                        <div className="flex items-center gap-2">
+                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                            <span>Creating...</span>
+                                                        </div>
+                                                    ) : "Create Asset Type"}
+                                                </Button>
+                                        </div>
+                                        {isDuplicate && <p className="text-[9px] text-red-500 font-medium">This type already exists</p>}
+                                    </div>
+                                </PopoverContent>
+                            </Popover>
+                        </div>
+                    </div>
+                </div>
+                <div className="py-1">
+                    {filteredOptions.length > 0 ? (
+                        filteredOptions.map((opt) => (
+                            <div key={opt.id} className="relative flex items-center justify-between px-2 py-1.5 hover:bg-slate-50 group cursor-pointer" onClick={() => { onChange(opt.name); setOpen(false); }}>
+                                <div className="flex flex-col">
+                                    <span className={`text-sm ${value === opt.name ? 'font-bold text-primary' : ''}`}>{opt.name}</span>
+                                    <span className="text-[10px] text-slate-400 font-mono">{opt.shortKey}</span>
+                                </div>
+                                
+                                <div onClick={(e) => e.stopPropagation()}>
+                                    <Popover 
+                                        open={deletePopoverId === opt.id} 
+                                        onOpenChange={(isOpen) => setDeletePopoverId(isOpen ? opt.id : null)}
+                                    >
+                                        <PopoverTrigger asChild>
+                                            <button className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-red-500 transition-all">
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-48 p-3" side="right" align="start">
+                                            <div className="space-y-2">
+                                                <p className="text-[11px] font-medium leading-none">Delete this type?</p>
+                                                <p className="text-[10px] text-muted-foreground">This cannot be undone.</p>
+                                                <div className="flex justify-end gap-2 pt-1">
+                                                    <Button variant="ghost" size="sm" className="h-7 text-[10px]" onClick={() => setDeletePopoverId(null)}>Cancel</Button>
+                                                    <Button 
+                                                        variant="destructive" 
+                                                        size="sm" 
+                                                        className="h-7 text-[10px]"
+                                                        onClick={async () => {
+                                                            setIsDeleting(opt.id);
+                                                            await onDelete(opt.id);
+                                                            setIsDeleting(null);
+                                                            setDeletePopoverId(null);
+                                                        }}
+                                                    >
+                                                        {isDeleting === opt.id ? <Loader2 className="h-3 w-3 animate-spin" /> : "Delete"}
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        </PopoverContent>
+                                    </Popover>
+                                </div>
+                            </div>
+                        ))
+                    ) : (
+                        <div className="px-2 py-4 text-center text-[11px] text-slate-400 italic">
+                            {searchValue ? (
+                                <button onClick={() => setIsCreating(true)} className="text-primary hover:underline font-medium">
+                                    Click + to add "{searchValue}"
+                                </button>
+                            ) : "No types available"}
+                        </div>
+                    )}
+                </div>
+            </SelectContent>
+        </Select>
     );
 }
