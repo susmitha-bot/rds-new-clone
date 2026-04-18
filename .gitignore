@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Claude
+claude.md
+.claude/
+
+# Build output
+dist/
+dist.rar

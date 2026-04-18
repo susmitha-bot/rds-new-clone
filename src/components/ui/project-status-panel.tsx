@@ -109,7 +109,7 @@ const AvatarStack = ({ assignees }: { assignees: Assignee[] }) => {
   )
 }
 
-export default function ProjectTaskTable({ tasks, setIsOpen, admin }: { tasks: Task[], admin: boolean, setIsOpen: (open: boolean) => void }) {
+export default function ProjectTaskTable({ tasks, setIsOpen, admin, projectId }: { tasks: Task[], admin: boolean, setIsOpen: (open: boolean) => void, projectId?: string | number }) {
 
   const navigate = useNavigate()
   return (
@@ -138,7 +138,7 @@ export default function ProjectTaskTable({ tasks, setIsOpen, admin }: { tasks: T
       <div className="divide-y divide-slate-50">
         {tasks.map((t) => (
           <div key={t.id} className="grid grid-cols-12 gap-8 px-6 py-5 items-center hover:bg-slate-50/30 transition-colors">
-            <div className="col-span-3 flex items-center gap-4 cursor-pointer" onClick={() => navigate(`/scopeDetails`)}>
+            <div className="col-span-3 flex items-center gap-4 cursor-pointer" onClick={() => navigate(`/scopeDetails/${projectId}/${t.id}`)}>
               <span className="text-sm font-mono text-slate-300">{t.id.toString().padStart(2, '0')}</span>
               <div className="truncate">
                 <div className="text-sm font-bold text-slate-700">{t.title}</div>
@@ -161,10 +161,7 @@ export default function ProjectTaskTable({ tasks, setIsOpen, admin }: { tasks: T
             </div>
 
             <div className="col-span-2 flex justify-center">
-
-
               <AvatarStack assignees={t.assignees} />
-
             </div>
 
             <div className="col-span-2 text-right">
@@ -175,7 +172,7 @@ export default function ProjectTaskTable({ tasks, setIsOpen, admin }: { tasks: T
                 </div>
               )}
             </div>
-            <div className="text-right">
+            <div className="text-right" onClick={(e) => e.stopPropagation()}>
               <Popover>
                 <PopoverTrigger asChild>
                   <button className="text-slate-400 hover:text-slate-600 transition-colors">

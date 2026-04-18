@@ -10,6 +10,7 @@ import rolesReducer from "./slices/rolesSlice";
 import vendorReducer from "./slices/vendorslice"
 import projectReducer from "./slices/projectSlice";
 import microsoftTeamReducer from "./slices/microsoftTeamSlice";
+import scopeReducer from "./slices/scopeSlice";
 
 export const store = configureStore({
   reducer: {
@@ -22,6 +23,7 @@ export const store = configureStore({
     project: projectReducer,
     microsoftTeam: microsoftTeamReducer,
     employee: employeeReducer,
+    scope: scopeReducer,
     // Add slices here as they are created
     // example: exampleSlice: exampleReducer,
   },

@@ -61,7 +61,7 @@ const CustomerAddContact = ({ isOpen, onOpenChange, customer_id }: CustomerAddCo
                     data: { name, role, email, phone },
                 })
             ).unwrap()
-            dispatch(fetchCustomerContacts(customer_id))
+            await dispatch(fetchCustomerContacts(customer_id)).unwrap()
             onOpenChange(false)
             toast.success("Contact person added successfully")
         } catch (error) {
