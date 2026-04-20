@@ -19,6 +19,7 @@ const ProjectDetailPage = React.lazy(() => import("./pages/projects/ProjectDetai
 const ProjectCreatePage = React.lazy(() => import("./pages/projects/ProjectCreatePage"));
 const WorkDairyPage = React.lazy(() => import("./pages/projects/WorkDairyPage"));
 const CreateScopePage = React.lazy(() => import("./pages/projects/CreateScopePage"));
+const EditScopePage = React.lazy(() => import("./pages/projects/EditScopePage"));
 
 // Scope
 const ScopeDetailPage = React.lazy(() => import("./pages/scope/ScopeDetailPage"));
@@ -105,6 +106,7 @@ export function App() {
         <Route path="/project/:id" element={<ProjectDetailPage />} />
         <Route path='/create/newproject' element={<ProjectCreatePage />} />
         <Route path='/create/scope' element={<CreateScopePage />} />
+        <Route path="/project/:projectId/scope/:scopeId/edit" element={<EditScopePage />} />
         <Route path="/scopeDetails/:projectId/:scopeId" element={<ScopeDetailPage />} />
         <Route path="/role" element={<RolePermissionPage />} />
         <Route path="/team" element={<TeamPage />} />

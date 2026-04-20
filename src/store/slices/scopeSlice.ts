@@ -73,6 +73,33 @@ export const createScope = createAsyncThunk(
   }
 );
 
+export const updateScope = createAsyncThunk(
+  "scope/update",
+  async (
+    { projectId, scopeId, payload }: { projectId: string | number; scopeId: string | number; payload: Record<string, unknown> },
+    { rejectWithValue }
+  ) => {
+    try {
+      const response = await api.patchEvent(`/api/v1/project/${projectId}/scope/${scopeId}`, payload);
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to update scope");
+    }
+  }
+);
+
+export const deleteScope = createAsyncThunk(
+  "scope/delete",
+  async ({ projectId, scopeId }: { projectId: string | number; scopeId: string | number }, { rejectWithValue }) => {
+    try {
+      await api.deleteEvents(`/api/v1/project/${projectId}/scope/${scopeId}`);
+      return scopeId;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to delete scope");
+    }
+  }
+);
+
 
 
 
@@ -123,6 +150,22 @@ const scopeSlice = createSlice({
       .addCase(createScope.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
+      })
+      .addCase(updateScope.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+        state.success = false;
+      })
+      .addCase(updateScope.fulfilled, (state) => {
+        state.loading = false;
+        state.success = true;
+      })
+      .addCase(updateScope.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload as string;
+      })
+      .addCase(deleteScope.fulfilled, (state, action) => {
+        state.scopes = state.scopes.filter((s) => s.id !== action.payload);
       });
   },
 });

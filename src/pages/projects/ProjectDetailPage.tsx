@@ -531,18 +531,28 @@ const ProjectDetails = () => {
 
   if (detailLoading) {
     return (
-      <div className="flex h-screen w-full items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div>
-      </div>
+      <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
+        <AppSidebar variant="inset" />
+        <SidebarInset className="bg-white">
+          <div className="flex h-screen w-full items-center justify-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
     )
   }
 
   if (!projectDetail) {
     return (
-      <div className="flex h-screen w-full items-center justify-center flex-col gap-4">
-        <p className="text-slate-500">Project Not Found</p>
-        <button onClick={() => window.history.back()} className="text-teal-600 font-bold uppercase text-xs hover:underline">Go Back</button>
-      </div>
+      <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
+        <AppSidebar variant="inset" />
+        <SidebarInset className="bg-white">
+          <div className="flex h-screen w-full items-center justify-center flex-col gap-4">
+            <p className="text-slate-500">Project Not Found</p>
+            <button onClick={() => window.history.back()} className="text-teal-600 font-bold uppercase text-xs hover:underline">Go Back</button>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
     )
   }
 
@@ -570,7 +580,7 @@ const ProjectDetails = () => {
       <ThemeStyle />
       <AppSidebar variant="inset" />
 
-      <SidebarInset >
+      <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
         {/* HEADER */}
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <div className="flex w-full items-center gap-2">
@@ -579,14 +589,20 @@ const ProjectDetails = () => {
               orientation="vertical"
               className="mx-2 data-[orientation=vertical]:h-4"
             />
-            <h1 className="text-base font-semibold"> {project.title}</h1>
+            <nav className="flex items-center gap-2 text-sm">
+              <span className="text-slate-400 hover:text-slate-600 cursor-pointer" onClick={() => navigate('/projects')}>
+                Projects
+              </span>
+              <span className="text-slate-300">/</span>
+              <span className="font-medium text-slate-900">{project.title}</span>
+            </nav>
           </div>
         </header>
 
         {/* CONTENT */}
-        <div className=" flex justify-center">
+        <div className="overflow-y-auto">
 
-          <main className="flex flex-1 flex-col  gap-8 p-4 lg:p-6 max-w-400">
+          <main className="flex flex-1 flex-col gap-8 p-4 lg:p-6 max-w-400 w-full mx-auto">
             {/* OVERVIEW */}
             {/* PROJECT OVERVIEW */}
 
@@ -835,7 +851,7 @@ const ProjectDetails = () => {
                   </div>
 
                   {/* RIGHT: Progress Circle */}
-                  <div className="flex flex-col items-center justify-center lg:min-w-[200px]">
+                  <div className="flex flex-col items-center justify-center lg:min-w-50">
                     {/* <div className="relative flex items-center justify-center">
           <svg className="h-32 w-32 transform -rotate-90">
             <circle cx="64" cy="64" r="58" stroke="#f1f5f9" strokeWidth="10" fill="transparent" />

@@ -1,14 +1,23 @@
 "use client"
 
-
+import { useState } from "react"
 import { User2, Calendar, Plus, MoreVertical } from "lucide-react"
-// Assuming your shadcn components are in @/components/ui
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "./popover"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./dropdown-menu"
+import { Button } from "./button"
 import { useNavigate } from "react-router-dom"
+import { toast } from "sonner"
+import { useAppDispatch } from "@/store/hooks"
+import { deleteScope, fetchScopes } from "@/store/slices/scopeSlice"
 
 type Assignee = {
   name: string
@@ -112,13 +121,33 @@ const AvatarStack = ({ assignees }: { assignees: Assignee[] }) => {
 export default function ProjectTaskTable({ tasks, setIsOpen, admin, projectId }: { tasks: Task[], admin: boolean, setIsOpen: (open: boolean) => void, projectId?: string | number }) {
 
   const navigate = useNavigate()
+  const dispatch = useAppDispatch()
+  const [menuOpenId, setMenuOpenId] = useState<string | null>(null)
+  const [popoverId, setPopoverId] = useState<string | null>(null)
+  const [deleteLoader, setDeleteLoader] = useState(false)
+
+  const handleDelete = async (scopeId: string | number) => {
+    try {
+      setDeleteLoader(true)
+      await dispatch(deleteScope({ projectId: projectId!, scopeId })).unwrap()
+      toast.success("Scope deleted successfully")
+      dispatch(fetchScopes(projectId!))
+    } catch (error) {
+      toast.error(error as string || "Failed to delete scope")
+    } finally {
+      setDeleteLoader(false)
+      setPopoverId(null)
+      setMenuOpenId(null)
+    }
+  }
+
   return (
     <div className="w-full bg-white rounded-xl border border-slate-200 shadow-sm">
       <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center">
         <h3 className="text-xl font-semibold text-slate-800">Scope Items</h3>
         {
           admin &&
-          <button className="flex items-center gap-2 bg-slate-900 text-white px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-800 transition-colors shadow-sm" onClick={() => setIsOpen(true)}>
+          <button className="flex items-center cursor-pointer gap-2 bg-slate-900 text-white px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-800 transition-colors shadow-sm" onClick={() => setIsOpen(true)}>
             <Plus size={14} />
             Create Scope
           </button>
@@ -136,6 +165,11 @@ export default function ProjectTaskTable({ tasks, setIsOpen, admin, projectId }:
       </div>
 
       <div className="divide-y divide-slate-50">
+        {tasks.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-8">
+            <p className="text-sm text-gray-500 font-medium">No scopes found for this project.</p>
+          </div>
+        )}
         {tasks.map((t) => (
           <div key={t.id} className="grid grid-cols-12 gap-8 px-6 py-5 items-center hover:bg-slate-50/30 transition-colors">
             <div className="col-span-3 flex items-center gap-4 cursor-pointer" onClick={() => navigate(`/scopeDetails/${projectId}/${t.id}`)}>
@@ -173,20 +207,72 @@ export default function ProjectTaskTable({ tasks, setIsOpen, admin, projectId }:
               )}
             </div>
             <div className="text-right" onClick={(e) => e.stopPropagation()}>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button className="text-slate-400 hover:text-slate-600 transition-colors">
-                    <MoreVertical />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className="w-40 p-3 rounded-2xl shadow-2xl border-slate-200" side="left" align="start">
-                  <div className="flex flex-col gap-3">
-                    <button className="text-left text-sm text-slate-600 hover:text-slate-800 font-medium">Edit Scope</button>
-                    <button className="text-left text-sm text-red-600 hover:text-red-800 font-medium">Delete Scope</button>
-                  </div>
-                </PopoverContent>
-              </Popover>
-
+              <DropdownMenu
+                open={menuOpenId === String(t.id)}
+                onOpenChange={(open) => setMenuOpenId(open ? String(t.id) : null)}
+              >
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-slate-600">
+                    <MoreVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-42">
+                  <DropdownMenuItem
+                    className="gap-2 text-xs font-medium cursor-pointer"
+                    onClick={() => { setMenuOpenId(null); navigate(`/project/${projectId}/scope/${t.id}/edit`) }}
+                  >
+                    Edit Scope
+                  </DropdownMenuItem>
+                  <Popover
+                    open={popoverId === String(t.id)}
+                    onOpenChange={(open) => setPopoverId(open ? String(t.id) : null)}
+                  >
+                    <PopoverTrigger asChild>
+                      <DropdownMenuItem
+                        className="text-[#dd8083] focus:text-[#dd8083] focus:bg-[#dd8083]/10 gap-2 text-xs font-medium cursor-pointer"
+                        onSelect={(e) => {
+                          e.preventDefault()
+                          setPopoverId(String(t.id))
+                        }}
+                      >
+                        Delete Scope
+                      </DropdownMenuItem>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      side="left"
+                      align="start"
+                      className="w-56 p-4 shadow-xl border-muted-foreground/10 relative z-50"
+                      onInteractOutside={(e) => e.preventDefault()}
+                    >
+                      <div className="space-y-3">
+                        <div className="space-y-1">
+                          <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Scope</h4>
+                          <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure? This action cannot be undone.</p>
+                        </div>
+                        <div className="flex items-center gap-2 pt-1 justify-end">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                            onClick={() => { setPopoverId(null); setMenuOpenId(null) }}
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
+                            onClick={() => handleDelete(t.id)}
+                            disabled={deleteLoader}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         ))}
