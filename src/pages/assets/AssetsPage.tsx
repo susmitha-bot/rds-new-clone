@@ -1,9 +1,6 @@
 import { useState, useMemo, useEffect } from "react"
-import { AssetTable } from "@/components/assets/AssetTable"
-import { SoftwareTable } from "@/components/assets/SoftwareTable"
 import { EditAssetDialog } from "@/components/assets/EditAssetDialog"
 import { DynamicAssetTable } from "@/components/assets/DynamicAssetTable"
-import { defaultSystems, defaultHrAssets, defaultSoftwareAssets } from "@/components/assets/seed-data"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
@@ -19,32 +16,16 @@ import { getPurchaseOrders } from "@/store/slices/purchaseOrderSlice";
 
 export default function AssetsPage() {
     const navigate = useNavigate()
-    const [assets, setAssets] = useState<any[]>(() => {
-        const stored = localStorage.getItem('assets_systems');
-        if (stored) return JSON.parse(stored);
-        return defaultSystems;
-    });
-
-    const [hrAssets, setHrAssets] = useState<any[]>(() => {
-        const stored = localStorage.getItem('assets_hr');
-        if (stored) return JSON.parse(stored);
-        return defaultHrAssets;
-    });
-
-    const [softwareAssets, setSoftwareAssets] = useState<any[]>(() => {
-        const stored = localStorage.getItem('assets_software');
-        if (stored) return JSON.parse(stored);
-        return defaultSoftwareAssets;
-    });
-
-    // Custom Stats
+    // --- Dynamic Asset Logic ---
     const [customAssets, setCustomAssets] = useState<any[]>(() => {
         const stored = localStorage.getItem('assets_custom');
         if (stored) return JSON.parse(stored);
         return [];
     });
 
+    // Custom Stats
     const [customTypes, setCustomTypes] = useState<string[]>([]);
+    const [activeTab, setActiveTab] = useState<string>("");
     
     const dispatch = useAppDispatch();
     const { specifications } = useAppSelector((state) => state.specification) || { specifications: [] };
@@ -53,27 +34,17 @@ export default function AssetsPage() {
         dispatch(getSpecifications());
         dispatch(getVendors({ page: 1, limit: 1000 }));
         dispatch(fetchEmployeeList({ page: 1, limit: 1000 }));
-        dispatch(getPurchaseOrders());
+        dispatch(getPurchaseOrders({}));
     }, [dispatch]);
-
     useEffect(() => {
         if (specifications && specifications.length > 0) {
-            setCustomTypes(specifications.map((s: any) => s.specification));
+            const types = specifications.map((s: any) => s.specification);
+            setCustomTypes(types);
+            if (!activeTab && types.length > 0) {
+                setActiveTab(types[0]);
+            }
         }
     }, [specifications]);
-
-    // Save to localStorage
-    useEffect(() => {
-        localStorage.setItem('assets_systems', JSON.stringify(assets));
-    }, [assets]);
-
-    useEffect(() => {
-        localStorage.setItem('assets_hr', JSON.stringify(hrAssets));
-    }, [hrAssets]);
-
-    useEffect(() => {
-        localStorage.setItem('assets_software', JSON.stringify(softwareAssets));
-    }, [softwareAssets]);
 
     useEffect(() => {
         localStorage.setItem('assets_custom', JSON.stringify(customAssets));
@@ -83,11 +54,15 @@ export default function AssetsPage() {
     const [editDialogOpen, setEditDialogOpen] = useState(false)
 
     const hasExpiringSoftware = useMemo(() => {
-        return softwareAssets.some(sw => {
-            const daysLeft = differenceInDays(parseISO(sw.expiryDate), new Date())
-            return daysLeft >= 0 && daysLeft < 5
-        })
-    }, [softwareAssets])
+        // Since software is now part of dynamic assets, check types named 'software'
+        return customAssets.some(ass => {
+            if (ass.type?.toLowerCase() === 'software' && ass.expiryDate) {
+                const daysLeft = differenceInDays(parseISO(ass.expiryDate), new Date());
+                return daysLeft >= 0 && daysLeft < 5;
+            }
+            return false;
+        });
+    }, [customAssets]);
 
     // const handleAddAsset = (newAsset: any) => {
     //     // Refresh custom types from storage to ensure we catch newly added specs
@@ -115,15 +90,8 @@ export default function AssetsPage() {
     // }
 
     const handleEditAsset = (updatedAsset: any) => {
-        if ('expiryDate' in updatedAsset) {
-            setSoftwareAssets(softwareAssets.map(a => a.id === updatedAsset.id ? updatedAsset : a))
-        } else if (updatedAsset.type === "HR") {
-            setHrAssets(hrAssets.map(a => a.id === updatedAsset.id ? updatedAsset : a))
-        } else if (customTypes.includes(updatedAsset.type)) {
-            setCustomAssets(customAssets.map(a => a.id === updatedAsset.id ? updatedAsset : a))
-        } else {
-            setAssets(assets.map(a => a.id === updatedAsset.id ? updatedAsset : a))
-        }
+        setCustomAssets(customAssets.map(a => a.id === updatedAsset.id ? updatedAsset : a));
+        
         // Force refresh custom types if user added one via modal
         if (specifications && specifications.length > 0) {
             setCustomTypes(specifications.map((s: any) => s.specification));
@@ -136,7 +104,7 @@ export default function AssetsPage() {
         setEditDialogOpen(true)
     }
 
-    const allAssets = [...assets, ...softwareAssets, ...hrAssets, ...customAssets]
+
 
     return (
         <SidebarInset>
@@ -158,24 +126,23 @@ export default function AssetsPage() {
                     </div>
                 </div>
 
-                <Tabs defaultValue="systems" className="w-full">
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                     <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-4">
                         <TabsList className="bg-muted/70  p-1 h-auto flex-wrap justify-start">
-                            <TabsTrigger value="systems" className="font-medium text-muted-foreground/70 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm px-6">Systems</TabsTrigger>
-                            <TabsTrigger value="software" className="relative text-muted-foreground/70 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm px-6">
-                                Software
-                                {hasExpiringSoftware && (
-                                    <span className="absolute -top-1 -right-1 flex h-2 w-2">
-                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-300 opacity-75"></span>
-                                        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-red-400"></span>
-                                    </span>
-                                )}
-                            </TabsTrigger>
-                            <TabsTrigger value="hr" className="font-medium text-muted-foreground/70 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm px-6">HR Assets</TabsTrigger>
-                            {/* Dynamic Tabs Headers */}
+                            {/* Dynamic Tabs Headers fetched from Backend API */}
                             {customTypes.map(type => (
-                                <TabsTrigger key={type} value={type} className="font-medium text-muted-foreground/70 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm px-6 capitalize">
+                                <TabsTrigger 
+                                    key={type} 
+                                    value={type} 
+                                    className="relative font-medium text-muted-foreground/70 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm px-6 capitalize"
+                                >
                                     {type}
+                                    {type.toLowerCase() === 'software' && hasExpiringSoftware && (
+                                        <span className="absolute -top-1 -right-1 flex h-2 w-2">
+                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-300 opacity-75"></span>
+                                            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-red-400"></span>
+                                        </span>
+                                    )}
                                 </TabsTrigger>
                             ))}
                         </TabsList>
@@ -189,42 +156,6 @@ export default function AssetsPage() {
                         </Button>
                     </div>
 
-                    <TabsContent value="systems" className="m-0 border-none p-0">
-                        <AssetTable
-                            data={assets}
-                            onEdit={openEditDialog}
-                            onDelete={(id) => {
-                                if (confirm("Are you sure you want to delete this system asset?")) {
-                                    setAssets(prev => prev.filter(a => a.id !== id));
-                                }
-                            }}
-                        />
-                    </TabsContent>
-
-                    <TabsContent value="software" className="m-0 border-none p-0">
-                        <SoftwareTable
-                            data={softwareAssets}
-                            onEdit={openEditDialog}
-                            onDelete={(id) => {
-                                if (confirm("Are you sure you want to delete this software asset?")) {
-                                    setSoftwareAssets(prev => prev.filter(a => a.id !== id));
-                                }
-                            }}
-                        />
-                    </TabsContent>
-
-                    <TabsContent value="hr" className="m-0 border-none p-0">
-                        <AssetTable
-                            data={hrAssets}
-                            onEdit={openEditDialog}
-                            isHr={true}
-                            onDelete={(id) => {
-                                if (confirm("Are you sure you want to delete this HR asset?")) {
-                                    setHrAssets(prev => prev.filter(a => a.id !== id));
-                                }
-                            }}
-                        />
-                    </TabsContent>
 
                     {/* Dynamic Tabs Content */}
                     {customTypes.map(type => (
@@ -262,7 +193,6 @@ export default function AssetsPage() {
                     open={editDialogOpen}
                     onOpenChange={setEditDialogOpen}
                     onSave={handleEditAsset}
-                    existingAssets={allAssets}
                 />
             </div>
         </SidebarInset>

@@ -17,7 +17,7 @@ export function injectAssetsFromPO(po: PurchaseOrder) {
         if (!item.assetDetails) return;
 
         const details = item.assetDetails;
-        const qty = item.qty || 1;
+        const qty = item.no_of_items || 1;
 
         // For each item in PO, create 'qty' number of assets in inventory
         // (Except for HR which is quantity-based)

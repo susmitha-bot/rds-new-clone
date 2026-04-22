@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import {
   CalendarDays,
@@ -133,16 +133,7 @@ export default function CreateScopePage() {
   const fmt = (val: number) =>
     new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 }).format(val)
 
-  const buildSheetDetails = () => ({
-    no_of_sheets: sheetCount,
-    sheet_details: sheetDetails.map((s) => ({
-      sheet_name: s.name,
-      price: s.price,
-      drawing_number: s.drawing_number,
-      drawing_description: s.drawing_description,
-      drawing_category: s.drawing_category,
-    })),
-  })
+
 
   const handleSubmit = async () => {
     const isSheetBased = sheetPricingMode === "sheet"
@@ -207,7 +198,7 @@ export default function CreateScopePage() {
       await api.postEvents(`/api/v1/project/${projectId}/scope/import-sheet`, fd as unknown as Record<string, unknown>)
       toast.success("Sheet imported successfully")
       setImportSheetFile(null)
-      setShowImportInput(false)
+
     } catch (err: unknown) {
       const message = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
       toast.error(message || "Failed to import sheet")

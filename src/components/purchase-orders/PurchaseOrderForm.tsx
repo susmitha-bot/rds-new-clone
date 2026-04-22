@@ -121,13 +121,13 @@ const DescriptionCell: React.FC<DescriptionCellProps> = ({
                         )}
                     </button>
                 </PopoverTrigger>
-                <PopoverContent 
-                    className="w-[500px] max-h-[85vh] overflow-y-auto p-5 shadow-2xl border-slate-200" 
+                <PopoverContent
+                    className="w-[500px] max-h-[85vh] overflow-y-auto p-5 shadow-2xl border-slate-200"
                     align="center"
                     side="right"
                     sideOffset={10}
                 >
-                    <AssetForm 
+                    <AssetForm
                         values={defaultValues}
                         onChange={(newValues) => onAssetDetailsChange(newValues)}
                         existingAssets={[]}
@@ -157,6 +157,8 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
     const [open, setOpen] = useState(false)
     const [isNewVendorDialogOpen, setIsNewVendorDialogOpen] = useState(false)
     const [vendorSearchQuery, setVendorSearchQuery] = useState("")
+    console.log("po", po);
+
 
     const dispatch = useAppDispatch()
     const backendVendors = useAppSelector((state) => state.vendor?.vendor) || []
@@ -177,27 +179,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
         String(vendor.id).toLowerCase().includes(vendorSearchQuery.toLowerCase())
     )
 
-    // Persistence for vendor details
-    useEffect(() => {
-        if (!readOnly && po.clientDetails.name && po.clientDetails.address) {
-            localStorage.setItem("temp_po_vendor_details", JSON.stringify(po.clientDetails));
-        }
-    }, [po.clientDetails, readOnly]);
-
-    // Load from localStorage on mount if empty
-    useEffect(() => {
-        if (!readOnly && !po.clientDetails.name) {
-            const saved = localStorage.getItem("temp_po_vendor_details");
-            if (saved) {
-                try {
-                    const parsed = JSON.parse(saved);
-                    onPoChange?.({ ...po, clientDetails: parsed });
-                } catch (e) {
-                    console.error("Failed to parse saved vendor details", e);
-                }
-            }
-        }
-    }, []);
+    // Persistence for vendor details removed per user request
 
 
     const handleAssetDetailsChange = (itemId: number, newValues: AssetFormValues) => {
@@ -216,12 +198,12 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                 const autoDesc = generateDescriptionFromAssetDetails(newValues);
                 const allLines = (item.description || "").split('\n');
                 const restLines = allLines.slice(1).join('\n');
-                
+
                 return {
                     ...item,
                     assetDetails: newValues,
-                    specification_id: specDef?.id ?? null,
-                    asset_type_id: assetTypeDef?.id ?? null,
+                    specification_id: specDef?.id ?? undefined,
+                    asset_type_id: assetTypeDef?.id ?? undefined,
                     description: restLines ? `${autoDesc}\n${restLines}` : autoDesc,
                     no_of_items: newValues.poQty ?? item.no_of_items,
                     price_per_quantity: newValues.poRate ?? item.price_per_quantity,
@@ -231,45 +213,45 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
             return item;
         });
 
-        const total = newItems.reduce((sum: number, item: PurchaseOrderItem) => sum + item.total, 0);
-        onPoChange({ ...po, items: newItems, totalAmount: total });
+        const total = newItems.reduce<number>((sum, item: any) => sum + (item.total || 0), 0);
+        onPoChange({ ...po, items: newItems as PurchaseOrderItem[], total_amount: total });
     };
 
-    const handleSpecChange = (itemId: number, specId: number) => {
-        if (readOnly || !onPoChange) return
-        const newItems = po.items.map((item: PurchaseOrderItem) => {
-            if (item.id === itemId) {
-                const allLines = (item.description || "").split('\n')
-                const restLines = allLines.slice(1).join('\n')
-                return {
-                    ...item,
-                    specification_id: specId,
-                    asset_type_id: undefined,
-                    specification_values: [],
-                    description: restLines ? `\n${restLines}` : "",
-                }
-            }
-            return item
-        })
-        onPoChange({ ...po, items: newItems, totalAmount: newItems.reduce((s, i) => s + i.total, 0) })
-    }
+    // const handleSpecChange = (itemId: number, specId: number) => {
+    //     if (readOnly || !onPoChange) return
+    //     const newItems = po.items.map((item: PurchaseOrderItem) => {
+    //         if (item.id === itemId) {
+    //             const allLines = (item.description || "").split('\n')
+    //             const restLines = allLines.slice(1).join('\n')
+    //             return {
+    //                 ...item,
+    //                 specification_id: specId,
+    //                 asset_type_id: undefined,
+    //                 specification_values: [],
+    //                 description: restLines ? `\n${restLines}` : "",
+    //             }
+    //         }
+    //         return item
+    //     })
+    //     onPoChange({ ...po, items: newItems, totalAmount: newItems.reduce((s, i) => s + i.total, 0) })
+    // }
 
-    const handleAssetTypeChange = (itemId: number, assetTypeId: number, assetTypeName: string) => {
-        if (readOnly || !onPoChange) return
-        const newItems = po.items.map((item: PurchaseOrderItem) => {
-            if (item.id === itemId) {
-                const allLines = (item.description || "").split('\n')
-                const restLines = allLines.slice(1).join('\n')
-                return {
-                    ...item,
-                    asset_type_id: assetTypeId,
-                    description: restLines ? `${assetTypeName}\n${restLines}` : assetTypeName,
-                }
-            }
-            return item
-        })
-        onPoChange({ ...po, items: newItems, totalAmount: newItems.reduce((s, i) => s + i.total, 0) })
-    }
+    // const handleAssetTypeChange = (itemId: number, assetTypeId: number, assetTypeName: string) => {
+    //     if (readOnly || !onPoChange) return
+    //     const newItems = po.items.map((item: PurchaseOrderItem) => {
+    //         if (item.id === itemId) {
+    //             const allLines = (item.description || "").split('\n')
+    //             const restLines = allLines.slice(1).join('\n')
+    //             return {
+    //                 ...item,
+    //                 asset_type_id: assetTypeId,
+    //                 description: restLines ? `${assetTypeName}\n${restLines}` : assetTypeName,
+    //             }
+    //         }
+    //         return item
+    //     })
+    //     onPoChange({ ...po, items: newItems, totalAmount: newItems.reduce((s, i) => s + i.total, 0) })
+    // }
 
     const handleItemChange = (id: number, field: keyof PurchaseOrderItem, value: string | number | undefined) => {
         if (readOnly || !onPoChange) return
@@ -298,7 +280,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
             return item
         })
         const total = newItems.reduce((sum: number, item: PurchaseOrderItem) => sum + item.total, 0)
-        onPoChange({ ...po, items: newItems, totalAmount: total })
+        onPoChange({ ...po, items: newItems, total_amount: total })
     }
 
     const addItem = () => {
@@ -314,7 +296,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
         if (readOnly || !onPoChange) return
         const newItems = po.items.filter((item: PurchaseOrderItem) => item.id !== id)
         const total = newItems.reduce((sum: number, item: PurchaseOrderItem) => sum + item.total, 0)
-        onPoChange({ ...po, items: newItems, totalAmount: total })
+        onPoChange({ ...po, items: newItems, total_amount: total })
     }
 
     const inputBase = readOnly
@@ -350,7 +332,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
     // Reset split level when data changes so we re-measure fresh
     useLayoutEffect(() => {
         setSplitLevel(0);
-    }, [po.items.length, po.paymentTerms, po.gst, po.notes]);
+    }, [po.items.length, po.payment_terms, po.gst, po.notes]);
 
     // After render, measure the last items page. If it overflows, increment
     // splitLevel to remove one more section until it fits (max level = 5).
@@ -411,12 +393,12 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                         <div className="flex gap-2 font-bold uppercase text-black">
                             <span>P.O. DATE:</span>
                             {readOnly ? (
-                                <span>{po.date}</span>
+                                <span>{po.issue_date}</span>
                             ) : (
                                 <input
                                     type="date"
-                                    value={po.date}
-                                    onChange={(e) => onPoChange?.({ ...po, date: e.target.value })}
+                                    value={po.issue_date}
+                                    onChange={(e) => onPoChange?.({ ...po, issue_date: e.target.value })}
                                     className="bg-transparent border-none p-0 focus:outline-none w-32"
                                 />
                             )}
@@ -441,7 +423,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
             <div className="flex flex-col items-end gap-4">
                 <img src={Logo} alt="RDS Logo" className="w-24 object-contain" />
                 <div className="text-[11px] font-bold text-slate-500">
-                    Ref: {po.id.split('_')[1] || '00'} dated {po.date}
+                    Ref: {po.id.split('_')[1] || '00'} dated {po.issue_date}
                 </div>
             </div>
         </div>
@@ -455,7 +437,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Page {page} of {totalPages}</span>
             </div>
             <div className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">
-                PO: {po.id} • Date: {po.date}
+                PO: {po.id} • Date: {po.issue_date}
             </div>
         </div>
     );
@@ -483,7 +465,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                         <div className="w-[50%] relative border-r-[0.5px] border-black py-4 px-3 flex flex-col gap-1">
                             {item.id === -1 ? null : readOnly ? (() => {
                                 const assetTypeName = item.assetDetails?.type || assetTypes.find(t => t.id == item.asset_type_id)?.name;
-                                
+
                                 return (
                                     <>
                                         {assetTypeName && <div className="font-bold text-sm text-center">{assetTypeName}</div>}
@@ -563,10 +545,10 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                         <div className="w-[50%] border-r-[0.5px] border-black py-2 px-3 text-lg tracking-wider">Total</div>
                         <div className="w-[10%] border-r-[0.5px] border-black py-2"></div>
                         <div className="w-[15%] border-r-[0.5px] border-black py-2"></div>
-                        <div className="w-[15%] py-2 text-center text-sm">₹{po.totalAmount.toLocaleString()}</div>
+                        <div className="w-[15%] py-2 text-center text-sm">₹{(po.total_amount ?? 0).toLocaleString()}</div>
                     </div>
                     <div className=" border-t-[0.5px] border-black py-1.5 px-3 flex justify-end">
-                        <span className="text-[10px] font-bold"><span className="text-slate-400 italic font-medium lowercase">In Words:</span> {numberToWords(po.totalAmount)}</span>
+                        <span className="text-[10px] font-bold"><span className="text-slate-400 italic font-medium lowercase">In Words:</span> {numberToWords(po.total_amount ?? 0)}</span>
                     </div>
                 </>
             )}
@@ -581,8 +563,8 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                     "w-full text-xs leading-relaxed font-medium bg-slate-50/20 p-2 rounded-lg border border-transparent focus:border-slate-200 transition-all min-h-[40px]",
                     readOnly && "bg-slate-50/10 p-4 border-slate-100 min-h-[60px]"
                 )}
-                value={po.paymentTerms}
-                onChange={(val) => onPoChange?.({ ...po, paymentTerms: val })}
+                value={po.payment_terms}
+                onChange={(val) => onPoChange?.({ ...po, payment_terms: val })}
                 readOnly={readOnly}
             />
         </div>
@@ -626,7 +608,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                     <div className="text-center">
                         <p className="font-bold text-xs uppercase">Pavithran K V</p>
                         <p className="text-[10px] font-medium text-slate-500 uppercase">Chairman</p>
-                        <p className="text-[11px] font-bold mt-1">Date : {po.date}</p>
+                        <p className="text-[11px] font-bold mt-1">Date : {po.issue_date}</p>
                     </div>
                 </div>
                 <div className="h-24 w-24 rounded-full border-2 border-slate-100 flex items-center justify-center flex-col opacity-50 relative rotate-12">
@@ -657,7 +639,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                     <div className="space-y-1">
                         <span className="text-xs font-bold block mb-2 underline uppercase">To:</span>
                         {readOnly ? (
-                            <div className="font-bold text-sm block mb-1">{po.clientDetails.name}</div>
+                            <div className="font-bold text-sm block mb-1">{po.client_details.name}</div>
                         ) : (
                             <Popover open={open} onOpenChange={setOpen}>
                                 <PopoverTrigger asChild>
@@ -665,8 +647,8 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                                         type="button"
                                         className="flex items-center justify-between w-full font-bold text-sm bg-transparent outline-none mb-1 cursor-pointer hover:bg-slate-50 transition-colors py-1 text-left rounded"
                                     >
-                                        <span className={po.clientDetails.name ? "text-black" : "text-slate-400"}>
-                                            {po.clientDetails.name || "Select Vendor..."}
+                                        <span className={po.client_details.name ? "text-black" : "text-slate-400"}>
+                                            {po.client_details.name || "Select Vendor..."}
                                         </span>
                                         <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
                                     </button>
@@ -708,16 +690,16 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                                                             key={vendor.id}
                                                             className="relative flex select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-slate-100 transition-colors cursor-pointer"
                                                             onClick={() => {
-                                                                const primaryContact = vendor.contactPersons?.find(p => p.isPrimary);
+                                                                const primaryContact = (vendor.contactPersons as any[])?.find(p => p.isPrimary || p.is_primary);
                                                                 onPoChange?.({
                                                                     ...po,
-                                                                    ventureId: vendor.id,
-                                                                    clientDetails: {
+                                                                    vendor_id: vendor.id,
+                                                                    client_details: {
                                                                         name: vendor.name,
                                                                         address: vendor.address || "",
                                                                         attn: primaryContact?.name || "",
-                                                                        email: primaryContact?.email || vendor.email || "",
-                                                                        phone: primaryContact?.phone || vendor.phone || ""
+                                                                        email: (primaryContact?.email && primaryContact.email.trim() !== "") ? primaryContact.email : (vendor.email || ""),
+                                                                        phone: (primaryContact?.phone && primaryContact.phone.trim() !== "") ? primaryContact.phone : (vendor.phone || "")
                                                                     }
                                                                 })
                                                                 setOpen(false)
@@ -731,16 +713,16 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                                                                     </div>
                                                                     <div className="flex items-center gap-2 text-[10px] text-slate-500">
                                                                         <IconUser className="h-2.5 w-2.5" />
-                                                                        <span className="truncate max-w-[120px]">{vendor.contactPersons?.find(p => p.isPrimary)?.name || 'No Contact'}</span>
+                                                                        <span className="truncate max-w-[120px]">{(vendor.contactPersons as any[])?.find(p => p.isPrimary || p.is_primary)?.name || 'No Contact'}</span>
                                                                         <span className="text-slate-200">|</span>
                                                                         <IconPhone className="h-2.5 w-2.5" />
-                                                                        <span>{vendor.contactPersons?.find(p => p.isPrimary)?.phone || 'No Phone'}</span>
+                                                                        <span>{(vendor.contactPersons as any[])?.find(p => p.isPrimary || p.is_primary)?.phone || 'No Phone'}</span>
                                                                     </div>
                                                                 </div>
                                                                 <Check
                                                                     className={cn(
                                                                         "h-4 w-4 text-primary",
-                                                                        po.clientDetails.name === vendor.name ? "opacity-100" : "opacity-0"
+                                                                        po.client_details.name === vendor.name ? "opacity-100" : "opacity-0"
                                                                     )}
                                                                 />
                                                             </div>
@@ -754,25 +736,29 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                             </Popover>
                         )}
 
-                        {po.clientDetails.name && (
+                        {po.client_details.name && (
                             <div className="mt-2 space-y-2">
                                 <div className="text-xs font-medium whitespace-pre-wrap text-slate-600 leading-relaxed">
-                                    {po.clientDetails.address}
+                                    {po.client_details.address}
                                 </div>
                                 <div className="space-y-1">
-                                    {po.clientDetails.attn && (
+                                    {po.client_details.attn && (
                                         <div className="flex items-start gap-3">
                                             <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest w-12 mt-0.5">Attn:</span>
-                                            <span className="text-xs font-bold text-slate-700">{po.clientDetails.attn}</span>
+                                            <span className="text-xs font-bold text-slate-700">{po.client_details.attn}</span>
                                         </div>
                                     )}
                                     <div className="flex items-center gap-3">
                                         <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest w-12">Email:</span>
-                                        <span className="text-xs font-medium text-slate-600">{po.clientDetails.email || "N/A"}</span>
+                                        <span className="text-xs font-medium text-slate-600">
+                                            {(po.client_details.email && po.client_details.email.toLowerCase() !== "n/a") ? po.client_details.email : ""}
+                                        </span>
                                     </div>
                                     <div className="flex items-center gap-3">
                                         <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest w-12">Phone:</span>
-                                        <span className="text-xs font-medium text-slate-600">{po.clientDetails.phone || "N/A"}</span>
+                                        <span className="text-xs font-medium text-slate-600">
+                                            {(po.client_details.phone && po.client_details.phone.toLowerCase() !== "n/a") ? po.client_details.phone : ""}
+                                        </span>
                                     </div>
                                 </div>
                             </div>
@@ -798,13 +784,13 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                     onSave={(vendor: any) => {
                         onPoChange?.({
                             ...po,
-                            ventureId: vendor.id,
-                            clientDetails: {
+                            vendor_id: vendor.id,
+                            client_details: {
                                 name: vendor.name,
                                 address: vendor.address || "",
                                 attn: vendor.contactPersons?.find((p: any) => p.isPrimary)?.name || "",
-                                email: vendor.contactPersons?.find((p: any) => p.isPrimary)?.email || vendor.email || "",
-                                phone: vendor.contactPersons?.find((p: any) => p.isPrimary)?.phone || vendor.phone || ""
+                                email: (vendor.contactPersons?.find((p: any) => p.isPrimary)?.email && vendor.contactPersons.find((p: any) => p.isPrimary).email.trim() !== "") ? vendor.contactPersons.find((p: any) => p.isPrimary).email : (vendor.email || ""),
+                                phone: (vendor.contactPersons?.find((p: any) => p.isPrimary)?.phone && vendor.contactPersons.find((p: any) => p.isPrimary).phone.trim() !== "") ? vendor.contactPersons.find((p: any) => p.isPrimary).phone : (vendor.phone || "")
                             }
                         })
                         setOpen(false)

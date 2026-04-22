@@ -1,0 +1,188 @@
+<h2>Roles & Permissions — Two Layout Options</h2>
+<p class="subtitle">Both use the same RDS design system. Which pattern works better for your workflow?</p>
+
+<div class="split" style="gap:28px;align-items:flex-start;margin-top:24px;">
+
+  <!-- OPTION A: Permission Matrix -->
+  <div class="mockup" data-choice="a" onclick="toggleSelect(this)" style="cursor:pointer;flex:1;">
+    <div class="mockup-header">A — Permission Matrix Table</div>
+    <div class="mockup-body" style="padding:0;font-family:system-ui,sans-serif;font-size:12px;">
+
+      <div style="padding:16px 20px;background:#f8fafc;min-height:380px;">
+        <!-- Tab bar -->
+        <div style="display:flex;border-bottom:1px solid #e2e8f0;margin-bottom:16px;gap:0;">
+          <div style="padding:6px 14px;font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:0.1em;">PO Approval</div>
+          <div style="padding:6px 14px;font-size:10px;font-weight:800;color:#0f172a;border-bottom:2px solid #0f172a;text-transform:uppercase;letter-spacing:0.1em;">Roles & Permissions</div>
+        </div>
+
+        <!-- Header -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+          <div>
+            <p style="font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:0.12em;margin:0 0 2px;">Roles & Permissions</p>
+            <p style="font-size:12px;color:#64748b;margin:0;">Control what each role can access and do.</p>
+          </div>
+        </div>
+
+        <!-- Matrix table -->
+        <div style="background:#fff;border:1px solid #f1f5f9;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+          <!-- Header row -->
+          <div style="display:grid;grid-template-columns:160px 1fr 1fr 1fr 1fr;background:#f8fafc;border-bottom:1px solid #f1f5f9;">
+            <div style="padding:8px 12px;font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:0.1em;">Permission</div>
+            <div style="padding:8px 8px;font-size:10px;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.08em;text-align:center;">Admin</div>
+            <div style="padding:8px 8px;font-size:10px;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.08em;text-align:center;">Manager</div>
+            <div style="padding:8px 8px;font-size:10px;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.08em;text-align:center;">Employee</div>
+            <div style="padding:8px 8px;font-size:10px;font-weight:700;color:#0f172a;text-transform:uppercase;letter-spacing:0.08em;text-align:center;">Viewer</div>
+          </div>
+
+          <!-- Section label -->
+          <div style="padding:6px 12px;background:#fafafa;border-bottom:1px solid #f8fafc;">
+            <span style="font-size:9px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:0.15em;">Purchase Orders</span>
+          </div>
+
+          <!-- Rows -->
+          ${[
+            ["View POs", true, true, true, true],
+            ["Create POs", true, true, false, false],
+            ["Approve POs", true, true, false, false],
+            ["Delete POs", true, false, false, false],
+          ].map(([label, admin, mgr, emp, viewer], i) => `
+          <div style="display:grid;grid-template-columns:160px 1fr 1fr 1fr 1fr;border-bottom:1px solid #f8fafc;${i % 2 === 1 ? 'background:#fafafa;' : ''}">
+            <div style="padding:8px 12px;font-size:11px;font-weight:500;color:#334155;">${label}</div>
+            <div style="display:flex;align-items:center;justify-content:center;padding:8px;">
+              <div style="width:16px;height:16px;border-radius:4px;${admin ? 'background:#0f172a;' : 'background:#f1f5f9;border:1px solid #e2e8f0;'} display:flex;align-items:center;justify-content:center;">
+                ${admin ? '<span style="color:#fff;font-size:9px;">✓</span>' : ''}
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:center;padding:8px;">
+              <div style="width:16px;height:16px;border-radius:4px;${mgr ? 'background:#0f172a;' : 'background:#f1f5f9;border:1px solid #e2e8f0;'} display:flex;align-items:center;justify-content:center;">
+                ${mgr ? '<span style="color:#fff;font-size:9px;">✓</span>' : ''}
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:center;padding:8px;">
+              <div style="width:16px;height:16px;border-radius:4px;${emp ? 'background:#0f172a;' : 'background:#f1f5f9;border:1px solid #e2e8f0;'} display:flex;align-items:center;justify-content:center;">
+                ${emp ? '<span style="color:#fff;font-size:9px;">✓</span>' : ''}
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:center;padding:8px;">
+              <div style="width:16px;height:16px;border-radius:4px;${viewer ? 'background:#0f172a;' : 'background:#f1f5f9;border:1px solid #e2e8f0;'} display:flex;align-items:center;justify-content:center;">
+                ${viewer ? '<span style="color:#fff;font-size:9px;">✓</span>' : ''}
+              </div>
+            </div>
+          </div>`).join('')}
+
+          <!-- Section label 2 -->
+          <div style="padding:6px 12px;background:#fafafa;border-bottom:1px solid #f8fafc;border-top:1px solid #f1f5f9;">
+            <span style="font-size:9px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:0.15em;">Assets</span>
+          </div>
+
+          ${[
+            ["View Assets", true, true, true, true],
+            ["Manage Assets", true, true, false, false],
+          ].map(([label, admin, mgr, emp, viewer], i) => `
+          <div style="display:grid;grid-template-columns:160px 1fr 1fr 1fr 1fr;border-bottom:1px solid #f8fafc;${i % 2 === 1 ? 'background:#fafafa;' : ''}">
+            <div style="padding:8px 12px;font-size:11px;font-weight:500;color:#334155;">${label}</div>
+            <div style="display:flex;align-items:center;justify-content:center;padding:8px;"><div style="width:16px;height:16px;border-radius:4px;${admin ? 'background:#0f172a;' : 'background:#f1f5f9;border:1px solid #e2e8f0;'} display:flex;align-items:center;justify-content:center;">${admin ? '<span style="color:#fff;font-size:9px;">✓</span>' : ''}</div></div>
+            <div style="display:flex;align-items:center;justify-content:center;padding:8px;"><div style="width:16px;height:16px;border-radius:4px;${mgr ? 'background:#0f172a;' : 'background:#f1f5f9;border:1px solid #e2e8f0;'} display:flex;align-items:center;justify-content:center;">${mgr ? '<span style="color:#fff;font-size:9px;">✓</span>' : ''}</div></div>
+            <div style="display:flex;align-items:center;justify-content:center;padding:8px;"><div style="width:16px;height:16px;border-radius:4px;${emp ? 'background:#0f172a;' : 'background:#f1f5f9;border:1px solid #e2e8f0;'} display:flex;align-items:center;justify-content:center;">${emp ? '<span style="color:#fff;font-size:9px;">✓</span>' : ''}</div></div>
+            <div style="display:flex;align-items:center;justify-content:center;padding:8px;"><div style="width:16px;height:16px;border-radius:4px;${viewer ? 'background:#0f172a;' : 'background:#f1f5f9;border:1px solid #e2e8f0;'} display:flex;align-items:center;justify-content:center;">${viewer ? '<span style="color:#fff;font-size:9px;">✓</span>' : ''}</div></div>
+          </div>`).join('')}
+        </div>
+
+        <p style="font-size:10px;color:#94a3b8;margin-top:8px;font-style:italic;">Click any checkbox to toggle permission for that role.</p>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>Permission Matrix</h3>
+      <p>All roles × all permissions at a glance. Best when you need to compare roles side-by-side. Very scannable, edit-in-place.</p>
+    </div>
+  </div>
+
+  <!-- OPTION B: Role Cards -->
+  <div class="mockup" data-choice="b" onclick="toggleSelect(this)" style="cursor:pointer;flex:1;">
+    <div class="mockup-header">B — Role Cards with Permission List</div>
+    <div class="mockup-body" style="padding:0;font-family:system-ui,sans-serif;font-size:12px;">
+
+      <div style="padding:16px 20px;background:#f8fafc;min-height:380px;">
+        <!-- Tab bar -->
+        <div style="display:flex;border-bottom:1px solid #e2e8f0;margin-bottom:16px;gap:0;">
+          <div style="padding:6px 14px;font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:0.1em;">PO Approval</div>
+          <div style="padding:6px 14px;font-size:10px;font-weight:800;color:#0f172a;border-bottom:2px solid #0f172a;text-transform:uppercase;letter-spacing:0.1em;">Roles & Permissions</div>
+        </div>
+
+        <!-- Header -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
+          <div>
+            <p style="font-size:10px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:0.12em;margin:0 0 2px;">Roles & Permissions</p>
+            <p style="font-size:12px;color:#64748b;margin:0;">Click a role to view and edit its permissions.</p>
+          </div>
+        </div>
+
+        <!-- Two-panel: role list + detail -->
+        <div style="display:grid;grid-template-columns:140px 1fr;gap:12px;">
+
+          <!-- Left: role list -->
+          <div style="display:flex;flex-direction:column;gap:4px;">
+            ${[
+              {name:'Admin', color:'#0f172a', bg:'#f1f5f9', active: false},
+              {name:'Manager', color:'#0f172a', bg:'#0f172a', active: true},
+              {name:'Employee', color:'#0f172a', bg:'#f1f5f9', active: false},
+              {name:'Viewer', color:'#0f172a', bg:'#f1f5f9', active: false},
+            ].map(r => `
+            <div style="padding:8px 12px;border-radius:8px;background:${r.active ? '#0f172a' : '#fff'};border:1px solid ${r.active ? '#0f172a' : '#f1f5f9'};cursor:pointer;">
+              <span style="font-size:12px;font-weight:700;color:${r.active ? '#fff' : '#334155'};">${r.name}</span>
+            </div>`).join('')}
+          </div>
+
+          <!-- Right: permission detail for selected role (Manager) -->
+          <div style="background:#fff;border:1px solid #f1f5f9;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+            <div style="padding:10px 14px;border-bottom:1px solid #f8fafc;display:flex;align-items:center;gap:8px;">
+              <div style="width:28px;height:28px;background:#0f172a;border-radius:7px;display:flex;align-items:center;justify-content:center;">
+                <span style="color:#fff;font-size:9px;font-weight:800;">M</span>
+              </div>
+              <div>
+                <p style="font-size:12px;font-weight:700;color:#0f172a;margin:0;">Manager</p>
+                <p style="font-size:9px;color:#94a3b8;margin:0;text-transform:uppercase;letter-spacing:0.1em;font-weight:700;">4 permissions enabled</p>
+              </div>
+            </div>
+
+            <!-- Permission groups -->
+            <div style="padding:10px 14px;">
+              <p style="font-size:9px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:0.12em;margin:0 0 6px;">Purchase Orders</p>
+              ${[
+                ['View POs', true],
+                ['Create POs', true],
+                ['Approve POs', true],
+                ['Delete POs', false],
+              ].map(([label, on]) => `
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f8fafc;">
+                <span style="font-size:11px;color:#334155;font-weight:500;">${label}</span>
+                <div style="width:30px;height:16px;border-radius:8px;background:${on ? '#0f172a' : '#e2e8f0'};position:relative;cursor:pointer;">
+                  <div style="width:12px;height:12px;border-radius:50%;background:#fff;position:absolute;top:2px;${on ? 'right:2px;' : 'left:2px;'}box-shadow:0 1px 2px rgba(0,0,0,0.2);"></div>
+                </div>
+              </div>`).join('')}
+              <p style="font-size:9px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:0.12em;margin:8px 0 6px;">Assets</p>
+              ${[
+                ['View Assets', true],
+                ['Manage Assets', true],
+              ].map(([label, on]) => `
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f8fafc;">
+                <span style="font-size:11px;color:#334155;font-weight:500;">${label}</span>
+                <div style="width:30px;height:16px;border-radius:8px;background:${on ? '#0f172a' : '#e2e8f0'};position:relative;cursor:pointer;">
+                  <div style="width:12px;height:12px;border-radius:50%;background:#fff;position:absolute;top:2px;${on ? 'right:2px;' : 'left:2px;'}box-shadow:0 1px 2px rgba(0,0,0,0.2);"></div>
+                </div>
+              </div>`).join('')}
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>Role Cards + Detail Panel</h3>
+      <p>Select a role on the left, see all its permissions on the right with toggles. Focused, one role at a time. Better for editing individual roles.</p>
+    </div>
+  </div>
+
+</div>
+
+<p style="text-align:center;margin-top:16px;" class="subtitle">Click your preferred layout, then tell me in the terminal. Also — do you have a backend API for roles/permissions, or should this be frontend-only for now?</p>

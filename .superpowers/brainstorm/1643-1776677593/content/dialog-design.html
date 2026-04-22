@@ -1,0 +1,49 @@
+<h2>Add / Edit Stage Dialog</h2>
+<p class="subtitle">Redesigned to match the RDS dialog pattern — clean, no heavy chrome.</p>
+
+<div style="display:flex;justify-content:center;margin-top:24px;">
+  <div style="width:440px;background:#fff;border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,0.12);overflow:hidden;font-family:system-ui,sans-serif;">
+
+    <!-- Dialog Header -->
+    <div style="padding:20px 24px 16px;border-bottom:1px solid #f1f5f9;">
+      <p style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.15em;color:#94a3b8;margin:0 0 4px;">APPROVAL WORKFLOW</p>
+      <h2 style="font-size:16px;font-weight:700;color:#0f172a;margin:0;">Add Approval Stage</h2>
+      <p style="font-size:12px;color:#94a3b8;margin:4px 0 0;">Select the employee and their stage position in the approval sequence.</p>
+    </div>
+
+    <!-- Dialog Body -->
+    <div style="padding:20px 24px;display:flex;flex-direction:column;gap:16px;">
+
+      <!-- Stage Number -->
+      <div>
+        <label style="display:block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.15em;color:#94a3b8;margin-bottom:6px;">Stage Number</label>
+        <input style="width:100%;height:40px;border:1px solid #e2e8f0;border-radius:10px;padding:0 12px;font-size:13px;font-weight:600;color:#0f172a;background:#f8fafc;outline:none;box-sizing:border-box;" value="3" type="number" />
+      </div>
+
+      <!-- Assigned Approver -->
+      <div>
+        <label style="display:block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:0.15em;color:#94a3b8;margin-bottom:6px;">Assigned Approver</label>
+        <div style="width:100%;height:40px;border:1px solid #e2e8f0;border-radius:10px;padding:0 12px;font-size:13px;color:#94a3b8;background:#f8fafc;display:flex;align-items:center;justify-content:space-between;cursor:pointer;">
+          <span>Search and select an employee...</span>
+          <span style="color:#94a3b8;font-size:10px;">▼</span>
+        </div>
+      </div>
+
+      <!-- Info note -->
+      <div style="background:#f8fafc;border:1px solid #f1f5f9;border-radius:8px;padding:10px 12px;display:flex;gap:8px;align-items:flex-start;">
+        <span style="font-size:14px;color:#94a3b8;flex-shrink:0;">ℹ</span>
+        <p style="font-size:11px;color:#64748b;margin:0;line-height:1.5;">The assigned approver will be notified for all purchase orders pending their verification.</p>
+      </div>
+
+    </div>
+
+    <!-- Dialog Footer -->
+    <div style="padding:14px 24px;background:#f8fafc;border-top:1px solid #f1f5f9;display:flex;justify-content:flex-end;gap:8px;">
+      <div style="padding:8px 16px;border-radius:8px;border:1px solid #e2e8f0;font-size:11px;font-weight:700;color:#64748b;cursor:pointer;background:#fff;">Cancel</div>
+      <div style="padding:8px 16px;border-radius:8px;background:#0f172a;font-size:11px;font-weight:700;color:#fff;cursor:pointer;">Add Stage</div>
+    </div>
+
+  </div>
+</div>
+
+<p style="text-align:center;margin-top:20px;" class="subtitle">Does this dialog look good? Reply in terminal — yes to proceed, or let me know any changes.</p>
