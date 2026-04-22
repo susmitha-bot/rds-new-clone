@@ -53,9 +53,8 @@ export default function AssetsPage() {
         dispatch(getSpecifications());
         dispatch(getVendors({ page: 1, limit: 1000 }));
         dispatch(fetchEmployeeList({ page: 1, limit: 1000 }));
-        dispatch(getPurchaseOrders());
+        dispatch(getPurchaseOrders({}));
     }, [dispatch]);
-
     useEffect(() => {
         if (specifications && specifications.length > 0) {
             setCustomTypes(specifications.map((s: any) => s.specification));
@@ -136,7 +135,7 @@ export default function AssetsPage() {
         setEditDialogOpen(true)
     }
 
-    const allAssets = [...assets, ...softwareAssets, ...hrAssets, ...customAssets]
+
 
     return (
         <SidebarInset>
@@ -262,7 +261,6 @@ export default function AssetsPage() {
                     open={editDialogOpen}
                     onOpenChange={setEditDialogOpen}
                     onSave={handleEditAsset}
-                    existingAssets={allAssets}
                 />
             </div>
         </SidebarInset>

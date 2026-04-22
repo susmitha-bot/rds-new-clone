@@ -50,27 +50,54 @@ import {
     IconPaperclip
 } from "@tabler/icons-react"
 import { type PurchaseOrder } from "./purchase-order-types"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchPOFilterOptions } from "@/store/slices/purchaseOrderSlice"
 import { DataTableFilterHub } from "../common/data-table-filter-hub"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { StatusBadge } from "@/components/ui/status-badge"
+import { Input } from "@/components/ui/input"
+import { IconSearch } from "@tabler/icons-react"
+import { type OnChangeFn, type PaginationState } from "@tanstack/react-table"
 
 interface PurchaseOrderTableProps {
     data: PurchaseOrder[]
     onDelete: (id: string) => void
     onView: (po: PurchaseOrder) => void
     onStatusChange: (id: string, status: PurchaseOrder['status']) => void
+    pageCount?: number
+    rowCount?: number
+    pagination: { pageIndex: number; pageSize: number }
+    onPaginationChange: OnChangeFn<PaginationState>
+    search: string
+    onSearchChange: (value: string) => void
+    columnFilters: ColumnFiltersState
+    onColumnFiltersChange: OnChangeFn<ColumnFiltersState>
 }
 
-export function PurchaseOrderTable({ data, onDelete, onView, onStatusChange }: PurchaseOrderTableProps) {
+export function PurchaseOrderTable({ 
+    data, 
+    onDelete, 
+    onView, 
+    onStatusChange, 
+    pageCount, 
+    rowCount, 
+    pagination, 
+    onPaginationChange,
+    search,
+    onSearchChange,
+    columnFilters,
+    onColumnFiltersChange
+}: PurchaseOrderTableProps) {
     const [sorting, setSorting] = React.useState<SortingState>([])
-    const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
-    const [pagination, setPagination] = React.useState({
-        pageIndex: 0,
-        pageSize: 10,
-    })
     const navigate = useNavigate()
+    const dispatch = useAppDispatch()
     const [searchParams] = useSearchParams()
+
+    React.useEffect(() => {
+        dispatch(fetchPOFilterOptions("vendor"))
+        dispatch(fetchPOFilterOptions("status"))
+    }, [dispatch])
 
     const columns: ColumnDef<PurchaseOrder>[] = [
         {
@@ -89,15 +116,23 @@ export function PurchaseOrderTable({ data, onDelete, onView, onStatusChange }: P
             enableHiding: false,
         },
         {
-            accessorKey: "clientDetails.name",
+            id: "vendor",
+            accessorKey: "client_details.name",
             header: "Vendor / Client",
             cell: ({ row }) => {
-                const ventureId = row.original.ventureId
+                const ventureId = row.original.vendor_id
                 return (
-                    <div className="flex flex-col gap-0.5">
-                        <span className="font-bold text-[12px] text-foreground/90 leading-tight block truncate max-w-[200px]">
-                            {row.original.clientDetails.name}
-                        </span>
+                    <div className="flex flex-col gap-1">
+                        <div className="flex flex-col gap-0.5">
+                            <span className="font-bold text-[12px] text-foreground/90 leading-tight block truncate max-w-[200px]">
+                                {row.original.client_details.name}
+                            </span>
+                            {row.original.client_details.attn && (
+                                <span className="text-[10px] text-slate-500 font-medium truncate max-w-[180px]">
+                                    Attn: {row.original.client_details.attn}
+                                </span>
+                            )}
+                        </div>
                         <div className="text-[9px] text-muted-foreground font-mono bg-muted/50 w-fit px-1 rounded uppercase tracking-tighter">
                             {ventureId}
                         </div>
@@ -106,15 +141,15 @@ export function PurchaseOrderTable({ data, onDelete, onView, onStatusChange }: P
             },
         },
         {
-            accessorKey: "date",
+            accessorKey: "issue_date",
             header: "Issue Date",
-            cell: ({ row }) => <div className="font-medium text-[11px] text-muted-foreground">{row.getValue("date")}</div>,
+            cell: ({ row }) => <div className="font-medium text-[11px] text-muted-foreground">{row.getValue("issue_date")}</div>,
         },
         {
-            accessorKey: "totalAmount",
+            accessorKey: "total_amount",
             header: "Total Amount",
             cell: ({ row }) => {
-                const amount = parseFloat(row.getValue("totalAmount"))
+                const amount = parseFloat(row.getValue("total_amount"))
                 const formatted = new Intl.NumberFormat("en-IN", {
                     style: "currency",
                     currency: "INR",
@@ -131,7 +166,7 @@ export function PurchaseOrderTable({ data, onDelete, onView, onStatusChange }: P
                 const status = row.getValue("status") as string
                 const isAdmin = searchParams.get('admin') === 'true';
 
-                if (isAdmin && status === 'Waiting for Approval') {
+                if (isAdmin && (status === 'Waiting for Approval' || status === 'waiting_for_approval')) {
                     return (
                         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                             <Button
@@ -179,7 +214,7 @@ export function PurchaseOrderTable({ data, onDelete, onView, onStatusChange }: P
                             </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-40 shadow-xl border-muted-foreground/10">
-                            {row.original.status === 'Approved' && (
+                            {(row.original.status === 'Approved' || row.original.status === 'approved') && (
                                 <DropdownMenuItem onClick={() => onStatusChange(row.original.id, 'Purchased')} className="gap-2 text-xs font-semibold cursor-pointer ">
                                     <IconTruckDelivery className="h-3.5 w-3.5" /> Mark as Purchased
                                 </DropdownMenuItem>
@@ -203,34 +238,45 @@ export function PurchaseOrderTable({ data, onDelete, onView, onStatusChange }: P
         },
     ]
 
-
-
     const table = useReactTable({
         data,
         columns,
+        pageCount,
+        rowCount,
+        manualPagination: true,
+        manualFiltering: true,
         onSortingChange: setSorting,
-        onColumnFiltersChange: setColumnFilters,
+        onColumnFiltersChange: onColumnFiltersChange,
         getCoreRowModel: getCoreRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
         getFilteredRowModel: getFilteredRowModel(),
         onColumnVisibilityChange: setColumnVisibility,
-        onPaginationChange: setPagination,
+        onPaginationChange: onPaginationChange,
         getFacetedRowModel: getFacetedRowModel(),
         getFacetedUniqueValues: getFacetedUniqueValues(),
+        onGlobalFilterChange: (value) => onSearchChange(String(value)),
         state: {
             sorting,
             columnFilters,
             columnVisibility,
             pagination,
+            globalFilter: search,
         },
     })
 
+    const { filterOptions } = useAppSelector((state) => state.purchaseOrder)
+
     const filterCategories = [
+        {
+            id: "vendor",
+            title: "Vendor",
+            options: filterOptions.vendor.map(v => ({ label: v, value: v }))
+        },
         {
             id: "status",
             title: "Status",
-            options: ["Waiting for Approval", "Approved", "Rejected", "Purchased"].map(s => ({ label: s, value: s }))
+            options: filterOptions.status.map(s => ({ label: s, value: s }))
         }
     ]
 
@@ -244,11 +290,20 @@ export function PurchaseOrderTable({ data, onDelete, onView, onStatusChange }: P
                         </h2>
                         <div className="h-4 w-px bg-muted-foreground/10" />
                         <span className="text-[11px] text-muted-foreground/60 font-medium">
-                            {data.length} Orders Total
+                            {rowCount || 0} Orders Total
                         </span>
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-2">
+                        <div className="relative">
+                            <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+                            <Input
+                                placeholder="Search POs..."
+                                value={search ?? ""}
+                                onChange={(event) => onSearchChange(event.target.value)}
+                                className="h-9 w-64 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
+                            />
+                        </div>
                         <DataTableFilterHub
                             table={table}
                             categories={filterCategories}
@@ -271,7 +326,7 @@ export function PurchaseOrderTable({ data, onDelete, onView, onStatusChange }: P
                                             checked={column.getIsVisible()}
                                             onCheckedChange={(value) => column.toggleVisibility(!!value)}
                                         >
-                                            {column.id === 'clientDetails_name' ? 'venture / Client' : column.id.replace(/([A-Z])/g, ' $1')}
+                                            {column.id === 'client_details_name' ? 'Venture / Client' : column.id.replace(/([A-Z])/g, ' $1')}
                                         </DropdownMenuCheckboxItem>
                                     ))}
                             </DropdownMenuContent>
@@ -320,7 +375,7 @@ export function PurchaseOrderTable({ data, onDelete, onView, onStatusChange }: P
 
                 <div className="flex items-center justify-between px-4 mt-6">
                     <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
-                        Displaying {table.getFilteredRowModel().rows.length} of {data.length} records
+                        Displaying {table.getFilteredRowModel().rows.length} of {rowCount || 0} records
                     </div>
                     <div className="flex items-center gap-6">
                         <div className="items-center gap-3 lg:flex hidden">

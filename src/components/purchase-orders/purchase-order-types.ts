@@ -19,23 +19,25 @@ export const DEFAULT_PO_ID = "RDS LPO 169_00";
 
 export interface PurchaseOrder {
     id: string; // PO Number: RDS LPO 169_00
-    date: string;
-    ventureId: string;
-    clientDetails: {
+    issue_date: string;
+    vendor_id: string;
+    client_details: {
+        id?: string;
         name: string;
         address: string;
-        attn: string;
+        attn?: string;
         email: string;
         phone: string;
+        contactPersons?: any[];
     };
     items: PurchaseOrderItem[];
-    totalAmount: number;
-    company_id?: string; // Add company_id support
-    description?: string; // Project/Subject description
-    paymentTerms: string;
+    total_amount?: number;
+    company_id?: string; 
+    description?: string; 
+    payment_terms: string;
     gst: string;
     notes: string;
-    status: 'Waiting for Approval' | 'Approved' | 'Rejected' | 'Purchased';
+    status: 'waiting_for_approval' | 'approved' | 'rejected' | 'purchased' | 'Waiting for Approval' | 'Approved' | 'Rejected' | 'Purchased';
     quoteFile?: { name: string; url: string; base64?: string };
 }
 

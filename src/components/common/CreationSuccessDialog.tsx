@@ -1,6 +1,5 @@
-import React from 'react';
 import { X, CheckCircle2 } from 'lucide-react';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 interface SuccessDetail {

@@ -1125,7 +1125,6 @@ export default function ProjectCreationForm() {
           </div>
           <div className="px-10 py-8 flex-1 overflow-y-auto custom-scrollbar">
             <CustomerCreationForm 
-              hideHeader={true}
               onSuccess={handleCustomerSuccess}
               onCancel={() => setShowCustomerDialog(false)}
             />

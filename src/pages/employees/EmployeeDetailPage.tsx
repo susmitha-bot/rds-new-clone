@@ -99,8 +99,8 @@ export default function EmployeeDetailPage() {
     }
 
     const statusStyles = getStatusStyles(employee?.status)
-    const managerName = employee?.reportingManager ? managerList.find(m => m.id.toString() === employee.reportingManager.toString())?.name : null
-    const isActive = employee?.status?.toLowerCase() === "confirmed" || employee?.status?.toLowerCase() === "active"
+    const managerName = employee?.reportingManager ? managerList.find(m => m.id.toString() === employee?.reportingManager?.toString())?.name : null
+    
     
     const place = employee 
         ? [employee.address1, employee.address2, employee.city, employee.state, employee.country]

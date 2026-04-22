@@ -16,10 +16,9 @@ interface EditAssetDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onSave: (updatedAsset: Asset | SoftwareAsset) => void;
-    existingAssets: (Asset | SoftwareAsset)[];
 }
 
-export function EditAssetDialog({ asset, open, onOpenChange, onSave, existingAssets }: EditAssetDialogProps) {
+export function EditAssetDialog({ asset, open, onOpenChange, onSave }: EditAssetDialogProps) {
     const [purchaseType, setPurchaseType] = useState<"system" | "software" | "hr" | "custom" | string>("system")
     const [type, setType] = useState<AssetType>("Workstation Desktop")
     const [brand, setBrand] = useState("")
@@ -68,7 +67,7 @@ export function EditAssetDialog({ asset, open, onOpenChange, onSave, existingAss
     const { specifications } = useAppSelector((state) => state.specification) || { specifications: [] };
     const { vendor: backendVendors } = useAppSelector((state) => state.vendor) || { vendor: [] };
     const { employees: backendEmployees } = useAppSelector((state) => state.employee) || { employees: [] };
-    const { purchaseOrders } = useAppSelector((state) => state.purchaseOrder) || { purchaseOrders: [] };
+
     
     useEffect(() => {
         dispatch(getSpecifications());
@@ -236,18 +235,18 @@ export function EditAssetDialog({ asset, open, onOpenChange, onSave, existingAss
         onOpenChange(false)
     }
 
-    const getUniqueValues = (key: string) => {
-        // Source: Backend Purchase Orders items (contains history of all spec values used)
-        const poValues = purchaseOrders.flatMap(po => 
-            po.items?.flatMap((item: any) => {
-                return item.specification_values
-                    ?.filter((sv: any) => sv.field_title.toLowerCase() === key.toLowerCase())
-                    .map((sv: any) => sv.field_value) || [];
-            }) || []
-        );
+    // const getUniqueValues = (key: string) => {
+    //     // Source: Backend Purchase Orders items (contains history of all spec values used)
+    //     const poValues = purchaseOrders.flatMap(po => 
+    //         po.items?.flatMap((item: any) => {
+    //             return item.specification_values
+    //                 ?.filter((sv: any) => sv.field_title.toLowerCase() === key.toLowerCase())
+    //                 .map((sv: any) => sv.field_value) || [];
+    //         }) || []
+    //     );
 
-        return Array.from(new Set(poValues)).filter(Boolean);
-    };
+    //     return Array.from(new Set(poValues)).filter(Boolean);
+    // };
 
     const handleAddCustomField = async () => {
         if (!newField.name) return;
@@ -278,6 +277,7 @@ export function EditAssetDialog({ asset, open, onOpenChange, onSave, existingAss
                 }
 
                 payload.field_select = finalOptions.map(opt => ({
+                    id: crypto.randomUUID(),
                     options: opt.options,
                     name: opt.name
                 }));

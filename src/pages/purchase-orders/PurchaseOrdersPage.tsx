@@ -28,13 +28,12 @@ import {
 } from "@/components/ui/select"
 import {
     type PurchaseOrder,
-    DEFAULT_PO_ID,
     DEFAULT_PAYMENT_TERMS,
     DEFAULT_GST_TEXT,
     DEFAULT_NOTES_TEXT
 } from "@/components/purchase-orders/purchase-order-types"
 import { PurchaseOrderTable } from "@/components/purchase-orders/PurchaseOrderTable"
-import { SeedPOs } from "@/components/purchase-orders/SeedPOs"
+// import { SeedPOs } from "@/components/purchase-orders/SeedPOs"
 import PurchaseOrderPreviewModal from "@/components/purchase-orders/PurchaseOrderPreviewModal"
 import { vendors } from "@/components/vendors/vendors"
 import { MultiAssetSelectionDialog } from "@/components/purchase-orders/MultiAssetSelectionDialog"
@@ -43,8 +42,14 @@ import { type Asset, type SoftwareAsset } from "@/components/assets/asset-types"
 import { injectAssetsFromPO } from "@/lib/purchaseOrderAssetInjections"
 import { defaultSystems, defaultHrAssets, defaultSoftwareAssets } from "@/components/assets/seed-data"
 
+import { useDebounce } from "@/hooks/use-debounce"
+import { Loader2 } from "lucide-react"
+
 const PurchaseOrderPage = () => {
     const navigate = useNavigate()
+    const dispatch = useAppDispatch()
+    const { purchaseOrders, loadingList, pagination: serverPagination } = useAppSelector((state) => state.purchaseOrder) || { purchaseOrders: [] }
+
     const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
     const [isAssetSelectionOpen, setIsAssetSelectionOpen] = useState(false)
     const [selectedVendorId, setSelectedVendorId] = useState<string>("")
@@ -52,6 +57,25 @@ const PurchaseOrderPage = () => {
     const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
     const [pendingAssets, setPendingAssets] = useState<AssetFormValues[]>([])
     const [editAssetsSeed, setEditAssetsSeed] = useState<AssetFormValues[] | undefined>(undefined)
+
+    // Controlled table states
+    const [search, setSearch] = useState("")
+    const [pagination, setPagination] = useState({
+        pageIndex: 0,
+        pageSize: 10,
+    })
+    const [columnFilters, setColumnFilters] = useState<any[]>([])
+    const debouncedSearch = useDebounce(search, 500)
+
+    useEffect(() => {
+        dispatch(getPurchaseOrders({
+            page: pagination.pageIndex + 1,
+            limit: pagination.pageSize,
+            search: debouncedSearch,
+            filters: columnFilters
+        }))
+        dispatch(getSpecifications())
+    }, [dispatch, pagination.pageIndex, pagination.pageSize, debouncedSearch, columnFilters])
 
     // If user came back from PO form via "Edit Items", reopen the asset-selection dialog pre-filled
     useEffect(() => {
@@ -86,14 +110,6 @@ const PurchaseOrderPage = () => {
         const hr = JSON.parse(localStorage.getItem('assets_hr') || 'null') || defaultHrAssets;
         setAllAssets([...systems, ...software, ...hr]);
     }, [version])
-
-    const dispatch = useAppDispatch()
-    const { purchaseOrders, loadingList } = useAppSelector((state) => state.purchaseOrder) || { purchaseOrders: [], loadingList: false }
-
-    useEffect(() => {
-        dispatch(getPurchaseOrders());
-        dispatch(getSpecifications());
-    }, [dispatch])
 
     // Preload the lazy-loaded PurchaseOrderCreatePage chunk so the transition after "Proceed"
     // is instant instead of briefly falling back to the PO list while the chunk downloads.
@@ -146,7 +162,7 @@ const PurchaseOrderPage = () => {
         // Ensure preview always shows standard terms/gst/notes if they are short or missing
         const fullPO: PurchaseOrder = {
             ...po,
-            paymentTerms: po.paymentTerms && po.paymentTerms.length > 20 ? po.paymentTerms : DEFAULT_PAYMENT_TERMS,
+            payment_terms: po.payment_terms && po.payment_terms.length > 20 ? po.payment_terms : DEFAULT_PAYMENT_TERMS,
             gst: po.gst && po.gst.length > 20 ? po.gst : DEFAULT_GST_TEXT,
             notes: po.notes && po.notes.length > 20 ? po.notes : DEFAULT_NOTES_TEXT,
         }
@@ -184,13 +200,28 @@ const PurchaseOrderPage = () => {
                     </Button>
                 </div>
 
-                {/* Main Table Content */}
-                <main className="flex-1 min-h-0 overflow-hidden">
+                <main className="flex-1 min-h-0 pt-1 overflow-hidden relative">
+                    {loadingList && (
+                        <div className="absolute inset-0 z-20 bg-white/60 transition-all duration-300">
+                           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-2">
+                               <Loader2 className="h-8 w-8 animate-spin text-slate-800" />
+                               <p className="text-sm font-medium text-slate-600">Fetching Orders...</p>
+                           </div>
+                        </div>
+                    )}
                     <PurchaseOrderTable
                         data={purchaseOrders}
                         onDelete={handleDeletePO}
                         onView={handleViewPO}
                         onStatusChange={handleStatusChange}
+                        pageCount={serverPagination?.totalPages || 1}
+                        rowCount={serverPagination?.total || 0}
+                        pagination={pagination}
+                        onPaginationChange={setPagination}
+                        search={search}
+                        onSearchChange={setSearch}
+                        columnFilters={columnFilters}
+                        onColumnFiltersChange={setColumnFilters}
                     />
                 </main>
             </div>
@@ -246,8 +277,8 @@ const PurchaseOrderPage = () => {
                 </DialogContent>
             </Dialog>
 
-            {/* SEED DATA COMPONENT */}
-            <SeedPOs />
+            {/* SEED DATA COMPONENT REMOVED */}
+            {/* <SeedPOs /> */}
 
             <PurchaseOrderPreviewModal
                 isOpen={isViewPOOpen}

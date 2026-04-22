@@ -102,7 +102,7 @@ const PurchaseOrderPreviewModal = ({ isOpen, onOpenChange, po, onStatusChange }:
 
                 <div className="flex items-center gap-3">
                     {/* Admin Approval Actions */}
-                    {isAdmin && po.status === 'Waiting for Approval' && onStatusChange && (
+                    {isAdmin && (po.status === 'Waiting for Approval' || po.status === 'waiting_for_approval') && onStatusChange && (
                         <>
                             <Button
                                 variant="ghost"
@@ -131,7 +131,7 @@ const PurchaseOrderPreviewModal = ({ isOpen, onOpenChange, po, onStatusChange }:
                         </>
                     )}
 
-                    {po.status === 'Approved' && onStatusChange && (
+                    {(po.status === 'Approved' || po.status === 'approved') && onStatusChange && (
                         <Button
                             variant="outline"
                             size="sm"
