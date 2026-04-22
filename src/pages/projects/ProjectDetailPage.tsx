@@ -357,6 +357,7 @@ const ProjectDetails = () => {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
   const { projectDetail, detailLoading } = useAppSelector((state) => state.project)
+  const { scopes } = useAppSelector((state) => state.scope)
 
   
 
@@ -405,28 +406,30 @@ const ProjectDetails = () => {
 
   if (detailLoading) {
     return (
-      <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
-        <AppSidebar variant="inset" />
-        <SidebarInset className="bg-white">
-          <div className="flex h-screen w-full items-center justify-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div>
+      <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
+        <div className="overflow-y-auto flex-1 w-full bg-slate-50/20">
+          <div className="flex justify-center w-full min-h-full">
+            <main className="flex flex-1 flex-col gap-8 p-4 lg:p-6 max-w-400 items-center justify-center min-h-[80vh]">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div>
+            </main>
           </div>
-        </SidebarInset>
-      </SidebarProvider>
+        </div>
+      </SidebarInset>
     )
   }
 
   if (!projectDetail) {
     return (
-      <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
-        <AppSidebar variant="inset" />
-        <SidebarInset className="bg-white">
-          <div className="flex h-screen w-full items-center justify-center flex-col gap-4">
-            <p className="text-slate-500">Project Not Found</p>
-            <button onClick={() => window.history.back()} className="text-teal-600 font-bold uppercase text-xs hover:underline">Go Back</button>
+      <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
+        <div className="overflow-y-auto flex-1 w-full bg-slate-50/20">
+          <div className="flex justify-center w-full min-h-full">
+            <main className="flex flex-1 flex-col gap-8 p-4 lg:p-6 max-w-400 items-center justify-center min-h-[80vh]">
+              <p className="text-slate-500">Project Not Found</p>
+              <button onClick={() => window.history.back()} className="text-teal-600 font-bold uppercase text-xs hover:underline">Go Back</button>
+            </main>
           </div>
-        </SidebarInset>
-      </SidebarProvider>
+        </div>
+      </SidebarInset>
     )
   }
 
@@ -891,7 +894,18 @@ const ProjectDetails = () => {
                 <InvoiceTable />
               }
 
-              <ProjectStatusPanel setIsOpen={setIsModalOpen} tasks={[]} admin={admin} />
+              <ProjectStatusPanel setIsOpen={setIsModalOpen} tasks={scopes.map((s) => ({
+                id: s.id as number,
+                title: s.scope_title,
+                status: s.status || "N/A",
+                assignees: [],
+                baseBudget: s.initial_fund ?? 0,
+                variationAmount: s.variation ?? 0,
+                dueDate: s.end_date || "",
+                priority: "Medium" as const,
+                progress: s.pm_visibility ?? 0,
+                type: s.scope_type || "N/A",
+              }))} admin={admin} projectId={id} />
               {/* <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2">
             </div>
