@@ -31,6 +31,7 @@ import ProjectAnalyticsWidget from "@/components/projects/project-analytics-widg
 import ProjectStatusPanel from "@/components/ui/project-status-panel"
 import ProjectFinancialOverview from "@/components/projects/ProjectFinancialOverview"
 import InvoiceTable from "@/components/invoices/InvoiceTable"
+import CreateScopeModal from "@/components/projects/CreateScopeModal"
 
 
 
@@ -472,20 +473,6 @@ const ProjectDetails = () => {
   const navigate = useNavigate()
   const dispatch = useDispatch<AppDispatch>()
   const { projectDetail, detailLoading } = useSelector((state: RootState) => state.project)
-  const { scopes } = useSelector((state: RootState) => state.scope)
-
-  const mappedScopes = (scopes ?? []).map((s) => ({
-    id: s.id,
-    title: s.scope_title,
-    status: (s.status as string) || "To Do",
-    assignees: [],
-    baseBudget: s.initial_fund,
-    variationAmount: s.variation,
-    dueDate: s.end_date ? new Date(s.end_date as string).toLocaleDateString("en-AU") : "-",
-    priority: "Medium" as const,
-    progress: 0,
-    type: s.scope_type,
-  }))
 
   React.useEffect(() => {
     if (id) {
@@ -494,6 +481,7 @@ const ProjectDetails = () => {
     }
   }, [id, dispatch])
 
+  const [isModalOpen, setIsModalOpen] = useState(false)
   const [showFullDesc, setShowFullDesc] = React.useState(false)
   const [searchParams] = useSearchParams();
   const admin = searchParams.get("admin") === "true";
@@ -501,7 +489,6 @@ const ProjectDetails = () => {
   const [zoomLevel, setZoomLevel] = useState(1)
   const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false)
   const [imageError, setImageError] = useState(false)
-  const navigate = useNavigate()
 
   // Drag State
   const [imagePos, setImagePos] = useState({ x: 0, y: 0 })
@@ -1114,6 +1101,13 @@ const ProjectDetails = () => {
           </div>
         </div>
       )}
+      <CreateScopeModal
+        isOpen={isModalOpen}
+        setIsOpen={setIsModalOpen}
+        projectId={id ?? ""}
+        totalProjectBudget={project.totalBudget ?? 0}
+        alreadyAllocated={0}
+      />
     </>
   )
 }
