@@ -4,7 +4,6 @@ import * as React from "react"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
-import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import CustomersList from "@/components/customer/CustomersList"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
@@ -19,7 +18,7 @@ export default function CustomersPage() {
             {/* Sidebar component */}
             <AppSidebar variant="inset" />
 
-            <SidebarInset className="flex flex-col overflow-hidden">
+            <SidebarInset className="bg-white max-h-[95vh]">
                 {/* Top Header Bar */}
                 <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
                     <div className="flex w-full items-center gap-2">
@@ -32,42 +31,23 @@ export default function CustomersPage() {
                     </div>
                 </header>
 
-                {/* Main Content Area */}
-                <div className="flex flex-1 flex-col overflow-hidden p-4 md:p-6 lg:p-8 pt-0">
-                    <div className="flex flex-col h-full gap-0">
-
-                        <Card className="flex flex-col flex-1 border-0 shadow-none overflow-hidden">
-                            <CardHeader className="shrink-0 border-b pb-2">
-                                <div className=" flex justify-between">
-
-                                    <div>
-                                        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-                                            Customer Directory
-                                        </h1>
-                                        <p className="text-sm text-slate-500">
-                                            Manage your client relationships and contact details.
-                                        </p>
-                                    </div>
-                                    <Button
-                                        onClick={() => navigate("/customers/add")}
-                                        size="sm"
-                                        className="h-8 text-[11px] px-3 gap-1.5"
-                                    >
-                                        <Plus className="h-3.5 w-3.5" />
-                                        Add New Customer
-                                    </Button>
-                                </div>
-                            </CardHeader>
-
-                            <CardContent className="flex-1 flex flex-col  pb-4">
-                                {/* Placeholder Content */}
-                                <div className="flex-1 ">
-                                    <CustomersList />
-                                </div>
-                            </CardContent>
-                        </Card>
-
+                <div className="flex flex-col gap-4 p-6 pb-0 max-w-400 mx-auto w-full h-[calc(100vh-3rem)] overflow-hidden">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-6 shrink-0">
+                        <div className="flex items-center gap-4">
+                            <div>
+                                <h1 className="text-2xl font-bold tracking-tight text-primary">Customers</h1>
+                                <p className="text-muted-foreground text-sm hidden sm:block">Manage your client relationships and contact details.</p>
+                            </div>
+                        </div>
+                        <Button size="sm" onClick={() => navigate("/customers/add")} className="gap-2 bg-primary hover:bg-primary/90 shadow-md font-bold h-10 px-5">
+                            <Plus className="h-4 w-4" />
+                            Add Customer
+                        </Button>
                     </div>
+
+                    <main className="flex-1 min-h-0 pt-2 overflow-hidden relative">
+                        <CustomersList />
+                    </main>
                 </div>
             </SidebarInset>
         </SidebarProvider>

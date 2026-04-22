@@ -24,13 +24,13 @@ import { ProjectGauge } from "@/components/projects/project-gauge"
 import { useDispatch, useSelector } from "react-redux"
 import type { RootState, AppDispatch } from "@/store/store"
 import { fetchProjectDetail } from "@/store/slices/projectSlice"
+import { fetchScopes } from "@/store/slices/scopeSlice"
 
 
 import ProjectAnalyticsWidget from "@/components/projects/project-analytics-widget"
 import ProjectStatusPanel from "@/components/ui/project-status-panel"
 import ProjectFinancialOverview from "@/components/projects/ProjectFinancialOverview"
 import InvoiceTable from "@/components/invoices/InvoiceTable"
-import CreateScopeModal from "@/components/projects/CreateScopeModal"
 
 
 
@@ -469,19 +469,34 @@ function AssigneesCard({ initial }: { initial: Assignee[] }) {
 
 const ProjectDetails = () => {
   const { id } = useParams()
+  const navigate = useNavigate()
   const dispatch = useDispatch<AppDispatch>()
   const { projectDetail, detailLoading } = useSelector((state: RootState) => state.project)
+  const { scopes } = useSelector((state: RootState) => state.scope)
+
+  const mappedScopes = (scopes ?? []).map((s) => ({
+    id: s.id,
+    title: s.scope_title,
+    status: (s.status as string) || "To Do",
+    assignees: [],
+    baseBudget: s.initial_fund,
+    variationAmount: s.variation,
+    dueDate: s.end_date ? new Date(s.end_date as string).toLocaleDateString("en-AU") : "-",
+    priority: "Medium" as const,
+    progress: 0,
+    type: s.scope_type,
+  }))
 
   React.useEffect(() => {
     if (id) {
       dispatch(fetchProjectDetail(id))
+      dispatch(fetchScopes(id))
     }
   }, [id, dispatch])
 
   const [showFullDesc, setShowFullDesc] = React.useState(false)
   const [searchParams] = useSearchParams();
   const admin = searchParams.get("admin") === "true";
-  const [isModalOpen, setIsModalOpen] = useState(false)
   const [isFinancial, setIsFinancial] = useState(true)
   const [zoomLevel, setZoomLevel] = useState(1)
   const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false)
@@ -517,18 +532,28 @@ const ProjectDetails = () => {
 
   if (detailLoading) {
     return (
-      <div className="flex h-screen w-full items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div>
-      </div>
+      <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
+        <AppSidebar variant="inset" />
+        <SidebarInset className="bg-white">
+          <div className="flex h-screen w-full items-center justify-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
     )
   }
 
   if (!projectDetail) {
     return (
-      <div className="flex h-screen w-full items-center justify-center flex-col gap-4">
-        <p className="text-slate-500">Project Not Found</p>
-        <button onClick={() => window.history.back()} className="text-teal-600 font-bold uppercase text-xs hover:underline">Go Back</button>
-      </div>
+      <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
+        <AppSidebar variant="inset" />
+        <SidebarInset className="bg-white">
+          <div className="flex h-screen w-full items-center justify-center flex-col gap-4">
+            <p className="text-slate-500">Project Not Found</p>
+            <button onClick={() => window.history.back()} className="text-teal-600 font-bold uppercase text-xs hover:underline">Go Back</button>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
     )
   }
 
@@ -1006,16 +1031,9 @@ const ProjectDetails = () => {
           </div>
         </div>
       </SidebarInset>
-      <CreateScopeModal
-        isOpen={isModalOpen}
-        setIsOpen={setIsModalOpen}
-        totalProjectBudget={90000}
-        alreadyAllocated={900}
-      />
-
       {/* CUSTOM FULLSCREEN IMAGE PREVIEW MODAL */}
       {isImagePreviewOpen && (
-        <div className="fixed inset-0 z-[100] flex flex-col bg-slate-900/10 backdrop-blur-sm animate-in fade-in duration-200 overflow-hidden">
+        <div className="fixed inset-0 z-100 flex flex-col bg-slate-900/10 backdrop-blur-sm animate-in fade-in duration-200 overflow-hidden">
 
           {/* MODAL HEADER */}
           <nav className="flex h-16 items-center justify-between px-6 bg-white border-b shadow-sm shrink-0">
