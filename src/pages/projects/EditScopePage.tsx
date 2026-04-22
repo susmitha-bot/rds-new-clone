@@ -48,11 +48,7 @@ export default function EditScopePage() {
 
   // Scope type & pricing
   const [scopeType, setScopeType] = useState<string | null>(null)
-  const [customScopeTypes, setCustomScopeTypes] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem("custom_scope_types") || "[]") } catch { return [] }
-  })
-  const [showCustomInput, setShowCustomInput] = useState(false)
-  const [newCustomTypeInput, setNewCustomTypeInput] = useState("")
+  const [customTypeName, setCustomTypeName] = useState("")
   const [sheetPricingMode, setSheetPricingMode] = useState<"hourly" | "sheet">("hourly")
   const [sheetCount, setSheetCount] = useState<number>(0)
   const [sheetDetails, setSheetDetails] = useState<{
@@ -74,10 +70,11 @@ export default function EditScopePage() {
 
   useEffect(() => {
     dispatch(fetchScopeById({ projectId, scopeId }))
-  }, [projectId, scopeId])
+  }, [projectId, scopeId, dispatch])
 
   useEffect(() => {
     if (!selectedScope || populated.current) return
+    if (String(selectedScope.id) !== String(scopeId)) return
     const s = selectedScope
 
     setTitle(String(s.scope_title ?? ""))
@@ -86,20 +83,24 @@ export default function EditScopePage() {
     setVariation(Number(s.variation ?? 0))
     setVisibilityPercent(Number(s.pm_visibility ?? 100))
 
-    if (s.start_date) {
+    if (s.start_date && !String(s.start_date).startsWith("0001-01-01")) {
       setStartDate(new Date(s.start_date as string).toISOString().split("T")[0])
     }
-    if (s.end_date) {
+    if (s.end_date && !String(s.end_date).startsWith("0001-01-01")) {
       setEndDate(new Date(s.end_date as string).toISOString().split("T")[0])
     }
 
     const rawType = String(s.scope_type ?? "")
+    setScopeType(rawType)
+
+    if (rawType === "custom") {
+      setCustomTypeName(String(s.custom_type_name ?? ""))
+    }
+
     if (rawType === "3d_model") {
-      setScopeType("Model")
       const m3d = s.model_3d as any
       if (m3d) setHourlyPrice(Number(m3d.hourly_price ?? 0))
     } else if (rawType === "2d_model") {
-      setScopeType("Sheets")
       const m2d = s.model_2d as any
       if (m2d) {
         setSheetPricingMode(m2d.pricing_type === "sheet_based" ? "sheet" : "hourly")
@@ -116,8 +117,6 @@ export default function EditScopePage() {
         }
       }
     } else if (rawType === "custom") {
-      const customName = String(s.custom_type_name ?? "")
-      setScopeType(customName || null)
       const mc = s.model_custom as any
       if (mc) {
         setSheetPricingMode(mc.pricing_type === "sheet_based" ? "sheet" : "hourly")
@@ -166,6 +165,13 @@ export default function EditScopePage() {
     setSheetDetails(updated)
   }
 
+  const removeSheetDetail = (index: number) => {
+    if (sheetDetails.length <= 1) return
+    const updated = sheetDetails.filter((_, i) => i !== index)
+    setSheetDetails(updated)
+    setSheetCount(updated.length)
+  }
+
   const addLink = () => setLinks([...links, { label: "", url: "" }])
   const removeLink = (index: number) => setLinks(links.filter((_, i) => i !== index))
   const updateLink = (index: number, field: "label" | "url", value: string) => {
@@ -174,16 +180,7 @@ export default function EditScopePage() {
     setLinks(newLinks)
   }
 
-  const addCustomType = (name: string) => {
-    const updated = [...customScopeTypes, name]
-    setCustomScopeTypes(updated)
-    localStorage.setItem("custom_scope_types", JSON.stringify(updated))
-    setScopeType(name)
-    setShowCustomInput(false)
-    setNewCustomTypeInput("")
-  }
-
-  const isCustomType = scopeType !== null && scopeType !== "Model" && scopeType !== "Sheets"
+  const isCustomType = scopeType === "custom"
 
   const totalScopeValue = baseAmount + variation
   const pmVisibleAmount = totalScopeValue * (visibilityPercent / 100)
@@ -203,7 +200,7 @@ export default function EditScopePage() {
 
     const payload: Record<string, unknown> = {
       scope_title: title.trim(),
-      scope_type: scopeType === "Model" ? "3d_model" : scopeType === "Sheets" ? "2d_model" : "custom",
+      scope_type: scopeType,
       description: description.trim() || undefined,
       start_date: startDate ? new Date(startDate).toISOString() : undefined,
       end_date: endDate ? new Date(endDate).toISOString() : undefined,
@@ -214,9 +211,9 @@ export default function EditScopePage() {
       reference_links: links.filter((l) => l.label.trim() && l.url.trim()),
     }
 
-    if (scopeType === "Model") {
+    if (scopeType === "3d_model") {
       payload.model_3d = { hourly_price: hourlyPrice }
-    } else if (scopeType === "Sheets") {
+    } else if (scopeType === "2d_model") {
       payload.model_2d = {
         pricing_type: isSheetBased ? "sheet_based" : "hourly",
         hourly_price: isSheetBased ? 0 : hourlyPrice,
@@ -224,7 +221,7 @@ export default function EditScopePage() {
         ...(isSheetBased && mappedSheetDetails.length > 0 && { sheet_details: mappedSheetDetails }),
       }
     } else if (isCustomType) {
-      payload.custom_type_name = scopeType
+      payload.custom_type_name = customTypeName
       payload.model_custom = {
         pricing_type: isSheetBased ? "sheet_based" : "hourly",
         hourly_price: isSheetBased ? 0 : hourlyPrice,
@@ -317,107 +314,42 @@ export default function EditScopePage() {
                 />
               </div>
 
-              {/* SCOPE TYPE */}
+              {/* SCOPE TYPE — read-only, shown as selected button */}
               <div className="space-y-3">
                 <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Scope Type</Label>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                  <button
-                    onClick={() => setScopeType("Model")}
-                    className={`flex-1 flex items-center justify-between p-4 rounded-lg border transition-all ${scopeType === "Model"
-                      ? "border-slate-900 bg-slate-50 text-slate-900"
-                      : "border-slate-200 bg-white text-slate-400 hover:border-slate-300"
-                      }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Layers size={18} />
-                      <span className="text-sm font-medium">3D Model</span>
+                  {scopeType === "3d_model" && (
+                    <div className="flex items-center justify-between p-4 rounded-lg border border-slate-900 bg-slate-50 text-slate-900">
+                      <div className="flex items-center gap-3">
+                        <Layers size={18} />
+                        <span className="text-sm font-medium">3D Model</span>
+                      </div>
+                      <Check size={16} className="text-slate-900" />
                     </div>
-                    {scopeType === "Model" && <Check size={16} className="text-slate-900" />}
-                  </button>
-
-                  <button
-                    onClick={() => setScopeType("Sheets")}
-                    className={`flex-1 flex items-center justify-between p-4 rounded-lg border transition-all ${scopeType === "Sheets"
-                      ? "border-slate-900 bg-slate-50 text-slate-900"
-                      : "border-slate-200 bg-white text-slate-400 hover:border-slate-300"
-                      }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <FileText size={18} />
-                      <span className="text-sm font-medium">2D Sheets</span>
+                  )}
+                  {scopeType === "2d_model" && (
+                    <div className="flex items-center justify-between p-4 rounded-lg border border-slate-900 bg-slate-50 text-slate-900">
+                      <div className="flex items-center gap-3">
+                        <FileText size={18} />
+                        <span className="text-sm font-medium">2D Sheets</span>
+                      </div>
+                      <Check size={16} className="text-slate-900" />
                     </div>
-                    {scopeType === "Sheets" && <Check size={16} className="text-slate-900" />}
-                  </button>
-
-                  {customScopeTypes.map((type) => (
-                    <button
-                      key={type}
-                      onClick={() => setScopeType(type)}
-                      className={`flex-1 flex items-center justify-between p-4 rounded-lg border transition-all ${scopeType === type
-                        ? "border-slate-900 bg-slate-50 text-slate-900"
-                        : "border-slate-200 bg-white text-slate-400 hover:border-slate-300"
-                        }`}
-                    >
+                  )}
+                  {scopeType === "custom" && (
+                    <div className="flex items-center justify-between p-4 rounded-lg border border-slate-900 bg-slate-50 text-slate-900">
                       <div className="flex items-center gap-3">
                         <Pencil size={18} />
-                        <span className="text-sm font-medium">{type}</span>
+                        <span className="text-sm font-medium">{customTypeName || "Custom"}</span>
                       </div>
-                      {scopeType === type && <Check size={16} className="text-slate-900" />}
-                    </button>
-                  ))}
+                      <Check size={16} className="text-slate-900" />
+                    </div>
+                  )}
                 </div>
-
-                {showCustomInput ? (
-                  <div className="flex gap-2 items-center pt-1">
-                    <Input
-                      autoFocus
-                      value={newCustomTypeInput}
-                      onChange={(e) => setNewCustomTypeInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          const trimmed = newCustomTypeInput.trim()
-                          if (!trimmed) return
-                          addCustomType(trimmed)
-                        }
-                        if (e.key === "Escape") { setShowCustomInput(false); setNewCustomTypeInput("") }
-                      }}
-                      placeholder="e.g. Structural Analysis"
-                      className="h-9 border-slate-200 text-sm flex-1"
-                    />
-                    <Button
-                      size="sm"
-                      disabled={!newCustomTypeInput.trim()}
-                      onClick={() => {
-                        const trimmed = newCustomTypeInput.trim()
-                        if (!trimmed) return
-                        addCustomType(trimmed)
-                      }}
-                      className="h-9 px-4 bg-slate-900 hover:bg-black text-white text-xs font-bold"
-                    >
-                      Add
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => { setShowCustomInput(false); setNewCustomTypeInput("") }}
-                      className="h-9 w-9 p-0 text-slate-400 hover:text-slate-600"
-                    >
-                      <X size={14} />
-                    </Button>
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setShowCustomInput(true)}
-                    className="text-xs font-semibold text-slate-400 hover:text-slate-600 flex items-center gap-1.5 transition-colors"
-                  >
-                    <Plus size={12} />
-                    Add Custom Type
-                  </button>
-                )}
               </div>
 
               {/* PRICING MODE */}
-              {(scopeType === "Sheets" || isCustomType) && (
+              {(scopeType === "2d_model" || isCustomType) && (
                 <div className="space-y-3">
                   <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pricing Mode</Label>
                   <div className="flex gap-3">
@@ -452,7 +384,7 @@ export default function EditScopePage() {
               )}
 
               {/* SHEET DETAILS */}
-              {(scopeType === "Sheets" || isCustomType) && sheetPricingMode === "sheet" && (
+              {(scopeType === "2d_model" || isCustomType) && sheetPricingMode === "sheet" && (
                 <div className="space-y-4">
                   <div className="space-y-2">
                     <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
@@ -474,7 +406,18 @@ export default function EditScopePage() {
                       <div className="space-y-3">
                         {sheetDetails.map((sheet, i) => (
                           <div key={i} className="rounded-lg border border-slate-200 p-3 space-y-2 bg-white">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Sheet {i + 1}</span>
+                            <div className="flex items-center justify-between">
+                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Sheet {i + 1}</span>
+                              <Button
+                                onClick={() => removeSheetDetail(i)}
+                                variant="ghost"
+                                size="icon"
+                                disabled={sheetDetails.length <= 1}
+                                className="h-7 w-7 text-slate-400 hover:text-red-500 -mr-1"
+                              >
+                                <X size={13} />
+                              </Button>
+                            </div>
                             <div className="grid grid-cols-3 gap-2">
                               <Input
                                 placeholder="Sheet name"
@@ -642,7 +585,7 @@ export default function EditScopePage() {
               </div>
 
               {/* Hourly Price */}
-              {(scopeType === "Model" || ((scopeType === "Sheets" || isCustomType) && sheetPricingMode === "hourly")) && (
+              {(scopeType === "3d_model" || ((scopeType === "2d_model" || isCustomType) && sheetPricingMode === "hourly")) && (
                 <div className="space-y-2">
                   <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
                     <Clock size={12} /> Hourly Price (Rate)

@@ -15,9 +15,11 @@ import { toast } from "sonner"
 const CustomerCreationForm = ({
   onSuccess,
   onCancel,
+  hideHeader: _hideHeader = false
 }: {
   onSuccess?: (customerData: any) => void
   onCancel?: () => void
+  hideHeader?: boolean
 }) => {
   const navigate = useNavigate()
   const [logoPreview, setLogoPreview] = useState<string | null>(null)

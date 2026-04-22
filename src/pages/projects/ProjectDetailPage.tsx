@@ -21,8 +21,7 @@ import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { ProjectGauge } from "@/components/projects/project-gauge"
-import { useDispatch, useSelector } from "react-redux"
-import type { RootState, AppDispatch } from "@/store/store"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchProjectDetail } from "@/store/slices/projectSlice"
 import { fetchScopes } from "@/store/slices/scopeSlice"
 
@@ -131,121 +130,6 @@ const subProjectsHourly = [
 //   { id: 7, title: "Partition plans and modelling", baseBudget: 150000, variationAmount: 20000,status: "Optional", assignee: "-" },
 //   { id: 8, title: "Reflected Ceiling plans and modelling",baseBudget: 450000, variationAmount: 0, status: "Optional", assignee: "-" }
 // ]
-const tasks = [
-  {
-    id: 1,
-    title: "Inground Services modeling and plan",
-    baseBudget: 500000,
-    variationAmount: 50000,
-    status: "To Do",
-    assignees: [
-      { name: "You", color: "bg-orange-100" },
-      { name: "Anjana Shaji", color: "bg-gray-100" },
-      { name: "Anoop S Kumar", color: "bg-slate-200" },
-      { name: "Anju T", color: "bg-purple-100" },
-      { name: "Thinkal Joy", color: "bg-slate-50" },
-      { name: "Aziya Nazar", color: "bg-gray-50" }
-    ],
-    dueDate: "2024-06-15",
-    priority: "High",
-    progress: 0,
-    type: "Model"
-  },
-  {
-    id: 2,
-    title: "Construction Tracker",
-    baseBudget: 800000,
-    variationAmount: 100000,
-    status: "In Progress",
-    assignees: [
-      { name: "Anugrahith T M", color: "bg-slate-200" },
-      { name: "Reshma Kumar S", color: "bg-gray-100" }
-    ],
-    dueDate: "2024-05-30",
-    priority: "Medium",
-    progress: 45,
-    type: "Sheet"
-  },
-  {
-    id: 3,
-    title: "Early validation",
-    baseBudget: 400000,
-    variationAmount: 0,
-    status: "On Hold",
-    assignees: [
-      { name: "Aswini S U", color: "bg-gray-100" },
-      { name: "Anjana Shaji", color: "bg-slate-300" },
-      { name: "Anoop S Kumar", color: "bg-slate-200" }
-    ],
-    dueDate: "2024-04-10",
-    priority: "High",
-    progress: 90,
-    type: "Model"
-  },
-  {
-    id: 4,
-    title: "Temporary Works",
-    baseBudget: 300000,
-    variationAmount: 80000,
-    status: "Completed",
-    assignees: [{ name: "Anju T", color: "bg-slate-300" }],
-    dueDate: "2024-03-01",
-    priority: "Low",
-    progress: 100,
-    type: "Sheet"
-  },
-  {
-    id: 5,
-    title: "Bulk Excavation Level Modelling",
-    baseBudget: 600000,
-    variationAmount: 120002,
-    status: "Optional",
-    assignees: [],
-    dueDate: "2024-07-20",
-    priority: "Low",
-    progress: 0,
-    type: "Model"
-  },
-  {
-    id: 6,
-    title: "Concrete profile plans & Modelling",
-    baseBudget: 255555,
-    variationAmount: 155555,
-    status: "Optional",
-    assignees: [{ name: "Thinkal Joy", color: "bg-gray-100" }],
-    dueDate: "2024-08-05",
-    priority: "Medium",
-    progress: 0,
-    type: "Model"
-  },
-  {
-    id: 7,
-    title: "Partition plans and modelling",
-    baseBudget: 150000,
-    variationAmount: 20000,
-    status: "Optional",
-    assignees: [
-      { name: "Aziya Nazar", color: "bg-slate-50" },
-      { name: "Anugrahith T M", color: "bg-gray-50" }
-    ],
-    dueDate: "2024-08-18",
-    priority: "Medium",
-    progress: 0,
-    type: "Sheet"
-  },
-  {
-    id: 8,
-    title: "Reflected Ceiling plans and modelling",
-    baseBudget: 450000,
-    variationAmount: 0,
-    status: "Optional",
-    assignees: [],
-    dueDate: "2024-09-01",
-    priority: "Medium",
-    progress: 0,
-    type: "Sheet"
-  }
-];
 
 /* -------------------------------------------------------------------------- */
 /* ASSIGNEES (RIGHT CARD)                                                      */
@@ -471,8 +355,11 @@ function AssigneesCard({ initial }: { initial: Assignee[] }) {
 const ProjectDetails = () => {
   const { id } = useParams()
   const navigate = useNavigate()
-  const dispatch = useDispatch<AppDispatch>()
-  const { projectDetail, detailLoading } = useSelector((state: RootState) => state.project)
+  const dispatch = useAppDispatch()
+  const { projectDetail, detailLoading } = useAppSelector((state) => state.project)
+  const { scopes } = useAppSelector((state) => state.scope)
+
+  
 
   React.useEffect(() => {
     if (id) {
@@ -519,28 +406,30 @@ const ProjectDetails = () => {
 
   if (detailLoading) {
     return (
-      <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
-        <AppSidebar variant="inset" />
-        <SidebarInset className="bg-white">
-          <div className="flex h-screen w-full items-center justify-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div>
+      <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
+        <div className="overflow-y-auto flex-1 w-full bg-slate-50/20">
+          <div className="flex justify-center w-full min-h-full">
+            <main className="flex flex-1 flex-col gap-8 p-4 lg:p-6 max-w-400 items-center justify-center min-h-[80vh]">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600"></div>
+            </main>
           </div>
-        </SidebarInset>
-      </SidebarProvider>
+        </div>
+      </SidebarInset>
     )
   }
 
   if (!projectDetail) {
     return (
-      <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
-        <AppSidebar variant="inset" />
-        <SidebarInset className="bg-white">
-          <div className="flex h-screen w-full items-center justify-center flex-col gap-4">
-            <p className="text-slate-500">Project Not Found</p>
-            <button onClick={() => window.history.back()} className="text-teal-600 font-bold uppercase text-xs hover:underline">Go Back</button>
+      <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
+        <div className="overflow-y-auto flex-1 w-full bg-slate-50/20">
+          <div className="flex justify-center w-full min-h-full">
+            <main className="flex flex-1 flex-col gap-8 p-4 lg:p-6 max-w-400 items-center justify-center min-h-[80vh]">
+              <p className="text-slate-500">Project Not Found</p>
+              <button onClick={() => window.history.back()} className="text-teal-600 font-bold uppercase text-xs hover:underline">Go Back</button>
+            </main>
           </div>
-        </SidebarInset>
-      </SidebarProvider>
+        </div>
+      </SidebarInset>
     )
   }
 
@@ -1005,7 +894,18 @@ const ProjectDetails = () => {
                 <InvoiceTable />
               }
 
-              <ProjectStatusPanel setIsOpen={setIsModalOpen} tasks={tasks as any} admin={admin} />
+              <ProjectStatusPanel setIsOpen={setIsModalOpen} tasks={scopes.map((s) => ({
+                id: s.id as number,
+                title: s.scope_title,
+                status: s.status || "N/A",
+                assignees: [],
+                baseBudget: s.initial_fund ?? 0,
+                variationAmount: s.variation ?? 0,
+                dueDate: s.end_date || "",
+                priority: "Medium" as const,
+                progress: s.pm_visibility ?? 0,
+                type: s.scope_type || "N/A",
+              }))} admin={admin} projectId={id} />
               {/* <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2">
             </div>

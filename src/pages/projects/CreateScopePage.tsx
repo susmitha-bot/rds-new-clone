@@ -30,8 +30,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Slider } from "@/components/ui/slider"
 import { toast } from "sonner"
 import { useAppDispatch } from "@/store/hooks"
-import { createScope } from "@/store/slices/scopeSlice"
-import { api } from "@/services/EventService"
+import { createScope, importSheets } from "@/store/slices/scopeSlice"
 
 export default function CreateScopePage() {
   const navigate = useNavigate()
@@ -123,6 +122,13 @@ export default function CreateScopePage() {
     setNewCustomTypeInput("")
   }
 
+  const removeCustomType = (name: string) => {
+    const updated = customScopeTypes.filter((t) => t !== name)
+    setCustomScopeTypes(updated)
+    localStorage.setItem("custom_scope_types", JSON.stringify(updated))
+    if (scopeType === name) setScopeType(null)
+  }
+
   const isCustomType = scopeType !== null && scopeType !== "Model" && scopeType !== "Sheets"
 
   const remainingBudget = totalProjectBudget - alreadyAllocated
@@ -132,8 +138,6 @@ export default function CreateScopePage() {
 
   const fmt = (val: number) =>
     new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 }).format(val)
-
-
 
   const handleSubmit = async () => {
     const isSheetBased = sheetPricingMode === "sheet"
@@ -179,31 +183,28 @@ export default function CreateScopePage() {
 
     try {
       setLoading(true)
-      await dispatch(createScope({ projectId, payload })).unwrap()
-      toast.success("Scope created successfully")
+      const result = await dispatch(createScope({ projectId, payload })).unwrap()
+      const newScopeId = result?.response?.data?.id ?? result?.data?.id ?? result?.id
+      if (importSheetFile && newScopeId) {
+        const apiScopeType = scopeType === "Model" ? "3d_model" : scopeType === "Sheets" ? "2d_model" : "custom"
+        try {
+          setImportLoading(true)
+          await dispatch(importSheets({ projectId, scopeId: newScopeId, scopeType: apiScopeType, file: importSheetFile })).unwrap()
+          toast.success("Scope created and sheets imported successfully")
+        } catch {
+          toast.success("Scope created successfully")
+          toast.error("Sheet import failed — you can re-import from the scope detail page")
+        } finally {
+          setImportLoading(false)
+        }
+      } else {
+        toast.success("Scope created successfully")
+      }
       navigate(-1)
     } catch (error) {
       toast.error(error as string)
     } finally {
       setLoading(false)
-    }
-  }
-
-  const handleImportSheet = async () => {
-    if (!importSheetFile) return
-    const fd = new FormData()
-    fd.append("sheet_file", importSheetFile)
-    try {
-      setImportLoading(true)
-      await api.postEvents(`/api/v1/project/${projectId}/scope/import-sheet`, fd as unknown as Record<string, unknown>)
-      toast.success("Sheet imported successfully")
-      setImportSheetFile(null)
-
-    } catch (err: unknown) {
-      const message = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
-      toast.error(message || "Failed to import sheet")
-    } finally {
-      setImportLoading(false)
     }
   }
 
@@ -311,7 +312,16 @@ export default function CreateScopePage() {
                         <Pencil size={18} />
                         <span className="text-sm font-medium">{type}</span>
                       </div>
-                      {scopeType === type && <Check size={16} className="text-slate-900" />}
+                      <div className="flex items-center gap-1">
+                        {scopeType === type && <Check size={16} className="text-slate-900" />}
+                        <span
+                          role="button"
+                          onClick={(e) => { e.stopPropagation(); removeCustomType(type) }}
+                          className="p-0.5 rounded hover:text-red-500 transition-colors"
+                        >
+                          <X size={13} />
+                        </span>
+                      </div>
                     </button>
                   ))}
                 </div>
@@ -401,7 +411,7 @@ export default function CreateScopePage() {
               )}
 
               {/* IMPORT SHEET */}
-              {(scopeType === "Sheets" || isCustomType) && (
+              {sheetPricingMode === "sheet" && (
                 <div className="flex items-center gap-2">
                   <input
                     ref={importFileRef}
@@ -413,14 +423,9 @@ export default function CreateScopePage() {
                   {importSheetFile ? (
                     <>
                       <span className="text-xs text-slate-500 truncate max-w-[160px]">{importSheetFile.name}</span>
-                      <Button
-                        size="sm"
-                        disabled={importLoading}
-                        onClick={handleImportSheet}
-                        className="h-8 px-3 bg-slate-900 hover:bg-black text-white text-xs font-bold"
-                      >
-                        {importLoading ? <Loader2 size={12} className="animate-spin" /> : "Upload"}
-                      </Button>
+                      <span className="text-[10px] font-semibold text-teal-600 bg-teal-50 px-2 py-0.5 rounded border border-teal-100">
+                        Will import on save
+                      </span>
                       <Button
                         size="sm"
                         variant="ghost"

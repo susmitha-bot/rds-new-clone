@@ -2,9 +2,12 @@
 
 import React, { useState, useMemo, useEffect } from "react"
 import { useParams } from "react-router-dom"
-import { useDispatch, useSelector } from "react-redux"
-import type { AppDispatch, RootState } from "@/store/store"
-import { fetchScopeById } from "@/store/slices/scopeSlice"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchScopeById, fetchSheets, deleteSheet, fetchSheetStatuses, updateSheetStatus } from "@/store/slices/scopeSlice"
+import CreateSheetModal from "@/components/scope/CreateSheetModal"
+import EditSheetModal from "@/components/scope/EditSheetModal"
+import ImportSheetModal from "@/components/scope/ImportSheetModal"
+import { toast } from "sonner"
 import {
   Calendar,
   Target,
@@ -22,6 +25,7 @@ import {
   MoreVertical,
   Check,
   X,
+  Upload,
   ChevronDown,
 } from "lucide-react"
 
@@ -53,7 +57,28 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { IconDotsVertical, IconPencil, IconTrash, IconChevronsLeft, IconChevronLeft, IconChevronRight, IconChevronsRight } from "@tabler/icons-react"
 
+
+const formatSheetDate = (date: string | null | undefined) => {
+  if (!date) return "N/A"
+  const d = date.split("T")[0]
+  if (d === "0001-01-01") return "N/A"
+  return d
+}
 
 // Mock data for avatars
 const avatarImgs: Record<string, string> = {
@@ -73,8 +98,8 @@ const availableUsers = [
 
 const ScopeDetailpage = () => {
   const { projectId, scopeId } = useParams()
-  const dispatch = useDispatch<AppDispatch>()
-  const { selectedScope, scopeDetailLoading } = useSelector((state: RootState) => state.scope)
+  const dispatch = useAppDispatch()
+  const { selectedScope, scopeDetailLoading, sheets, sheetStatuses } = useAppSelector((state) => state.scope)
 
   useEffect(() => {
     if (projectId && scopeId) {
@@ -82,48 +107,66 @@ const ScopeDetailpage = () => {
     }
   }, [projectId, scopeId, dispatch])
 
+  useEffect(() => {
+    if (projectId) {
+      dispatch(fetchSheetStatuses(projectId))
+    }
+  }, [projectId, dispatch])
+
+  useEffect(() => {
+    if (projectId && scopeId && selectedScope?.scope_type) {
+      dispatch(fetchSheets({ projectId, scopeId, scopeType: selectedScope.scope_type as string }))
+    }
+  }, [projectId, scopeId, selectedScope?.scope_type, dispatch])
+
   const scope = {
     title: (selectedScope?.scope_title as string) ?? "",
     category: (selectedScope?.scope_type as string) ?? "",
     pricingMode: "sheet" as "hourly" | "sheet",
-    startDate: selectedScope?.start_date
+    startDate: selectedScope?.start_date && !(selectedScope.start_date as string).startsWith("0001-01-01")
       ? new Date(selectedScope.start_date as string).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
-      : "-",
-    deliveryDate: selectedScope?.end_date
+      : "N/A",
+    deliveryDate: selectedScope?.end_date && !(selectedScope.end_date as string).startsWith("0001-01-01")
       ? new Date(selectedScope.end_date as string).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
-      : "-",
+      : "N/A",
     description: (selectedScope?.description as string) ?? "",
     allowedFund: (selectedScope?.initial_fund as number) ?? 0,
     progress: (selectedScope?.progress as number) ?? 0,
   }
 
+  const sheetDetails = sheets.length > 0
+    ? sheets
+    : (selectedScope as any)?.model_2d?.sheet_details?.length > 0
+    ? (selectedScope as any).model_2d.sheet_details
+    : (selectedScope as any)?.model_custom?.sheet_details?.length > 0
+    ? (selectedScope as any).model_custom.sheet_details
+    : null
+
   const [showFullDesc, setShowFullDesc] = useState(false)
+  const [sheetDropdownId, setSheetDropdownId] = useState<string | number | null>(null)
+  const [sheetDeleteId, setSheetDeleteId] = useState<string | number | null>(null)
+  const [selectedSheet, setSelectedSheet] = useState<any>(null)
+  const [statusPopoverId, setStatusPopoverId] = useState<string | number | null>(null)
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | number | null>(null)
+  const [optimisticStatuses, setOptimisticStatuses] = useState<Record<string | number, string>>({})
 
   // Modal States
   const [isAddUserModalOpen, setIsAddUserModalOpen] = useState(false)
   const [selectedUser, setSelectedUser] = useState<any>(null)
 
-  // Sheet-based scope data
-  const scopeSheets = [
-    { id: 1, name: "Foundation Plan - Level B2", price: 4500, status: "Completed" },
-    { id: 2, name: "Foundation Plan - Level B1", price: 4500, status: "In Progress" },
-    { id: 3, name: "Pile Cap Layout - Section A", price: 3800, status: "In Progress" },
-    { id: 4, name: "Grade Beam Details - North Wing", price: 3200, status: "Not Started" },
-    { id: 5, name: "Retaining Wall - Section 1-1", price: 5000, status: "Not Started" },
-    { id: 6, name: "Waterproofing Details - Basement", price: 2800, status: "Not Started" },
-  ]
+  // Sheet Modal States
+  const [isCreateSheetOpen, setIsCreateSheetOpen] = useState(false)
+  const [isImportSheetOpen, setIsImportSheetOpen] = useState(false)
+  const [editingSheet, setEditingSheet] = useState<any>(null)
 
-  const [sheetAssignments, setSheetAssignments] = useState<Record<number, string>>(
-    () => ({
-      1: "Michael Vance",
-      2: "Sarah Chen",
-      3: "Sarah Chen",
-    })
+  // Sheet Pagination
+  const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 })
+  const allSheets = sheetDetails ?? []
+  const pageCount = Math.max(1, Math.ceil(allSheets.length / pagination.pageSize))
+  const paginatedSheets = allSheets.slice(
+    pagination.pageIndex * pagination.pageSize,
+    (pagination.pageIndex + 1) * pagination.pageSize
   )
-
-  const handleSheetAssign = (sheetId: number, assignee: string) => {
-    setSheetAssignments(prev => ({ ...prev, [sheetId]: assignee }))
-  }
 
   // Assignees State
   const [assignees, setAssignees] = useState([
@@ -411,6 +454,30 @@ const ScopeDetailpage = () => {
     setNewAssigneeData({ userId: "", role: "", hourlyRate: "" });
   }
 
+  const handleStatusChange = async (sheetId: string | number, prevStatus: string | undefined, newStatus: string) => {
+    if (prevStatus === newStatus) {
+      setStatusPopoverId(null)
+      return
+    }
+    setOptimisticStatuses(prev => ({ ...prev, [sheetId]: newStatus }))
+    setStatusPopoverId(null)
+    setUpdatingStatusId(sheetId)
+    try {
+      await dispatch(updateSheetStatus({
+        projectId: projectId!,
+        scopeId: scopeId!,
+        sheetId,
+        scopeType: selectedScope?.scope_type as string,
+        status: newStatus,
+      })).unwrap()
+    } catch (err: any) {
+      setOptimisticStatuses(prev => ({ ...prev, [sheetId]: prevStatus ?? "" }))
+      toast.error(err || "Failed to update status")
+    } finally {
+      setUpdatingStatusId(null)
+    }
+  }
+
   if (scopeDetailLoading) {
     return (
       <SidebarProvider style={{ "--header-height": "calc(var(--spacing) * 12)" } as React.CSSProperties}>
@@ -563,81 +630,268 @@ const ScopeDetailpage = () => {
             </div>
           </section>
 
-          {/* SHEETS BREAKDOWN — only for sheet-based scopes */}
-          {scope.category === "2D Sheets" && scope.pricingMode === "sheet" && (
-            <section className="px-4 space-y-4">
+          {/* SHEETS BREAKDOWN */}
+          <section className="px-4 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-lg font-bold text-slate-900">Sheets Breakdown</h3>
                   <p className="text-xs text-slate-500">
-                    {scopeSheets.length} sheets · Total value: <b className="text-slate-700">${scopeSheets.reduce((s, d) => s + d.price, 0).toLocaleString()}</b>
+                    {(sheetDetails ?? []).length} sheets · Total value: <b className="text-slate-700">${(sheetDetails ?? []).reduce((s: number, d: any) => s + (d.price ?? 0), 0).toLocaleString()}</b>
                   </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    className="flex items-center cursor-pointer gap-2 bg-white border border-slate-200 text-slate-700 px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-50 transition-colors shadow-sm"
+                    onClick={() => setIsImportSheetOpen(true)}
+                  >
+                    <Upload size={14} />
+                    Import Sheets
+                  </button>
+                  <button
+                    className="flex items-center cursor-pointer gap-2 bg-slate-900 text-white px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-800 transition-colors shadow-sm"
+                    onClick={() => setIsCreateSheetOpen(true)}
+                  >
+                    <Plus size={14} />
+                    Create Sheet
+                  </button>
                 </div>
               </div>
 
-              <div className="border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm">
-                <Table>
+              <div className="border border-slate-200 rounded-lg overflow-x-auto bg-white shadow-sm">
+                <Table className="min-w-[1100px]">
                   <TableHeader className="bg-slate-50/50">
                     <TableRow>
-                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-12 text-center">#</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase text-slate-400">Sheet Name</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-28 text-right">Price</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-32 text-center">Status</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-48">Assigned To</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">ID</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Sheet Name</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Price</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Drawing No.</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Drawing Category</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Drawing Desc.</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Status</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Target Sub. Date</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Actual Sub. Date</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Transmital Ref</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap text-right sticky right-0 bg-slate-50">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {scopeSheets.map((sheet, idx) => (
-                      <TableRow key={sheet.id} className="hover:bg-slate-50/30">
-                        <TableCell className="text-center">
-                          <span className="text-[10px] font-bold text-slate-400">{idx + 1}</span>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <FileText className="h-3.5 w-3.5 text-slate-300 shrink-0" />
-                            <span className="text-xs font-semibold text-slate-700">{sheet.name}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <span className="text-xs font-bold text-slate-900">${sheet.price.toLocaleString()}</span>
-                        </TableCell>
-                        <TableCell className="text-center">
-                          {sheet.status === "Completed" ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[9px] font-bold uppercase text-teal-700 border border-teal-200">
-                              <CheckCircle2 className="h-3 w-3" /> Done
-                            </span>
-                          ) : sheet.status === "In Progress" ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[9px] font-bold uppercase text-slate-600 border border-slate-200">
-                              <Activity className="h-3 w-3" /> Active
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[9px] font-bold uppercase text-orange-600 border border-orange-100">
-                              <Clock className="h-3 w-3" /> Pending
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <div className="relative">
-                            <select
-                              value={sheetAssignments[sheet.id] || ""}
-                              onChange={(e) => handleSheetAssign(sheet.id, e.target.value)}
-                              className="appearance-none w-full h-8 pl-2.5 pr-7 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-teal-500 cursor-pointer"
-                            >
-                              <option value="">Unassigned</option>
-                              {assignees.map(a => (
-                                <option key={a.id} value={a.name}>{a.name}</option>
-                              ))}
-                            </select>
-                            <ChevronDown className="absolute right-2 top-1/2 -translate-y-1/2 h-3 w-3 text-slate-400 pointer-events-none" />
-                          </div>
+                    {allSheets.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={11} className="h-24 text-center text-muted-foreground text-sm">
+                          No sheets found.
                         </TableCell>
                       </TableRow>
-                    ))}
+                    )}
+                    {paginatedSheets.map((sheet: any, idx: number) => {
+                      const rowKey = sheet.id ?? idx
+                      const displayStatus = optimisticStatuses[sheet.id ?? idx] ?? sheet.current_status
+                      const isUpdating = updatingStatusId === (sheet.id ?? idx)
+                      return (
+                        <TableRow
+                          key={rowKey}
+                          className="hover:bg-slate-50/50 cursor-pointer"
+                          onClick={() => setSelectedSheet(sheet)}
+                        >
+                            <TableCell className="text-xs text-slate-500 font-mono whitespace-nowrap">{sheet.id ?? "N/A"}</TableCell>
+                            <TableCell className="text-xs font-semibold text-slate-800 whitespace-nowrap max-w-[140px]">
+                              <span className="block truncate">{sheet.sheet_name ?? sheet.name ?? "N/A"}</span>
+                            </TableCell>
+                            <TableCell className="text-xs font-bold text-slate-900 whitespace-nowrap">${(sheet.price ?? 0).toLocaleString()}</TableCell>
+                            <TableCell className="text-xs text-slate-600 whitespace-nowrap">{sheet.drawing_number ?? "N/A"}</TableCell>
+                            <TableCell className="text-xs text-slate-600 max-w-[120px]">
+                              <span className="block truncate">{sheet.drawing_category ?? "N/A"}</span>
+                            </TableCell>
+                            <TableCell className="text-xs text-slate-600 max-w-[180px]">
+                              <span className="block truncate">{sheet.drawing_description ?? "N/A"}</span>
+                            </TableCell>
+                            <TableCell onClick={(e) => e.stopPropagation()}>
+                              <Popover
+                                open={statusPopoverId === (sheet.id ?? idx)}
+                                onOpenChange={(open) => setStatusPopoverId(open ? (sheet.id ?? idx) : null)}
+                              >
+                                <PopoverTrigger asChild>
+                                  <button
+                                    disabled={isUpdating}
+                                    className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border-none shadow-none whitespace-nowrap transition-colors bg-slate-50 text-slate-500
+                                      ${isUpdating ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:bg-slate-100"}`}
+                                  >
+                                    <span className="h-1.5 w-1.5 rounded-full shrink-0 bg-slate-400" />
+                                    {displayStatus ?? "N/A"}
+                                    <ChevronDown className="h-3 w-3 opacity-0 group-hover:opacity-60 transition-opacity shrink-0 -mr-0.5" />
+                                  </button>
+                                </PopoverTrigger>
+                                <PopoverContent side="bottom" align="start" className="w-48 p-1.5 shadow-2xl">
+                                  <div className="flex flex-col gap-0.5">
+                                    {sheetStatuses.length === 0 ? (
+                                      <p className="text-[11px] text-slate-400 px-3 py-2">No statuses available</p>
+                                    ) : (
+                                      sheetStatuses.map((opt) => {
+                                        const isCurrent = displayStatus === opt
+                                        return (
+                                          <button
+                                            key={opt}
+                                            onClick={() => handleStatusChange(sheet.id ?? idx, displayStatus, opt)}
+                                            className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium transition-colors w-full text-left
+                                              ${isCurrent ? "bg-slate-50 text-slate-900" : "text-slate-600 hover:bg-slate-50"}`}
+                                          >
+                                            <span className={`h-2 w-2 rounded-full shrink-0 ${isCurrent ? "bg-slate-800" : "border border-slate-300 bg-transparent"}`} />
+                                            {opt}
+                                            {isCurrent && <Check className="h-3 w-3 ml-auto" />}
+                                          </button>
+                                        )
+                                      })
+                                    )}
+                                  </div>
+                                </PopoverContent>
+                              </Popover>
+                            </TableCell>
+                            <TableCell className="text-xs text-slate-600 whitespace-nowrap">{formatSheetDate(sheet.target_submission_date)}</TableCell>
+                            <TableCell className="text-xs text-slate-600 whitespace-nowrap">{formatSheetDate(sheet.actual_submission_date)}</TableCell>
+                            <TableCell className="text-xs text-slate-600 max-w-[120px]">
+                              <span className="block truncate">{sheet.transmital_ref || "N/A"}</span>
+                            </TableCell>
+                            <TableCell className="text-right sticky right-0 bg-white z-10" onClick={(e) => e.stopPropagation()}>
+                              <DropdownMenu
+                                open={sheetDropdownId === (sheet.id ?? idx)}
+                                onOpenChange={(open) => {
+                                  if (!open && sheetDeleteId === (sheet.id ?? idx)) return
+                                  setSheetDropdownId(open ? (sheet.id ?? idx) : null)
+                                  if (!open) setSheetDeleteId(null)
+                                }}
+                              >
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700"
+                                    onClick={() => setSheetDropdownId(sheet.id ?? idx)}
+                                  >
+                                    <IconDotsVertical className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-42">
+                                  <DropdownMenuItem
+                                    className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
+                                    onClick={() => {
+                                      setEditingSheet(sheet)
+                                      setSheetDropdownId(null)
+                                    }}
+                                  >
+                                    <IconPencil className="h-4 w-4 text-slate-500" />
+                                    Edit Sheet
+                                  </DropdownMenuItem>
+                                  <Popover
+                                    open={sheetDeleteId === (sheet.id ?? idx)}
+                                    onOpenChange={(open) => {
+                                      setSheetDeleteId(open ? (sheet.id ?? idx) : null)
+                                      if (!open) setSheetDropdownId(null)
+                                    }}
+                                  >
+                                    <PopoverTrigger asChild>
+                                      <DropdownMenuItem
+                                        className="text-[#dd8083] focus:text-[#dd8083] focus:bg-[#dd8083]/10 gap-2.5 text-xs font-medium cursor-pointer"
+                                        onSelect={(e) => {
+                                          e.preventDefault()
+                                          setSheetDeleteId(sheet.id ?? idx)
+                                        }}
+                                      >
+                                        <IconTrash className="h-4 w-4 text-[#dd8083]" />
+                                        Delete Sheet
+                                      </DropdownMenuItem>
+                                    </PopoverTrigger>
+                                    <PopoverContent
+                                      side="left"
+                                      align="start"
+                                      className="w-56 p-4 shadow-xl border-muted-foreground/10 relative z-50"
+                                      onInteractOutside={(e) => e.preventDefault()}
+                                    >
+                                      <div className="space-y-3">
+                                        <div className="space-y-1">
+                                          <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Sheet</h4>
+                                          <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure? This action cannot be undone.</p>
+                                        </div>
+                                        <div className="flex items-center gap-2 pt-1 justify-end">
+                                          <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                            onClick={() => { setSheetDeleteId(null); setSheetDropdownId(null) }}
+                                          >
+                                            Cancel
+                                          </Button>
+                                          <Button
+                                            variant="destructive"
+                                            size="sm"
+                                            className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
+                                            onClick={async () => {
+                                              try {
+                                                await dispatch(deleteSheet({ projectId: projectId!, scopeId: scopeId!, sheetId: sheet.id, scopeType: selectedScope?.scope_type as string })).unwrap()
+                                                await dispatch(fetchSheets({ projectId: projectId!, scopeId: scopeId!, scopeType: selectedScope?.scope_type as string }))
+                                                toast.success("Sheet deleted successfully.")
+                                              } catch (err: any) {
+                                                toast.error(err || "Failed to delete sheet.")
+                                              } finally {
+                                                setSheetDeleteId(null)
+                                                setSheetDropdownId(null)
+                                              }
+                                            }}
+                                          >
+                                            Delete
+                                          </Button>
+                                        </div>
+                                      </div>
+                                    </PopoverContent>
+                                  </Popover>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </TableCell>
+                          </TableRow>
+                      )
+                    })}
                   </TableBody>
                 </Table>
               </div>
+
+              <div className="flex items-center justify-between px-4 mt-4">
+                <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
+                  Displaying {paginatedSheets.length} of {allSheets.length} records
+                </div>
+                <div className="flex items-center gap-6">
+                  <div className="items-center gap-3 lg:flex hidden">
+                    <Label className="text-[11px] font-bold text-muted-foreground/70 uppercase">Per page</Label>
+                    <Select
+                      value={`${pagination.pageSize}`}
+                      onValueChange={(value) => setPagination({ pageIndex: 0, pageSize: Number(value) })}
+                    >
+                      <SelectTrigger size="sm" className="h-8 w-16 text-[11px] font-semibold border-muted-foreground/10 shadow-none">
+                        <SelectValue placeholder={pagination.pageSize} />
+                      </SelectTrigger>
+                      <SelectContent side="top">
+                        {[10, 20, 30, 40, 50].map((size) => (
+                          <SelectItem key={size} value={`${size}`} className="text-xs">{size}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => setPagination(p => ({ ...p, pageIndex: 0 }))} disabled={pagination.pageIndex === 0}>
+                      <IconChevronsLeft className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => setPagination(p => ({ ...p, pageIndex: p.pageIndex - 1 }))} disabled={pagination.pageIndex === 0}>
+                      <IconChevronLeft className="h-3.5 w-3.5" />
+                    </Button>
+                    <div className="px-3 text-[11px] font-bold text-muted-foreground">
+                      {pagination.pageIndex + 1} / {pageCount}
+                    </div>
+                    <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => setPagination(p => ({ ...p, pageIndex: p.pageIndex + 1 }))} disabled={pagination.pageIndex >= pageCount - 1}>
+                      <IconChevronRight className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => setPagination(p => ({ ...p, pageIndex: pageCount - 1 }))} disabled={pagination.pageIndex >= pageCount - 1}>
+                      <IconChevronsRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              </div>
             </section>
-          )}
 
           {/* --- INVOICING & PROGRESS SECTION --- */}
           <section className="px-4 space-y-4  ">
@@ -1002,7 +1256,81 @@ const ScopeDetailpage = () => {
             </DialogContent>
           </Dialog>
 
-          {/* 3. ADD CLAIM MODAL (Already exists) */}
+          {/* 3. SHEET DETAIL DIALOG */}
+          <Dialog open={!!selectedSheet} onOpenChange={() => setSelectedSheet(null)}>
+            <DialogContent className="sm:max-w-200 gap-0 p-0 overflow-hidden">
+              <DialogHeader className="bg-slate-50 px-6 py-4 border-b border-slate-100">
+                <div className="flex items-center gap-3">
+                  <DialogTitle className="text-lg font-bold text-slate-800">{selectedSheet?.sheet_name ?? selectedSheet?.name ?? "Sheet Details"}</DialogTitle>
+                  <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border-none shadow-none bg-slate-50 text-slate-500">
+                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400 inline-block shrink-0" />
+                    {selectedSheet?.current_status ?? "N/A"}
+                  </span>
+                </div>
+              </DialogHeader>
+
+              <div className="px-6 py-5 grid grid-cols-3 gap-x-8 gap-y-6 max-h-[60vh] overflow-y-auto">
+                <div className="space-y-1">
+                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Price</p>
+                  <p className="text-sm font-medium text-slate-900">${(selectedSheet?.price ?? 0).toLocaleString()}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Transmital Ref</p>
+                  <p className="text-sm font-medium text-slate-900">{selectedSheet?.transmital_ref || "N/A"}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Drawing Number</p>
+                  <p className="text-sm font-medium text-slate-900">{selectedSheet?.drawing_number ?? "N/A"}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Drawing Category</p>
+                  <p className="text-sm font-medium text-slate-900">{selectedSheet?.drawing_category ?? "N/A"}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Target Submission</p>
+                  <p className="text-sm font-medium text-slate-900">{formatSheetDate(selectedSheet?.target_submission_date)}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Actual Submission</p>
+                  <p className="text-sm font-medium text-slate-900">{formatSheetDate(selectedSheet?.actual_submission_date)}</p>
+                </div>
+                <div className="col-span-3 space-y-1">
+                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Drawing Description</p>
+                  <p className="text-sm font-medium text-slate-900 leading-relaxed">{selectedSheet?.drawing_description || "N/A"}</p>
+                </div>
+              </div>
+
+            </DialogContent>
+          </Dialog>
+
+          {/* 5. CREATE SHEET MODAL */}
+          <CreateSheetModal
+            open={isCreateSheetOpen}
+            onOpenChange={setIsCreateSheetOpen}
+            projectId={projectId!}
+            scopeId={scopeId!}
+            scopeType={selectedScope?.scope_type as string}
+          />
+
+
+          {/* 4. EDIT SHEET MODAL */}
+          <EditSheetModal
+            sheet={editingSheet}
+            onClose={() => setEditingSheet(null)}
+            projectId={projectId!}
+            scopeId={scopeId!}
+            scopeType={selectedScope?.scope_type as string}
+          />
+
+          <ImportSheetModal
+            open={isImportSheetOpen}
+            onOpenChange={setIsImportSheetOpen}
+            projectId={projectId!}
+            scopeId={scopeId!}
+            scopeType={selectedScope?.scope_type as string}
+          />
+
+          {/* 5. ADD CLAIM MODAL (Already exists) */}
 
           {/* SIMPLIFIED & SPACIOUS PROGRESS UPDATE MODAL */}
           <Dialog open={isUpdateModalOpen} onOpenChange={setIsUpdateModalOpen}>
