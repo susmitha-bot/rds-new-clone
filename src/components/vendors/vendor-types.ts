@@ -41,6 +41,8 @@ export interface Vendor {
         accountNumber: string;
         ifscCode: string;
         branch: string;
+        swiftCode: string;
+        ibsRoutingCode: string;
     };
     purchaseOrders?: PurchaseOrder[];
 }

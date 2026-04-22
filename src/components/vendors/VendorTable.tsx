@@ -11,6 +11,7 @@ import {
     type ColumnFiltersState,
     type VisibilityState,
 } from "@tanstack/react-table"
+import { cn } from "@/lib/utils"
 import {
     Table,
     TableBody,
@@ -29,15 +30,18 @@ import {
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useNavigate } from "react-router-dom"
-import { IconTrash, IconLayoutColumns, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconPhone, IconMail, IconUser, IconExternalLink, IconSearch } from "@tabler/icons-react"
+import { Mail, Phone, User } from "lucide-react"
+import { IconTrash, IconLayoutColumns, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconExternalLink, IconSearch } from "@tabler/icons-react"
 import { DataTableFilterHub } from "../common/data-table-filter-hub"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Badge } from "@/components/ui/badge"
 import type { Vendor } from "./vendor-types"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { deleteVendor, getVendors } from "@/store/slices/vendorslice"
 import { toast } from "sonner"
 import { Input } from "../ui/input"
+import { useDebounce } from "@/hooks/use-debounce"
 
 // interface VendorTableProps {
 //     data: Vendor[]
@@ -49,6 +53,7 @@ export function VendorTable() {
     const [sorting, setSorting] = React.useState<SortingState>([])
     const dispatch = useAppDispatch();
     const [globalSearch, setGlobalSearch] = React.useState("")
+    const debouncedSearch = useDebounce(globalSearch, 500)
     const total = useAppSelector((state) => state.vendor.total)
     const totalPages = useAppSelector((state) => state.vendor.totalPages)
     const [deleteLoader, setDeleteLoader] = React.useState(false)
@@ -68,7 +73,7 @@ export function VendorTable() {
                 limit: pagination.pageSize,
                 filters: columnFilters,
                 sorting: sorting,
-                search: globalSearch, // if you add search
+                search: debouncedSearch, // use debounced search
             })).unwrap()
         } catch (error) {
             console.log(error)
@@ -79,18 +84,22 @@ export function VendorTable() {
             setDeleteLoader(true)
             await dispatch(deleteVendor({ vendor_id: id })).unwrap()
             toast.success("Vendor deleted successfully")
-            setPopOverId("")
             getvendors()
         } catch (error) {
-            toast.success(error as string)
+            toast.error(error as string || "Failed to delete vendor")
         } finally {
             setDeleteLoader(false)
+            setPopOverId("") // Always clear the ID to ensure the popover closes
         }
 
     }
     React.useEffect(() => {
+        setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+    }, [debouncedSearch]);
+
+    React.useEffect(() => {
         getvendors();
-    }, [pagination, columnFilters, sorting])
+    }, [pagination.pageIndex, pagination.pageSize, columnFilters, sorting, debouncedSearch])
 
     const columns: ColumnDef<Vendor>[] = [
         {
@@ -131,8 +140,8 @@ export function VendorTable() {
                 if (!phone && !email) return <span className="text-[10px] text-muted-foreground italic">No direct info</span>
                 return (
                     <div className="flex flex-col gap-1 text-[11px] text-muted-foreground font-medium">
-                        {phone && <div className="flex items-center gap-1.5"><IconPhone className="h-3 w-3 opacity-60" /> {phone}</div>}
-                        {email && <div className="flex items-center gap-1.5"><IconMail className="h-3 w-3 opacity-60" /> {email}</div>}
+                        {phone && <div className="flex items-center gap-1.5"><Phone className="h-3 w-3 opacity-60" /> {phone}</div>}
+                        {email && <div className="flex items-center gap-1.5"><Mail className="h-3 w-3 opacity-60" /> {email}</div>}
                     </div>
                 )
             }
@@ -144,55 +153,65 @@ export function VendorTable() {
                 const contacts = row.getValue("contactPersons") as any[]
                 if (!contacts || contacts.length === 0) return <span className="text-[10px] text-muted-foreground italic">No contact persons</span>
 
+                const displayLimit = 3
+                const overflowCount = contacts.length - displayLimit
+
                 return (
-                    <div className="flex -space-x-2 overflow-hidden items-center group/avatars">
-                        {contacts.slice(0, 4).map((contact, idx) => (
-                            <Popover key={idx}>
-                                <PopoverTrigger asChild>
-                                    <div className="cursor-pointer transition-transform hover:-translate-y-1 hover:z-20">
-                                        <Avatar className="h-7 w-7 border-2 border-white shadow-sm ring-1 ring-black/5">
-                                            <AvatarImage src={contact.avatar} />
-                                            <AvatarFallback className="bg-muted text-muted-foreground text-[10px] font-bold">
-                                                {contact.name?.charAt(0).toUpperCase() || <IconUser className="h-3 w-3" />}
-                                            </AvatarFallback>
-                                        </Avatar>
+                    <Popover>
+                        <PopoverTrigger asChild>
+                            <button className="flex items-center -space-x-2 hover:opacity-80 transition-opacity group p-1 rounded-full outline-none">
+                                {contacts.slice(0, displayLimit).map((contact, i) => (
+                                    <Avatar key={i} className="h-7 w-7 border-2 border-white ring-1 ring-slate-100 cursor-pointer shadow-sm">
+                                        <AvatarImage src={contact.avatar || undefined} />
+                                        <AvatarFallback className="bg-slate-50 text-slate-500 text-[9px] font-bold uppercase">
+                                            {contact.name?.charAt(0) || <User className="h-3 w-3" />}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                ))}
+                                {overflowCount > 0 && (
+                                    <div className="h-7 w-7 rounded-full border-2 border-white bg-slate-50 flex items-center justify-center text-[9px] font-bold text-slate-400 ring-1 ring-slate-100 shadow-sm z-10">
+                                        +{overflowCount}
                                     </div>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-56 p-4 shadow-xl border-muted-foreground/10" side="top" align="center">
-                                    <div className="flex items-start gap-4">
-                                        <Avatar className="h-10 w-10 border shadow-sm">
-                                            <AvatarImage src={contact.avatar} />
-                                            <AvatarFallback className="bg-primary/5 text-primary text-xs font-bold">
-                                                {contact.name?.charAt(0).toUpperCase()}
-                                            </AvatarFallback>
-                                        </Avatar>
-                                        <div className="flex-1 space-y-1">
-                                            <p className="text-xs font-bold text-foreground leading-none">{contact.name}</p>
-                                            <div className="space-y-1 pt-1">
-                                                {contact.phone && (
-                                                    <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                                                        <IconPhone className="h-2.5 w-2.5" />
-                                                        {contact.phone}
+                                )}
+                            </button>
+                        </PopoverTrigger>
+                        <PopoverContent align="center" className="w-80 p-0 shadow-xl border-slate-200 rounded-xl overflow-hidden">
+                            <div className="bg-slate-50/50 px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                                <span className="text-xs font-semibold text-slate-900">Contact Persons</span>
+                                <Badge variant="outline" className="bg-white text-[10px] font-normal text-slate-500 h-5 px-2 border-slate-100">
+                                    {contacts.length} Members
+                                </Badge>
+                            </div>
+                            <div className="flex flex-col max-h-75 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200">
+                                {contacts.map((contact, i) => (
+                                    <div key={i} className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors border-b border-slate-100 last:border-0 group">
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex items-center justify-between mb-0.5">
+                                                <span className="text-sm font-semibold text-slate-900 truncate">{contact.name}</span>
+                                                <span className="text-[10px] font-medium text-slate-500 uppercase tracking-wider bg-slate-50 px-1.5 py-0.5 rounded border border-slate-100">
+                                                    {contact.role}
+                                                </span>
+                                            </div>
+                                            <div className="flex flex-col gap-1 mt-1.5">
+                                                {contact.email && (
+                                                    <div className="flex items-center gap-2 text-[11px] text-slate-500 group-hover:text-slate-700 transition-colors">
+                                                        <Mail className="h-3 w-3 shrink-0" />
+                                                        <span className="truncate">{contact.email}</span>
                                                     </div>
                                                 )}
-                                                {contact.email && (
-                                                    <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-                                                        <IconMail className="h-2.5 w-2.5" />
-                                                        {contact.email}
+                                                {contact.phone && (
+                                                    <div className="flex items-center gap-2 text-[11px] text-slate-500 group-hover:text-slate-700 transition-colors">
+                                                        <Phone className="h-3 w-3 shrink-0" />
+                                                        <span className="truncate">{contact.phone}</span>
                                                     </div>
                                                 )}
                                             </div>
                                         </div>
                                     </div>
-                                </PopoverContent>
-                            </Popover>
-                        ))}
-                        {contacts.length > 4 && (
-                            <div className="h-7 w-7 rounded-full bg-muted border-2 border-white flex items-center justify-center text-[10px] font-bold text-muted-foreground z-10 shadow-sm">
-                                +{contacts.length - 4}
+                                ))}
                             </div>
-                        )}
-                    </div>
+                        </PopoverContent>
+                    </Popover>
                 )
             }
         },
@@ -206,8 +225,8 @@ export function VendorTable() {
                 let textColor = "text-zinc-500/70"
 
                 if (status === "active") {
-                    color = "bg-emerald-500/40"
-                    textColor = "text-emerald-600/70"
+                    color = "bg-emerald-500/90"
+                    textColor = "text-emerald-600/90"
                 } else if (status === "inactive") {
                     color = "bg-zinc-500/30"
                     textColor = "text-zinc-500/60"
@@ -219,7 +238,7 @@ export function VendorTable() {
                 return (
                     <div className="flex items-center gap-1.5 px-1 truncate max-w-25">
                         <div className={`w-1.5 h-1.5 rounded-full ${color} ring-1 ring-inset ring-current/5 shrink-0`} />
-                        <span className={`text-[11px] ${textColor} font-medium`}>{status}</span>
+                        <span className={`text-[11px] ${textColor} font-medium capitalize`}>{status}</span>
                     </div>
                 )
             }
@@ -228,7 +247,7 @@ export function VendorTable() {
             id: "actions",
             enableHiding: false,
             cell: ({ row }) => (
-                <div className="flex items-center gap-1">
+                <div className="flex items-center justify-end gap-1">
                     {/* <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors"
                      onClick={() => onEdit(row.original)}
                      >
@@ -237,8 +256,6 @@ export function VendorTable() {
                     <Popover
                         open={popoverId === row.original.id}
                         onOpenChange={(open) => {
-                            if (deleteLoader) return;
-
                             if (open) {
                                 setPopOverId(row.original.id);
                             } else {
@@ -337,7 +354,7 @@ export function VendorTable() {
                         </span>
                     </div>
 
-                    <div className="flex items-center gap-1">
+                    <div className="flex items-center justify-end gap-1">
                         <div className="relative">
                             <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
                             <Input
@@ -345,7 +362,6 @@ export function VendorTable() {
                                 value={globalSearch}
                                 onChange={(event) => {
                                     setGlobalSearch(event.target.value)
-                                    setPagination((prev) => ({ ...prev, pageIndex: 0 })) // reset page
                                 }}
                                 className="h-9 w-64 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
                             />
@@ -380,13 +396,20 @@ export function VendorTable() {
                     </div>
                 </div>
 
-                <div className="  overflow-hidden bg-white mt-4">
-                    <Table>
-                        <TableHeader className="bg-slate-300/30">
+                <div className="bg-white mt-4 overflow-hidden">
+                    <Table className="relative border-spacing-0" containerClassName="max-h-[50vh] 2xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+                        <TableHeader className="bg-slate-100 sticky top-0 z-20 shadow-sm">
                             {table.getHeaderGroups().map((headerGroup) => (
                                 <TableRow key={headerGroup.id} className="hover:bg-transparent  border-b-2 border-slate-400/20">
                                     {headerGroup.headers.map((header) => (
-                                        <TableHead key={header.id} className="py-3 text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest leading-tight border-none">
+                                        <TableHead 
+                                            key={header.id} 
+                                            className={cn(
+                                                "py-3 text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest leading-tight border-none",
+                                                header.id === "name" && "min-w-[400px] w-[400px]",
+                                                header.id === "actions" && "sticky right-0 bg-slate-100 z-30 text-right pr-4"
+                                            )}
+                                        >
                                             {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                                         </TableHead>
                                     ))}
@@ -398,7 +421,14 @@ export function VendorTable() {
                                 table.getRowModel().rows.map((row) => (
                                     <TableRow key={row.id} className="group transition-colors hover:bg-muted/5 border-b-muted-foreground/10 last:border-0">
                                         {row.getVisibleCells().map((cell) => (
-                                            <TableCell key={cell.id} className="py-2.5 border-none">
+                                            <TableCell 
+                                                key={cell.id} 
+                                                className={cn(
+                                                    "py-2.5 border-none",
+                                                    cell.column.id === "name" && "min-w-[400px] w-[400px]",
+                                                    cell.column.id === "actions" && "sticky right-0 bg-white z-10 text-right pr-4 transition-colors"
+                                                )}
+                                            >
                                                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                             </TableCell>
                                         ))}

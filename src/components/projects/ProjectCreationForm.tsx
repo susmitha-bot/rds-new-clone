@@ -43,6 +43,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog"
 import CustomerCreationForm from '@/components/customer/CustomerCreationForm';
+import { LogoCropperModal } from '@/components/companies/LogoCropperModal';
 
 // --- UI PRIMITIVES (SHADCN STYLE) ---
 const Card = ({ children, className }: { children: React.ReactNode, className?: string }) => (
@@ -119,8 +120,8 @@ const Select = ({ value, onChange, options, disabled = false, placeholder, class
     if (isPlaceholder) return false;
     
     const val = typeof opt === 'string' ? opt : opt.value?.toString();
-    // Always show the "Add New" button so it's available even when search has no matches
-    if (val === '__NEW__') return true;
+    // Exclude __NEW__ from the scrollable list entirely since it will be in the fixed footer
+    if (val === '__NEW__') return false;
 
     const label = typeof opt === 'string' ? opt : opt.label;
     return label.toLowerCase().includes(searchValue.toLowerCase());
@@ -216,6 +217,25 @@ const Select = ({ value, onChange, options, disabled = false, placeholder, class
             </div>
           </div>
         ) : undefined}
+        fixedFooter={
+          options.find(opt => (typeof opt !== 'string' && opt.value === '__NEW__')) ? (
+            <div className="bg-white w-full">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onChange('__NEW__');
+                  setOpen(false);
+                }}
+                onPointerDownCapture={(e) => e.stopPropagation()}
+                className="w-full text-center flex items-center justify-center text-sm font-bold text-slate-800 py-3 hover:bg-slate-50 transition-colors"
+              >
+                {(options.find(opt => typeof opt !== 'string' && opt.value === '__NEW__') as any)?.label}
+              </button>
+            </div>
+          ) : undefined
+        }
       >
         <SelectGroup className="pt-1">
           {value && value !== '' && (
@@ -228,7 +248,11 @@ const Select = ({ value, onChange, options, disabled = false, placeholder, class
               const label = typeof opt === 'string' ? opt : (opt as any).label;
               const val = typeof opt === 'string' ? opt : (opt as any).value.toString();
               return (
-                <SelectItem key={i} value={val} className="text-sm">
+                <SelectItem 
+                  key={i} 
+                  value={val} 
+                  className="text-sm"
+                >
                   {label}
                 </SelectItem>
               );
@@ -296,6 +320,8 @@ export default function ProjectCreationForm() {
 
   const [formData, setFormData] = useState(initialFormState);
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [isCropperOpen, setIsCropperOpen] = useState(false);
+  const [tempImageSrc, setTempImageSrc] = useState<string | null>(null);
 
   useEffect(() => {
     dispatch(fetchCompanyList({ page: 1, limit: 100 }));
@@ -362,12 +388,16 @@ export default function ProjectCreationForm() {
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setImageFile(file);
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setFormData(prev => ({ ...prev, profileImage: reader.result as string }));
-    };
-    reader.readAsDataURL(file);
+    e.target.value = '';
+    setTempImageSrc(URL.createObjectURL(file));
+    setIsCropperOpen(true);
+  };
+
+  const handleCropComplete = (croppedBlob: Blob) => {
+    const croppedFile = new File([croppedBlob], 'project-image.png', { type: 'image/png' });
+    setImageFile(croppedFile);
+    setFormData(prev => ({ ...prev, profileImage: URL.createObjectURL(croppedBlob) }));
+    setIsCropperOpen(false);
   };
 
   const pmVisibleBudget = Number(formData.totalBudget || 0) * (Number(formData.visibilityPercent || 0) / 100);
@@ -498,7 +528,7 @@ export default function ProjectCreationForm() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-6">
       {/* SECTION 1: REGIONAL SETTINGS */}
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-slate-900">{isEditMode ? 'Edit Project' : 'Project Creation Form'}</h1>
@@ -1074,6 +1104,14 @@ export default function ProjectCreationForm() {
           </div>
         </div>
       )}
+
+      <LogoCropperModal
+        isOpen={isCropperOpen}
+        onClose={() => setIsCropperOpen(false)}
+        imageSrc={tempImageSrc}
+        onCrop={handleCropComplete}
+        shape="square"
+      />
 
       <Dialog open={showCustomerDialog} onOpenChange={setShowCustomerDialog}>
         <DialogContent 

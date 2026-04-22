@@ -9,10 +9,9 @@ import { useNavigate } from "react-router-dom"
 
 const getStatusConfig = (status: ProjectStatus) => {
     switch (status) {
-        case 'In Progress': return { bg: 'bg-emerald-50', text: 'text-emerald-700', label: 'In Progress' };
-        case 'Completed': return { bg: 'bg-sky-50', text: 'text-sky-700', label: 'Completed' };
-        case 'Needs Review': return { bg: 'bg-rose-50', text: 'text-rose-700', label: 'Review' };
-        case 'On Hold': return { bg: 'bg-slate-100', text: 'text-slate-600', label: 'Paused' };
+        case 'in progress': return { bg: 'bg-emerald-50', text: 'text-emerald-700', label: 'In Progress' };
+        case 'completed': return { bg: 'bg-sky-50', text: 'text-sky-700', label: 'Completed' };
+        case 'on hold': return { bg: 'bg-slate-100', text: 'text-slate-600', label: 'Paused' };
         default: return { bg: 'bg-gray-50', text: 'text-gray-600', label: status };
     }
 };
@@ -23,7 +22,7 @@ export const ProjectListItem = ({ project }: { project: Project }) => {
     const status = getStatusConfig(project.status);
     const navigate = useNavigate();
 
-    const lead = project.assignee.type === 'user' ? project.assignee : project.assignee.members[0];
+    const lead = project.projectManager?.[0];
 
     return (
         <div
@@ -38,9 +37,9 @@ export const ProjectListItem = ({ project }: { project: Project }) => {
                 </div>
                 <div className="flex flex-col min-w-0">
                     <h3 className="text-[15px] font-semibold text-slate-900 truncate">
-                        {project.title}
+                        {project.projectTitle}
                     </h3>
-                    <span className="text-xs text-slate-400 font-medium">{project.category}</span>
+                    <span className="text-xs text-slate-400 font-medium">{project.industryType}</span>
                 </div>
             </div>
 
@@ -53,13 +52,13 @@ export const ProjectListItem = ({ project }: { project: Project }) => {
                         <Calendar className="h-3 w-3" />
                         <span className="text-[10px] uppercase tracking-wider font-bold">Due Date</span>
                     </div>
-                    <span className="text-sm font-medium text-slate-700">{project.deliveryDate}</span>
+                    <span className="text-sm font-medium text-slate-700">{project.endDate}</span>
                 </div>
 
                 {/* Assignee */}
                 <div className="flex items-center gap-3">
                     <Avatar className="h-8 w-8 ring-2 ring-slate-50">
-                        <AvatarImage src={lead?.avatarUrl} />
+                        <AvatarImage src={lead?.profilePic} />
                         <AvatarFallback className="text-[10px] bg-indigo-50 text-slate-400 font-bold">
                             {lead ? getInitials(lead.name) : "PM"}
                         </AvatarFallback>
@@ -85,17 +84,6 @@ export const ProjectListItem = ({ project }: { project: Project }) => {
                     <Button variant="ghost" size="icon" className="h-9 w-9 text-slate-400 hover:text-slate-600 hover:bg-white rounded-full transition-colors">
                         <MessageSquare className="h-4 w-4" />
                     </Button>
-                    {/* <DropdownMenu>
-                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
-                            <Button variant="ghost" size="icon" className="h-9 w-9 text-slate-400 hover:bg-white rounded-full">
-                                <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48 p-1.5 rounded-xl border-slate-200">
-                            <DropdownMenuItem className="rounded-lg text-sm py-2">Edit Project</DropdownMenuItem>
-                            <DropdownMenuItem className="rounded-lg text-sm py-2 text-rose-600">Archive Project</DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu> */}
                 </div>
                 <ChevronRight className="h-5 w-5 text-slate-300 group-hover:text-[#79bdb8] group-hover:translate-x-1 transition-all" />
             </div>

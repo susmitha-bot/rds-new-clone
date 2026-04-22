@@ -1,5 +1,10 @@
 import { useState, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
+import { useAppDispatch } from "@/store/hooks"
+import { getVendors } from "@/store/slices/vendorslice"
+import { fetchEmployeeList } from "@/store/slices/employeeslice"
+import { getPurchaseOrders } from "@/store/slices/purchaseOrderSlice"
+import { getSpecifications } from "@/store/slices/specificationSlice"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
@@ -9,17 +14,24 @@ import { AssetForm, type AssetFormValues, initialAssetFormValues } from "@/compo
 
 export default function AddAssetPage() {
     const navigate = useNavigate()
+    const dispatch = useAppDispatch()
     const [formValues, setFormValues] = useState<AssetFormValues>(initialAssetFormValues)
     const [existingAssets, setExistingAssets] = useState<(Asset | SoftwareAsset)[]>([])
 
     useEffect(() => {
+        // Hydrate backend data for suggestions
+        dispatch(getVendors({ page: 1, limit: 1000 }));
+        dispatch(fetchEmployeeList({ page: 1, limit: 1000 }));
+        dispatch(getPurchaseOrders());
+        dispatch(getSpecifications());
+
         // Load existing assets from localStorage to compute IDs
         const systems = JSON.parse(localStorage.getItem("assets_systems") || "[]")
         const software = JSON.parse(localStorage.getItem("assets_software") || "[]")
         const hr = JSON.parse(localStorage.getItem("assets_hr") || "[]")
         const custom = JSON.parse(localStorage.getItem("assets_custom") || "[]")
         setExistingAssets([...systems, ...software, ...hr, ...custom])
-    }, [])
+    }, [dispatch])
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
@@ -115,13 +127,6 @@ export default function AddAssetPage() {
             } else if (isCustom) {
                 const current = JSON.parse(localStorage.getItem("assets_custom") || "[]")
                 localStorage.setItem("assets_custom", JSON.stringify([...current, newAsset]))
-
-                // Also register spec type if new
-                const storedSpecs = JSON.parse(localStorage.getItem("custom_specs") || "[]")
-                if (!storedSpecs.includes(formValues.purchaseType)) {
-                    storedSpecs.push(formValues.purchaseType)
-                    localStorage.setItem("custom_specs", JSON.stringify(storedSpecs))
-                }
             } else {
                 const current = JSON.parse(localStorage.getItem("assets_systems") || "[]")
                 localStorage.setItem("assets_systems", JSON.stringify([...current, newAsset]))

@@ -93,7 +93,7 @@ export const createCompany = createAsyncThunk(
     try {
       // If payload is FormData, keep it as is; otherwise, use it directly
       const response = await api.postEvents("/api/v1/company", payload, { headers: { 'Content-Type': 'multipart/form-data' } });
-      return response.data.response.company;
+      return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
     }
@@ -106,7 +106,7 @@ export const editCompany = createAsyncThunk(
   async ({ id, payload }: { id: string; payload: FormData | any }, { rejectWithValue }) => {
     try {
       const response = await api.patchEvent(`/api/v1/company/${id}/update`, payload, { headers: { 'Content-Type': 'multipart/form-data' } });
-      return response.data.response.company;
+      return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
     }

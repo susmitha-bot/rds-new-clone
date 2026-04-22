@@ -9,12 +9,14 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent } from "@/components/ui/card"
+import { PhoneInput } from "@/components/common/PhoneInput"
 import { Upload, X, Plus, Loader2 } from "lucide-react"
 import type { Company, CustomField, CompanyFormValues } from "./company-types"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchCompanyDetail, editCompany } from "@/store/slices/companyslice"
 import { fetchCurrencyList } from "@/store/slices/currencyslice"
 import { LogoCropperModal } from "@/components/companies/LogoCropperModal"
+import { toast } from "sonner"
 
 const CustomFieldsDisplay = ({
     fields = [],
@@ -177,6 +179,7 @@ export default function CompanyEditPage() {
     const [isCropperOpen, setIsCropperOpen] = useState(false)
     const [tempLogoSrc, setTempLogoSrc] = useState<string | null>(null)
     const [isSubmitting, setIsSubmitting] = useState(false)
+    const [errors, setErrors] = useState<Record<string, string>>({})
 
     useEffect(() => {
         if (id) {
@@ -263,6 +266,14 @@ export default function CompanyEditPage() {
 
     const handleChange = (field: keyof CompanyFormValues, value: string) => {
         setForm(prev => ({ ...prev, [field]: value }))
+        // Clear error when user changes the value
+        if (errors[field]) {
+            setErrors(prev => {
+                const newErrors = { ...prev }
+                delete newErrors[field]
+                return newErrors
+            })
+        }
     }
 
     // const handleBankChange = (field: string, value: string) => {
@@ -337,6 +348,17 @@ export default function CompanyEditPage() {
 
     const handleSave = async () => {
         if (!id) return
+
+        const newErrors: Record<string, string> = {}
+        if (!form.name?.trim()) {
+            newErrors.name = "Company name is required"
+        }
+
+        if (Object.keys(newErrors).length > 0) {
+            setErrors(newErrors)
+            toast.error("Please correct the errors before saving")
+            return
+        }
 
         // Filter out custom fields with empty field_title or field_value
         const validCustomFields = form.additional_information?.filter(cf => cf.field_title && cf.field_value) || []
@@ -544,9 +566,21 @@ export default function CompanyEditPage() {
                                         </div>
 
                                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-5 flex-1 w-full pt-1">
-                                            <div className="space-y-1.5">
-                                                <Label className="text-[10px] uppercase font-bold text-slate-500">Company Name</Label>
-                                                <Input placeholder="Acme Corp" value={form.name || ""} onChange={(e) => handleChange("name", e.target.value)} className="h-11 rounded-xl" />
+                                            <div className="space-y-1.5 flex-1">
+                                                <Label className="text-[10px] uppercase font-bold text-slate-500">Company Name <span className="text-red-500">*</span></Label>
+                                                <Input 
+                                                    placeholder="Acme Corp" 
+                                                    value={form.name || ""} 
+                                                    onChange={(e) => handleChange("name", e.target.value)} 
+                                                    className="h-11 rounded-xl" 
+                                                    required 
+                                                    aria-invalid={!!errors.name}
+                                                />
+                                                {errors.name && (
+                                                    <p className="text-[11px] font-medium text-destructive mt-1 animate-in fade-in slide-in-from-top-1 duration-200">
+                                                        {errors.name}
+                                                    </p>
+                                                )}
                                             </div>
                                             <div className="space-y-1.5">
                                                 <Label className="text-[10px] uppercase font-bold text-slate-500">Legal Name</Label>
@@ -813,7 +847,7 @@ export default function CompanyEditPage() {
                                         </div>
                                         <div className="space-y-1.5">
                                             <Label className="text-[10px] uppercase font-bold text-slate-500">Phone</Label>
-                                            <Input placeholder="+1 234 567 8900" value={form.phone || ""} onChange={(e) => handleChange("phone", e.target.value)} className="h-11 rounded-xl" />
+                                            <PhoneInput value={form.phone || ""} onChange={(val) => handleChange("phone", val)} className="h-11 rounded-xl" />
                                         </div>
                                         <div className="space-y-1.5">
                                             <Label className="text-[10px] uppercase font-bold text-slate-500">Email</Label>

@@ -57,13 +57,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+
 import {
   useReactTable,
   getCoreRowModel,
@@ -293,7 +287,7 @@ export default function RolePermissionPage() {
         toast.success("Role created successfully");
         setIsAddDialogOpen(false);
         setNewRoleName("");
-        dispatch(fetchRoleList({ page: 1, limit: 100 }));
+        dispatch(fetchRoleList({ page: 1, limit: pageSize }));
       })
       .catch((err) => toast.error(err || "Failed to create role"));
   };
@@ -592,11 +586,11 @@ export default function RolePermissionPage() {
                   {(loading || roles.length > 0) && (
                     <div className={`flex items-center justify-between px-4 mt-8 border-t border-muted-foreground/5 pt-6 ${loading ? 'opacity-50 pointer-events-none' : ''}`}>
                       <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
-                        Displaying <span className="font-bold text-foreground">{(pageIndex * pageSize) + 1}</span> to <span className="font-bold text-foreground">{Math.min((pageIndex + 1) * pageSize, totalRoles)}</span> of <span className="font-bold text-primary/80">{totalRoles}</span> records
+                        Displaying <span className="">{(pageIndex * pageSize) + 1}</span> to <span className="">{Math.min((pageIndex + 1) * pageSize, totalRoles)}</span> of <span className="">{totalRoles}</span> records
                       </div>
                       
                       <div className="flex items-center gap-6">
-                        <div className="items-center gap-3 lg:flex hidden">
+                        {/* <div className="items-center gap-3 lg:flex hidden">
                           <Label className="text-[11px] font-bold text-muted-foreground/70 uppercase">Per page</Label>
                           <Select
                             value={`${pageSize}`}
@@ -609,12 +603,12 @@ export default function RolePermissionPage() {
                               <SelectItem value="9" className="text-xs">9</SelectItem>
                             </SelectContent>
                           </Select>
-                        </div>
+                        </div> */}
 
                         <div className="flex items-center gap-1.5 text-muted-foreground">
                             <Button 
                               variant="outline" 
-                              className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all rounded-md" 
+                              className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary  text-primary transition-all rounded-md" 
                               onClick={() => setPageIndex(0)} 
                               disabled={loading || pageIndex === 0}
                             >
@@ -622,7 +616,7 @@ export default function RolePermissionPage() {
                             </Button>
                             <Button 
                               variant="outline" 
-                              className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all rounded-md" 
+                              className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary  text-primary transition-all rounded-md" 
                               onClick={() => setPageIndex(prev => Math.max(0, prev - 1))} 
                               disabled={loading || pageIndex === 0}
                             >
@@ -633,7 +627,7 @@ export default function RolePermissionPage() {
                             </div>
                             <Button 
                               variant="outline" 
-                              className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all rounded-md" 
+                              className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all text-primary rounded-md" 
                               onClick={() => setPageIndex(prev => Math.min(totalPages - 1, prev + 1))} 
                               disabled={loading || pageIndex === totalPages - 1}
                             >
@@ -641,7 +635,7 @@ export default function RolePermissionPage() {
                             </Button>
                             <Button 
                               variant="outline" 
-                              className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all rounded-md" 
+                              className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary  text-primary transition-all rounded-md" 
                               onClick={() => setPageIndex(totalPages - 1)} 
                               disabled={loading || pageIndex === totalPages - 1}
                             >

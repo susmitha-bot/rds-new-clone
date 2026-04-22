@@ -8,7 +8,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useLocation } from "react-router-dom"
 
 export function NavMain({
   items,
@@ -17,9 +17,11 @@ export function NavMain({
     title: string
     url: string
     icon?: Icon
+    matchPrefixes?: string[]
   }[]
 }) {
   const navigate = useNavigate()
+  const location = useLocation()
   return (
     <SidebarGroup>
       <SidebarGroupContent className="flex flex-col gap-2">
@@ -44,14 +46,23 @@ export function NavMain({
           </SidebarMenuItem>
         </SidebarMenu>
         <SidebarMenu>
-          {items.map((item) => (
-            <SidebarMenuItem key={item.title} onClick={()=>navigate(item.url)}>
-              <SidebarMenuButton tooltip={item.title}>
-                {item.icon && <item.icon />}
-                <span>{item.title}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
+          {items.map((item) => {
+            const isActive = item.url === "/" 
+              ? location.pathname === "/" 
+              : (location.pathname === item.url || 
+                 (item.matchPrefixes 
+                   ? item.matchPrefixes.some(p => location.pathname === p || location.pathname.startsWith(`${p}/`)) 
+                   : location.pathname.startsWith(`${item.url}/`)
+                 ))
+            return (
+              <SidebarMenuItem key={item.title} onClick={() => navigate(item.url)}>
+                <SidebarMenuButton tooltip={item.title} isActive={isActive}>
+                  {item.icon && <item.icon />}
+                  <span>{item.title}</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )
+          })}
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>

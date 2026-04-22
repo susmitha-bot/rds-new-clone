@@ -1,6 +1,10 @@
 "use client"
 
-import React, { useState, useMemo } from "react"
+import React, { useState, useMemo, useEffect } from "react"
+import { useParams } from "react-router-dom"
+import { useDispatch, useSelector } from "react-redux"
+import type { AppDispatch, RootState } from "@/store/store"
+import { fetchScopeById } from "@/store/slices/scopeSlice"
 import {
   Calendar,
   Target,
@@ -68,24 +72,36 @@ const availableUsers = [
 ]
 
 const ScopeDetailpage = () => {
-  const [showFullDesc, setShowFullDesc] = useState(false)
+  const { projectId, scopeId } = useParams()
+  const dispatch = useDispatch<AppDispatch>()
+  const { selectedScope, scopeDetailLoading } = useSelector((state: RootState) => state.scope)
 
+  useEffect(() => {
+    if (projectId && scopeId) {
+      dispatch(fetchScopeById({ projectId, scopeId }))
+    }
+  }, [projectId, scopeId, dispatch])
+
+  const scope = {
+    title: (selectedScope?.scope_title as string) ?? "",
+    category: (selectedScope?.scope_type as string) ?? "",
+    pricingMode: "sheet" as "hourly" | "sheet",
+    startDate: selectedScope?.start_date
+      ? new Date(selectedScope.start_date as string).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
+      : "-",
+    deliveryDate: selectedScope?.end_date
+      ? new Date(selectedScope.end_date as string).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
+      : "-",
+    description: (selectedScope?.description as string) ?? "",
+    allowedFund: (selectedScope?.initial_fund as number) ?? 0,
+    progress: (selectedScope?.progress as number) ?? 0,
+  }
+
+  const [showFullDesc, setShowFullDesc] = useState(false)
 
   // Modal States
   const [isAddUserModalOpen, setIsAddUserModalOpen] = useState(false)
   const [selectedUser, setSelectedUser] = useState<any>(null)
-
-  // Scope Data
-  const [scope] = useState({
-    title: "Inground Services modeling ",
-    category: "2D Sheets",
-    pricingMode: "sheet" as "hourly" | "sheet",
-    startDate: "Jun 01, 2025",
-    deliveryDate: "Jul 15, 2025",
-    description: "Comprehensive LOD 400 BIM modelling of the complete basement substructure, developed with a high level of geometric accuracy and constructability intent. The scope includes detailed modelling and precise positioning of pile caps, grade beams, raft elements, integrated retaining and diaphragm walls, as well as full moisture and waterproofing barrier systems, strictly in accordance with the May 2025 Geotechnical Investigation Report and approved structural drawings. The model incorporates coordination-ready elements to support interdisciplinary collaboration, including accurately defined sleeve and opening provisions for all required MEP service penetrations (HVAC, plumbing, electrical, and fire systems). Continuous coordination is carried out with the MEP team to resolve clashes and ensure serviceability, and with the civil team to align basement interfaces with external site works such as stormwater drainage, groundwater management systems, and levels coordination. The deliverable is intended to support construction sequencing, quantity take-offs, and clash detection workflows, ensuring compliance with project standards, constructability requirements, and long-term durability considerations.",
-    allowedFund: 120000,
-    progress: 68
-  })
 
   // Sheet-based scope data
   const scopeSheets = [
@@ -395,66 +411,74 @@ const ScopeDetailpage = () => {
     setNewAssigneeData({ userId: "", role: "", hourlyRate: "" });
   }
 
+  if (scopeDetailLoading) {
+    return (
+      <SidebarProvider style={{ "--header-height": "calc(var(--spacing) * 12)" } as React.CSSProperties}>
+        <AppSidebar variant="inset" />
+        <SidebarInset className="bg-white max-h-[95vh] flex items-center justify-center">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-slate-800" />
+        </SidebarInset>
+      </SidebarProvider>
+    )
+  }
+
   return (
-    <SidebarProvider>
+    <SidebarProvider style={{ "--header-height": "calc(var(--spacing) * 12)" } as React.CSSProperties}>
       <AppSidebar variant="inset" />
-      <SidebarInset className="bg-white">
+      <SidebarInset className="bg-white max-h-[95vh]">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <div className="flex w-full items-center gap-2">
             <SidebarTrigger className="-ml-1" />
-            <Separator
-              orientation="vertical"
-              className="mx-2 data-[orientation=vertical]:h-4"
-            />
-            <h1 className="text-base font-semibold"> Scope Details </h1>
+            <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
+            <h1 className="text-base font-semibold">Scope Details</h1>
           </div>
         </header>
 
-        <main className="p-6 max-w-400 mx-auto w-full space-y-12">
+        <main className="flex-1 min-h-0 overflow-y-auto p-6 max-w-400 mx-auto w-full">
+          <div className="space-y-12 pb-20">
 
-          {/* HEADER SECTION */}
-          <section className="overflow-hidden border-b border-slate-300 pb-8">
-            <div className="p-4">
-              <div className="flex flex-col md:flex-row justify-between gap-6">
-                <div className="flex-1">
-                  <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 border border-teal-100">
-                    {scope.category}
-                  </span>
-                  <h2 className="text-2xl font-bold mt-6 tracking-tight text-slate-900 leading-tight">{scope.title}</h2>
-                  <div className="mt-3 flex items-center gap-6 text-xs text-slate-500">
-                    <div className="flex items-center gap-2"><Calendar className="h-4 w-4 opacity-70" /><span>Started: <b className="text-slate-700">{scope.startDate}</b></span></div>
-                    <div className="h-4 w-px bg-slate-200" />
-                    <div className="flex items-center gap-2"><Target className="h-4 w-4 text-slate-500 opacity-70" /><span>Due: <b className="text-slate-700">{scope.deliveryDate}</b></span></div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-10 pr-4">
-                  <div>
-                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Allowed Fund</p>
-                    <p className="text-xl font-bold text-slate-900">${scope.allowedFund.toLocaleString()}</p>
-                  </div>
-                  <div className="h-10 w-px bg-slate-200 self-center" />
-                  <div>
-                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Available</p>
-                    <p className="text-xl font-bold text-teal-600">${availableToClaim.toLocaleString()}</p>
-                  </div>
+          {/* SCOPE HEADER */}
+          <section className="border-b border-slate-200 pb-8">
+            <div className="flex flex-col md:flex-row justify-between gap-6">
+              <div className="flex-1">
+                <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 border border-teal-100">
+                  {scope.category || "—"}
+                </span>
+                <h2 className="text-2xl font-bold mt-4 tracking-tight text-slate-900 leading-tight">{scope.title || "—"}</h2>
+                <div className="mt-3 flex items-center gap-6 text-xs text-slate-500">
+                  <div className="flex items-center gap-2"><Calendar className="h-4 w-4 opacity-70" /><span>Started: <b className="text-slate-700">{scope.startDate}</b></span></div>
+                  <div className="h-4 w-px bg-slate-200" />
+                  <div className="flex items-center gap-2"><Target className="h-4 w-4 opacity-70" /><span>Due: <b className="text-slate-700">{scope.deliveryDate}</b></span></div>
                 </div>
               </div>
-              <div className="pt-4 border-t border-slate-50 mt-6">
+              <div className="flex items-center gap-10 pr-4">
+                <div>
+                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Allowed Fund</p>
+                  <p className="text-xl font-bold text-slate-900">${scope.allowedFund.toLocaleString()}</p>
+                </div>
+                <div className="h-10 w-px bg-slate-200 self-center" />
+                <div>
+                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Available</p>
+                  <p className="text-xl font-bold text-teal-600">${availableToClaim.toLocaleString()}</p>
+                </div>
+              </div>
+            </div>
+            {scope.description && (
+              <div className="mt-6 pt-4 border-t border-slate-100">
                 <p className="text-sm leading-relaxed text-slate-600" style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: showFullDesc ? "unset" : 3, overflow: "hidden" }}>{scope.description}</p>
-                <button onClick={() => setShowFullDesc(!showFullDesc)} className="mt-2 text-[11px] font-black uppercase tracking-widest text-teal-700 flex items-center gap-1">
+                <button onClick={() => setShowFullDesc(!showFullDesc)} className="mt-2 text-[11px] font-black uppercase tracking-widest text-teal-700">
                   {showFullDesc ? "Read less" : "Read full brief"}
                 </button>
               </div>
-              <div className="mt-8 space-y-2">
-                <div className="flex justify-between items-end">
-                  <span className="text-[10px] font-black uppercase text-slate-400">Scope Progress</span>
-                  <span className="text-sm font-bold text-teal-700">{scope.progress}%</span>
-                </div>
-                <Progress value={scope.progress} className="h-1.5" />
+            )}
+            <div className="mt-6 space-y-2">
+              <div className="flex justify-between items-end">
+                <span className="text-[10px] font-black uppercase text-slate-400">Scope Progress</span>
+                <span className="text-sm font-bold text-teal-700">{scope.progress}%</span>
               </div>
+              <Progress value={scope.progress} className="h-1.5" />
             </div>
           </section>
-
 
           {/* ASSIGNEES SECTION */}
           <section className="px-4 space-y-6">
@@ -963,7 +987,7 @@ const ScopeDetailpage = () => {
                       <Activity className="h-4 w-4 text-slate-400" /> Recent Activity
                     </h4>
                     <div className="space-y-0 relative border-l-2 border-slate-100 ml-2">
-                      {selectedUser?.updates.map((update: any, index: number) => (
+                      {selectedUser?.updates?.map((update: any, index: number) => (
                         <div key={index} className="pl-6 pb-6 relative last:pb-0">
                           <div className="absolute -left-1.75 top-1.5 h-3.5 w-3.5 rounded-full bg-white border-2 border-teal-500" />
                           <p className="text-xs font-bold text-slate-400 mb-1">{update.date}</p>
@@ -1075,6 +1099,7 @@ const ScopeDetailpage = () => {
               </div>
             </DialogContent>
           </Dialog>
+          </div>
         </main>
       </SidebarInset>
     </SidebarProvider>

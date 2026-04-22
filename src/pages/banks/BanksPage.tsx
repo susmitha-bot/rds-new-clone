@@ -10,6 +10,8 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchBankList, createBank, updateBank, deleteBank } from "@/store/slices/bankslice"
 import { fetchCompanyList } from "@/store/slices/companyslice"
 import { useDebounce } from "@/hooks/use-debounce"
+import { CreationSuccessDialog } from "@/components/common/CreationSuccessDialog"
+import { useNavigate } from "react-router-dom"
 
 export default function BanksPage() {
     const dispatch = useAppDispatch()
@@ -24,6 +26,9 @@ export default function BanksPage() {
     const [search, setSearch] = useState("")
     const [columnFilters, setColumnFilters] = useState<any[]>([])
     const debouncedSearch = useDebounce(search, 500)
+    const [showSuccessDialog, setShowSuccessDialog] = useState(false)
+    const [createdBank, setCreatedBank] = useState<any>(null)
+    const navigate = useNavigate()
 
     useEffect(() => {
         dispatch(fetchBankList({
@@ -37,6 +42,13 @@ export default function BanksPage() {
     useEffect(() => {
         dispatch(fetchCompanyList({ limit: 1000 }))
     }, [dispatch])
+
+    const resetForm = () => {
+        setCreatedBank(null)
+        setEditingBank(null)
+        setDialogOpen(true)
+        setShowSuccessDialog(false)
+    }
 
     const handleAdd = () => {
         setEditingBank(null)
@@ -56,7 +68,9 @@ export default function BanksPage() {
         if (editingBank) {
             await dispatch(updateBank({ id: editingBank.id!, payload: bank }))
         } else {
-            await dispatch(createBank(bank))
+            const result = await dispatch(createBank(bank)).unwrap()
+            setCreatedBank(result)
+            setShowSuccessDialog(true)
         }
         setDialogOpen(false)
     }
@@ -116,6 +130,29 @@ export default function BanksPage() {
                     onSave={handleSave}
                     editingBank={editingBank}
                 />
+
+                {createdBank && (
+                    <CreationSuccessDialog
+                        open={showSuccessDialog}
+                        onOpenChange={setShowSuccessDialog}
+                        title="Bank Registered!"
+                        message={`Bank account ending in ...${createdBank.accountNumber?.slice(-4) || ''} has been added.`}
+                        details={[
+                            { label: "Bank Name", value: createdBank.name },
+                            { label: "Account No", value: createdBank.accountNumber, isMono: true },
+                            { label: "Branch", value: createdBank.branch },
+                            { label: "Company", value: companies.find(c => c.id === createdBank.companyId)?.name || "N/A" }
+                        ]}
+                        onViewDetails={() => {
+                            setShowSuccessDialog(false)
+                            navigate(`/banks/${createdBank.id}`)
+                        }}
+                        onBackToList={() => {
+                            setShowSuccessDialog(false)
+                        }}
+                        onClose={resetForm}
+                    />
+                )}
             </div>
         </SidebarInset>
     )

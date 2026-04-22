@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { getPurchaseOrders, updatePurchaseOrder } from "@/store/slices/purchaseOrderSlice"
+import { getSpecifications } from "@/store/slices/specificationSlice"
 import {
     Plus,
 } from "lucide-react"
@@ -48,6 +51,24 @@ const PurchaseOrderPage = () => {
     const [isViewPOOpen, setIsViewPOOpen] = useState(false)
     const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
     const [pendingAssets, setPendingAssets] = useState<AssetFormValues[]>([])
+    const [editAssetsSeed, setEditAssetsSeed] = useState<AssetFormValues[] | undefined>(undefined)
+
+    // If user came back from PO form via "Edit Items", reopen the asset-selection dialog pre-filled
+    useEffect(() => {
+        if (localStorage.getItem('editingPOAssets') === '1') {
+            const pending = localStorage.getItem('pendingPOAssets')
+            if (pending) {
+                try {
+                    const parsed = JSON.parse(pending) as AssetFormValues[]
+                    setEditAssetsSeed(parsed)
+                    setIsAssetSelectionOpen(true)
+                } catch (e) {
+                    console.error("Failed to parse pending assets for edit:", e)
+                }
+            }
+            localStorage.removeItem('editingPOAssets')
+        }
+    }, [])
 
     // Trigger re-render on storage change (simple way for now)
     const [version, setVersion] = useState(0);
@@ -66,69 +87,47 @@ const PurchaseOrderPage = () => {
         setAllAssets([...systems, ...software, ...hr]);
     }, [version])
 
-    const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>(() => {
-        // Use version to trigger re-init
-        const storedPOs = localStorage.getItem('purchaseOrders')
-        if (storedPOs) {
-            try {
-                return JSON.parse(storedPOs)
-            } catch (e) {
-                console.error("Failed to parse stored POs:", e)
-            }
-        }
-        return [
-            {
-                id: DEFAULT_PO_ID,
-                date: "2024-03-20",
-                ventureId: "V-0003",
-                clientDetails: {
-                    name: "Cloud House Technologies",
-                    address: "789 Tech Park, TX",
-                    attn: "John Smith",
-                    email: "support@cloudhouse.com"
-                },
-                items: [],
-                totalAmount: 1345500,
-                paymentTerms: DEFAULT_PAYMENT_TERMS,
-                gst: DEFAULT_GST_TEXT,
-                notes: DEFAULT_NOTES_TEXT,
-                status: "Waiting for Approval"
-            }
-        ]
-    })
+    const dispatch = useAppDispatch()
+    const { purchaseOrders, loadingList } = useAppSelector((state) => state.purchaseOrder) || { purchaseOrders: [], loadingList: false }
 
     useEffect(() => {
-        const storedPOs = localStorage.getItem('purchaseOrders')
-        if (!storedPOs) {
-            localStorage.setItem('purchaseOrders', JSON.stringify(purchaseOrders))
-        }
-    }, [])
+        dispatch(getPurchaseOrders());
+        dispatch(getSpecifications());
+    }, [dispatch])
 
-    const handleAssetsProceed = (selectedItems: AssetFormValues[]) => {
+    // Preload the lazy-loaded PurchaseOrderCreatePage chunk so the transition after "Proceed"
+    // is instant instead of briefly falling back to the PO list while the chunk downloads.
+    useEffect(() => {
+        if (isAssetSelectionOpen || isCreateDialogOpen) {
+            import("./PurchaseOrderCreatePage")
+        }
+    }, [isAssetSelectionOpen, isCreateDialogOpen])
+
+    const handleAssetsProceed = async (selectedItems: AssetFormValues[]) => {
         localStorage.setItem('pendingPOAssets', JSON.stringify(selectedItems))
+        await import("./PurchaseOrderCreatePage")
         navigate('/purchase-orders/create')
-        setIsAssetSelectionOpen(false)
     }
 
-    const handleCreatePO = () => {
+    const handleCreatePO = async () => {
         if (selectedVendorId) {
             localStorage.setItem('pendingPOAssets', JSON.stringify(pendingAssets))
-            navigate(`/purchase-orders/create/${selectedVendorId}`)
+            await import("./PurchaseOrderCreatePage")
             setIsCreateDialogOpen(false)
+            navigate(`/purchase-orders/create/${selectedVendorId}`)
             setPendingAssets([])
             setSelectedVendorId("")
         }
     }
 
-    const handleStatusChange = (id: string, newStatus: PurchaseOrder['status']) => {
+    const handleStatusChange = async (id: string, newStatus: PurchaseOrder['status']) => {
         const po = purchaseOrders.find(p => p.id === id);
         if (!po) return;
 
-        const updatedPOs = purchaseOrders.map(p =>
-            p.id === id ? { ...p, status: newStatus } : p
-        );
-        setPurchaseOrders(updatedPOs);
-        localStorage.setItem('purchaseOrders', JSON.stringify(updatedPOs));
+        // Map status to backed expected format if needed
+        let backendStatus = newStatus === 'Waiting for Approval' ? 'waiting_for_approval' : newStatus.toLowerCase();
+
+        await dispatch(updatePurchaseOrder({ poId: id, payload: { status: backendStatus } }));
 
         if (newStatus === 'Purchased') {
             injectAssetsFromPO(po);
@@ -138,9 +137,8 @@ const PurchaseOrderPage = () => {
 
     const handleDeletePO = (id: string) => {
         if (confirm(`Are you sure you want to cancel/delete PO: ${id}?`)) {
-            const updatedPOs = purchaseOrders.filter(po => po.id !== id)
-            setPurchaseOrders(updatedPOs)
-            localStorage.setItem('purchaseOrders', JSON.stringify(updatedPOs))
+           // Wait, backend has NO delete API in user examples, but I can dispatch a cancel payload
+           dispatch(updatePurchaseOrder({ poId: id, payload: { status: 'cancelled' } }));
         }
     }
 
@@ -157,7 +155,7 @@ const PurchaseOrderPage = () => {
     }
 
     return (
-        <SidebarInset className="bg-white">
+        <SidebarInset className="bg-white max-h-[95vh]">
             <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
                 <div className="flex w-full items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
@@ -168,9 +166,9 @@ const PurchaseOrderPage = () => {
                 </div>
             </header>
 
-            <div className="flex flex-col gap-8 p-8 max-w-400 mx-auto w-full min-h-screen">
+            <div className="flex flex-col gap-4 p-6 pb-0 max-w-400 mx-auto w-full h-[calc(100vh-3rem)] overflow-y-auto">
                 {/* Header Section */}
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-4 shrink-0">
                     <div className="flex items-center gap-4">
                         <div>
                             <h1 className="text-2xl font-bold tracking-tight text-primary">Purchase Register</h1>
@@ -187,7 +185,7 @@ const PurchaseOrderPage = () => {
                 </div>
 
                 {/* Main Table Content */}
-                <main className="flex-1">
+                <main className="flex-1 min-h-0 overflow-hidden">
                     <PurchaseOrderTable
                         data={purchaseOrders}
                         onDelete={handleDeletePO}
@@ -200,9 +198,13 @@ const PurchaseOrderPage = () => {
             {/* Select Assets Step */}
             <MultiAssetSelectionDialog
                 isOpen={isAssetSelectionOpen}
-                onOpenChange={setIsAssetSelectionOpen}
+                onOpenChange={(open) => {
+                    setIsAssetSelectionOpen(open)
+                    if (!open) setEditAssetsSeed(undefined)
+                }}
                 onProceed={handleAssetsProceed}
                 existingAssets={allAssets}
+                initialItems={editAssetsSeed}
             />
 
             {/* Select Vendor Step */}

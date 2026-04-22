@@ -14,7 +14,9 @@ import {
   Link,
   Plus,
   X,
-  Hash
+  Hash,
+  Loader2,
+  Pencil,
 } from "lucide-react"
 
 import {
@@ -30,12 +32,16 @@ import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Slider } from "@/components/ui/slider"
+import { toast } from "sonner"
+import { useAppDispatch } from "@/store/hooks"
+import { createScope } from "@/store/slices/scopeSlice"
 
 interface CreateScopeModalProps {
   isOpen: boolean
   setIsOpen: (open: boolean) => void
   totalProjectBudget: number
   alreadyAllocated: number
+  projectId: string | number
 }
 
 export default function CreateScopeModal({
@@ -43,15 +49,41 @@ export default function CreateScopeModal({
   setIsOpen,
   totalProjectBudget,
   alreadyAllocated,
+  projectId,
 }: CreateScopeModalProps) {
-  const [scopeType, setScopeType] = useState<"Model" | "Sheets" | null>(null)
+  const dispatch = useAppDispatch()
+  const [loading, setLoading] = useState(false)
+
+  // Identity fields
+  const [title, setTitle] = useState("")
+  const [description, setDescription] = useState("")
+  const [startDate, setStartDate] = useState("")
+  const [endDate, setEndDate] = useState("")
+
+  // Scope type & pricing
+  const [scopeType, setScopeType] = useState<string | null>(null)
+  const [customScopeTypes, setCustomScopeTypes] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem("custom_scope_types") || "[]") } catch { return [] }
+  })
+  const [showCustomInput, setShowCustomInput] = useState(false)
+  const [newCustomTypeInput, setNewCustomTypeInput] = useState("")
   const [sheetPricingMode, setSheetPricingMode] = useState<"hourly" | "sheet">("hourly")
   const [sheetCount, setSheetCount] = useState<number>(0)
-  const [sheetDetails, setSheetDetails] = useState<{ name: string; price: number }[]>([])
+  const [sheetDetails, setSheetDetails] = useState<{
+    name: string
+    price: number
+    drawing_number: string
+    drawing_description: string
+    drawing_category: string
+  }[]>([])
   const [hourlyPrice, setHourlyPrice] = useState<number>(0)
+
+  // Financial fields
   const [baseAmount, setBaseAmount] = useState<number>(0)
   const [variation, setVariation] = useState<number>(0)
   const [visibilityPercent, setVisibilityPercent] = useState<number>(100)
+
+  // Links
   const [links, setLinks] = useState<{ label: string; url: string }[]>([])
 
   const handleSheetCountChange = (count: number) => {
@@ -59,36 +91,137 @@ export default function CreateScopeModal({
     const newDetails = Array.from({ length: count }, (_, i) => ({
       name: sheetDetails[i]?.name || "",
       price: sheetDetails[i]?.price || 0,
+      drawing_number: sheetDetails[i]?.drawing_number || "",
+      drawing_description: sheetDetails[i]?.drawing_description || "",
+      drawing_category: sheetDetails[i]?.drawing_category || "",
     }))
     setSheetDetails(newDetails)
   }
 
-  const updateSheetDetail = (index: number, field: "name" | "price", value: string) => {
+  const updateSheetDetail = (
+    index: number,
+    field: "name" | "price" | "drawing_number" | "drawing_description" | "drawing_category",
+    value: string,
+  ) => {
     const updated = [...sheetDetails]
-    if (field === "name") updated[index].name = value
-    else updated[index].price = Number(value)
+    if (field === "price") updated[index].price = Number(value)
+    else updated[index][field] = value
     setSheetDetails(updated)
   }
 
   const addLink = () => setLinks([...links, { label: "", url: "" }])
   const removeLink = (index: number) => setLinks(links.filter((_, i) => i !== index))
-  const updateLink = (index: number, field: 'label' | 'url', value: string) => {
+  const updateLink = (index: number, field: "label" | "url", value: string) => {
     const newLinks = [...links]
     newLinks[index][field] = value
     setLinks(newLinks)
   }
 
+  const addCustomType = (name: string) => {
+    const updated = [...customScopeTypes, name]
+    setCustomScopeTypes(updated)
+    localStorage.setItem("custom_scope_types", JSON.stringify(updated))
+    setScopeType(name)
+    setShowCustomInput(false)
+    setNewCustomTypeInput("")
+  }
+
+  const resetForm = () => {
+    setTitle("")
+    setDescription("")
+    setStartDate("")
+    setEndDate("")
+    setScopeType(null)
+    setShowCustomInput(false)
+    setNewCustomTypeInput("")
+    setSheetPricingMode("hourly")
+    setSheetCount(0)
+    setSheetDetails([])
+    setHourlyPrice(0)
+    setBaseAmount(0)
+    setVariation(0)
+    setVisibilityPercent(100)
+    setLinks([])
+  }
+
+  const isCustomType = scopeType !== null && scopeType !== "Model" && scopeType !== "Sheets"
+
   const remainingBudget = totalProjectBudget - alreadyAllocated
   const totalScopeValue = baseAmount + variation
   const pmVisibleAmount = totalScopeValue * (visibilityPercent / 100)
   const isOverBudget = totalScopeValue > remainingBudget
-  console.log(hourlyPrice);
 
   const fmt = (val: number) =>
     new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 }).format(val)
 
+  const buildSheetDetails = () => ({
+    no_of_sheets: sheetCount,
+    sheet_details: sheetDetails.map((s) => ({
+      sheet_name: s.name,
+      price: s.price,
+      drawing_number: s.drawing_number,
+      drawing_description: s.drawing_description,
+      drawing_category: s.drawing_category,
+    })),
+  })
+
+  const handleSubmit = async () => {
+    const isSheetBased = sheetPricingMode === "sheet"
+    const mappedSheetDetails = sheetDetails.map((s) => ({
+      sheet_name: s.name,
+      price: s.price,
+      drawing_number: s.drawing_number,
+      drawing_description: s.drawing_description,
+      drawing_category: s.drawing_category,
+    }))
+
+    const payload: Record<string, unknown> = {
+      scope_title: title.trim(),
+      scope_type: scopeType === "Model" ? "3d_model" : scopeType === "Sheets" ? "2d_model" : "custom",
+      description: description.trim() || undefined,
+      start_date: startDate ? new Date(startDate).toISOString() : undefined,
+      end_date: endDate ? new Date(endDate).toISOString() : undefined,
+      initial_fund: baseAmount,
+      variation,
+      pm_visibility: visibilityPercent,
+      visible_amount: Math.round((visibilityPercent / 100) * baseAmount),
+      reference_links: links.filter((l) => l.label.trim() && l.url.trim()),
+    }
+
+    if (scopeType === "Model") {
+      payload.model_3d = { hourly_price: hourlyPrice }
+    } else if (scopeType === "Sheets") {
+      payload.model_2d = {
+        pricing_type: isSheetBased ? "sheet_based" : "hourly",
+        hourly_price: isSheetBased ? 0 : hourlyPrice,
+        no_of_sheets: isSheetBased ? sheetCount : 0,
+        ...(isSheetBased && mappedSheetDetails.length > 0 && { sheet_details: mappedSheetDetails }),
+      }
+    } else if (isCustomType) {
+      payload.custom_type_name = scopeType
+      payload.model_custom = {
+        pricing_type: isSheetBased ? "sheet_based" : "hourly",
+        hourly_price: isSheetBased ? 0 : hourlyPrice,
+        no_of_sheets: isSheetBased ? sheetCount : 0,
+        ...(isSheetBased && mappedSheetDetails.length > 0 && { sheet_details: mappedSheetDetails }),
+      }
+    }
+
+    try {
+      setLoading(true)
+      await dispatch(createScope({ projectId, payload })).unwrap()
+      toast.success("Scope created successfully")
+      resetForm()
+      setIsOpen(false)
+    } catch (error) {
+      toast.error(error as string)
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!loading) { setIsOpen(open); if (!open) resetForm() } }}>
       <DialogContent className="p-0 border-none shadow-2xl bg-white rounded-xl overflow-hidden w-[95vw] lg:max-w-5xl max-h-[90vh] flex flex-col">
 
         {/* HEADER */}
@@ -104,7 +237,7 @@ export default function CreateScopeModal({
           </div>
         </DialogHeader>
 
-        {/* BODY - Single Scroll */}
+        {/* BODY */}
         <div className="flex-1 overflow-y-auto">
           <div className="flex flex-col lg:flex-row min-h-full">
 
@@ -112,13 +245,18 @@ export default function CreateScopeModal({
             <div className="flex-1 p-8 lg:border-r border-slate-100 space-y-8">
               <div className="space-y-2">
                 <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Scope Title</Label>
-                <Input placeholder="e.g. Structural Steel Modeling" className="h-11 border-slate-200 focus:ring-slate-400" />
+                <Input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Structural Steel Modeling"
+                  className="h-11 border-slate-200 focus:ring-slate-400"
+                />
               </div>
 
-              {/* CLEAN SCOPE TYPE */}
+              {/* SCOPE TYPE */}
               <div className="space-y-3">
                 <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Scope Type</Label>
-                <div className="flex gap-4">
+                <div className="flex flex-wrap gap-3">
                   <button
                     onClick={() => setScopeType("Model")}
                     className={`flex-1 flex items-center justify-between p-4 rounded-lg border transition-all ${scopeType === "Model"
@@ -146,11 +284,76 @@ export default function CreateScopeModal({
                     </div>
                     {scopeType === "Sheets" && <Check size={16} className="text-slate-900" />}
                   </button>
+
+                  {customScopeTypes.map((type) => (
+                    <button
+                      key={type}
+                      onClick={() => setScopeType(type)}
+                      className={`flex-1 flex items-center justify-between p-4 rounded-lg border transition-all ${scopeType === type
+                        ? "border-slate-900 bg-slate-50 text-slate-900"
+                        : "border-slate-200 bg-white text-slate-400 hover:border-slate-300"
+                        }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <Pencil size={18} />
+                        <span className="text-sm font-medium">{type}</span>
+                      </div>
+                      {scopeType === type && <Check size={16} className="text-slate-900" />}
+                    </button>
+                  ))}
                 </div>
+
+                {showCustomInput ? (
+                  <div className="flex gap-2 items-center pt-1">
+                    <Input
+                      autoFocus
+                      value={newCustomTypeInput}
+                      onChange={(e) => setNewCustomTypeInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          const trimmed = newCustomTypeInput.trim()
+                          if (!trimmed) return
+                          addCustomType(trimmed)
+                        }
+                        if (e.key === "Escape") { setShowCustomInput(false); setNewCustomTypeInput("") }
+                      }}
+                      placeholder="e.g. Structural Analysis"
+                      className="h-9 border-slate-200 text-sm flex-1"
+                    />
+                    <Button
+                      size="sm"
+                      disabled={!newCustomTypeInput.trim()}
+                      onClick={() => {
+                        const trimmed = newCustomTypeInput.trim()
+                        if (!trimmed) return
+                        addCustomType(trimmed)
+                      }}
+                      className="h-9 px-4 bg-slate-900 hover:bg-black text-white text-xs font-bold"
+                    >
+                      Add
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => { setShowCustomInput(false); setNewCustomTypeInput("") }}
+                      className="h-9 w-9 p-0 text-slate-400 hover:text-slate-600"
+                    >
+                      <X size={14} />
+                    </Button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setShowCustomInput(true)}
+                    className="text-xs font-semibold text-slate-400 hover:text-slate-600 flex items-center gap-1.5 transition-colors"
+                  >
+                    <Plus size={12} />
+                    Add Custom Type
+                  </button>
+                )}
               </div>
 
-              {/* PRICING MODE — only when 2D Sheets selected */}
-              {scopeType === "Sheets" && (
+              {/* PRICING MODE — for 2D Sheets and custom types */}
+              {(scopeType === "Sheets" || isCustomType) && (
                 <div className="space-y-3">
                   <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pricing Mode</Label>
                   <div className="flex gap-3">
@@ -184,8 +387,8 @@ export default function CreateScopeModal({
                 </div>
               )}
 
-              {/* SHEET DETAILS — only for sheet-based pricing */}
-              {scopeType === "Sheets" && sheetPricingMode === "sheet" && (
+              {/* SHEET DETAILS — for sheet-based pricing on 2D Sheets and custom types */}
+              {(scopeType === "Sheets" || isCustomType) && sheetPricingMode === "sheet" && (
                 <div className="space-y-4">
                   <div className="space-y-2">
                     <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
@@ -204,25 +407,46 @@ export default function CreateScopeModal({
                   {sheetCount > 0 && (
                     <div className="space-y-2">
                       <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Sheet Details</Label>
-                      <div className="space-y-2">
+                      <div className="space-y-3">
                         {sheetDetails.map((sheet, i) => (
-                          <div key={i} className="flex gap-2 items-center">
-                            <span className="text-[10px] font-bold text-slate-400 w-5 shrink-0 text-center">{i + 1}</span>
-                            <Input
-                              placeholder={`Sheet ${i + 1} name`}
-                              value={sheet.name}
-                              onChange={(e) => updateSheetDetail(i, "name", e.target.value)}
-                              className="h-9 border-slate-200 text-xs flex-1"
-                            />
-                            <div className="relative w-28 shrink-0">
-                              <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">$</span>
+                          <div key={i} className="rounded-lg border border-slate-200 p-3 space-y-2 bg-white">
+                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Sheet {i + 1}</span>
+                            <div className="grid grid-cols-3 gap-2">
+                              <Input
+                                placeholder="Sheet name"
+                                value={sheet.name}
+                                onChange={(e) => updateSheetDetail(i, "name", e.target.value)}
+                                className="h-9 border-slate-200 text-xs"
+                              />
                               <Input
                                 type="number"
-                                placeholder="Price"
-                                value={sheet.price || ""}
-                                onChange={(e) => updateSheetDetail(i, "price", e.target.value)}
-                                className="h-9 pl-6 border-slate-200 text-xs font-medium"
+                                placeholder="Drawing No."
+                                value={sheet.drawing_number}
+                                onChange={(e) => updateSheetDetail(i, "drawing_number", e.target.value)}
+                                className="h-9 border-slate-200 text-xs"
                               />
+                              <Input
+                                placeholder="Category"
+                                value={sheet.drawing_category}
+                                onChange={(e) => updateSheetDetail(i, "drawing_category", e.target.value)}
+                                className="h-9 border-slate-200 text-xs"
+                              />
+                              <Input
+                                placeholder="Description"
+                                value={sheet.drawing_description}
+                                onChange={(e) => updateSheetDetail(i, "drawing_description", e.target.value)}
+                                className="h-9 border-slate-200 text-xs col-span-2"
+                              />
+                              <div className="relative">
+                                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">$</span>
+                                <Input
+                                  type="number"
+                                  placeholder="Price"
+                                  value={sheet.price || ""}
+                                  onChange={(e) => updateSheetDetail(i, "price", e.target.value)}
+                                  className="h-9 pl-6 border-slate-200 text-xs font-medium"
+                                />
+                              </div>
                             </div>
                           </div>
                         ))}
@@ -240,7 +464,12 @@ export default function CreateScopeModal({
 
               <div className="space-y-2">
                 <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Description</Label>
-                <Textarea placeholder="Scope details..." className="min-h-[100px] border-slate-200 resize-none" />
+                <Textarea
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Scope details..."
+                  className="min-h-[100px] border-slate-200 resize-none"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -248,13 +477,23 @@ export default function CreateScopeModal({
                   <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
                     <CalendarDays size={12} /> Start Date
                   </Label>
-                  <Input type="date" className="h-10 border-slate-200 text-xs font-medium uppercase" />
+                  <Input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="h-10 border-slate-200 text-xs font-medium uppercase"
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
                     <CalendarDays size={12} /> End Date
                   </Label>
-                  <Input type="date" className="h-10 border-slate-200 text-xs font-medium uppercase" />
+                  <Input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="h-10 border-slate-200 text-xs font-medium uppercase"
+                  />
                 </div>
               </div>
 
@@ -272,13 +511,13 @@ export default function CreateScopeModal({
                       <Input
                         placeholder="Label (e.g. Specs)"
                         value={link.label}
-                        onChange={(e) => updateLink(index, 'label', e.target.value)}
+                        onChange={(e) => updateLink(index, "label", e.target.value)}
                         className="h-9 border-slate-200 text-xs flex-1"
                       />
                       <Input
                         placeholder="URL (https://...)"
                         value={link.url}
-                        onChange={(e) => updateLink(index, 'url', e.target.value)}
+                        onChange={(e) => updateLink(index, "url", e.target.value)}
                         className="h-9 border-slate-200 text-xs flex-[2]"
                       />
                       <Button
@@ -311,13 +550,10 @@ export default function CreateScopeModal({
               </div>
 
               <div className="space-y-5">
-                {/* NEW HOURLY PRICE FIELD */}
-
-
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
                     <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Base Fund</Label>
-                    <span className={`text-[10px] font-bold ${isOverBudget ? 'text-red-500' : 'text-slate-400'}`}>
+                    <span className={`text-[10px] font-bold ${isOverBudget ? "text-red-500" : "text-slate-400"}`}>
                       Remaining: {fmt(remainingBudget)}
                     </span>
                   </div>
@@ -325,8 +561,9 @@ export default function CreateScopeModal({
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
                     <Input
                       type="number"
+                      value={baseAmount || ""}
                       onChange={(e) => setBaseAmount(Number(e.target.value))}
-                      className={`pl-7 h-12 bg-white font-bold text-lg ${isOverBudget ? 'border-red-200 focus:ring-red-500' : 'border-slate-200 shadow-sm'}`}
+                      className={`pl-7 h-12 bg-white font-bold text-lg ${isOverBudget ? "border-red-200 focus:ring-red-500" : "border-slate-200 shadow-sm"}`}
                     />
                   </div>
                 </div>
@@ -337,19 +574,22 @@ export default function CreateScopeModal({
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
                     <Input
                       type="number"
+                      value={variation || ""}
                       onChange={(e) => setVariation(Number(e.target.value))}
-                      className={`pl-7 h-12 bg-white font-bold text-lg ${isOverBudget ? 'border-red-200 focus:ring-red-500' : 'border-slate-200 shadow-sm'}`}
+                      className={`pl-7 h-12 bg-white font-bold text-lg ${isOverBudget ? "border-red-200 focus:ring-red-500" : "border-slate-200 shadow-sm"}`}
                     />
                   </div>
                 </div>
+
                 {isOverBudget && (
                   <div className="flex items-center gap-2 text-red-500 text-[10px] font-bold uppercase p-2 rounded-lg bg-red-50 border border-red-100">
                     <AlertCircle size={14} /> Exceeds Project Budget
                   </div>
                 )}
               </div>
-              {/* Hourly Price — only for Model or Sheets+Hourly */}
-              {(scopeType === "Model" || (scopeType === "Sheets" && sheetPricingMode === "hourly")) && (
+
+              {/* Hourly Price — for Model, or Sheets/custom type + hourly pricing */}
+              {(scopeType === "Model" || ((scopeType === "Sheets" || isCustomType) && sheetPricingMode === "hourly")) && (
                 <div className="space-y-2">
                   <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
                     <Clock size={12} /> Hourly Price (Rate)
@@ -359,6 +599,7 @@ export default function CreateScopeModal({
                     <Input
                       type="number"
                       placeholder="0.00"
+                      value={hourlyPrice || ""}
                       onChange={(e) => setHourlyPrice(Number(e.target.value))}
                       className="pl-7 h-10 bg-white border-slate-200 font-medium"
                     />
@@ -378,7 +619,7 @@ export default function CreateScopeModal({
                     <Input
                       type="number"
                       value={visibilityPercent}
-                      onChange={(e) => setVisibilityPercent(Math.min(100, Number(e.target.value)))}
+                      onChange={(e) => setVisibilityPercent(Math.min(100, Math.max(0, Number(e.target.value))))}
                       className="h-8 pr-5 text-right text-xs font-bold border-slate-200"
                     />
                     <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 font-bold">%</span>
@@ -400,16 +641,29 @@ export default function CreateScopeModal({
         <DialogFooter className="px-8 py-5 border-t border-slate-100 bg-white shrink-0 sm:justify-between items-center flex-row">
           <div className="text-left hidden sm:block">
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none mb-1">Total Scope</p>
-            <p className={`text-xl font-bold tracking-tight ${isOverBudget ? 'text-red-500' : 'text-slate-900'}`}>{fmt(totalScopeValue)}</p>
+            <p className={`text-xl font-bold tracking-tight ${isOverBudget ? "text-red-500" : "text-slate-900"}`}>{fmt(totalScopeValue)}</p>
           </div>
           <div className="flex gap-3 w-full sm:w-auto">
-            <Button variant="ghost" onClick={() => setIsOpen(false)} className="text-xs font-semibold text-slate-400">Cancel</Button>
             <Button
-              disabled={isOverBudget || totalScopeValue <= 0 || !scopeType}
-              onClick={() => setIsOpen(false)}
-              className="bg-slate-900 hover:bg-black text-white px-8 h-10 rounded-lg text-xs font-bold shadow-md shadow-slate-200 transition-all disabled:opacity-50"
+              variant="ghost"
+              onClick={() => { setIsOpen(false); resetForm() }}
+              disabled={loading}
+              className="text-xs font-semibold text-slate-400"
             >
-              Create Scope
+              Cancel
+            </Button>
+            <Button
+              disabled={isOverBudget || totalScopeValue <= 0 || !scopeType || loading}
+              onClick={handleSubmit}
+              className="bg-slate-900 hover:bg-black text-white px-8 h-10 rounded-lg text-xs font-bold shadow-md shadow-slate-200 transition-all disabled:opacity-50 min-w-[140px]"
+            >
+              {loading ? (
+                <span className="flex items-center gap-2">
+                  <Loader2 size={14} className="animate-spin" /> Creating...
+                </span>
+              ) : (
+                "Create Scope"
+              )}
             </Button>
           </div>
         </DialogFooter>

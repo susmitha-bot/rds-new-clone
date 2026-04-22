@@ -1,6 +1,5 @@
 import * as React from "react"
-import {
-    flexRender,
+import { flexRender,
     getCoreRowModel,
     getFilteredRowModel,
     getPaginationRowModel,
@@ -13,6 +12,7 @@ import {
     type ColumnFiltersState,
     type VisibilityState,
 } from "@tanstack/react-table"
+import { cn } from "@/lib/utils"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchFilterOptions } from "@/store/slices/companyslice"
 import {
@@ -80,6 +80,7 @@ export function CompanyTable({ data, onEdit, onStatusChange, pageCount, rowCount
         {
             accessorKey: "name",
             header: "Company Name",
+            enableHiding: false,
             cell: ({ row }) => {
                 const navigate = useNavigate()
                 return (
@@ -87,7 +88,7 @@ export function CompanyTable({ data, onEdit, onStatusChange, pageCount, rowCount
                         className="flex flex-col gap-0.5 cursor-pointer group/name hover:text-primary transition-colors"
                         onClick={() => navigate(`/companies/${row.original.id}`)}
                     >
-                        <div className="flex items-center gap-1.5 font-bold text-[12px] text-foreground/90">
+                        <div className="flex items-center capitalize gap-1.5 font-bold text-[12px] text-foreground/90">
                             {row.getValue("name")}
                             <IconExternalLink className="h-2.5 w-2.5 opacity-0 group-hover/name:opacity-100 transition-opacity" />
                         </div>
@@ -134,7 +135,7 @@ export function CompanyTable({ data, onEdit, onStatusChange, pageCount, rowCount
             header: "Currency",
             filterFn: (row, id, value) => value.includes(row.getValue(id)),
             cell: ({ row }) => (
-                <span className="text-[11px] font-bold text-foreground/70">{row.getValue("currencyType")}</span>
+                <span className="text-[11px] font-bold text-foreground/70">{row.getValue("currencyType") || "-"}</span>
             ),
         },
         {
@@ -146,10 +147,10 @@ export function CompanyTable({ data, onEdit, onStatusChange, pageCount, rowCount
                 let color = "bg-zinc-400/60"
                 let textColor = "text-zinc-500/70"
 
-                if (status.toLowerCase() === "active") {
-                    color = "bg-[#8FD2CC]"
-                    textColor = "text-[#8FD2CC]"
-                } else if (status.toLowerCase() === "inactive") {
+                  if (status === "active") {
+                    color = "bg-emerald-500/40"
+                    textColor = "text-emerald-600/70"
+                } else if (status === "inactive") {
                     color = "bg-zinc-500/30"
                     textColor = "text-zinc-500/60"
                 }
@@ -313,14 +314,28 @@ export function CompanyTable({ data, onEdit, onStatusChange, pageCount, rowCount
                     </div>
                 </div>
 
-                <div className="bg-white mt-4 overflow-hidden">
-                    <Table className="relative border-spacing-0" containerClassName="max-h-[50vh] 2xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
-                        <TableHeader className="bg-slate-100 sticky top-0 z-20 shadow-sm">
+                <div className="bg-white mt-4 overflow-hidden border border-slate-100 rounded-xl shadow-sm">
+                    <Table className="relative border-spacing-0 table-fixed w-full" containerClassName="max-h-[50vh] 2xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+                        <TableHeader className="bg-slate-50 sticky top-0 z-20 shadow-sm">
                             {table.getHeaderGroups().map((headerGroup) => (
-                                <TableRow key={headerGroup.id} className="hover:bg-transparent  border-b-2 border-slate-400/20">
+                                <TableRow key={headerGroup.id} className="hover:bg-transparent border-b border-slate-200">
                                     {headerGroup.headers.map((header) => (
-                                        <TableHead key={header.id} className="py-3 text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest leading-tight border-none">
-                                            {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                                        <TableHead 
+                                            key={header.id} 
+                                            className={cn(
+                                                "py-3 px-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest leading-tight border-none",
+                                                header.id === "id" && "w-[80px]",
+                                                header.id === "name" && "w-[300px]",
+                                                header.id === "taxType" && "w-[150px]",
+                                                header.id === "contactInfo" && "w-[220px]",
+                                                header.id === "currencyType" && "w-[120px]",
+                                                header.id === "status" && "w-[120px]",
+                                                header.id === "actions" && "w-[60px]"
+                                            )}
+                                        >
+                                            <div className={cn(header.id === "actions" && "text-right pr-2")}>
+                                                {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                                            </div>
                                         </TableHead>
                                     ))}
                                 </TableRow>
@@ -329,9 +344,15 @@ export function CompanyTable({ data, onEdit, onStatusChange, pageCount, rowCount
                         <TableBody>
                             {table.getRowModel().rows?.length ? (
                                 table.getRowModel().rows.map((row) => (
-                                    <TableRow key={row.id} className="group transition-colors  hover:bg-muted/5 border-b-muted-foreground/10 last:border-0">
+                                    <TableRow key={row.id} className="group transition-colors hover:bg-slate-50 border-b border-slate-100 last:border-0">
                                         {row.getVisibleCells().map((cell) => (
-                                            <TableCell key={cell.id} className="py-2.5 border-none">
+                                            <TableCell 
+                                                key={cell.id} 
+                                                className={cn(
+                                                    "py-2 px-4 border-none",
+                                                    cell.column.id === "actions" && "text-right"
+                                                )}
+                                            >
                                                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                             </TableCell>
                                         ))}

@@ -11,6 +11,11 @@ import { differenceInDays, parseISO } from "date-fns"
 import { useNavigate } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { getSpecifications } from "@/store/slices/specificationSlice";
+import { getVendors } from "@/store/slices/vendorslice";
+import { fetchEmployeeList } from "@/store/slices/employeeslice";
+import { getPurchaseOrders } from "@/store/slices/purchaseOrderSlice";
 
 export default function AssetsPage() {
     const navigate = useNavigate()
@@ -40,17 +45,22 @@ export default function AssetsPage() {
     });
 
     const [customTypes, setCustomTypes] = useState<string[]>([]);
+    
+    const dispatch = useAppDispatch();
+    const { specifications } = useAppSelector((state) => state.specification) || { specifications: [] };
 
     useEffect(() => {
-        const stored = localStorage.getItem('custom_specs');
-        if (stored) {
-            try {
-                setCustomTypes(JSON.parse(stored));
-            } catch (e) {
-                console.error("Failed to parse custom specs", e);
-            }
+        dispatch(getSpecifications());
+        dispatch(getVendors({ page: 1, limit: 1000 }));
+        dispatch(fetchEmployeeList({ page: 1, limit: 1000 }));
+        dispatch(getPurchaseOrders());
+    }, [dispatch]);
+
+    useEffect(() => {
+        if (specifications && specifications.length > 0) {
+            setCustomTypes(specifications.map((s: any) => s.specification));
         }
-    }, []);
+    }, [specifications]);
 
     // Save to localStorage
     useEffect(() => {
@@ -115,9 +125,8 @@ export default function AssetsPage() {
             setAssets(assets.map(a => a.id === updatedAsset.id ? updatedAsset : a))
         }
         // Force refresh custom types if user added one via modal
-        const storedSpecs = localStorage.getItem('custom_specs');
-        if (storedSpecs) {
-            setCustomTypes(JSON.parse(storedSpecs));
+        if (specifications && specifications.length > 0) {
+            setCustomTypes(specifications.map((s: any) => s.specification));
         }
         setEditingAsset(null)
     }
@@ -233,22 +242,13 @@ export default function AssetsPage() {
                                         // 1. Remove from types
                                         const newTypes = customTypes.filter(t => t !== specType);
                                         setCustomTypes(newTypes);
-                                        localStorage.setItem('custom_specs', JSON.stringify(newTypes));
 
                                         // 2. Remove assets
                                         const newAssets = customAssets.filter(a => a.type !== specType);
                                         setCustomAssets(newAssets);
                                         localStorage.setItem('assets_custom', JSON.stringify(newAssets));
 
-                                        // 3. Remove schema
-                                        const storedSchemas = localStorage.getItem('custom_specs_schema');
-                                        if (storedSchemas) {
-                                            try {
-                                                const schemas = JSON.parse(storedSchemas);
-                                                delete schemas[specType];
-                                                localStorage.setItem('custom_specs_schema', JSON.stringify(schemas));
-                                            } catch (e) { console.error(e); }
-                                        }
+                                        // 3. Remove schema (No-op for backend for now as backend delete not yet requested)
                                     }
                                 }}
                                 customType={type}

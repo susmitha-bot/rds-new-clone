@@ -12,10 +12,15 @@ import { editCustomer, deleteCustomerLogo, type Customer } from "@/store/slices/
 
 interface CustomerEditMainProps {
     data: Customer
+    isOpen?: boolean
+    onOpenChange?: (open: boolean) => void
 }
 
-const CustomerEditMain = ({ data }: CustomerEditMainProps) => {
-    const [isOpen, setIsOpen] = useState(false)
+const CustomerEditMain = ({ data, isOpen: controlledOpen, onOpenChange: controlledOnOpenChange }: CustomerEditMainProps) => {
+    const [internalOpen, setInternalOpen] = useState(false)
+    const isControlled = controlledOpen !== undefined
+    const isOpen = isControlled ? controlledOpen! : internalOpen
+    const setIsOpen = (val: boolean) => isControlled ? controlledOnOpenChange?.(val) : setInternalOpen(val)
     const dispatch = useAppDispatch()
     const [loading, setLoading] = useState(false)
 
@@ -136,7 +141,7 @@ const CustomerEditMain = ({ data }: CustomerEditMainProps) => {
                         <MoreHorizontal className="h-4 w-4" />
                     </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48 shadow-xl border-slate-100 rounded-xl">
+                <DropdownMenuContent side="right" align="end" className="w-36 shadow-xl border-slate-100 rounded-xl">
                     <DropdownMenuItem
                         onClick={() => {
                             populate()
@@ -221,7 +226,7 @@ const CustomerEditMain = ({ data }: CustomerEditMainProps) => {
                                     />
                                 </div>
                                 <div className="space-y-1">
-                                    <Label className="text-[10px] uppercase font-bold text-slate-500">Customer Type *</Label>
+                                    <Label className="text-[10px] uppercase font-bold text-slate-500">Company Type *</Label>
                                     <Input
                                         value={type}
                                         onChange={e => {
@@ -309,7 +314,7 @@ const CustomerEditMain = ({ data }: CustomerEditMainProps) => {
                         <Button
                             onClick={handleSave}
                             disabled={loading}
-                            className="bg-slate-900 rounded-xl px-8 text-white min-w-[120px]"
+                            className="bg-slate-900 rounded-xl px-8 text-white min-w-30"
                         >
                             {loading ? (
                                 <span className="flex items-center gap-2">

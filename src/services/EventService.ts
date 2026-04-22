@@ -2,11 +2,11 @@ import axios from 'axios';
 import type { AxiosInstance, AxiosResponse, AxiosRequestConfig } from 'axios';
 
 
-const apiUrl = import.meta.env.VITE_DEVURL; 
+const apiUrl = import.meta.env.VITE_DEVURL;
 // 'http://172.105.252.127:8080'
 const ApiClient: AxiosInstance = axios.create({
   baseURL: apiUrl,
- 
+
 });
 
 // ✅ Request interceptor to always get the latest token
@@ -30,7 +30,7 @@ ApiClient.interceptors.request.use((config) => {
 ApiClient.interceptors.response.use(
   (response: AxiosResponse) => response,
   (error) => {
-  
+
     if (error.response?.data?.message === 'token expired' && error.config && !error.config.__isRetryRequest) {
       console.log('Error: token expired');
     }
@@ -50,7 +50,7 @@ ApiClient.interceptors.response.use(
 
 // ✅ API methods
 const api = {
-  getEvents(url: string , config?: AxiosRequestConfig) {
+  getEvents(url: string, config?: AxiosRequestConfig) {
     return ApiClient.get(url, config);
   },
   postEvents(url: string, data: Record<string, unknown> | FormData | unknown[], config?: AxiosRequestConfig) {

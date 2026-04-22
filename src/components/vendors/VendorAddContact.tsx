@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Label } from "../ui/label"
 import { Input } from "../ui/input"
 import { Button } from "../ui/button"
+import { PhoneInput } from "../common/PhoneInput"
 import { useEffect, useState } from "react"
 import { useAppDispatch } from "@/store/hooks"
 import { addContact } from "@/store/slices/vendorslice"
@@ -101,7 +102,7 @@ const VendorAddContact = ({ isOpen, onOpenChange, vendor_id }: ContactProps) => 
                                 onChange={(e) => setRole(e.target.value)}
                             />
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 gap-4">
                             <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-slate-400">Email</Label>
                                 <Input
                                     placeholder="Enter email"
@@ -117,12 +118,12 @@ const VendorAddContact = ({ isOpen, onOpenChange, vendor_id }: ContactProps) => 
                                 )}
                             </div>
                             <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-slate-400">Phone</Label>
-                                <Input
+                                <PhoneInput
                                     placeholder="Enter phone number"
                                     className="h-11 rounded-xl"
                                     value={phone}
-                                    onChange={(e) => {
-                                        setPhone(e.target.value)
+                                    onChange={(val) => {
+                                        setPhone(val)
                                         setPhoneError("")
                                     }}
                                 />
