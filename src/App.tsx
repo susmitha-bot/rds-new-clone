@@ -18,6 +18,8 @@ const ProjectsPage = React.lazy(() => import("./pages/projects/ProjectsPage"));
 const ProjectDetailPage = React.lazy(() => import("./pages/projects/ProjectDetailPage"));
 const ProjectCreatePage = React.lazy(() => import("./pages/projects/ProjectCreatePage"));
 const WorkDairyPage = React.lazy(() => import("./pages/projects/WorkDairyPage"));
+const CreateScopePage = React.lazy(() => import("./pages/projects/CreateScopePage"));
+const EditScopePage = React.lazy(() => import("./pages/projects/EditScopePage"));
 
 // Scope
 const ScopeDetailPage = React.lazy(() => import("./pages/scope/ScopeDetailPage"));
@@ -102,10 +104,10 @@ export function App() {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route path="/" element={<DashboardPage />} />
-        <Route path="/projects" element={<ProjectsPage />} />
-        <Route path="/project/:id" element={<ProjectDetailPage />} />
         <Route path='/create/newproject' element={<ProjectCreatePage />} />
-        <Route path="/scopeDetails" element={<ScopeDetailPage />} />
+        <Route path='/create/scope' element={<CreateScopePage />} />
+        <Route path="/project/:projectId/scope/:scopeId/edit" element={<EditScopePage />} />
+        <Route path="/scopeDetails/:projectId/:scopeId" element={<ScopeDetailPage />} />
         <Route path="/role" element={<RolePermissionPage />} />
         <Route path="/team" element={<TeamPage />} />
         <Route path="/customers" element={<CustomersPage />} />
@@ -115,6 +117,8 @@ export function App() {
         <Route path="/invoice/:id" element={<InvoiceDetailPage />} />
 
         <Route element={<SidebarLayout />}>
+          <Route path="/projects" element={<ProjectsPage />} />
+          <Route path="/project/:id" element={<ProjectDetailPage />} />
           <Route path="/employees" element={<EmployeesPage />} />
           <Route path="/employees/add" element={<EmployeeCreatePage />} />
           <Route path="/employees/:id" element={<EmployeeDetailPage />} />

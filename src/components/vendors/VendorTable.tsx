@@ -238,7 +238,7 @@ export function VendorTable() {
                 return (
                     <div className="flex items-center gap-1.5 px-1 truncate max-w-25">
                         <div className={`w-1.5 h-1.5 rounded-full ${color} ring-1 ring-inset ring-current/5 shrink-0`} />
-                        <span className={`text-[11px] ${textColor} font-medium`}>{status}</span>
+                        <span className={`text-[11px] ${textColor} font-medium capitalize`}>{status}</span>
                     </div>
                 )
             }

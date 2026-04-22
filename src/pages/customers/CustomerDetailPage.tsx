@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useState } from "react"
-import { useNavigate, useParams } from "react-router-dom"
+import { useNavigate, useParams, useLocation } from "react-router-dom"
 import { Download, FileText, Globe, Mail, Phone, Plus, Trash2, Star, Loader2 } from "lucide-react"
 
 import { AppSidebar } from "@/components/layout/app-sidebar"
@@ -27,8 +27,16 @@ import { IconPencil } from "@tabler/icons-react"
 
 export default function CustomerDetailPage() {
   const navigate = useNavigate()
+  const location = useLocation()
 
   const dispatch = useAppDispatch();
+  const [editOpen, setEditOpen] = useState(!!location.state?.openEdit)
+
+  useEffect(() => {
+    if (location.state?.openEdit) {
+      navigate(location.pathname, { replace: true, state: {} })
+    }
+  }, [])
   const { selectedCustomer, isInitialLoading, isContactsLoading, isActionLoading } = useAppSelector((state) => state.customer)
 
   const { id } = useParams()
@@ -102,7 +110,7 @@ export default function CustomerDetailPage() {
     try {
       setDeleteLoading(true)
       await dispatch(deleteCustomerContact({ customerId, contactId })).unwrap()
-      dispatch(fetchCustomerContacts(customerId))
+      await dispatch(fetchCustomerContacts(customerId)).unwrap()
       toast.success("Contact deleted successfully")
       setDeleteOpenId(null)
     } catch (error) {
@@ -132,12 +140,12 @@ export default function CustomerDetailPage() {
   return (
     <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
       <AppSidebar variant="inset" />
-      <SidebarInset className="bg-white">
+      <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
 
-        <header className="flex h-12 shrink-0 items-center gap-2 px-6 border-b border-slate-50">
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <div className="flex w-full items-center gap-2">
             <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="mx-2 h-4" />
+            <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
             <nav className="flex items-center gap-2 text-sm">
               <span className="text-slate-400 hover:text-slate-600 cursor-pointer" onClick={() => navigate('/customers')}>
                 Customers
@@ -148,7 +156,8 @@ export default function CustomerDetailPage() {
           </div>
         </header>
 
-        <main className="flex flex-1 flex-col p-8 lg:p-12  max-w-350 w-full mx-auto pb-40">
+        <div className="overflow-y-auto">
+        <main className="flex flex-1 flex-col p-8 lg:p-12 max-w-350 w-full mx-auto pb-16">
 
           {/* --- Identity Section --- */}
           <div className="grid grid-cols-1 lg:grid-cols-[160px_1fr_320px] gap-10 items-start">
@@ -165,14 +174,18 @@ export default function CustomerDetailPage() {
               <div className="space-y-2">
                 <div className="flex items-center gap-3 flex-wrap">
                   <h1 className="text-3xl font-semibold tracking-tight text-slate-900">{selectedCustomer?.orgName}</h1>
-                  <Badge variant="outline" className="text-[10px] uppercase tracking-widest font-semibold text-slate-500 border-slate-200">
-                    {selectedCustomer?.type}
-                  </Badge>
-                  <Badge className="bg-slate-100 text-slate-600 border-slate-200 text-[10px] px-2 font-mono">
-                    {selectedCustomer?.shortWord}
-                  </Badge>
+                  {selectedCustomer?.type && (
+                    <Badge variant="outline" className="text-[10px] uppercase tracking-widest font-semibold text-slate-500 border-slate-200">
+                      {selectedCustomer.type}
+                    </Badge>
+                  )}
+                  {selectedCustomer?.shortWord && (
+                    <Badge className="bg-slate-100 text-slate-600 border-slate-200 text-[10px] px-2 font-mono">
+                      {selectedCustomer.shortWord}
+                    </Badge>
+                  )}
                   <div>
-                    {selectedCustomer && <CustomerEditMain data={selectedCustomer} />}
+                    {selectedCustomer && <CustomerEditMain data={selectedCustomer} isOpen={editOpen} onOpenChange={setEditOpen} />}
                   </div>
                 </div>
                 {selectedCustomer?.website && (
@@ -188,19 +201,28 @@ export default function CustomerDetailPage() {
               </div>
             </div>
 
-           
-              <div className="space-y-5 border-l border-slate-100 pl-8">
-             {primaryContact?.name && ( <div>
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-3">Primary Contact</p>
-                <p className="font-medium text-slate-900">{primaryContact?.name}</p>
-                <p className="text-xs text-slate-500">{primaryContact?.role}</p>
-              </div>)}
-              {primaryContact?.email && (
-                <a href={`mailto:${primaryContact.email}`} className="flex items-center gap-2 text-sm text-slate-600 hover:text-indigo-600 transition-colors">
-                  <Mail size={14} className="text-slate-400" /> {primaryContact.email}
-                </a>
+
+              {primaryContact && (
+                <div className="space-y-5 border-l border-slate-100 pl-8">
+                  {primaryContact.name && (
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 mb-3">Primary Contact</p>
+                      <p className="font-medium text-slate-900">{primaryContact.name}</p>
+                      <p className="text-xs text-slate-500">{primaryContact.role}</p>
+                    </div>
+                  )}
+                  {primaryContact.email && (
+                    <a href={`mailto:${primaryContact.email}`} className="flex items-center gap-2 text-sm text-slate-600 hover:text-indigo-600 transition-colors">
+                      <Mail size={14} className="text-slate-400" /> {primaryContact.email}
+                    </a>
+                  )}
+                  {primaryContact.phone && (
+                    <div className="flex items-center gap-2 text-sm text-slate-600">
+                      <Phone size={14} className="text-slate-400" /> {primaryContact.phone}
+                    </div>
+                  )}
+                </div>
               )}
-            </div>
           </div>
 
           <Separator className="my-10 bg-slate-100" />
@@ -274,6 +296,11 @@ export default function CustomerDetailPage() {
               </Button>
             </div>
 
+            {contacts.length === 0 ? (
+              <div className="p-8 border-2 border-dashed border-slate-100 rounded-2xl flex flex-col items-center justify-center gap-3 text-center">
+                <p className="text-xs text-slate-400 font-medium italic flex justify-center items-center">No contacts registered for this customer.</p>
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {contacts.map((contact) => (
                 <div key={contact.id} className={`group relative p-6 rounded-2xl border transition-all ${contact.isPrimary ? "border-slate-200 bg-slate-50/50" : "border-slate-200 bg-slate-50/50 hover:border-slate-300"}`}>
@@ -344,6 +371,7 @@ export default function CustomerDetailPage() {
                 </div>
               ))}
             </div>
+            )}
           </section>
             <section className="space-y-6 mb-16 relative">
               <div className="flex items-center justify-between px-2">     
@@ -487,6 +515,7 @@ export default function CustomerDetailPage() {
           />
 
         </main>
+        </div>
       </SidebarInset>
     </SidebarProvider>
   )

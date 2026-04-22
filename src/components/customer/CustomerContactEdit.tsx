@@ -55,7 +55,7 @@ const CustomerContactEdit = ({ isOpen, onOpenChange, customer_id, data }: Custom
                     data: { name, role, email, phone },
                 })
             ).unwrap()
-            dispatch(fetchCustomerContacts(customer_id))
+            await dispatch(fetchCustomerContacts(customer_id)).unwrap()
             onOpenChange(false)
             toast.success("Contact updated successfully")
         } catch (error) {

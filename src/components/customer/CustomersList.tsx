@@ -42,9 +42,10 @@ import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
+    DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { IconSearch, IconLayoutColumns, IconChevronsLeft, IconChevronLeft, IconChevronRight, IconChevronsRight, IconTrash, IconPencil } from "@tabler/icons-react"
+import { IconSearch, IconLayoutColumns, IconChevronsLeft, IconChevronLeft, IconChevronRight, IconChevronsRight, IconTrash, IconPencil, IconDotsVertical } from "@tabler/icons-react"
 import { deleteCustomer, fetchCustomerList, fetchCompanyTypes, type Customer } from "@/store/slices/customerSlice"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { toast } from "sonner"
@@ -118,6 +119,7 @@ export default function CustomersList() {
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
     const [debouncedSearch, setDebouncedSearch] = useState("")
     const [deleteOpenId, setDeleteOpenId] = React.useState<string | number | null>(null)
+    const [openDropdownId, setOpenDropdownId] = React.useState<string | number | null>(null)
     const [pagination, setPagination] = useState({
         pageIndex: 0,
         pageSize: 10,
@@ -266,63 +268,98 @@ export default function CustomersList() {
             }
         },
         {
-            accessorKey: "actions",
+            id: "actions",
             header: () => <div className="text-right">Actions</div>,
+            enableHiding: false,
             cell: ({ row }) => {
-                const isOpen = deleteOpenId === row.original.id;
+                const customerId = row.original.id
                 return (
-                    <div
-                        className="flex items-center gap-1 justify-end"
-                        onClick={(e) => e.stopPropagation()} // 👈 stops row navigation
-                    >
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors"
-                            onClick={() => navigate(`/customers/${row.original.id}`)}
+                    <div className="flex items-center gap-1 justify-end" onClick={(e) => e.stopPropagation()}>
+                        <DropdownMenu
+                            open={openDropdownId === customerId}
+                            onOpenChange={(open) => {
+                                if (!open && deleteOpenId === customerId) return
+                                setOpenDropdownId(open ? customerId! : null)
+                                if (!open) setDeleteOpenId(null)
+                            }}
                         >
-                            <IconPencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Popover open={isOpen} onOpenChange={(open) => setDeleteOpenId(open ? row.original.id! : null)}>
-                            <PopoverTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors">
-                                    <IconTrash className="h-3.5 w-3.5" />
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                    variant="ghost"
+                                    className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700"
+                                    onClick={() => setOpenDropdownId(customerId!)}
+                                >
+                                    <IconDotsVertical className="h-4 w-4" />
                                 </Button>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-56 p-4 shadow-xl border-muted-foreground/10" align="end">
-                                <div className="space-y-3">
-                                    <div className="space-y-1">
-                                        <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Customer</h4>
-                                        <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure? This action cannot be undone.</p>
-                                    </div>
-                                    <div className="flex items-center gap-2 pt-1">
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
-                                            onClick={() => setDeleteOpenId(null)} // 👈 uncomment this
-                                        >
-                                            Cancel
-                                        </Button>
-                                        <Button
-                                            variant="destructive"
-                                            size="sm"
-                                            className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
-                                            onClick={() => {
-                                                onDelete(row.original.id!);
-                                                setDeleteOpenId(null);
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-42">
+                                <DropdownMenuItem
+                                    className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
+                                    onClick={() => { setOpenDropdownId(null); navigate(`/customers/${customerId}`, { state: { openEdit: true } }) }}
+                                >
+                                    <IconPencil className="h-4 w-4 text-slate-500" />
+                                    Edit Customer
+                                </DropdownMenuItem>
+                                <Popover
+                                    open={deleteOpenId === customerId}
+                                    onOpenChange={(open) => {
+                                        setDeleteOpenId(open ? customerId! : null)
+                                        if (!open) setOpenDropdownId(null)
+                                    }}
+                                >
+                                    <PopoverTrigger asChild>
+                                        <DropdownMenuItem
+                                            className="text-[#dd8083] focus:text-[#dd8083] focus:bg-[#dd8083]/10 gap-2.5 text-xs font-medium cursor-pointer"
+                                            onSelect={(e) => {
+                                                e.preventDefault()
+                                                setDeleteOpenId(customerId!)
                                             }}
                                         >
-                                            Delete
-                                        </Button>
-                                    </div>
-                                </div>
-                            </PopoverContent>
-                        </Popover>
+                                            <IconTrash className="h-4 w-4 text-[#dd8083]" />
+                                            Delete Customer
+                                        </DropdownMenuItem>
+                                    </PopoverTrigger>
+                                    <PopoverContent
+                                        side="left"
+                                        align="start"
+                                        className="w-56 p-4 shadow-xl border-muted-foreground/10 relative z-50"
+                                        onInteractOutside={(e) => e.preventDefault()}
+                                    >
+                                        <div className="space-y-3">
+                                            <div className="space-y-1">
+                                                <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Customer</h4>
+                                                <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure? This action cannot be undone.</p>
+                                            </div>
+                                            <div className="flex items-center gap-2 pt-1 justify-end">
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                                    onClick={() => { setDeleteOpenId(null); setOpenDropdownId(null) }}
+                                                >
+                                                    Cancel
+                                                </Button>
+                                                <Button
+                                                    variant="destructive"
+                                                    size="sm"
+                                                    className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
+                                                    onClick={() => {
+                                                        onDelete(row.original.id!)
+                                                        setDeleteOpenId(null)
+                                                        setOpenDropdownId(null)
+                                                    }}
+                                                >
+                                                    Delete
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    </PopoverContent>
+                                </Popover>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     </div>
                 )
             },
-            enableHiding: false,
         }
     ]
 
@@ -365,7 +402,7 @@ export default function CustomersList() {
     ]
 
     return (
-        <div className="w-full h-full flex flex-col border-none overflow-hidden space-y-4">
+        <div className="space-y-4 w-full">
             <div className="flex items-center justify-between w-full px-2 border-muted-foreground/5 shrink-0 mt-4">
                 <div className="flex items-center gap-3">
                     <h2 className="text-[11px] font-bold tracking-[0.2em] text-muted-foreground uppercase">
@@ -422,9 +459,9 @@ export default function CustomersList() {
                 </div>
             </div>
 
-            <div className="overflow-hidden bg-white mt-4">
-                <Table>
-                    <TableHeader className="bg-slate-300/30">
+            <div className="bg-white mt-4 overflow-hidden shadow-sm border border-slate-100 sm:rounded-xl">
+                <Table className="relative border-spacing-0" containerClassName="max-h-[50vh] 2xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+                    <TableHeader className="bg-slate-50 sticky top-0 z-20 shadow-sm border-b border-slate-200">
                         {table.getHeaderGroups().map((headerGroup) => (
                             <TableRow key={headerGroup.id} className="hover:bg-transparent border-b-2 border-slate-400/20">
                                 {headerGroup.headers.map((header) => (
@@ -461,7 +498,7 @@ export default function CustomersList() {
                 </Table>
             </div>
 
-            <div className="flex items-center justify-between px-4 mt-6">
+            <div className="flex items-center justify-between px-4 mt-6 pb-4">
                 <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
                     Displaying {table.getFilteredRowModel().rows.length} of {customers.length} records
                 </div>
