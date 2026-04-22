@@ -27,8 +27,9 @@ export const AssetTypePrefixes: Record<string, string> = {
 export interface CustomField {
     id: string;
     name: string;
-    fieldType: "text" | "number" | "date" | "boolean";
+    fieldType: "text" | "number" | "date" | "boolean" | "select";
     value: string | number | boolean;
+    options?: { id: string; name: string; options: string }[];
 }
 
 export interface Asset {

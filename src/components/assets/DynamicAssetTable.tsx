@@ -39,6 +39,7 @@ import { Badge } from "@/components/ui/badge"
 import { DataTableFilterHub } from "../common/data-table-filter-hub"
 import type { Asset } from "./asset-types"
 import { initialVendors } from "@/pages/vendors/data"
+import { useAppSelector } from "@/store/hooks"
 
 interface DynamicAssetTableProps {
     assets: Asset[];
@@ -58,25 +59,17 @@ export function DynamicAssetTable({ assets, onEdit, onDelete, onDeleteSpec, cust
         pageSize: 10,
     })
 
+    const { specifications } = useAppSelector((state) => state.specification) || { specifications: [] }
+    
     // 1. Identify all unique custom field keys
-    // Load schema from localStorage to ensure columns are shown even if no assets exist yet
+    // Load schema from Redux backend to ensure columns are shown even if no assets exist yet
     const schemaFields = React.useMemo(() => {
-        if (typeof window === 'undefined') return [];
-        try {
-            const stored = localStorage.getItem('custom_specs_schema');
-            if (stored) {
-                const schemas = JSON.parse(stored);
-                // Schema is stored as { [type]: { name: string, fieldType: string }[] }
-                // or { [type]: { name: string, type: string }[] } - let's check AssetForm usage.
-                // AssetForm saves: schemas[type] = fields.map(f => ({ name: f.name, fieldType: f.fieldType }));
-                const typeSchema = schemas[customType] || [];
-                return typeSchema.map((f: any) => f.name);
-            }
-        } catch (e) {
-            console.error("Failed to load schema", e);
+        const spec = specifications.find((s: any) => s.specification === customType);
+        if (spec && spec.custom_properties) {
+            return spec.custom_properties.map((prop: any) => prop.field_title);
         }
         return [];
-    }, [customType]);
+    }, [customType, specifications]);
 
     const allCustomFieldNames = React.useMemo(() => Array.from(new Set([
         ...schemaFields,

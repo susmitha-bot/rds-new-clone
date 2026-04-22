@@ -102,8 +102,6 @@ export function App() {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route path="/" element={<DashboardPage />} />
-        <Route path="/projects" element={<ProjectsPage />} />
-        <Route path="/project/:id" element={<ProjectDetailPage />} />
         <Route path='/create/newproject' element={<ProjectCreatePage />} />
         <Route path='/create/scope' element={<CreateScopePage />} />
         <Route path="/project/:projectId/scope/:scopeId/edit" element={<EditScopePage />} />
@@ -117,6 +115,8 @@ export function App() {
         <Route path="/invoice/:id" element={<InvoiceDetailPage />} />
 
         <Route element={<SidebarLayout />}>
+          <Route path="/projects" element={<ProjectsPage />} />
+          <Route path="/project/:id" element={<ProjectDetailPage />} />
           <Route path="/employees" element={<EmployeesPage />} />
           <Route path="/employees/add" element={<EmployeeCreatePage />} />
           <Route path="/employees/:id" element={<EmployeeDetailPage />} />

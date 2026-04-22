@@ -55,8 +55,9 @@ function SelectContent({
   align = "center",
   sideOffset = 4,
   fixedHeader,
+  fixedFooter,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Content> & { fixedHeader?: React.ReactNode }) {
+}: React.ComponentProps<typeof SelectPrimitive.Content> & { fixedHeader?: React.ReactNode, fixedFooter?: React.ReactNode }) {
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
@@ -84,6 +85,7 @@ function SelectContent({
           {children}
         </SelectPrimitive.Viewport>
         <SelectScrollDownButton className="text-slate-400 border-t border-slate-50" />
+        {fixedFooter && <div className="border-t border-slate-100">{fixedFooter}</div>}
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   )

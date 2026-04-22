@@ -51,7 +51,7 @@ export default function EmployeeEditPage() {
         address2: "",
         city: "",
         state: "",
-        country: "91",
+        country: "",
         payScale: "",
     })
 
@@ -88,7 +88,7 @@ export default function EmployeeEditPage() {
                 address2: employeeDetail.address2 || "",
                 city: employeeDetail.city || "",
                 state: employeeDetail.state || "",
-                country: employeeDetail.country || "91",
+                country: employeeDetail.country || "",
                 payScale: employeeDetail.payScale || "",
             })
             if (employeeDetail.profilePic) setProfilePicPreview(employeeDetail.profilePic)
@@ -144,6 +144,7 @@ export default function EmployeeEditPage() {
 
         if (!form.type) newErrors.type = "Type is mandatory"
         if (!form.roleId) newErrors.roleId = "Role is mandatory"
+        if (!form.name) newErrors.name = "Employee Name is mandatory"
         if (form.type === "permanent" && !form.employeeNo) {
             newErrors.employeeNo = "Employee Number is mandatory for permanent employees"
         }
@@ -165,15 +166,15 @@ export default function EmployeeEditPage() {
             roleId: form.roleId ? Number(form.roleId) : undefined,
             reportingManager: form.reportingManager ? Number(form.reportingManager) : undefined,
             probationPeriod: form.probationPeriod ? Number(form.probationPeriod) : undefined,
-            country: form.country ? Number(form.country) : undefined,
+            country: form.country || "",
             dateOfBirth: formatISOZeroTime(form.dateOfBirth),
             dateOfJoin: formatISOZeroTime(form.dateOfJoin),
             confirmationDate: formatISOZeroTime(form.confirmationDate),
         }
 
-        // Clean out undefined or empty string values from payload
+        // Clean out undefined or empty string values from payload (except country)
         Object.keys(payload).forEach(key => {
-            if (payload[key] === undefined || payload[key] === "") {
+            if (payload[key] === undefined || (payload[key] === "" && key !== "country")) {
                 delete payload[key];
             }
         });
@@ -279,8 +280,9 @@ export default function EmployeeEditPage() {
 
                                 <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-5">
                                     <div className="space-y-2">
-                                        <Label className="text-xs font-semibold text-slate-600">Employee Name</Label>
+                                        <Label className="text-xs font-semibold text-slate-600 flex gap-1">Employee Name <span className="text-red-500">*</span></Label>
                                         <Input value={form.name} onChange={(e) => handleChange("name", e.target.value)} placeholder="Full Name" className="rounded-md border-slate-200" />
+                                        {errors.name && <span className="text-xs text-red-500">{errors.name}</span>}
                                     </div>
                                     <div className="space-y-2">
                                         <Label className="text-xs font-semibold text-slate-600 flex gap-1">Employee Type <span className="text-red-500">*</span></Label>
@@ -422,8 +424,8 @@ export default function EmployeeEditPage() {
                                     <Input value={form.state} onChange={(e) => handleChange("state", e.target.value)} placeholder="State" className="rounded-md border-slate-200" />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-semibold text-slate-600">Country Code</Label>
-                                    <Input type="number" value={form.country} onChange={(e) => handleChange("country", e.target.value)} placeholder="91" className="rounded-md border-slate-200" />
+                                    <Label className="text-xs font-semibold text-slate-600">Country</Label>
+                                    <Input value={form.country} onChange={(e) => handleChange("country", e.target.value)} placeholder="e.g. India" className="rounded-md border-slate-200" />
                                 </div>
                             </div>
                         </section>

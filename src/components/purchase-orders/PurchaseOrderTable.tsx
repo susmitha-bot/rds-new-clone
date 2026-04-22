@@ -280,8 +280,8 @@ export function PurchaseOrderTable({ data, onDelete, onView, onStatusChange }: P
                 </div>
 
                 <div className="overflow-hidden bg-white mt-4">
-                    <Table>
-                        <TableHeader className="bg-slate-300/30">
+                    <Table className="relative border-spacing-0 table-fixed w-full" containerClassName="max-h-[50vh] 2xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+                        <TableHeader className="bg-slate-50 sticky top-0 z-20 shadow-sm">
                             {table.getHeaderGroups().map((headerGroup) => (
                                 <TableRow key={headerGroup.id} className="hover:bg-transparent border-b-2 border-slate-400/20">
                                     {headerGroup.headers.map((header) => (

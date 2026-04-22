@@ -325,7 +325,7 @@ export function EmployeeTable({ data, onEdit, onDelete, pageCount, rowCount, pag
                 </div>
 
                 <div className="bg-white mt-4 overflow-hidden shadow-sm border border-slate-100 sm:rounded-xl">
-                    <Table className="relative border-spacing-0 table-fixed w-full" containerClassName="max-h-[50vh] xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+                    <Table className="relative border-spacing-0 table-fixed w-full min-w-[1000px]" containerClassName="max-h-[50vh] xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
                         <TableHeader className="bg-slate-50 sticky top-0 z-20 shadow-sm border-b border-slate-200">
                             {table.getHeaderGroups().map((headerGroup) => (
                                 <TableRow key={headerGroup.id} className="hover:bg-transparent border-none">
@@ -334,16 +334,16 @@ export function EmployeeTable({ data, onEdit, onDelete, pageCount, rowCount, pag
                                             key={header.id} 
                                             className={cn(
                                                 "py-3 px-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest leading-tight border-none",
-                                                header.id === "employeeNo" && "w-[100px]",
-                                                header.id === "name" && "w-[300px]",
-                                                header.id === "type" && "w-[120px]",
-                                                header.id === "contactInfo" && "w-[220px]",
-                                                header.id === "gender" && "w-[100px]",
-                                                header.id === "status" && "w-[120px]",
-                                                header.id === "actions" && "w-[60px]"
+                                                header.id === "employeeNo" && "w-[100px] min-w-[100px]",
+                                                header.id === "name" && "w-[300px] min-w-[300px]",
+                                                header.id === "type" && "w-[120px] min-w-[120px]",
+                                                header.id === "contactInfo" && "w-[220px] min-w-[220px]",
+                                                header.id === "gender" && "w-[100px] min-w-[100px]",
+                                                header.id === "status" && "w-[120px] min-w-[120px]",
+                                                header.id === "actions" && "sticky right-0 bg-slate-50 z-30 w-[60px] min-w-[60px] text-right"
                                             )}
                                         >
-                                            <div className={cn(header.id === "actions" && "text-right pr-2")}>
+                                            <div className={cn(header.id === "actions" && "pr-2")}>
                                                 {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                                             </div>
                                         </TableHead>
@@ -359,8 +359,14 @@ export function EmployeeTable({ data, onEdit, onDelete, pageCount, rowCount, pag
                                             <TableCell 
                                                 key={cell.id} 
                                                 className={cn(
-                                                    "py-2 px-4 border-none",
-                                                    cell.column.id === "actions" && "text-right"
+                                                    "py-2 px-4 border-none truncate",
+                                                    cell.column.id === "employeeNo" && "w-[100px] min-w-[100px]",
+                                                    cell.column.id === "name" && "w-[300px] min-w-[300px]",
+                                                    cell.column.id === "type" && "w-[120px] min-w-[120px]",
+                                                    cell.column.id === "contactInfo" && "w-[220px] min-w-[220px]",
+                                                    cell.column.id === "gender" && "w-[100px] min-w-[100px]",
+                                                    cell.column.id === "status" && "w-[120px] min-w-[120px]",
+                                                    cell.column.id === "actions" && "sticky right-0 bg-white group-hover:bg-slate-50 z-10 w-[60px] min-w-[60px] text-right transition-colors"
                                                 )}
                                             >
                                                 {flexRender(cell.column.columnDef.cell, cell.getContext())}

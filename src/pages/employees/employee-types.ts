@@ -23,7 +23,7 @@ export interface Employee {
   address2?: string;
   city?: string;
   state?: string;
-  country?: number;
+  country?: string;
   digitalSignature?: string;
   payScale?: string;
 }

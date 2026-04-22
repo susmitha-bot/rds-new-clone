@@ -1,6 +1,6 @@
 "use client"
 
-import { useRef, useEffect } from "react"
+import { useRef, useEffect, useLayoutEffect, useState } from "react"
 import { Trash2, Check, ChevronsUpDown, Phone as IconPhone, User as IconUser, Plus } from "lucide-react"
 import Logo from "@/assets/images/RDSLogo.png"
 import { cn } from "@/lib/utils"
@@ -9,10 +9,13 @@ import {
     type PurchaseOrderItem,
 } from "./purchase-order-types"
 import { numberToWords } from "@/lib/numberToWords"
-import { vendors } from "@/components/vendors/vendors"
-import { useState } from "react"
-import { VendorDialog } from "@/components/vendors/VendorDialog"
-// Command imports removed as they are replaced by custom implementation
+
+import { VendorCreateDialog } from "@/components/vendors/VendorCreateDialog"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { getVendors } from "@/store/slices/vendorslice"
+import { getSpecifications, fetchAssetTypes } from "@/store/slices/specificationSlice"
+import { AssetForm, type AssetFormValues, initialAssetFormValues } from "@/components/assets/AssetForm"
+import { generateDescriptionFromAssetDetails } from "@/components/purchase-orders/purchaseOrderUtils"
 import {
     Popover,
     PopoverContent,
@@ -72,6 +75,78 @@ const AutoResizeTextArea = ({
     )
 }
 
+interface DescriptionCellProps {
+    item: PurchaseOrderItem;
+    assetTypes: any[];
+    inputBase: string;
+    onAssetDetailsChange: (newValues: AssetFormValues) => void;
+    onDetailsChange: (details: string) => void;
+}
+
+const DescriptionCell: React.FC<DescriptionCellProps> = ({
+    item,
+    assetTypes,
+    inputBase,
+    onAssetDetailsChange,
+    onDetailsChange,
+}) => {
+    const [open, setOpen] = useState(false)
+
+    const defaultValues: AssetFormValues = item.assetDetails || {
+        ...initialAssetFormValues,
+        poQty: item.no_of_items || 1,
+        poRate: item.price_per_quantity || 0,
+    };
+
+    // Lookup Asset Type name for the Title
+    const assetTypeName = item.assetDetails?.type || assetTypes.find(t => t.id == item.asset_type_id)?.name;
+
+    return (
+        <div className="flex flex-col gap-1 w-full relative group/desc">
+            <Popover open={open} onOpenChange={setOpen}>
+                <PopoverTrigger asChild>
+                    <button
+                        type="button"
+                        className={cn(
+                            inputBase,
+                            "flex flex-col items-center justify-center w-full min-h-[32px] rounded cursor-pointer hover:bg-slate-50 transition-colors py-1 px-2 border border-transparent hover:border-slate-200"
+                        )}
+                    >
+                        {assetTypeName ? (
+                            <span className="font-bold text-sm text-center">{assetTypeName}</span>
+                        ) : (
+                            <span className="text-sm font-bold text-slate-400 italic hover:text-primary transition-colors flex items-center gap-1 justify-center">
+                                <Plus className="h-3.5 w-3.5" /> Add Item
+                            </span>
+                        )}
+                    </button>
+                </PopoverTrigger>
+                <PopoverContent 
+                    className="w-[500px] max-h-[85vh] overflow-y-auto p-5 shadow-2xl border-slate-200" 
+                    align="center"
+                    side="right"
+                    sideOffset={10}
+                >
+                    <AssetForm 
+                        values={defaultValues}
+                        onChange={(newValues) => onAssetDetailsChange(newValues)}
+                        existingAssets={[]}
+                        isPO={true}
+                    />
+                </PopoverContent>
+            </Popover>
+
+            {/* Description / Details textarea */}
+            <AutoResizeTextArea
+                value={item.description || ""}
+                onChange={onDetailsChange}
+                placeholder="Specifications & Details..."
+                className={cn(inputBase, "text-[11px] text-center leading-snug")}
+            />
+        </div>
+    )
+}
+
 interface PurchaseOrderFormProps {
     po: PurchaseOrder
     onPoChange?: (po: PurchaseOrder) => void
@@ -83,9 +158,23 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
     const [isNewVendorDialogOpen, setIsNewVendorDialogOpen] = useState(false)
     const [vendorSearchQuery, setVendorSearchQuery] = useState("")
 
-    const filteredVendors = vendors.filter(vendor =>
-        vendor.name.toLowerCase().includes(vendorSearchQuery.toLowerCase()) ||
-        vendor.id.toLowerCase().includes(vendorSearchQuery.toLowerCase())
+    const dispatch = useAppDispatch()
+    const backendVendors = useAppSelector((state) => state.vendor?.vendor) || []
+    const specifications = useAppSelector((state) => state.specification?.specifications) || []
+    const assetTypes = useAppSelector((state) => state.specification?.assetTypes) || []
+
+    // Fetch vendors, specifications, and asset types from backend on mount
+    useEffect(() => {
+        dispatch(getVendors({ page: 1, limit: 100 }))
+        dispatch(getSpecifications())
+        dispatch(fetchAssetTypes())
+    }, [dispatch])
+
+
+
+    const filteredVendors = backendVendors.filter((vendor: any) =>
+        vendor.name?.toLowerCase().includes(vendorSearchQuery.toLowerCase()) ||
+        String(vendor.id).toLowerCase().includes(vendorSearchQuery.toLowerCase())
     )
 
     // Persistence for vendor details
@@ -111,14 +200,98 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
     }, []);
 
 
-    const handleItemChange = (id: number, field: keyof PurchaseOrderItem, value: string | number) => {
+    const handleAssetDetailsChange = (itemId: number, newValues: AssetFormValues) => {
+        if (readOnly || !onPoChange) return;
+
+        const specDef = newValues.purchaseType
+            ? specifications.find((s: any) => s.specification?.toLowerCase() === String(newValues.purchaseType).toLowerCase())
+            : null;
+
+        const assetTypeDef = newValues.type
+            ? assetTypes.find((t: any) => t.name?.toLowerCase() === String(newValues.type).toLowerCase())
+            : null;
+
+        const newItems = po.items.map((item: PurchaseOrderItem) => {
+            if (item.id === itemId) {
+                const autoDesc = generateDescriptionFromAssetDetails(newValues);
+                const allLines = (item.description || "").split('\n');
+                const restLines = allLines.slice(1).join('\n');
+                
+                return {
+                    ...item,
+                    assetDetails: newValues,
+                    specification_id: specDef?.id ?? null,
+                    asset_type_id: assetTypeDef?.id ?? null,
+                    description: restLines ? `${autoDesc}\n${restLines}` : autoDesc,
+                    no_of_items: newValues.poQty ?? item.no_of_items,
+                    price_per_quantity: newValues.poRate ?? item.price_per_quantity,
+                    total: (newValues.poQty ?? item.no_of_items) * (newValues.poRate ?? item.price_per_quantity)
+                };
+            }
+            return item;
+        });
+
+        const total = newItems.reduce((sum: number, item: PurchaseOrderItem) => sum + item.total, 0);
+        onPoChange({ ...po, items: newItems, totalAmount: total });
+    };
+
+    const handleSpecChange = (itemId: number, specId: number) => {
+        if (readOnly || !onPoChange) return
+        const newItems = po.items.map((item: PurchaseOrderItem) => {
+            if (item.id === itemId) {
+                const allLines = (item.description || "").split('\n')
+                const restLines = allLines.slice(1).join('\n')
+                return {
+                    ...item,
+                    specification_id: specId,
+                    asset_type_id: undefined,
+                    specification_values: [],
+                    description: restLines ? `\n${restLines}` : "",
+                }
+            }
+            return item
+        })
+        onPoChange({ ...po, items: newItems, totalAmount: newItems.reduce((s, i) => s + i.total, 0) })
+    }
+
+    const handleAssetTypeChange = (itemId: number, assetTypeId: number, assetTypeName: string) => {
+        if (readOnly || !onPoChange) return
+        const newItems = po.items.map((item: PurchaseOrderItem) => {
+            if (item.id === itemId) {
+                const allLines = (item.description || "").split('\n')
+                const restLines = allLines.slice(1).join('\n')
+                return {
+                    ...item,
+                    asset_type_id: assetTypeId,
+                    description: restLines ? `${assetTypeName}\n${restLines}` : assetTypeName,
+                }
+            }
+            return item
+        })
+        onPoChange({ ...po, items: newItems, totalAmount: newItems.reduce((s, i) => s + i.total, 0) })
+    }
+
+    const handleItemChange = (id: number, field: keyof PurchaseOrderItem, value: string | number | undefined) => {
         if (readOnly || !onPoChange) return
 
         const newItems = po.items.map((item: PurchaseOrderItem) => {
             if (item.id === id) {
-                const updated = { ...item, [field]: value }
-                if (field === 'qty' || field === 'rate') {
-                    updated.total = (Number(updated.qty) || 0) * (Number(updated.rate) || 0)
+                const updated: any = { ...item, [field]: value }
+
+                if (field === 'specification_id') {
+                    updated.specification_values = [];
+                }
+
+                if (field === 'no_of_items' || field === 'price_per_quantity') {
+                    updated.total = (Number(updated.no_of_items) || 0) * (Number(updated.price_per_quantity) || 0)
+                    // Keep the underlying asset form values in sync so the asset-edit step reflects these changes
+                    if (updated.assetDetails) {
+                        updated.assetDetails = {
+                            ...updated.assetDetails,
+                            poQty: field === 'no_of_items' ? (Number(value) || 0) : updated.assetDetails.poQty,
+                            poRate: field === 'price_per_quantity' ? (Number(value) || 0) : updated.assetDetails.poRate,
+                        }
+                    }
                 }
                 return updated
             }
@@ -133,7 +306,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
         const newId = po.items.length > 0 ? Math.max(...po.items.map((i: PurchaseOrderItem) => i.id)) + 1 : 1
         onPoChange({
             ...po,
-            items: [...po.items, { id: newId, description: "", qty: 1, rate: 0, total: 0 }]
+            items: [...po.items, { id: newId, no_of_items: 1, price_per_quantity: 0, total: 0, specification_values: [] }]
         })
     }
 
@@ -148,19 +321,67 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
         ? "bg-transparent border-none outline-none w-full"
         : "bg-transparent border-none outline-none focus:bg-slate-50 transition-colors w-full"
 
-    // Multi-page logic
+
+    // --- Multi-page logic using progressive DOM measurement ---
+    // Strategy: try fitting all sections on the last items page, then progressively
+    // remove sections one by one until it fits. Removed sections go to the next page.
+    // Sections are NEVER split across pages — each section stays intact.
+    //
+    // splitLevel controls what stays on the last items page:
+    //   0 = all sections (terms + GST + notes + auth)
+    //   1 = terms + GST + notes (auth moves to next page)
+    //   2 = terms + GST (notes + auth move to next page)
+    //   3 = terms only (GST + notes + auth move to next page)
+    //   4 = nothing (all sections move to next page)
     const ITEMS_PER_FIRST_PAGE = 4;
     const ITEMS_PER_SUBSEQUENT_PAGE = 8;
 
     const p1Items = po.items.slice(0, ITEMS_PER_FIRST_PAGE);
-    const remainingItems = po.items.slice(ITEMS_PER_FIRST_PAGE);
+    const remainingAfterP1 = po.items.slice(ITEMS_PER_FIRST_PAGE);
 
     const subsequentPages: PurchaseOrderItem[][] = [];
-    for (let i = 0; i < remainingItems.length; i += ITEMS_PER_SUBSEQUENT_PAGE) {
-        subsequentPages.push(remainingItems.slice(i, i + ITEMS_PER_SUBSEQUENT_PAGE));
+    for (let i = 0; i < remainingAfterP1.length; i += ITEMS_PER_SUBSEQUENT_PAGE) {
+        subsequentPages.push(remainingAfterP1.slice(i, i + ITEMS_PER_SUBSEQUENT_PAGE));
     }
 
-    const totalPages = 1 + subsequentPages.length;
+    const [splitLevel, setSplitLevel] = useState(0);
+    const lastItemsPageRef = useRef<HTMLDivElement>(null);
+
+    // Reset split level when data changes so we re-measure fresh
+    useLayoutEffect(() => {
+        setSplitLevel(0);
+    }, [po.items.length, po.paymentTerms, po.gst, po.notes]);
+
+    // After render, measure the last items page. If it overflows, increment
+    // splitLevel to remove one more section until it fits (max level = 5).
+    useLayoutEffect(() => {
+        if (splitLevel >= 5) return;
+        const el = lastItemsPageRef.current;
+        if (!el) return;
+        if (el.scrollHeight > el.clientHeight + 2) {
+            setSplitLevel(prev => Math.min(prev + 1, 5));
+        }
+    });
+
+    const hasOverflow = splitLevel > 0;
+    const totalPages = 1 + subsequentPages.length + (hasOverflow ? 1 : 0);
+
+    // splitLevel controls what stays on the last items page:
+    //   0 = all sections (terms + GST + notes + auth)
+    //   1 = terms + GST + notes (auth moves to overflow)
+    //   2 = terms + GST (notes + auth move to overflow)
+    //   3 = terms (GST + notes + auth move to overflow)
+    //   4 = nothing, only items (all sections move to overflow)
+    //   5 = fallback, same as 4
+    const showTermsOnItemsPage = splitLevel < 4;
+    const showGSTOnItemsPage = splitLevel < 3;
+    const showNotesOnItemsPage = splitLevel < 2;
+    const showAuthOnItemsPage = splitLevel < 1;
+
+    const showTermsOnOverflow = splitLevel >= 4;
+    const showGSTOnOverflow = splitLevel >= 3;
+    const showNotesOnOverflow = splitLevel >= 2;
+    const showAuthOnOverflow = splitLevel >= 1;
 
     const renderHeader = () => (
         <div className="flex justify-between items-start mb-8">
@@ -256,52 +477,66 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
             </div>
 
             <div className="flex flex-col">
-                {(items.length > 0 ? items : [{ id: -1, description: "", qty: 0, rate: 0, total: 0 } as PurchaseOrderItem]).map((item, index) => (
+                {(items.length > 0 ? items : [{ id: -1, no_of_items: 0, price_per_quantity: 0, total: 0 } as PurchaseOrderItem]).map((item, index) => (
                     <div key={item.id} className="flex border-b-[0.5px] border-black/20 text-[11px] group relative h-fit min-h-[60px]">
                         <div className="w-[10%] border-r-[0.5px] border-black text-center py-4 px-1">{startIndex + index + 1}</div>
-                        <div className="w-[50%] relative border-r-[0.5px] border-black py-4 px-3 flex flex-col">
-                            <AutoResizeTextArea
-                                className={cn(inputBase, "font-medium")}
-                                value={item.description}
-                                onChange={(val) => handleItemChange(item.id, 'description', val)}
-                                placeholder="Item description..."
-                                readOnly={readOnly}
-                            /> {!readOnly && item.id !== -1 && (
+                        <div className="w-[50%] relative border-r-[0.5px] border-black py-4 px-3 flex flex-col gap-1">
+                            {item.id === -1 ? null : readOnly ? (() => {
+                                const assetTypeName = item.assetDetails?.type || assetTypes.find(t => t.id == item.asset_type_id)?.name;
+                                
+                                return (
+                                    <>
+                                        {assetTypeName && <div className="font-bold text-sm text-center">{assetTypeName}</div>}
+                                        {item.description ? (
+                                            <div className="text-[11px] text-center whitespace-pre-wrap break-words leading-snug">
+                                                {item.description}
+                                            </div>
+                                        ) : !assetTypeName ? (
+                                            <div className="text-xs text-slate-400 italic">No description</div>
+                                        ) : null}
+                                    </>
+                                );
+                            })() : (
+                                <DescriptionCell
+                                    item={item}
+                                    assetTypes={assetTypes}
+                                    inputBase={inputBase}
+                                    onAssetDetailsChange={(newValues) => handleAssetDetailsChange(item.id, newValues)}
+                                    onDetailsChange={(val) => handleItemChange(item.id, 'description', val)}
+                                />
+                            )}
+
+                            {!readOnly && item.id !== -1 && (
                                 <button
                                     onClick={() => removeItem(item.id)}
-                                    className="absolute cursor-pointer right-5 top-1/2 -translate-y-2/3 opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-500 transition-opacity p-1 no-print"
+                                    className="absolute cursor-pointer right-2 top-2 opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-500 transition-opacity p-1 no-print bg-white rounded-full shadow-sm"
                                 >
                                     <Trash2 className="h-3 w-3" />
                                 </button>
                             )}
-                            {/* {item.assetDetails && (
-                                <div className="mt-1 flex items-center gap-1 text-[8px] font-bold text-violet-600 uppercase tracking-tighter bg-violet-50 w-fit px-1.5 py-0.5 rounded-full border border-violet-200">
-                                    <IconLink className="h-2 w-2" /> Asset Specification Linked
-                                </div>
-                            )} */}
                         </div>
                         <div className="w-[10%] border-r-[0.5px] border-black py-4 px-1">
                             {readOnly ? (
-                                <div className="text-center font-bold py-2">{item.id === -1 ? "" : item.qty}</div>
+                                <div className="text-center font-bold py-2">{item.id === -1 ? "" : item.no_of_items}</div>
                             ) : (
                                 <input
                                     type="number"
                                     className={`${inputBase} text-center font-bold`}
-                                    value={item.qty}
-                                    onChange={(e) => handleItemChange(item.id, 'qty', parseInt(e.target.value) || 0)}
+                                    value={item.no_of_items || ""}
+                                    onChange={(e) => handleItemChange(item.id, 'no_of_items', parseInt(e.target.value) || 0)}
                                 />
                             )}
                         </div>
                         <div className="w-[15%] border-r-[0.5px] border-black py-4 px-1 flex items-center justify-center gap-1">
                             <span className="text-[9px] text-slate-400">INR</span>
                             {readOnly ? (
-                                <div className="text-center font-bold py-2">{item.id === -1 ? "" : item.rate.toLocaleString()}</div>
+                                <div className="text-center font-bold py-2">{item.id === -1 ? "" : item.price_per_quantity?.toLocaleString()}</div>
                             ) : (
                                 <input
                                     type="number"
                                     className={`${inputBase} text-center font-bold`}
-                                    value={item.rate}
-                                    onChange={(e) => handleItemChange(item.id, 'rate', parseInt(e.target.value) || 0)}
+                                    value={item.price_per_quantity || ""}
+                                    onChange={(e) => handleItemChange(item.id, 'price_per_quantity', parseInt(e.target.value) || 0)}
                                 />
                             )}
                         </div>
@@ -338,33 +573,33 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
         </div>
     );
 
-    const renderTermsAndGST = () => (
-        <div className="mt-6 space-y-4">
-            <div className="space-y-1">
-                <h3 className="text-[11px] font-bold underline uppercase text-slate-900">Payment Terms</h3>
-                <AutoResizeTextArea
-                    className={cn(
-                        "w-full text-xs leading-relaxed font-medium bg-slate-50/20 p-2 rounded-lg border border-transparent focus:border-slate-200 transition-all min-h-[40px]",
-                        readOnly && "bg-slate-50/10 p-4 border-slate-100 min-h-[60px]"
-                    )}
-                    value={po.paymentTerms}
-                    onChange={(val) => onPoChange?.({ ...po, paymentTerms: val })}
-                    readOnly={readOnly}
-                />
-            </div>
+    const renderPaymentTerms = () => (
+        <div className="mt-6 space-y-1">
+            <h3 className="text-[11px] font-bold underline uppercase text-slate-900">Payment Terms</h3>
+            <AutoResizeTextArea
+                className={cn(
+                    "w-full text-xs leading-relaxed font-medium bg-slate-50/20 p-2 rounded-lg border border-transparent focus:border-slate-200 transition-all min-h-[40px]",
+                    readOnly && "bg-slate-50/10 p-4 border-slate-100 min-h-[60px]"
+                )}
+                value={po.paymentTerms}
+                onChange={(val) => onPoChange?.({ ...po, paymentTerms: val })}
+                readOnly={readOnly}
+            />
+        </div>
+    );
 
-            <div className="space-y-1">
-                <h3 className="text-[11px] font-bold underline uppercase text-slate-900">GST</h3>
-                <AutoResizeTextArea
-                    className={cn(
-                        "w-full text-xs leading-relaxed font-medium bg-slate-50/20 p-2 rounded-lg border border-transparent focus:border-slate-200 transition-all min-h-[30px]",
-                        readOnly && "bg-slate-50/10 p-4 border-slate-100 min-h-[40px]"
-                    )}
-                    value={po.gst}
-                    onChange={(val) => onPoChange?.({ ...po, gst: val })}
-                    readOnly={readOnly}
-                />
-            </div>
+    const renderGST = () => (
+        <div className="mt-4 space-y-1">
+            <h3 className="text-[11px] font-bold underline uppercase text-slate-900">GST</h3>
+            <AutoResizeTextArea
+                className={cn(
+                    "w-full text-xs leading-relaxed font-medium bg-slate-50/20 p-2 rounded-lg border border-transparent focus:border-slate-200 transition-all min-h-[30px]",
+                    readOnly && "bg-slate-50/10 p-4 border-slate-100 min-h-[40px]"
+                )}
+                value={po.gst}
+                onChange={(val) => onPoChange?.({ ...po, gst: val })}
+                readOnly={readOnly}
+            />
         </div>
     );
 
@@ -402,10 +637,15 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
         </div>
     );
 
+    const isSinglePageItems = subsequentPages.length === 0;
+
     return (
-        <div className="flex flex-col items-center gap-12 print:p-0 print:gap-0">
-            {/* PAGE 1 */}
-            <div className="bg-white w-[210mm] min-h-[297mm] shadow-lg p-12 text-black font-sans relative flex flex-col overflow-hidden print:shadow-none print:w-full print:min-h-screen">
+        <div className="flex flex-col items-center print:p-0 print:gap-0" style={{ gap: '12px' }}>
+            {/* PAGE 1 — fixed A4 size */}
+            <div
+                ref={isSinglePageItems ? lastItemsPageRef : undefined}
+                className="bg-white w-[210mm] h-[297mm] shadow-lg p-12 text-black font-sans relative flex flex-col overflow-hidden print:shadow-none print:w-full po-print-page"
+            >
                 <div className="text-center mb-8">
                     <h1 className="text-2xl font-bold tracking-[0.2em] uppercase">Purchase Order</h1>
                 </div>
@@ -468,15 +708,16 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                                                             key={vendor.id}
                                                             className="relative flex select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-slate-100 transition-colors cursor-pointer"
                                                             onClick={() => {
+                                                                const primaryContact = vendor.contactPersons?.find(p => p.isPrimary);
                                                                 onPoChange?.({
                                                                     ...po,
                                                                     ventureId: vendor.id,
                                                                     clientDetails: {
                                                                         name: vendor.name,
                                                                         address: vendor.address || "",
-                                                                        attn: vendor.contactPersons?.find(p => p.isPrimary)?.name || "",
-                                                                        email: vendor.email || "",
-                                                                        phone: vendor.contactPersons?.find(p => p.isPrimary)?.phone || ""
+                                                                        attn: primaryContact?.name || "",
+                                                                        email: primaryContact?.email || vendor.email || "",
+                                                                        phone: primaryContact?.phone || vendor.phone || ""
                                                                     }
                                                                 })
                                                                 setOpen(false)
@@ -512,60 +753,26 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                                 </PopoverContent>
                             </Popover>
                         )}
-                        {po.clientDetails.name && (
-                            <div className="mt-2 space-y-3">
-                                {/* <div className="font-bold text-sm block text-black">{po.clientDetails.name}</div> */}
-                                {readOnly ? (
-                                    <div className="text-xs font-medium whitespace-pre-wrap text-slate-600">{po.clientDetails.address}</div>
-                                ) : (
-                                    <AutoResizeTextArea
-                                        className={cn(inputBase, "text-xs font-medium text-slate-600")}
-                                        value={po.clientDetails.address}
-                                        onChange={(val) => onPoChange?.({ ...po, clientDetails: { ...po.clientDetails, address: val } })}
-                                        placeholder="Add address..."
-                                        readOnly={readOnly}
-                                    />
-                                )}
-                                <div className=" border-slate-50 space-y-1.5">
 
+                        {po.clientDetails.name && (
+                            <div className="mt-2 space-y-2">
+                                <div className="text-xs font-medium whitespace-pre-wrap text-slate-600 leading-relaxed">
+                                    {po.clientDetails.address}
+                                </div>
+                                <div className="space-y-1">
+                                    {po.clientDetails.attn && (
+                                        <div className="flex items-start gap-3">
+                                            <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest w-12 mt-0.5">Attn:</span>
+                                            <span className="text-xs font-bold text-slate-700">{po.clientDetails.attn}</span>
+                                        </div>
+                                    )}
                                     <div className="flex items-center gap-3">
                                         <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest w-12">Email:</span>
-                                        {readOnly ? (
-                                            <span className="text-xs font-medium text-slate-600">{po.clientDetails.email || "N/A"}</span>
-                                        ) : (
-                                            <input
-                                                className="text-xs font-medium text-slate-600 bg-transparent border-none p-0 focus:outline-none w-full"
-                                                value={po.clientDetails.email || ""}
-                                                onChange={(e) => onPoChange?.({ ...po, clientDetails: { ...po.clientDetails, email: e.target.value } })}
-                                                placeholder="Add email..."
-                                            />
-                                        )}
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest w-12">Attn:</span>
-                                        {readOnly ? (
-                                            <span className="text-xs font-bold text-slate-700">{po.clientDetails.attn || "N/A"}</span>
-                                        ) : (
-                                            <input
-                                                className="text-xs font-bold text-slate-700 bg-transparent border-none p-0 focus:outline-none w-full"
-                                                value={po.clientDetails.attn || ""}
-                                                onChange={(e) => onPoChange?.({ ...po, clientDetails: { ...po.clientDetails, attn: e.target.value } })}
-                                                placeholder="Add contact name..."
-                                            />
-                                        )}
+                                        <span className="text-xs font-medium text-slate-600">{po.clientDetails.email || "N/A"}</span>
                                     </div>
                                     <div className="flex items-center gap-3">
                                         <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest w-12">Phone:</span>
-                                        {readOnly ? (
-                                            <span className="text-xs font-medium text-slate-600">{po.clientDetails.phone || "N/A"}</span>
-                                        ) : (
-                                            <input
-                                                className="text-xs font-medium text-slate-600 bg-transparent border-none p-0 focus:outline-none w-full"
-                                                value={po.clientDetails.phone || ""}
-                                                onChange={(e) => onPoChange?.({ ...po, clientDetails: { ...po.clientDetails, phone: e.target.value } })}
-                                                placeholder="Add phone..."
-                                            />
-                                        )}
+                                        <span className="text-xs font-medium text-slate-600">{po.clientDetails.phone || "N/A"}</span>
                                     </div>
                                 </div>
                             </div>
@@ -573,62 +780,77 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                     </div>
                 </div>
 
-                {renderItemsTable(p1Items, 0, totalPages === 1)}
+                {renderItemsTable(p1Items, 0, isSinglePageItems)}
 
-                <VendorDialog
+                {/* Trailing sections — progressively show what fits */}
+                {isSinglePageItems && (
+                    <>
+                        {showTermsOnItemsPage && renderPaymentTerms()}
+                        {showGSTOnItemsPage && renderGST()}
+                        {showNotesOnItemsPage && renderNotes()}
+                        {showAuthOnItemsPage && renderAuthorization()}
+                    </>
+                )}
+
+                <VendorCreateDialog
                     open={isNewVendorDialogOpen}
                     onOpenChange={setIsNewVendorDialogOpen}
-                    onSave={(vendor) => {
+                    onSave={(vendor: any) => {
                         onPoChange?.({
                             ...po,
                             ventureId: vendor.id,
                             clientDetails: {
                                 name: vendor.name,
                                 address: vendor.address || "",
-                                attn: vendor.contactPersons?.find(p => p.isPrimary)?.name || "",
-                                email: vendor.email || "",
-                                phone: vendor.contactPersons?.find(p => p.isPrimary)?.phone || vendor.phone || ""
+                                attn: vendor.contactPersons?.find((p: any) => p.isPrimary)?.name || "",
+                                email: vendor.contactPersons?.find((p: any) => p.isPrimary)?.email || vendor.email || "",
+                                phone: vendor.contactPersons?.find((p: any) => p.isPrimary)?.phone || vendor.phone || ""
                             }
                         })
                         setOpen(false)
                     }}
-                    editingVendor={null}
                 />
-
-                {totalPages === 1 && (
-                    <>
-                        {renderTermsAndGST()}
-                        {renderNotes()}
-                        {renderAuthorization()}
-                    </>
-                )}
 
                 {renderFooter(1)}
             </div>
 
-            {/* SUBSEQUENT PAGES */}
+            {/* ADDITIONAL ITEM PAGES — fixed A4 size, sections never split */}
             {subsequentPages.map((pageItems, pageIdx) => {
                 const pageNumber = pageIdx + 2;
-                const isLastPage = pageNumber === totalPages;
+                const isLastItemsPage = pageIdx === subsequentPages.length - 1;
 
                 return (
-                    <div key={pageIdx} className="bg-white w-[210mm] min-h-[297mm] shadow-2xl p-12 text-black font-sans relative flex flex-col overflow-hidden print:shadow-none print:w-full print:min-h-screen break-before-page">
+                    <div
+                        key={pageIdx}
+                        ref={isLastItemsPage ? lastItemsPageRef : undefined}
+                        className="bg-white w-[210mm] h-[297mm] shadow-2xl p-12 text-black font-sans relative flex flex-col overflow-hidden print:shadow-none print:w-full break-before-page po-print-page"
+                    >
                         {renderSecondaryHeader(pageNumber)}
-
-                        {renderItemsTable(pageItems, ITEMS_PER_FIRST_PAGE + pageIdx * ITEMS_PER_SUBSEQUENT_PAGE, isLastPage)}
-
-                        {isLastPage && (
+                        {renderItemsTable(pageItems, ITEMS_PER_FIRST_PAGE + pageIdx * ITEMS_PER_SUBSEQUENT_PAGE, isLastItemsPage)}
+                        {isLastItemsPage && (
                             <>
-                                {renderTermsAndGST()}
-                                {renderNotes()}
-                                {renderAuthorization()}
+                                {showTermsOnItemsPage && renderPaymentTerms()}
+                                {showGSTOnItemsPage && renderGST()}
+                                {showNotesOnItemsPage && renderNotes()}
+                                {showAuthOnItemsPage && renderAuthorization()}
                             </>
                         )}
-
                         {renderFooter(pageNumber)}
                     </div>
                 );
             })}
+
+            {/* OVERFLOW PAGE: shows only the sections that didn't fit */}
+            {hasOverflow && (
+                <div className="bg-white w-[210mm] h-[297mm] shadow-2xl p-12 text-black font-sans relative flex flex-col overflow-hidden print:shadow-none print:w-full break-before-page po-print-page">
+                    {renderSecondaryHeader(totalPages)}
+                    {showTermsOnOverflow && renderPaymentTerms()}
+                    {showGSTOnOverflow && renderGST()}
+                    {showNotesOnOverflow && renderNotes()}
+                    {showAuthOnOverflow && renderAuthorization()}
+                    {renderFooter(totalPages)}
+                </div>
+            )}
         </div>
     )
 }

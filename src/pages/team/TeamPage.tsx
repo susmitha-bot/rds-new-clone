@@ -14,25 +14,54 @@ import { api } from "@/services/EventService"
 
 // Helper to count descendants
 const countDescendants = (node: any): number => {
-    if (!node.children || node.children.length === 0) return 0;
-    return node.children.length + node.children.reduce((acc: number, child: any) => acc + countDescendants(child), 0);
+    const children = node.children || node._children || [];
+    if (children.length === 0) return 0;
+    return children.length + children.reduce((acc: number, child: any) => acc + countDescendants(child), 0);
 };
 
 const OrgNode = ({ nodeDatum, toggleNode }: { nodeDatum: any; toggleNode: any }) => {
     const { name, attributes, children } = nodeDatum;
+    const _children = nodeDatum.__rd3t?.collapsed ? nodeDatum._children : undefined;
+    const allChildren = children || _children || nodeDatum._children || [];
     const descendantCount = countDescendants(nodeDatum);
     const isCollapsed = nodeDatum.__rd3t?.collapsed;
 
+    if (attributes?.isVirtualRoot) {
+        return (
+            <g>
+                <foreignObject className="overflow-visible" width="300" height="200" x="-150" y="-80">
+                    <div className="flex flex-col  items-center justify-center w-full h-full transition-opacity">
+                        <Card className={`w-48 p-4  shadow-sm border-2 transition-all duration-300 ${isCollapsed ? 'border-primary/50 shadow-primary/10' : 'border-zinc-200'} bg-white text-center`}>
+                            <div className="flex flex-col  items-center gap-1">
+                                <Users className="h-6 w-6 text-primary mb-1" />
+                                <span className="text-[14px] font-bold text-slate-800">{name}</span>
+                                <span className="text-[10px] text-zinc-500 font-medium">Organization Root</span>
+                            </div>
+                        </Card>
+
+                        {allChildren.length > 0 && (
+                            <div className="mt-2 mb-10" onClick={(e) => { e.stopPropagation(); toggleNode(); }}>
+                                <div className={`flex items-center justify-center px-3 py-1 rounded-full text-[10px] font-bold cursor-pointer transition-all duration-200 shadow-sm ${isCollapsed ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'}`}>
+                                    {isCollapsed ? `+ ${allChildren.length} Branches` : 'Collapse Org'}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </foreignObject>
+            </g>
+        );
+    }
+
     return (
         <g>
-            <foreignObject width="220" height="120" x="-110" y="-50">
-                <div className="flex flex-col items-center justify-center h-full">
+            <foreignObject className="overflow-visible" width="300" height="200" x="-150" y="-80">
+                <div className="flex flex-col items-center justify-center w-full h-full">
                     <Card className={`w-48 p-3 shadow-md border-2 transition-all duration-300 ${isCollapsed ? 'border-primary/50' : 'border-zinc-100'}`}>
                         <div className="flex items-center gap-3">
                             <Avatar className="h-10 w-10 border border-zinc-200">
-                                <AvatarImage 
-                                    src={attributes?.profilePic} 
-                                    alt={name} 
+                                <AvatarImage
+                                    src={attributes?.profilePic}
+                                    alt={name}
                                 />
                                 <AvatarFallback className="bg-slate-50 text-slate-500 font-bold text-xs uppercase tracking-wider select-none">
                                     {(name || "U")
@@ -44,11 +73,11 @@ const OrgNode = ({ nodeDatum, toggleNode }: { nodeDatum: any; toggleNode: any })
                                     }
                                 </AvatarFallback>
                             </Avatar>
-                            <div className="flex flex-col overflow-hidden text-left">
-                                <span className="text-[13px] font-bold truncate">{name}</span>
-                                <span className="text-[10px] text-muted-foreground truncate leading-tight mb-0.5">{attributes?.role}</span>
+                            <div className="flex flex-col overflow-hidden text-left w-[110px]">
+                                <span className="text-[13px] font-bold text-slate-800 truncate block w-full">{name}</span>
+                                <span className="text-[10px] text-muted-foreground truncate leading-tight mb-0.5 block w-full">{attributes?.role}</span>
                                 {attributes?.employeeNo && (
-                                    <span className="text-[9px] text-zinc-400 font-mono font-medium block">
+                                    <span className="text-[9px] text-zinc-400 font-mono font-medium block truncate w-full">
                                         {attributes.employeeNo}
                                     </span>
                                 )}
@@ -56,7 +85,7 @@ const OrgNode = ({ nodeDatum, toggleNode }: { nodeDatum: any; toggleNode: any })
                         </div>
                     </Card>
 
-                    {children && children.length > 0 && (
+                    {allChildren.length > 0 && (
                         <div
                             className="mt-2 mb-3"
                             onClick={(e) => {
@@ -105,7 +134,15 @@ export default function TeamPage() {
                 const response = await api.getEvents('/api/v1/employee/hierarchy');
                 const data = response.data.response.data;
                 if (data && data.length > 0) {
-                    setHierarchyData(transformHierarchy(data[0]));
+                    if (data.length === 1) {
+                        setHierarchyData(transformHierarchy(data[0]));
+                    } else {
+                        setHierarchyData({
+                            name: "Organization",
+                            attributes: { isVirtualRoot: true },
+                            children: data.map((item: any) => transformHierarchy(item))
+                        });
+                    }
                 }
             } catch (error) {
                 console.error("Failed to fetch hierarchy:", error);
@@ -171,7 +208,7 @@ export default function TeamPage() {
                             </div>
                         ) : hierarchyData ? (
                             <Tree
-                                key={`org-tree-${hierarchyData.name}-${hierarchyData.children?.length}`}
+                                key="org-tree-static-key"
                                 data={hierarchyData}
                                 translate={translate}
                                 renderCustomNodeElement={(rd3tProps) => (

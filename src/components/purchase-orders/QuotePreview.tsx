@@ -39,46 +39,33 @@ export function QuotePreview({ file, onRemove, readOnly = false }: QuotePreviewP
     const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.base64?.startsWith('data:application/pdf');
 
     return (
-        <div className="w-[210mm] mt-8 no-print animate-in fade-in slide-in-from-bottom-4 duration-700">
-            {/* Header Info */}
-            <div className="flex items-center justify-between border-b border-slate-200 bg-white p-4  ">
-                <div className="flex items-center gap-3">
-
-                    <div>
-                        <h3 className="text-sm font-bold text-slate-900 leading-tight">Attached Quotation</h3>
-                        <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-0.5">{file.name}</p>
+        <div className="w-[210mm] quote-preview bg-transparent animate-in fade-in slide-in-from-bottom-4 duration-700">
+            {/* Header Info — hidden in readOnly (preview) mode so the attached PDF blends seamlessly */}
+            {!readOnly && (
+                <div className="flex items-center justify-between border-b border-slate-200 bg-white p-4 no-print">
+                    <div className="flex items-center gap-3">
+                        <div>
+                            <h3 className="text-sm font-bold text-slate-900 leading-tight">Attached Quotation</h3>
+                            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-widest mt-0.5">{file.name}</p>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        {onRemove && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-[10px] font-bold uppercase tracking-widest h-8 text-red-500 hover:text-red-600 hover:bg-red-50"
+                                onClick={onRemove}
+                            >
+                                Remove
+                            </Button>
+                        )}
                     </div>
                 </div>
-                <div className="flex items-center gap-2">
-                    {/* <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-[10px] font-bold uppercase tracking-widest h-8"
-                        onClick={() => {
-                            const link = document.createElement('a');
-                            link.href = fileSource;
-                            link.download = file.name;
-                            link.target = "_blank";
-                            link.click();
-                        }}
-                    >
-                        <Download className="h-3.5 w-3.5 mr-2" /> Download
-                    </Button> */}
-                    {!readOnly && onRemove && (
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-[10px] font-bold uppercase tracking-widest h-8 text-red-500 hover:text-red-600 hover:bg-red-50"
-                            onClick={onRemove}
-                        >
-                            Remove
-                        </Button>
-                    )}
-                </div>
-            </div>
+            )}
 
             {/* Document Preview Area */}
-            <div className="w-full! bg-transparent!   flex justify-center min-h-[400px]">
+            <div className="w-full! bg-transparent! flex justify-center">
                 {isPdf ? (
                     <Document
                         file={fileSource}
@@ -100,19 +87,16 @@ export function QuotePreview({ file, onRemove, readOnly = false }: QuotePreviewP
                         }
                     >
                         {Array.from(new Array(numPages), (_, index) => (
-                            <div key={`page_container_${index + 1}`} className="shadow-[0_20px_50px_rgba(0,0,0,0.1)]  overflow-hidden">
+                            <div key={`page_container_${index + 1}`} className={`shadow-[0_20px_50px_rgba(0,0,0,0.1)] overflow-hidden quote-pdf-page ${index > 0 ? 'break-before-page' : ''}`}>
                                 <Page
                                     key={`page_${index + 1}`}
                                     pageNumber={index + 1}
                                     scale={1}
-                                    width={750} // Approx A4 width in px
+                                    width={750}
                                     renderTextLayer={false}
                                     renderAnnotationLayer={false}
                                     className="bg-white w-[210mm]"
                                 />
-                                {/* <div className="bg-white py-2  text-center">
-                                    <span className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em]">Page {index + 1} of {numPages}</span>
-                                </div> */}
                             </div>
                         ))}
                     </Document>

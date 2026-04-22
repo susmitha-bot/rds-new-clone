@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AssetForm, type AssetFormValues, initialAssetFormValues } from "../assets/AssetForm";
 import { type Asset, type SoftwareAsset } from "../assets/asset-types";
-import { Plus, Trash2, ArrowRight, Package } from "lucide-react";
+import { Plus, Trash2, ArrowRight, Package, Pencil } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 
@@ -13,17 +13,39 @@ interface MultiAssetSelectionDialogProps {
     onOpenChange: (open: boolean) => void;
     onProceed: (items: AssetFormValues[]) => void;
     existingAssets: (Asset | SoftwareAsset)[];
+    initialItems?: AssetFormValues[];
 }
 
-export function MultiAssetSelectionDialog({ isOpen, onOpenChange, onProceed, existingAssets }: MultiAssetSelectionDialogProps) {
+export function MultiAssetSelectionDialog({ isOpen, onOpenChange, onProceed, existingAssets, initialItems }: MultiAssetSelectionDialogProps) {
     const [step, setStep] = useState<"list" | "form">("list");
-    const [items, setItems] = useState<AssetFormValues[]>([]);
+    const [items, setItems] = useState<AssetFormValues[]>(initialItems ?? []);
     const [currentForm, setCurrentForm] = useState<AssetFormValues>(initialAssetFormValues);
+    const [editingIndex, setEditingIndex] = useState<number | null>(null);
+
+    // When dialog opens with initialItems (re-entering from PO form back-edit), seed the list
+    useEffect(() => {
+        if (isOpen && initialItems && initialItems.length > 0) {
+            setItems(initialItems);
+        }
+    }, [isOpen, initialItems]);
 
     const handleAddItem = () => {
-        setItems([...items, currentForm]);
+        if (editingIndex !== null) {
+            const updated = [...items];
+            updated[editingIndex] = currentForm;
+            setItems(updated);
+            setEditingIndex(null);
+        } else {
+            setItems([...items, currentForm]);
+        }
         setCurrentForm(initialAssetFormValues);
         setStep("list");
+    };
+
+    const handleEditItem = (index: number) => {
+        setCurrentForm(items[index]);
+        setEditingIndex(index);
+        setStep("form");
     };
 
     const removeItem = (index: number) => {
@@ -38,12 +60,25 @@ export function MultiAssetSelectionDialog({ isOpen, onOpenChange, onProceed, exi
 
     const handleProceed = () => {
         onProceed(items);
-        setItems([]);
-        setStep("list");
+        // Do NOT reset here — the flash happens because items=[],step="list" renders
+        // briefly before navigation completes. Reset is done in onOpenChange instead.
+    };
+
+    const isCurrentFormValid = !!currentForm.type && Number(currentForm.poQty) > 0 && Number(currentForm.poRate) > 0;
+
+    const handleOpenChange = (open: boolean) => {
+        if (!open) {
+            // Reset only when dialog is truly closed (after navigation or cancel)
+            setItems([]);
+            setStep("list");
+            setCurrentForm(initialAssetFormValues);
+            setEditingIndex(null);
+        }
+        onOpenChange(open);
     };
 
     return (
-        <Dialog open={isOpen} onOpenChange={onOpenChange}>
+        <Dialog open={isOpen} onOpenChange={handleOpenChange}>
             <DialogContent className="sm:max-w-[850px] overflow-hidden p-0 gap-0">
                 <DialogHeader className="px-6 pt-6 pb-4 border-b bg-muted/40">
                     <DialogTitle className="text-xl font-semibold tracking-tight">
@@ -101,14 +136,24 @@ export function MultiAssetSelectionDialog({ isOpen, onOpenChange, onProceed, exi
                                                         </span>
                                                     </div>
                                                 </div>
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    onClick={() => removeItem(index)}
-                                                    className="opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive hover:bg-destructive/10"
-                                                >
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
+                                                <div className="flex items-center gap-1">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        onClick={() => handleEditItem(index)}
+                                                        className="opacity-0 group-hover:opacity-100 transition-opacity"
+                                                    >
+                                                        <Pencil className="h-4 w-4" />
+                                                    </Button>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        onClick={() => removeItem(index)}
+                                                        className="opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:text-destructive hover:bg-destructive/10"
+                                                    >
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </Button>
+                                                </div>
                                             </div>
                                         ))}
                                     </div>
@@ -141,8 +186,13 @@ export function MultiAssetSelectionDialog({ isOpen, onOpenChange, onProceed, exi
                         </>
                     ) : (
                         <>
-                            <Button variant="outline" onClick={() => setStep("list")}>Back</Button>
-                            <Button onClick={handleAddItem}>Add to PO</Button>
+                            <Button variant="outline" onClick={() => { setStep("list"); setEditingIndex(null); setCurrentForm(initialAssetFormValues); }}>Back</Button>
+                            <Button 
+                                onClick={handleAddItem}
+                                disabled={!isCurrentFormValid}
+                            >
+                                {editingIndex !== null ? "Save Changes" : "Add to PO"}
+                            </Button>
                         </>
                     )}
                 </DialogFooter>
