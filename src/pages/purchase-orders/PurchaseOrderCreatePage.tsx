@@ -1,12 +1,17 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useParams, useNavigate } from "react-router-dom"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { createPurchaseOrder, getPurchaseOrders, updatePurchaseOrder } from "@/store/slices/purchaseOrderSlice"
+import { getSpecifications } from "@/store/slices/specificationSlice"
+import { toast } from "sonner"
 import {
     ChevronLeft,
     X,
     Save,
-    Upload
+    Upload,
+    ArrowLeft
 } from "lucide-react"
 import { QuotePreview } from "@/components/purchase-orders/QuotePreview"
 import { Button } from "@/components/ui/button"
@@ -21,34 +26,80 @@ import {
     DEFAULT_NOTES_TEXT
 } from "@/components/purchase-orders/purchase-order-types"
 import PurchaseOrderForm from "@/components/purchase-orders/PurchaseOrderForm"
+import { generateDescriptionFromAssetDetails, reconstructAssetFormValues } from "@/components/purchase-orders/purchaseOrderUtils"
 
 
 import { getVendorById } from "@/components/vendors/vendors"
 
 const CreatePurchaseOrder = () => {
-    const { ventureId } = useParams()
+    const { ventureId, id: POId } = useParams()
     const navigate = useNavigate()
+    const dispatch = useAppDispatch()
+    const { purchaseOrders } = useAppSelector((state) => state.purchaseOrder) || { purchaseOrders: [] }
+    const { specifications, assetTypes } = useAppSelector((state) => state.specification) || { specifications: [], assetTypes: [] }
+
+    const isEditing = !!POId;
+    // Guard: only sync po from the store once (initial load). Prevents background API
+    // responses from overwriting local edits the user has made after the page loaded.
+    const poSyncedRef = useRef(false);
 
     const selectedventure = ventureId ? getVendorById(ventureId) : null
 
-    const [po, setPo] = useState<PurchaseOrder>({
-        id: DEFAULT_PO_ID,
-        date: new Date().toISOString().split('T')[0],
-        ventureId: ventureId || "",
-        clientDetails: {
-            name: selectedventure?.name || "",
-            address: selectedventure?.address || "",
-            attn: selectedventure?.contactPersons?.find(p => p.isPrimary)?.name || "",
-            email: selectedventure?.email || "",
-            phone: selectedventure?.contactPersons?.find(p => p.isPrimary)?.phone || ""
-        },
-        items: [],
-        totalAmount: 0,
-        paymentTerms: DEFAULT_PAYMENT_TERMS,
-        gst: DEFAULT_GST_TEXT,
-        notes: DEFAULT_NOTES_TEXT,
-        status: "Waiting for Approval"
+    useEffect(() => {
+        dispatch(getSpecifications());
+        if (isEditing && purchaseOrders.length === 0) {
+            dispatch(getPurchaseOrders());
+        }
+    }, [dispatch, isEditing, purchaseOrders.length]);
+
+    const [po, setPo] = useState<PurchaseOrder>(() => {
+        if (isEditing && POId && purchaseOrders.length > 0) {
+            const existingPO = purchaseOrders.find((p: any) => p.id === POId)
+            if (existingPO) return existingPO;
+        }
+
+        return {
+            id: DEFAULT_PO_ID,
+            date: new Date().toISOString().split('T')[0],
+            ventureId: ventureId || "",
+            clientDetails: {
+                name: selectedventure?.name || "",
+                address: selectedventure?.address || "",
+                attn: selectedventure?.contactPersons?.find(p => p.isPrimary)?.name || "",
+                email: selectedventure?.email || "",
+                phone: selectedventure?.contactPersons?.find(p => p.isPrimary)?.phone || ""
+            },
+            items: [],
+            totalAmount: 0,
+            paymentTerms: DEFAULT_PAYMENT_TERMS,
+            gst: DEFAULT_GST_TEXT,
+            notes: DEFAULT_NOTES_TEXT,
+            status: "Waiting for Approval"
+        }
     })
+
+    // Update PO from the store exactly once — when the store first has the data.
+    // Using a ref prevents subsequent store updates (from background API calls or
+    // unrelated dispatches) from overwriting any local edits the user has made.
+    useEffect(() => {
+        if (poSyncedRef.current) return;
+        if (isEditing && POId && purchaseOrders.length > 0) {
+            const existingPO = purchaseOrders.find((p: any) => p.id === POId)
+            if (existingPO) {
+                const augmentedItems = existingPO.items.map((item: any) => {
+                    if (!item.assetDetails && specifications.length > 0 && assetTypes.length > 0) {
+                        return {
+                            ...item,
+                            assetDetails: reconstructAssetFormValues(item, specifications, assetTypes)
+                        };
+                    }
+                    return item;
+                });
+                setPo({ ...existingPO, items: augmentedItems });
+                poSyncedRef.current = true;
+            }
+        }
+    }, [isEditing, POId, purchaseOrders, specifications, assetTypes])
 
     // Load Pending Assets from Local Storage
     useEffect(() => {
@@ -57,59 +108,23 @@ const CreatePurchaseOrder = () => {
             try {
                 const assetFormValues = JSON.parse(pending)
                 const items = assetFormValues.map((val: any, idx: number) => {
-                    let descriptionLines: string[] = [];
+                    const specDef = val.purchaseType
+                        ? specifications.find((s: any) => s.specification?.toLowerCase() === String(val.purchaseType).toLowerCase())
+                        : null;
 
-                    if (val.purchaseType === "system") {
-                        const type = val.type.replace("Workstation ", "").replace("Admin ", "");
-                        if (type && type !== 'N/A') descriptionLines.push(type);
-
-                        const brandModel = `${val.brand && val.brand !== 'N/A' ? val.brand : ''} ${val.model && val.model !== 'N/A' ? val.model : ''}`.trim();
-                        if (brandModel) descriptionLines.push(brandModel);
-
-                        const specs = [val.processor, val.ram, val.storage, val.gfx]
-                            .filter(v => v && v !== 'N/A')
-                            .join(" / ");
-                        if (specs) descriptionLines.push(specs);
-
-                        if (val.warranty && val.warranty !== 'N/A') descriptionLines.push(val.warranty);
-                    } else if (val.purchaseType === "software") {
-                        if (val.swName && val.swName !== 'N/A') descriptionLines.push(val.swName);
-                        if (val.swVersion && val.swVersion !== 'N/A') descriptionLines.push(`Version: ${val.swVersion}`);
-                        if (val.swManufacturer && val.swManufacturer !== 'N/A') descriptionLines.push(`Manufacturer: ${val.swManufacturer}`);
-                        if (val.swExpiryDate && val.swExpiryDate !== 'N/A') descriptionLines.push(`Expires: ${val.swExpiryDate}`);
-                    } else if (val.purchaseType === "custom") {
-                        if (val.brand && val.brand !== 'N/A') descriptionLines.push(val.brand);
-                        if (val.model && val.model !== 'N/A') descriptionLines.push(val.model);
-                        if (val.serialNumber && val.serialNumber !== 'N/A') descriptionLines.push(`S/N: ${val.serialNumber}`);
-
-                        if (val.customFields && Array.isArray(val.customFields)) {
-                            val.customFields.forEach((field: any) => {
-                                if (field.value) {
-                                    let displayValue = field.value;
-                                    if (field.fieldType === 'boolean') displayValue = field.value ? 'Yes' : 'No';
-                                    descriptionLines.push(`${field.name}: ${displayValue}`);
-                                }
-                            });
-                        }
-                    } else if (val.purchaseType === "hr") {
-                        descriptionLines.push("Supplies");
-                        const brandModel = `${val.brand && val.brand !== 'N/A' ? val.brand : ''}${val.model && val.model !== 'N/A' ? val.model : ''}`.trim();
-                        if (brandModel) descriptionLines.push(brandModel);
-                        if (val.warranty && val.warranty !== 'N/A') descriptionLines.push(val.warranty);
-                    } else {
-                        const basicDesc = val.purchaseType === "software"
-                            ? `${val.swName} v${val.swVersion} License`
-                            : `${val.purchaseType === "hr" ? val.model : `${val.brand} ${val.model}`}${val.processor ? ` (${val.processor}/${val.ram})` : ''}`;
-                        descriptionLines.push(basicDesc.replace(/N\/A/g, "").replace(/\s\s+/g, ' ').trim());
-                    }
+                    const assetTypeDef = val.type
+                        ? assetTypes.find((t: any) => t.name?.toLowerCase() === String(val.type).toLowerCase())
+                        : null;
 
                     return {
                         id: idx + 1,
-                        description: descriptionLines.join('\n').trim(),
-                        qty: val.poQty,
-                        rate: val.poRate,
-                        total: val.poQty * val.poRate,
-                        assetDetails: val
+                        description: generateDescriptionFromAssetDetails(val),
+                        no_of_items: val.poQty ?? 1,
+                        price_per_quantity: val.poRate ?? 0,
+                        total: (val.poQty ?? 1) * (val.poRate ?? 0),
+                        assetDetails: val,
+                        specification_id: specDef?.id ?? null,
+                        asset_type_id: assetTypeDef?.id ?? null,
                     };
                 })
 
@@ -206,18 +221,95 @@ const CreatePurchaseOrder = () => {
         reader.readAsDataURL(file);
     };
 
-    const savePO = () => {
-        const storedPOs = localStorage.getItem('purchaseOrders')
-        const pos: PurchaseOrder[] = storedPOs ? JSON.parse(storedPOs) : []
+    const savePO = async () => {
+        // Build each item's backend payload by deriving spec_id, asset_type_id, and specification_values
+        // from the asset form values (assetDetails) captured during the asset-selection step.
+        const items = po.items.map((item: any) => {
+            const details = item.assetDetails || {};
 
-        // Check if editing or creating new (for simplicity, we always push here as it's the create page)
-        const updatedPOs = [...pos, { ...po, status: 'Waiting for Approval' as const }]
-        localStorage.setItem('purchaseOrders', JSON.stringify(updatedPOs))
-        localStorage.removeItem('pendingPOAssets')
-        localStorage.removeItem(`po_draft_${ventureId}`)
-        localStorage.removeItem('temp_po_vendor_details')
+            const specDef = details.purchaseType
+                ? specifications.find((s: any) => s.specification?.toLowerCase() === String(details.purchaseType).toLowerCase())
+                : null;
+            const specification_id = item.specification_id ?? specDef?.id ?? null;
 
-        navigate("/purchase-orders")
+            const assetTypeDef = details.type
+                ? assetTypes.find((t: any) => t.name?.toLowerCase() === String(details.type).toLowerCase())
+                : null;
+            const asset_type_id = assetTypeDef?.id ?? null;
+
+            // Prefer already-set specification_values; otherwise derive from customFields.
+            let specification_values = item.specification_values && item.specification_values.length > 0
+                ? item.specification_values
+                : (Array.isArray(details.customFields) ? details.customFields : [])
+                    .filter((f: any) => f.id && !isNaN(Number(f.id)) && f.value !== undefined && f.value !== "" && f.value !== null)
+                    .map((f: any) => ({
+                        custom_specification_id: Number(f.id),
+                        field_value: f.fieldType === 'boolean' ? (f.value ? 'Yes' : 'No') : String(f.value)
+                    }));
+
+            return {
+                specification_id,
+                asset_type_id,
+                no_of_items: item.no_of_items,
+                price_per_quantity: item.price_per_quantity,
+                description: item.description || "",
+                specification_values,
+            };
+        });
+
+        // Newlines in strings are preserved as-is by JSON.stringify — the backend receives
+        // the same `\n` characters typed into the textareas (notes, gst, payment_terms, description).
+        const payloadJson = {
+            vendor_id: po.ventureId,
+            company_id: "C-0001",
+            gst: po.gst,
+            notes: po.notes,
+            payment_terms: po.paymentTerms,
+            items,
+        };
+
+        // Send as multipart/form-data with the JSON payload under the "data" key.
+        // The EventService interceptor auto-sets Content-Type to multipart/form-data for FormData.
+        const payload = new FormData();
+        payload.append("data", JSON.stringify(payloadJson));
+
+        // Attach the uploaded quote file (if any) under the "file" key.
+        // The stored base64 data URL is converted back to a Blob so the backend receives the raw bytes.
+        if (po.quoteFile?.base64) {
+            try {
+                const blob = await fetch(po.quoteFile.base64).then(r => r.blob());
+                payload.append("file", blob, po.quoteFile.name);
+            } catch (e) {
+                console.error("Failed to attach quote file:", e);
+            }
+        }
+
+        try {
+            let resultAction;
+            if (isEditing && POId) {
+                resultAction = await dispatch(updatePurchaseOrder({ poId: POId, payload }));
+                if (updatePurchaseOrder.fulfilled.match(resultAction)) {
+                    toast.success("Purchase Order Updated Successfully!");
+                    navigate("/purchase-orders")
+                } else {
+                    toast.error(resultAction.payload as string || "Failed to update PO");
+                }
+            } else {
+                resultAction = await dispatch(createPurchaseOrder(payload));
+                if (createPurchaseOrder.fulfilled.match(resultAction)) {
+                    toast.success("Purchase Order Created Successfully!");
+                    localStorage.removeItem('pendingPOAssets')
+                    localStorage.removeItem(`po_draft_${ventureId}`)
+                    localStorage.removeItem('temp_po_vendor_details')
+                    navigate("/purchase-orders")
+                } else {
+                    toast.error(resultAction.payload as string || "Failed to create PO");
+                }
+            }
+        } catch (error) {
+            toast.error("Internal Server Error");
+            console.error(error);
+        }
     }
 
 
@@ -229,11 +321,12 @@ const CreatePurchaseOrder = () => {
                         <ChevronLeft className="h-4 w-4" />
                     </Button>
                     <Separator orientation="vertical" className="h-4 mx-1" />
-                    <h1 className="text-sm font-bold">New Purchase Order</h1>
+                    <h1 className="text-sm font-bold">{isEditing ? `Edit Purchase Order #${POId}` : "New Purchase Order"}</h1>
                 </div>
-                {/* Mobile/Compact View Header Actions (can keep simple or hide) */}
                 <div className="hidden md:flex items-center gap-2">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Drafting mode</span>
+                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                        {isEditing ? "Editing Mode" : "Drafting mode"}
+                    </span>
                 </div>
             </header>
 
@@ -279,7 +372,36 @@ const CreatePurchaseOrder = () => {
 
             {/* --- FLOATING ACTION BUTTONS (OUTSIDE SHEET) --- */}
             <div className="fixed bottom-8 left-1/2 -translate-x-1/2 flex gap-4 z-50 no-print animate-in fade-in slide-in-from-bottom-8 duration-500">
+              
+
                 <button
+                    onClick={() => {
+                        // Seed the asset-selection dialog with the current items (including any qty/rate edits)
+                        const assetValues = po.items
+                            .map((item: any) => item.assetDetails ? ({
+                                ...item.assetDetails,
+                                poQty: item.no_of_items,
+                                poRate: item.price_per_quantity,
+                            }) : null)
+                            .filter(Boolean);
+                        if (assetValues.length > 0) {
+                            localStorage.setItem('pendingPOAssets', JSON.stringify(assetValues));
+                        }
+                        localStorage.setItem('editingPOAssets', '1');
+                        navigate('/purchase-orders');
+                    }}
+                    className="flex items-center gap-2 px-6 py-3 bg-white text-slate-700 border border-slate-200 rounded-full shadow-2xl hover:bg-slate-50 transition-all font-bold text-sm"
+                >
+                    <ArrowLeft size={18} /> Edit Items
+                </button>
+
+                <button
+                    onClick={savePO}
+                    className="flex items-center gap-2 px-8 py-3 bg-black text-white rounded-full shadow-2xl hover:bg-slate-900 transition-all transform hover:-translate-y-1 font-bold text-sm"
+                >
+                    <Save size={18} /> Save Purchase Order
+                </button>
+                  <button
                     onClick={() => {
                         localStorage.removeItem('pendingPOAssets')
                         localStorage.removeItem(`po_draft_${ventureId}`)
@@ -289,13 +411,6 @@ const CreatePurchaseOrder = () => {
                     className="flex items-center gap-2 px-6 py-3 bg-white text-slate-700 border border-slate-200 rounded-full shadow-2xl hover:bg-slate-50 transition-all font-bold text-sm"
                 >
                     <X size={18} /> Cancel
-                </button>
-
-                <button
-                    onClick={savePO}
-                    className="flex items-center gap-2 px-8 py-3 bg-black text-white rounded-full shadow-2xl hover:bg-slate-900 transition-all transform hover:-translate-y-1 font-bold text-sm"
-                >
-                    <Save size={18} /> Save Purchase Order
                 </button>
             </div>
 

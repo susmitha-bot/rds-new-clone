@@ -19,14 +19,14 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchEmployeeDetail } from "@/store/slices/employeeslice"
+import { fetchEmployeeDetail, fetchManagerList } from "@/store/slices/employeeslice"
 
 export default function EmployeeDetailPage() {
     const { id } = useParams()
     const navigate = useNavigate()
     const dispatch = useAppDispatch()
 
-    const { employeeDetail: employee, loading, error } = useAppSelector((state) => state.employee)
+    const { employeeDetail: employee, loading, managerList, error } = useAppSelector((state) => state.employee)
     
     const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false)
     const [previewImageSrc, setPreviewImageSrc] = useState<string>("")
@@ -64,13 +64,46 @@ export default function EmployeeDetailPage() {
     useEffect(() => {
         if (id) {
             dispatch(fetchEmployeeDetail(id))
+            dispatch(fetchManagerList())
         }
     }, [id, dispatch])
 
+    const getStatusStyles = (status: string = "Active") => {
+        const s = status.toLowerCase()
+        if (s === "confirmed" || s === "active") {
+            return {
+                bg: "bg-[#8FD2CC]/10",
+                dot: "bg-[#8FD2CC]",
+                text: "text-[#8FD2CC]"
+            }
+        }
+        if (s === "probation") {
+            return {
+                bg: "bg-orange-50",
+                dot: "bg-orange-400/60",
+                text: "text-orange-500/80"
+            }
+        }
+        if (s === "consultant") {
+            return {
+                bg: "bg-blue-50",
+                dot: "bg-blue-400/60",
+                text: "text-blue-500/80"
+            }
+        }
+        return {
+            bg: "bg-slate-50",
+            dot: "bg-slate-300",
+            text: "text-slate-500"
+        }
+    }
+
+    const statusStyles = getStatusStyles(employee?.status)
+    const managerName = employee?.reportingManager ? managerList.find(m => m.id.toString() === employee.reportingManager.toString())?.name : null
     const isActive = employee?.status?.toLowerCase() === "confirmed" || employee?.status?.toLowerCase() === "active"
     
     const place = employee 
-        ? [employee.address1, employee.address2, employee.city, `${employee.state || ''} ${employee.country ? `(+${employee.country})` : ''}`.trim()]
+        ? [employee.address1, employee.address2, employee.city, employee.state, employee.country]
             .filter(Boolean)
             .join(', ')
         : ""
@@ -138,8 +171,8 @@ export default function EmployeeDetailPage() {
                                                 <div className="flex items-center gap-4 flex-wrap mb-1">
                                                     <h1 className="text-3xl font-bold capitalize tracking-tight text-slate-900">{employee.name}</h1>
                                                     <div className="flex gap-2">
-                                                        <Badge className={`shadow-none border-none py-0.5 px-2.5 ${isActive ? "bg-emerald-50 text-emerald-600" : "bg-slate-50 text-slate-500"}`}>
-                                                            <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${isActive ? "bg-emerald-400" : "bg-slate-300"}`} />
+                                                        <Badge className={`shadow-none border-none py-0.5 px-2.5 ${statusStyles.bg} ${statusStyles.text}`}>
+                                                            <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${statusStyles.dot}`} />
                                                             {employee.status || "Active"}
                                                         </Badge>
                                                         <Badge variant="outline" className="text-[10px] font-bold uppercase tracking-widest text-slate-400 border-slate-100 bg-slate-50/50 shadow-none">
@@ -220,7 +253,7 @@ export default function EmployeeDetailPage() {
                                                     </div>
                                                     <div>
                                                         <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Reporting Manager</Label>
-                                                        <p className="text-sm font-bold text-slate-900">{employee.reportingManager || "N/A"}</p>
+                                                        <p className="text-sm font-bold text-slate-900">{managerName || employee.reportingManager || "N/A"}</p>
                                                     </div>
                                                     <div>
                                                         <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">Date of Join</Label>

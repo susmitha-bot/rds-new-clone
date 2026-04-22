@@ -1,11 +1,20 @@
 import { useState, useEffect } from "react";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { 
+    createSpecification, 
+    getSpecifications, 
+    createCustomField, 
+    updateCustomFieldOption, 
+    fetchAssetTypes, 
+    createAssetType, 
+    deleteAssetType 
+} from "@/store/slices/specificationSlice";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { type Asset, type AssetType, AssetTypePrefixes, type SoftwareAsset, type CustomField } from "./asset-types";
-import { initialVendors } from "@/pages/vendors/data";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Calendar, User, Hash, Cpu, Box, ShieldCheck, Plus, Trash2, Store } from "lucide-react";
+import { Calendar, User, Hash, Cpu, Box, ShieldCheck, Plus, Trash2, Store, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -14,7 +23,13 @@ import {
     DialogTitle,
     DialogFooter,
 } from "@/components/ui/dialog"
-import { employees } from "@/pages/employees/employees";
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@/components/ui/popover"
+import { Search, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 
 export interface AssetFormValues {
     purchaseType: "system" | "software" | "hr" | "custom" | string;
@@ -47,7 +62,7 @@ export interface AssetFormValues {
 
 export const initialAssetFormValues: AssetFormValues = {
     purchaseType: "system",
-    type: "Workstation Desktop",
+    type: "",
     brand: "",
     model: "",
     serialNumber: "",
@@ -82,35 +97,99 @@ interface AssetFormProps {
 export function AssetForm({ values, onChange, existingAssets, isPO = false }: AssetFormProps) {
     const [generatedId, setGeneratedId] = useState("");
     const [isAddFieldDialogOpen, setIsAddFieldDialogOpen] = useState(false);
-    const [newField, setNewField] = useState<{ name: string; fieldType: "text" | "number" | "date" | "boolean" }>({
+    const [newField, setNewField] = useState<{ name: string; fieldType: "text" | "number" | "date" | "boolean" | "select"; options: { name: string; options: string }[] }>({
         name: "",
-        fieldType: "text"
+        fieldType: "text",
+        options: []
     });
+    const [newOptionName, setNewOptionName] = useState("");
+    const [newOptionValue, setNewOptionValue] = useState("");
 
+    const dispatch = useAppDispatch();
+    const { specifications, assetTypes } = useAppSelector((state) => state.specification) || { specifications: [], assetTypes: [] };
+    const { vendor: backendVendors } = useAppSelector((state) => state.vendor) || { vendor: [] };
+    const { employees: backendEmployees } = useAppSelector((state) => state.employee) || { employees: [] };
+    const { purchaseOrders } = useAppSelector((state) => state.purchaseOrder) || { purchaseOrders: [] };
+    
     // Dynamic Specification Types
     const [customTypes, setCustomTypes] = useState<string[]>([]);
+    const [typePerSpec, setTypePerSpec] = useState<Record<string, string>>({});
     const [isAddTypeDialogOpen, setIsAddTypeDialogOpen] = useState(false);
     const [newTypeName, setNewTypeName] = useState("");
+    const [isEditOptionsDialogOpen, setIsEditOptionsDialogOpen] = useState(false);
+    const [editingField, setEditingField] = useState<any>(null);
+    const [tempOptions, setTempOptions] = useState<any[]>([]);
+    const [newTempOptionName, setNewTempOptionName] = useState("");
+    const [newTempOptionValue, setNewTempOptionValue] = useState("");
+
+    // Load Specifications and Asset Types from Redux
+    useEffect(() => {
+        dispatch(getSpecifications());
+        dispatch(fetchAssetTypes());
+    }, [dispatch]);
+
+    const handleAddAssetType = async (typeName: string, shortKey: string) => {
+        if (!typeName.trim() || !shortKey.trim()) return;
+        try {
+            await dispatch(createAssetType({ name: typeName.trim(), shortKey: shortKey.trim() })).unwrap();
+            handleChange("type", typeName.trim());
+            toast.success("Asset type created successfully");
+        } catch (error: any) {
+            console.error("Failed to create asset type:", error);
+            toast.error(error || "Failed to create asset type");
+            throw error;
+        }
+    };
+
+    const handleDeleteAssetType = async (id: number | string) => {
+        try {
+            const typeToDelete = assetTypes.find(t => t.id === id);
+            await dispatch(deleteAssetType(id)).unwrap();
+            if (values.type === typeToDelete?.name) {
+                handleChange("type", "");
+            }
+        } catch (error) {
+            console.error("Failed to delete asset type:", error);
+        }
+    };
 
     useEffect(() => {
-        const stored = localStorage.getItem('custom_specs');
-        if (stored) {
-            try {
-                setCustomTypes(JSON.parse(stored));
-            } catch (e) {
-                console.error("Failed to parse custom specs", e);
+        if (specifications && specifications.length > 0) {
+            const types = specifications.map((s: any) => s.specification);
+            setCustomTypes(types);
+
+            const matchingType = types.find(t => t.toLowerCase() === values.purchaseType?.toLowerCase());
+            
+            if (matchingType && matchingType !== values.purchaseType) {
+                // Normalize case, handleChange will handle this safely
+                handleChange("purchaseType", matchingType);
+            } else if (!values.purchaseType) {
+                // Only select default if completely missing
+                if (types.length > 0) {
+                    handleChange("purchaseType", types[0]);
+                }
             }
         }
-    }, []);
+    }, [specifications]);
 
-    const handleAddType = () => {
+    const handleAddType = async () => {
         if (!newTypeName.trim()) return;
-        const updatedTypes = [...customTypes, newTypeName.trim()];
-        setCustomTypes(updatedTypes);
-        localStorage.setItem('custom_specs', JSON.stringify(updatedTypes));
-        handleChange("purchaseType", newTypeName.trim());
-        setIsAddTypeDialogOpen(false);
-        setNewTypeName("");
+        const typeName = newTypeName.trim();
+        
+        try {
+            // Use .unwrap() to only proceed if API call is successful
+            await dispatch(createSpecification({ specification: typeName })).unwrap();
+            
+            // On success, we don't need to manually update local state anymore
+            // because the useEffect above will trigger when Redux store updates.
+            
+            handleChange("purchaseType", typeName);
+            setIsAddTypeDialogOpen(false);
+            setNewTypeName("");
+        } catch (error) {
+            console.error("Failed to create specification:", error);
+            // Optionally show a toast error here
+        }
     };
 
     useEffect(() => {
@@ -131,79 +210,150 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
         setGeneratedId(nextId);
     }, [values.type, existingAssets, values.purchaseType, customTypes]);
 
-    // Load custom fields schema when purchaseType changes
+    // Load custom fields schema when purchaseType changes using Redux specs
     useEffect(() => {
-        if (!customTypes.includes(values.purchaseType)) return;
+        // Skip if category is not selected
+        if (!values.purchaseType) return;
 
-        const storedSchemas = localStorage.getItem('custom_specs_schema');
-        if (storedSchemas) {
-            try {
-                const schemas = JSON.parse(storedSchemas);
-                const typeSchema = schemas[values.purchaseType] || [];
+        const specDef = specifications.find((s: any) => s.specification === values.purchaseType);
+        if (specDef && specDef.custom_properties) {
+            // Identify fields in the specification that aren't already in the asset values
+            const existingFieldNames = new Set((values.customFields || []).map((f: any) => f.name.toLowerCase()));
+            
+            const missingFields = specDef.custom_properties
+                .filter((fieldDef: any) => !existingFieldNames.has(fieldDef.field_title.toLowerCase()))
+                .map((fieldDef: any) => ({
+                    id: fieldDef.id?.toString() || crypto.randomUUID(),
+                    name: fieldDef.field_title,
+                    fieldType: fieldDef.field_type,
+                    value: fieldDef.field_type === "number" ? 0 : fieldDef.field_type === "boolean" ? false : "",
+                    options: fieldDef.field_select?.map((opt: any) => ({
+                        id: opt.id?.toString() || crypto.randomUUID(),
+                        name: opt.name,
+                        options: opt.options
+                    }))
+                }));
 
-                // Only populate if current fields are empty to avoid overwriting user input
-                if (values.customFields.length === 0 && typeSchema.length > 0) {
-                    const newFields = typeSchema.map((fieldDef: any) => ({
-                        id: crypto.randomUUID(),
-                        name: fieldDef.name,
-                        fieldType: fieldDef.fieldType,
-                        value: fieldDef.fieldType === "number" ? 0 : fieldDef.fieldType === "boolean" ? false : ""
-                    }));
-                    onChange({ ...values, customFields: newFields });
-                }
-            } catch (e) {
-                console.error("Failed to load custom schemas", e);
+            if (missingFields.length > 0) {
+                // Merge current fields with missing ones from the spec
+                onChange({ 
+                    ...values, 
+                    customFields: [...(values.customFields || []), ...missingFields] 
+                });
             }
         }
-    }, [values.purchaseType, customTypes]); // Dependency on purchaseType
+    }, [values.purchaseType, specifications]); // Dependency on specifications and purchaseType
+
 
     const handleChange = (field: keyof AssetFormValues, value: any) => {
-        onChange({ ...values, [field]: value });
+        if (field === "purchaseType") {
+            if (String(value).toLowerCase() !== String(values.purchaseType).toLowerCase()) {
+                // Save the current type selection for the outgoing spec
+                setTypePerSpec(prev => ({ ...prev, [String(values.purchaseType)]: values.type }));
+                // Restore the saved type for the incoming spec (or empty if never selected)
+                const savedType = typePerSpec[String(value)] ?? "";
+                onChange({
+                    ...values,
+                    [field]: value,
+                    type: savedType as AssetType,
+                    customFields: []
+                });
+            } else if (value !== values.purchaseType) {
+                // Normalize case without wiping out type and customFields
+                onChange({ ...values, [field]: value });
+            }
+        } else {
+            onChange({ ...values, [field]: value });
+        }
     };
 
     const getUniqueValues = (key: string) => {
-        return Array.from(new Set(existingAssets.map(a => (a as any)[key]).filter(Boolean)));
+        // Source: Backend Purchase Orders items (contains history of all spec values used)
+        const poValues = purchaseOrders.flatMap(po => 
+            po.items?.flatMap((item: any) => {
+                // Return all values where the field title matches the key (case insensitive)
+                return item.specification_values
+                    ?.filter((sv: any) => sv.field_title.toLowerCase() === key.toLowerCase())
+                    .map((sv: any) => sv.field_value) || [];
+            }) || []
+        );
+
+        return Array.from(new Set(poValues)).filter(Boolean);
     };
 
-    const updateSchema = (type: string, fields: CustomField[]) => {
-        if (!customTypes.includes(type)) return;
+    const handleAddCustomField = async () => {
+        if (!newField.name) return;
+        
+        const specDef = specifications.find((s: any) => s.specification === values.purchaseType);
+        if (specDef) {
+            const field: CustomField = {
+                id: crypto.randomUUID(),
+                name: newField.name,
+                fieldType: newField.fieldType,
+                value: newField.fieldType === "number" ? 0 : newField.fieldType === "boolean" ? false : "",
+                options: newField.fieldType === "select" 
+                    ? newField.options.map(opt => ({ ...opt, id: crypto.randomUUID() })) 
+                    : undefined
+            };
 
-        const storedSchemas = localStorage.getItem('custom_specs_schema');
-        let schemas: any = {};
-        if (storedSchemas) {
-            try { schemas = JSON.parse(storedSchemas); } catch (e) { }
+            const updatedFields = [...(values.customFields || []), field];
+            onChange({ ...values, customFields: updatedFields });
+
+            // Send to Backend API
+            const payload: any = {
+                field_title: newField.name,
+                field_type: newField.fieldType,
+                is_mandatory: false
+            };
+            
+            if (newField.fieldType === "select") {
+                // Combine existing added options + any pending option in the inputs
+                const finalOptions = [...newField.options];
+                if (newOptionName.trim() && newOptionValue.trim()) {
+                    finalOptions.push({ name: newOptionName.trim(), options: newOptionValue.trim() });
+                }
+
+                payload.field_select = finalOptions.map(opt => ({
+                    options: opt.options,
+                    name: opt.name
+                }));
+            }
+            
+            try {
+                await dispatch(createCustomField({ specId: specDef.id, payload })).unwrap();
+            } catch (error) {
+                console.error("Failed to persist custom field:", error);
+            }
         }
 
-        // Save only the definition (name, type), not the values
-        schemas[type] = fields.map(f => ({ name: f.name, fieldType: f.fieldType }));
-        localStorage.setItem('custom_specs_schema', JSON.stringify(schemas));
+        setIsAddFieldDialogOpen(false);
+        setNewField({ name: "", fieldType: "text", options: [] });
+        setNewOptionName("");
+        setNewOptionValue("");
     };
 
-    const handleAddCustomField = () => {
-        if (!newField.name) return;
-        const field: CustomField = {
-            id: crypto.randomUUID(),
-            name: newField.name,
-            fieldType: newField.fieldType,
-            value: newField.fieldType === "number" ? 0 : newField.fieldType === "boolean" ? false : ""
-        };
+    const addOptionToNewField = () => {
+        if (!newOptionName.trim() || !newOptionValue.trim()) return;
+        setNewField({
+            ...newField,
+            options: [...newField.options, { name: newOptionName.trim(), options: newOptionValue.trim() }]
+        });
+        setNewOptionName("");
+        setNewOptionValue("");
+    };
 
-        const updatedFields = [...(values.customFields || []), field];
-        onChange({ ...values, customFields: updatedFields });
-
-        // Persist schema
-        updateSchema(values.purchaseType, updatedFields);
-
-        setIsAddFieldDialogOpen(false);
-        setNewField({ name: "", fieldType: "text" });
+    const removeOptionFromNewField = (name: string) => {
+        setNewField({
+            ...newField,
+            options: newField.options.filter(o => o.name !== name)
+        });
     };
 
     const removeCustomField = (id: string) => {
         const updatedFields = values.customFields.filter(f => f.id !== id);
         onChange({ ...values, customFields: updatedFields });
-
-        // Persist schema update
-        updateSchema(values.purchaseType, updatedFields);
+        
+        // Deletion of custom fields on the API not specified, ignoring backend sync for removal now.
     };
 
     const updateCustomFieldValue = (id: string, val: any) => {
@@ -213,7 +363,71 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
         });
     };
 
-    const isCustomType = customTypes.includes(values.purchaseType);
+    const openEditOptions = (field: any) => {
+        setEditingField(field);
+        setTempOptions([...(field.options || [])]);
+        setIsEditOptionsDialogOpen(true);
+    };
+
+    const handleUpdateOptions = async () => {
+        if (!editingField) return;
+        const specDef = specifications.find((s: any) => s.specification === values.purchaseType);
+        if (!specDef) return;
+
+        // Find the backend field ID. Since 'id' in our local state might be a crypto UUID, 
+        // we need to find the matching property in the backend spec definition.
+        const backendField = specDef.custom_properties.find((p: any) => p.field_title === editingField.name);
+        if (!backendField) {
+            console.error("Could not find backend field for", editingField.name);
+            return;
+        }
+
+        const payload = tempOptions.map(opt => {
+            const optPayload: any = {
+                options: opt.options
+            };
+            // Only include id if it's a valid number from the backend
+            if (opt.id && !isNaN(Number(opt.id)) && typeof opt.id !== 'string' || (typeof opt.id === 'string' && !opt.id.includes('-'))) {
+                optPayload.id = Number(opt.id);
+            }
+            return optPayload;
+        });
+
+        try {
+            await dispatch(updateCustomFieldOption({ 
+                specId: specDef.id, 
+                fieldId: backendField.id, 
+                payload 
+            })).unwrap();
+            
+            // Update local state immediately for UX
+            const updatedFields = values.customFields.map(f => {
+                if (f.name === editingField.name) {
+                    return { ...f, options: tempOptions };
+                }
+                return f;
+            });
+            onChange({ ...values, customFields: updatedFields });
+            
+            setIsEditOptionsDialogOpen(false);
+            setEditingField(null);
+        } catch (error) {
+            console.error("Failed to update options:", error);
+        }
+    };
+
+    const addTempOption = () => {
+        if (!newTempOptionName.trim() || !newTempOptionValue.trim()) return;
+        setTempOptions([...tempOptions, { name: newTempOptionName.trim(), options: newTempOptionValue.trim() }]);
+        setNewTempOptionName("");
+        setNewTempOptionValue("");
+    };
+
+    const removeTempOption = (name: string) => {
+        setTempOptions(tempOptions.filter(o => o.name !== name));
+    };
+
+    const isCustomType = customTypes.includes(values.purchaseType) && !["system", "software", "hr"].includes(values.purchaseType);
 
     return (
         <div className="space-y-8">
@@ -231,19 +445,7 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                     onValueChange={(val: string) => handleChange("purchaseType", val)}
                     className="flex flex-row gap-4 flex-wrap"
                 >
-                    <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="system" id="form-system" />
-                        <Label htmlFor="form-system" className="cursor-pointer font-normal text-sm">System</Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="software" id="form-software" />
-                        <Label htmlFor="form-software" className="cursor-pointer font-normal text-sm">Software</Label>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="hr" id="form-hr" />
-                        <Label htmlFor="form-hr" className="cursor-pointer font-normal text-sm">HR</Label>
-                    </div>
-                    {/* Render saved custom types */}
+                    {/* Render all dynamic specification types from backend */}
                     {customTypes.map(type => (
                         <div key={type} className="flex items-center space-x-2">
                             <RadioGroupItem value={type} id={`form-${type}`} />
@@ -261,6 +463,17 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                 </div>
 
                 <div className="grid grid-cols-2 gap-6">
+                    <div className="space-y-2">
+                        <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Asset Type</Label>
+                        <AssetTypeSelect 
+                            value={values.type}
+                            onChange={(val) => handleChange("type", val)}
+                            options={assetTypes}
+                            onAdd={handleAddAssetType}
+                            onDelete={handleDeleteAssetType}
+                        />
+                    </div>
+
                     {!isPO && (
                         <div className="space-y-2">
                             <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Asset ID</Label>
@@ -308,7 +521,7 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="unassigned">Unassigned</SelectItem>
-                                        {employees.map((emp) => (
+                                        {backendEmployees.map((emp) => (
                                             <SelectItem key={emp.id} value={emp.name}>
                                                 {emp.name} <span className="text-muted-foreground text-xs ml-2">({emp.role})</span>
                                             </SelectItem>
@@ -328,7 +541,7 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="none">No Vendor</SelectItem>
-                                        {initialVendors.map((vendor) => (
+                                        {backendVendors.map((vendor) => (
                                             <SelectItem key={vendor.id} value={vendor.id}>
                                                 {vendor.name}
                                             </SelectItem>
@@ -379,7 +592,7 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="none">No Vendor</SelectItem>
-                                        {initialVendors.map((vendor) => (
+                                        {backendVendors.map((vendor) => (
                                             <SelectItem key={vendor.id} value={vendor.id}>
                                                 {vendor.name}
                                             </SelectItem>
@@ -417,27 +630,14 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                 </div>
             </div>
 
+
             {/* Specific Details Section */}
             <div className="space-y-4">
-                {!isCustomType && (
-                    <div className="flex items-center gap-2 pb-2 border-b">
-                        {values.purchaseType === "system" ? <Cpu className="h-4 w-4 text-muted-foreground" />
-                            : values.purchaseType === "hr" ? <Box className="h-4 w-4 text-muted-foreground" />
-                                : <ShieldCheck className="h-4 w-4 text-muted-foreground" />}
-                        <h3 className="font-medium text-sm text-foreground">
-                            {values.purchaseType === "system" ? "Hardware Details"
-                                : values.purchaseType === "hr" ? "Supply Details"
-                                    : "License Details"}
-                        </h3>
-                    </div>
-                )}
-
-                {isCustomType ? (
-                    <div className="space-y-4">
-                        {/* Custom Fields Builder */}
-                        <div className="pt-4 border-t border-dashed">
-                            <div className="flex items-center justify-between mb-4">
-                                <Label className="text-xs font-bold uppercase text-muted-foreground">Custom Properties</Label>
+                <div className="space-y-4">
+                    {/* Custom Fields Builder */}
+                    <div className="pt-4 border-t border-dashed">
+                        <div className="flex items-center justify-between mb-4">
+                            <Label className="text-xs font-bold uppercase text-muted-foreground">Specification Properties</Label>
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -447,217 +647,96 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                                 >
                                     <Plus className="h-3 w-3" /> Add Field
                                 </Button>
-                            </div>
+                        </div>
 
-                            {values.customFields && values.customFields.length > 0 ? (
-                                <div className="grid grid-cols-2 gap-4">
-                                    {values.customFields.map((field) => (
-                                        <div key={field.id} className="relative group space-y-2 col-span-1 p-3 bg-slate-50 rounded-md border">
-                                            <div className="flex justify-between items-center">
+                        {values.customFields && values.customFields.length > 0 ? (
+                            <div className="grid grid-cols-2 gap-4">
+                                {values.customFields.map((field) => (
+                                    <div key={field.id} className="relative group space-y-2 col-span-1 p-3 bg-slate-50 rounded-md border">
+                                        <div className="flex justify-between items-center">
+                                            <div className="flex items-center gap-2">
                                                 <Label className="text-xs font-medium text-slate-500">{field.name}</Label>
+                                                {field.fieldType === 'select' && (
+                                                    <button 
+                                                        type="button" 
+                                                        onClick={() => openEditOptions(field)}
+                                                        className="text-slate-400 hover:text-primary transition-colors"
+                                                    >
+                                                        <Settings className="h-3 w-3" />
+                                                    </button>
+                                                )}
+                                            </div>
                                                 <button type="button" onClick={() => removeCustomField(field.id)} className="text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
                                                     <Trash2 className="h-3 w-3" />
                                                 </button>
-                                            </div>
-                                            {field.fieldType === 'text' && (
-                                                <Input
-                                                    value={field.value as string}
-                                                    onChange={(e) => updateCustomFieldValue(field.id, e.target.value)}
-                                                    className="h-8 text-sm"
-                                                />
-                                            )}
-                                            {field.fieldType === 'number' && (
-                                                <Input
-                                                    type="number"
-                                                    value={field.value as number}
-                                                    onChange={(e) => updateCustomFieldValue(field.id, parseFloat(e.target.value))}
-                                                    className="h-8 text-sm"
-                                                />
-                                            )}
-                                            {field.fieldType === 'date' && (
-                                                <Input
-                                                    type="date"
-                                                    value={field.value as string}
-                                                    onChange={(e) => updateCustomFieldValue(field.id, e.target.value)}
-                                                    className="h-8 text-sm"
-                                                />
-                                            )}
-                                            {field.fieldType === 'boolean' && (
-                                                <Select
-                                                    value={field.value ? "yes" : "no"}
-                                                    onValueChange={(val) => updateCustomFieldValue(field.id, val === "yes")}
-                                                >
-                                                    <SelectTrigger className="h-8 text-sm">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        <SelectItem value="yes">Yes</SelectItem>
-                                                        <SelectItem value="no">No</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                            )}
                                         </div>
-                                    ))}
-                                </div>
-                            ) : (
-                                <div className="text-center py-6 border-2 border-dashed rounded-lg bg-slate-50/50">
-                                    <p className="text-xs text-muted-foreground">No custom fields added yet.</p>
-                                    <Button variant="link" size="sm" onClick={() => setIsAddFieldDialogOpen(true)} className="text-primary text-xs">Add one now</Button>
-                                </div>
-                            )}
-                        </div>
+                                        {field.fieldType === 'text' && (
+                                            <Input
+                                                value={field.value as string}
+                                                onChange={(e) => updateCustomFieldValue(field.id, e.target.value)}
+                                                className="h-8 text-sm"
+                                            />
+                                        )}
+                                        {field.fieldType === 'number' && (
+                                            <Input
+                                                type="number"
+                                                value={field.value as number}
+                                                onChange={(e) => updateCustomFieldValue(field.id, parseFloat(e.target.value))}
+                                                className="h-8 text-sm"
+                                            />
+                                        )}
+                                        {field.fieldType === 'date' && (
+                                            <Input
+                                                type="date"
+                                                value={field.value as string}
+                                                onChange={(e) => updateCustomFieldValue(field.id, e.target.value)}
+                                                className="h-8 text-sm"
+                                            />
+                                        )}
+                                        {field.fieldType === 'boolean' && (
+                                            <Select
+                                                value={field.value ? "yes" : "no"}
+                                                onValueChange={(val) => updateCustomFieldValue(field.id, val === "yes")}
+                                            >
+                                                <SelectTrigger className="h-8 text-sm">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="yes">Yes</SelectItem>
+                                                    <SelectItem value="no">No</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        )}
+                                        {field.fieldType === 'select' && (
+                                            <Select
+                                                value={field.value as string}
+                                                onValueChange={(val) => updateCustomFieldValue(field.id, val)}
+                                            >
+                                                <SelectTrigger className="h-8 text-sm">
+                                                    <SelectValue placeholder="Select..." />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {field.options?.map((opt, idx) => (
+                                                        <SelectItem key={opt.options || idx} value={opt.options}>
+                                                            {opt.name}
+                                                        </SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="text-center py-6 border-2 border-dashed rounded-lg bg-slate-50/50">
+                                <p className="text-xs text-muted-foreground">No specification fields found for this type.</p>
+                                <Button variant="link" size="sm" onClick={() => setIsAddFieldDialogOpen(true)} className="text-primary text-xs">Add one now</Button>
+                            </div>
+                        )}
                     </div>
-                ) : (
-                    // EXISTING RENDER LOGIC FOR SYSTEM/HR/SOFTWARE
-                    values.purchaseType === "system" || values.purchaseType === "hr" ? (
-                        <div className="grid grid-cols-2 gap-6">
-                            {values.purchaseType === "system" && (
-                                <div className="col-span-1 space-y-2">
-                                    <Label className="text-sm">Asset Type</Label>
-                                    <Select value={values.type} onValueChange={(val: AssetType) => handleChange("type", val)}>
-                                        <SelectTrigger className="w-full">
-                                            <SelectValue placeholder="Select type" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {Object.keys(AssetTypePrefixes).filter(k => k !== "Software" && k !== "HR").map((key) => (
-                                                <SelectItem key={key} value={key}>{key}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            )}
-
-                            {(values.purchaseType === "system" || (values.purchaseType === "hr" && false)) && !isPO && (
-                                <div className="col-span-1 space-y-2">
-                                    <Label className="text-sm">Serial Number</Label>
-                                    <Input value={values.serialNumber} onChange={(e) => handleChange("serialNumber", e.target.value)} required={values.purchaseType === "system"} placeholder="S/N..." />
-                                </div>
-                            )}
-
-                            {values.purchaseType === "hr" && !isPO && (
-                                <div className="col-span-2 grid grid-cols-2 gap-4">
-                                    <div className="space-y-2">
-                                        <Label className="text-sm">Total Quantity</Label>
-                                        <Input
-                                            type="number"
-                                            value={values.quantity}
-                                            onChange={(e) => {
-                                                const newValue = e.target.value;
-                                                const delta = (parseInt(newValue) || 0) - (parseInt(values.quantity) || 0);
-                                                const newRemaining = (parseInt(values.remainingQuantity) || 0) + delta;
-                                                onChange({
-                                                    ...values,
-                                                    quantity: newValue,
-                                                    remainingQuantity: newRemaining.toString()
-                                                });
-                                            }}
-                                            required
-                                            placeholder="e.g. 50"
-                                            min="1"
-                                        />
-                                    </div>
-                                </div>
-                            )}
-
-                            <div className="col-span-1 space-y-2">
-                                <Label className="text-sm">Brand</Label>
-                                <Input value={values.brand} onChange={(e) => handleChange("brand", e.target.value)} required list="form-brands" placeholder="e.g. Dell" />
-                                <datalist id="form-brands">
-                                    {getUniqueValues('brand' as any).map((val: any) => <option key={val} value={val} />)}
-                                </datalist>
-                            </div>
-
-                            <div className="col-span-1 space-y-2">
-                                <Label className="text-sm">{values.purchaseType === "hr" ? "Item" : "Model"}</Label>
-                                <Input value={values.model} onChange={(e) => handleChange("model", e.target.value)} required list="form-models" placeholder={values.purchaseType === "hr" ? "e.g. Glass Water Bottle" : "e.g. Latitude 5420"} />
-                                <datalist id="form-models">
-                                    {getUniqueValues('model' as any).map((val: any) => <option key={val} value={val} />)}
-                                </datalist>
-                            </div>
-
-                            {values.purchaseType === "hr" && (
-                                <div className="col-span-2 space-y-2">
-                                    <Label className="text-sm">Warranty Info</Label>
-                                    <Input value={values.warranty} onChange={(e) => handleChange("warranty", e.target.value)} list="form-warranties" placeholder="e.g. 1 Year Replacement" />
-                                    <datalist id="form-warranties">
-                                        {getUniqueValues('warranty' as any).map((val: any) => <option key={val} value={val} />)}
-                                    </datalist>
-                                </div>
-                            )}
-
-                            {values.purchaseType === "system" && (
-                                <>
-                                    <div className="col-span-2 grid grid-cols-2 gap-4 p-4 bg-muted/20 rounded-lg border border-dashed">
-                                        <div className="space-y-2">
-                                            <Label className="text-xs text-muted-foreground">Processor</Label>
-                                            <Input className="bg-background h-8 text-sm" value={values.processor} onChange={(e) => handleChange("processor", e.target.value)} list="form-processors" placeholder="e.g. i7-1185G7" />
-                                            <datalist id="form-processors">{getUniqueValues('processor' as any).map((val: any) => <option key={val} value={val} />)}</datalist>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label className="text-xs text-muted-foreground">RAM</Label>
-                                            <Input className="bg-background h-8 text-sm" value={values.ram} onChange={(e) => handleChange("ram", e.target.value)} list="form-rams" placeholder="e.g. 16GB" />
-                                            <datalist id="form-rams">{getUniqueValues('ram' as any).map((val: any) => <option key={val} value={val} />)}</datalist>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label className="text-xs text-muted-foreground">Graphics</Label>
-                                            <Input className="bg-background h-8 text-sm" value={values.gfx} onChange={(e) => handleChange("gfx", e.target.value)} list="form-gfxs" placeholder="e.g. Integrated" />
-                                            <datalist id="form-gfxs">{getUniqueValues('gfx' as any).map((val: any) => <option key={val} value={val} />)}</datalist>
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label className="text-xs text-muted-foreground">Storage</Label>
-                                            <Input className="bg-background h-8 text-sm" value={values.storage} onChange={(e) => handleChange("storage", e.target.value)} list="form-storages" placeholder="e.g. 512GB SSD" />
-                                            <datalist id="form-storages">{getUniqueValues('storage' as any).map((val: any) => <option key={val} value={val} />)}</datalist>
-                                        </div>
-                                    </div>
-
-                                    <div className="col-span-2 space-y-2">
-                                        <Label className="text-sm">Warranty Info</Label>
-                                        <Input value={values.warranty} onChange={(e) => handleChange("warranty", e.target.value)} list="form-warranties-sys" placeholder="e.g. Expires Dec 2025" />
-                                        <datalist id="form-warranties-sys">
-                                            {getUniqueValues('warranty' as any).map((val: any) => <option key={val} value={val} />)}
-                                        </datalist>
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                    ) : (
-                        <div className="grid grid-cols-2 gap-6">
-                            <div className="col-span-2 space-y-2">
-                                <Label className="text-sm">Software Name</Label>
-                                <Input value={values.swName} onChange={(e) => handleChange("swName", e.target.value)} required list="form-software-names" placeholder="e.g. Adobe Creative Cloud" />
-                                <datalist id="form-software-names">
-                                    {existingAssets.filter(a => 'name' in a).map((a: any) => <option key={a.id} value={a.name} />)}
-                                </datalist>
-                            </div>
-
-                            <div className="col-span-1 space-y-2">
-                                <Label className="text-sm">Version</Label>
-                                <Input value={values.swVersion} onChange={(e) => handleChange("swVersion", e.target.value)} required placeholder="e.g. 2024" />
-                            </div>
-
-                            <div className="col-span-1 space-y-2">
-                                <Label className="text-sm">Manufacturer</Label>
-                                <Input value={values.swManufacturer} onChange={(e) => handleChange("swManufacturer", e.target.value)} required placeholder="e.g. Adobe" />
-                            </div>
-
-                            {!isPO && (
-                                <div className="col-span-2 space-y-2">
-                                    <Label className="text-sm">License Key</Label>
-                                    <Input value={values.swLicenseKey} onChange={(e) => handleChange("swLicenseKey", e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX" className="font-mono" />
-                                </div>
-                            )}
-
-                            <div className="col-span-1 space-y-2">
-                                <Label className="text-sm">Expiry Date</Label>
-                                <div className="relative">
-                                    <Calendar className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground/50" />
-                                    <Input type="date" value={values.swExpiryDate} onChange={(e) => handleChange("swExpiryDate", e.target.value)} required className="pl-9" />
-                                </div>
-                            </div>
-                        </div>
-                    ))
-                }
+                </div>
             </div>
+
 
             {/* Dialog for adding/editing Field */}
             <Dialog open={isAddFieldDialogOpen} onOpenChange={setIsAddFieldDialogOpen}>
@@ -689,13 +768,125 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                                     <SelectItem value="number">Number</SelectItem>
                                     <SelectItem value="date">Date</SelectItem>
                                     <SelectItem value="boolean">Yes/No</SelectItem>
+                                    <SelectItem value="select">Dropdown (Select)</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
+
+                        {newField.fieldType === "select" && (
+                            <div className="space-y-4 pt-4 border-t border-dashed mt-2">
+                                <Label className="text-xs font-bold uppercase text-muted-foreground">Manage Options</Label>
+                                
+                                <div className="grid grid-cols-2 gap-2">
+                                    <div className="space-y-1">
+                                        <Label className="text-[10px] text-muted-foreground">Option Name</Label>
+                                        <Input 
+                                            value={newOptionName} 
+                                            onChange={(e) => setNewOptionName(e.target.value)} 
+                                            placeholder="Label (e.g. Red)"
+                                            className="h-8 text-xs"
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label className="text-[10px] text-muted-foreground">Option Value</Label>
+                                        <div className="flex gap-2">
+                                            <Input 
+                                                value={newOptionValue} 
+                                                onChange={(e) => setNewOptionValue(e.target.value)} 
+                                                placeholder="Value (e.g. red)"
+                                                className="h-8 text-xs"
+                                            />
+                                            <Button type="button" size="sm" onClick={addOptionToNewField} className="h-8 px-2">
+                                                <Plus className="h-3 w-3" />
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {newField.options.length > 0 && (
+                                    <div className="space-y-2 max-h-[120px] overflow-y-auto pr-2">
+                                        {newField.options.map((opt) => (
+                                            <div key={opt.name} className="flex items-center justify-between p-2 bg-slate-50 rounded border group">
+                                                <div className="flex flex-col">
+                                                    <span className="text-[10px] font-bold text-slate-700">{opt.name}</span>
+                                                    <span className="text-[9px] text-slate-500 font-mono">Value: {opt.options}</span>
+                                                </div>
+                                                <button 
+                                                    type="button" 
+                                                    onClick={() => removeOptionFromNewField(opt.name)}
+                                                    className="text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                                                >
+                                                    <Trash2 className="h-3 w-3" />
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setIsAddFieldDialogOpen(false)}>Cancel</Button>
                         <Button onClick={handleAddCustomField}>Add Field</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Dialog for editing Select Options */}
+            <Dialog open={isEditOptionsDialogOpen} onOpenChange={setIsEditOptionsDialogOpen}>
+                <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                        <DialogTitle>Manage Options: {editingField?.name}</DialogTitle>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                        <div className="grid grid-cols-2 gap-2">
+                            <div className="space-y-1">
+                                <Label className="text-[10px] text-muted-foreground">Option Name</Label>
+                                <Input 
+                                    value={newTempOptionName} 
+                                    onChange={(e) => setNewTempOptionName(e.target.value)} 
+                                    placeholder="Label"
+                                    className="h-8 text-xs"
+                                />
+                            </div>
+                            <div className="space-y-1">
+                                <Label className="text-[10px] text-muted-foreground">Option Value</Label>
+                                <div className="flex gap-2">
+                                    <Input 
+                                        value={newTempOptionValue} 
+                                        onChange={(e) => setNewTempOptionValue(e.target.value)} 
+                                        placeholder="Value"
+                                        className="h-8 text-xs"
+                                    />
+                                    <Button type="button" size="sm" onClick={addTempOption} className="h-8 px-2">
+                                        <Plus className="h-3 w-3" />
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="space-y-2 max-h-[200px] overflow-y-auto border rounded-md p-2 bg-slate-50/50">
+                            {tempOptions.length === 0 && <p className="text-[10px] text-center py-4 text-muted-foreground">No options added yet.</p>}
+                            {tempOptions.map((opt, idx) => (
+                                <div key={idx} className="flex items-center justify-between p-2 bg-background rounded border group">
+                                    <div className="flex flex-col">
+                                        <span className="text-[10px] font-bold">{opt.name}</span>
+                                        <span className="text-[9px] text-muted-foreground font-mono">{opt.options}</span>
+                                    </div>
+                                    <button 
+                                        type="button" 
+                                        onClick={() => removeTempOption(opt.name)}
+                                        className="text-slate-300 hover:text-red-500 transition-colors"
+                                    >
+                                        <Trash2 className="h-3 w-3" />
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsEditOptionsDialogOpen(false)}>Cancel</Button>
+                        <Button onClick={handleUpdateOptions}>Save Changes</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -724,5 +915,173 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                 </DialogContent>
             </Dialog>
         </div>
+    );
+}
+
+// --- Searchable Asset Type Select Component ---
+export function AssetTypeSelect({ value, onChange, options, onAdd, onDelete }: {
+    value: string;
+    onChange: (val: string) => void;
+    options: { id: number | string; name: string; shortKey: string }[];
+    onAdd: (name: string, shortKey: string) => void;
+    onDelete: (id: number | string) => void;
+}) {
+    const [searchValue, setSearchValue] = useState("");
+    const [shortKey, setShortKey] = useState("");
+    const [isCreating, setIsCreating] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const [open, setOpen] = useState(false);
+    const [isDeleting, setIsDeleting] = useState<number | string | null>(null);
+    const [deletePopoverId, setDeletePopoverId] = useState<number | string | null>(null);
+
+    const filteredOptions = options.filter(opt => 
+        opt.name.toLowerCase().includes(searchValue.toLowerCase())
+    );
+
+    const isDuplicate = options.some(opt => opt.name.toLowerCase() === searchValue.trim().toLowerCase());
+    const isAddDisabled = !searchValue.trim() || !shortKey.trim() || isDuplicate;
+
+    // Reset state when closing
+    useEffect(() => {
+        if (!open) {
+            setIsCreating(false);
+            setSearchValue("");
+            setShortKey("");
+        }
+    }, [open]);
+
+    return (
+        <Select open={open} onOpenChange={setOpen} value={value} onValueChange={onChange}>
+            <SelectTrigger className="w-full h-9 bg-white border-slate-200">
+                {value ? <span className="text-sm">{value}</span> : <span className="text-sm text-muted-foreground">Select asset type</span>}
+            </SelectTrigger>
+            <SelectContent className="max-h-[350px]">
+                <div className="p-2 border-b sticky top-0 bg-white z-10" onClick={(e) => e.stopPropagation()}>
+                    <div className="relative">
+                        <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+                        <Input 
+                            placeholder="Search asset type..."
+                            className="h-8 pl-8 pr-12 text-xs focus-visible:ring-1"
+                            value={searchValue}
+                            onChange={(e) => setSearchValue(e.target.value)}
+                        />
+                        <div className="absolute right-1 top-1">
+                            <Popover open={isCreating} onOpenChange={setIsCreating}>
+                                <PopoverTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-primary">
+                                        <Plus className="h-3.5 w-3.5" />
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-56 p-3 shadow-xl border-slate-200" side="bottom" align="end" sideOffset={10}>
+                                    <div className="space-y-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-bold text-slate-500 uppercase">Asset Type Name</Label>
+                                            <Input 
+                                                placeholder="e.g. Workstation Laptop"
+                                                className="h-8 text-xs"
+                                                value={searchValue}
+                                                onChange={(e) => setSearchValue(e.target.value)}
+                                                autoFocus
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[10px] font-bold text-slate-500 uppercase">Short Key</Label>
+                                            <Input 
+                                                placeholder="e.g. LTP"
+                                                className="h-8 text-xs uppercase"
+                                                value={shortKey}
+                                                onChange={(e) => setShortKey(e.target.value.toUpperCase())}
+                                            />
+                                        </div>
+                                        <div className="pt-1">
+                                                <Button 
+                                                    size="sm" 
+                                                    className="h-8 w-full text-xs font-bold"
+                                                    disabled={isAddDisabled || submitting}
+                                                    onClick={async () => {
+                                                        setSubmitting(true);
+                                                        try {
+                                                            await onAdd(searchValue, shortKey);
+                                                            setOpen(false);
+                                                            setIsCreating(false);
+                                                        } catch (err) {
+                                                            // Error handled by parent onAdd
+                                                        } finally {
+                                                            setSubmitting(false);
+                                                        }
+                                                    }}
+                                                >
+                                                    {submitting ? (
+                                                        <div className="flex items-center gap-2">
+                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                            <span>Creating...</span>
+                                                        </div>
+                                                    ) : "Create Asset Type"}
+                                                </Button>
+                                        </div>
+                                        {isDuplicate && <p className="text-[9px] text-red-500 font-medium">This type already exists</p>}
+                                    </div>
+                                </PopoverContent>
+                            </Popover>
+                        </div>
+                    </div>
+                </div>
+                <div className="py-1">
+                    {filteredOptions.length > 0 ? (
+                        filteredOptions.map((opt) => (
+                            <div key={opt.id} className="relative flex items-center justify-between px-2 py-1.5 hover:bg-slate-50 group cursor-pointer" onClick={() => { onChange(opt.name); setOpen(false); }}>
+                                <div className="flex flex-col">
+                                    <span className={`text-sm ${value === opt.name ? 'font-bold text-primary' : ''}`}>{opt.name}</span>
+                                    <span className="text-[10px] text-slate-400 font-mono">{opt.shortKey}</span>
+                                </div>
+                                
+                                <div onClick={(e) => e.stopPropagation()}>
+                                    <Popover 
+                                        open={deletePopoverId === opt.id} 
+                                        onOpenChange={(isOpen) => setDeletePopoverId(isOpen ? opt.id : null)}
+                                    >
+                                        <PopoverTrigger asChild>
+                                            <button className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-red-500 transition-all">
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-48 p-3" side="right" align="start">
+                                            <div className="space-y-2">
+                                                <p className="text-[11px] font-medium leading-none">Delete this type?</p>
+                                                <p className="text-[10px] text-muted-foreground">This cannot be undone.</p>
+                                                <div className="flex justify-end gap-2 pt-1">
+                                                    <Button variant="ghost" size="sm" className="h-7 text-[10px]" onClick={() => setDeletePopoverId(null)}>Cancel</Button>
+                                                    <Button 
+                                                        variant="destructive" 
+                                                        size="sm" 
+                                                        className="h-7 text-[10px]"
+                                                        onClick={async () => {
+                                                            setIsDeleting(opt.id);
+                                                            await onDelete(opt.id);
+                                                            setIsDeleting(null);
+                                                            setDeletePopoverId(null);
+                                                        }}
+                                                    >
+                                                        {isDeleting === opt.id ? <Loader2 className="h-3 w-3 animate-spin" /> : "Delete"}
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        </PopoverContent>
+                                    </Popover>
+                                </div>
+                            </div>
+                        ))
+                    ) : (
+                        <div className="px-2 py-4 text-center text-[11px] text-slate-400 italic">
+                            {searchValue ? (
+                                <button onClick={() => setIsCreating(true)} className="text-primary hover:underline font-medium">
+                                    Click + to add "{searchValue}"
+                                </button>
+                            ) : "No types available"}
+                        </div>
+                    )}
+                </div>
+            </SelectContent>
+        </Select>
     );
 }
