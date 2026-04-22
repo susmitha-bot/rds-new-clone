@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  ChevronLeft,
 } from "lucide-react"
 
 import { 
@@ -322,6 +323,16 @@ export default function RolePermissionPage() {
           <header className="flex h-12 shrink-0 items-center justify-between border-b px-4">
                  <div className="flex items-center gap-2">
                    <SidebarTrigger className="-ml-1" />
+                   <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate("/settings")}
+                        className="gap-1 text-muted-foreground hover:text-foreground font-medium text-xs h-7 px-2"
+                    >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                        Settings
+                    </Button>
           <Separator
                  orientation="vertical"
                  className="mx-2 data-[orientation=vertical]:h-4"
@@ -356,7 +367,7 @@ export default function RolePermissionPage() {
 
      
 
-        <main className="flex flex-col gap-4 p-6 pb-0 max-w-400 mx-auto w-full h-[calc(100vh-48px)] overflow-hidden shadow-none">
+        <main className="flex flex-col gap-4 p-6 pb-0 max-w-350 mx-auto w-full h-[calc(100vh-48px)] overflow-hidden shadow-none">
 
               {/* VIEW 1: ROLE LIST (Shown when no permission param) */}
               {!roleId && (

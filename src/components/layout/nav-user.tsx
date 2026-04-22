@@ -2,6 +2,7 @@ import {
 
   IconDotsVertical,
   IconLogout,
+  IconSettings,
   IconUserCircle,
 } from "@tabler/icons-react"
 import { useNavigate } from "react-router-dom"
@@ -87,6 +88,10 @@ export function NavUser({
               <DropdownMenuItem onClick={() => navigate('/profile')} className="cursor-pointer">
                 <IconUserCircle />
                 Account
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate('/settings')} className="cursor-pointer">
+                <IconSettings />
+                Settings
               </DropdownMenuItem>
 
               {/* <DropdownMenuItem onClick={() => navigate('/role')} className="cursor-pointer">

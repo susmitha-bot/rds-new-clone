@@ -49,12 +49,15 @@ import {
     Loader2,
     MoreVertical,
     Settings,
-    Trash2
+    Trash2,
+    ChevronLeft
 } from "lucide-react"
 import { toast } from "sonner"
+import { useNavigate } from "react-router-dom"
 
 export default function CurrencySettingsPage() {
     const dispatch = useAppDispatch()
+    const navigate = useNavigate()
     const { currencies, loading } = useAppSelector((state) => state.currency)
 
     const [isModalOpen, setIsModalOpen] = useState(false)
@@ -179,6 +182,16 @@ export default function CurrencySettingsPage() {
             <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
                 <div className="flex w-full items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
+                    <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => navigate("/settings")}
+                        className="gap-1 text-muted-foreground hover:text-foreground font-medium text-xs h-7 px-2"
+                    >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                        Settings
+                    </Button>
                     <Separator
                         orientation="vertical"
                         className="mx-2 data-[orientation=vertical]:h-4"
@@ -193,7 +206,7 @@ export default function CurrencySettingsPage() {
 
             <main className="flex-1 h-[calc(100vh-48px)] overflow-hidden">
                 <ScrollArea className="h-full">
-                    <div className="mx-auto p-6 lg:p-10">
+                    <div className="max-w-350 mx-auto w-full p-6">
                         <div className="space-y-6 animate-in fade-in slide-in-from-left-4 duration-300">
                             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 sticky top-0 z-10 bg-white py-2 ">
                                 <div>

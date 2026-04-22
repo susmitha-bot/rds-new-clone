@@ -11,7 +11,8 @@ import {
     X,
     Save,
     Upload,
-    ArrowLeft
+    ArrowLeft,
+    Loader2
 } from "lucide-react"
 import { QuotePreview } from "@/components/purchase-orders/QuotePreview"
 import { Button } from "@/components/ui/button"
@@ -19,7 +20,6 @@ import { SidebarInset } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import {
     type PurchaseOrder,
-    calculateNextPONumber,
     DEFAULT_PO_ID,
     DEFAULT_PAYMENT_TERMS,
     DEFAULT_GST_TEXT,
@@ -29,52 +29,60 @@ import PurchaseOrderForm from "@/components/purchase-orders/PurchaseOrderForm"
 import { generateDescriptionFromAssetDetails, reconstructAssetFormValues } from "@/components/purchase-orders/purchaseOrderUtils"
 
 
-import { getVendorById } from "@/components/vendors/vendors"
+// import { getVendorById } from "@/components/vendors/vendors"
 
 const CreatePurchaseOrder = () => {
     const { ventureId, id: POId } = useParams()
     const navigate = useNavigate()
     const dispatch = useAppDispatch()
     const { purchaseOrders } = useAppSelector((state) => state.purchaseOrder) || { purchaseOrders: [] }
+    console.log("purchaseOrders", purchaseOrders);
+
     const { specifications, assetTypes } = useAppSelector((state) => state.specification) || { specifications: [], assetTypes: [] }
 
     const isEditing = !!POId;
     // Guard: only sync po from the store once (initial load). Prevents background API
     // responses from overwriting local edits the user has made after the page loaded.
     const poSyncedRef = useRef(false);
+    const [isSaving, setIsSaving] = useState(false)
 
-    const selectedventure = ventureId ? getVendorById(ventureId) : null
+    // const selectedventure = ventureId ? getVendorById(ventureId) : null
+    // console.log("selectedventure", selectedventure);
+    const [selectedventure, setSelectedventure] = useState<any>(null);
+    console.log("selectedventure",selectedventure);
+    
 
     useEffect(() => {
         dispatch(getSpecifications());
-        if (isEditing && purchaseOrders.length === 0) {
-            dispatch(getPurchaseOrders());
-        }
+            dispatch(getPurchaseOrders({}));
     }, [dispatch, isEditing, purchaseOrders.length]);
 
     const [po, setPo] = useState<PurchaseOrder>(() => {
         if (isEditing && POId && purchaseOrders.length > 0) {
             const existingPO = purchaseOrders.find((p: any) => p.id === POId)
+            console.log("existingPO", existingPO);
+            if(existingPO) setSelectedventure(existingPO?.client_details)
             if (existingPO) return existingPO;
         }
 
+
         return {
             id: DEFAULT_PO_ID,
-            date: new Date().toISOString().split('T')[0],
-            ventureId: ventureId || "",
-            clientDetails: {
+            issue_date: new Date().toISOString().split('T')[0],
+            vendor_id: ventureId || "",
+            client_details: {
                 name: selectedventure?.name || "",
                 address: selectedventure?.address || "",
-                attn: selectedventure?.contactPersons?.find(p => p.isPrimary)?.name || "",
-                email: selectedventure?.email || "",
-                phone: selectedventure?.contactPersons?.find(p => p.isPrimary)?.phone || ""
+                attn: (selectedventure?.contactPersons as any[])?.find(p => p.isPrimary || p.is_primary)?.name || "",
+                email: (selectedventure?.contactPersons as any[])?.find(p => p.isPrimary || p.is_primary)?.email || selectedventure?.email || "",
+                phone: (selectedventure?.contactPersons as any[])?.find(p => p.isPrimary || p.is_primary)?.phone || selectedventure?.phone || ""
             },
             items: [],
-            totalAmount: 0,
-            paymentTerms: DEFAULT_PAYMENT_TERMS,
+            total_amount: 0,
+            payment_terms: DEFAULT_PAYMENT_TERMS,
             gst: DEFAULT_GST_TEXT,
             notes: DEFAULT_NOTES_TEXT,
-            status: "Waiting for Approval"
+            status: 'waiting_for_approval'
         }
     })
 
@@ -131,7 +139,7 @@ const CreatePurchaseOrder = () => {
                 setPo(prev => ({
                     ...prev,
                     items,
-                    totalAmount: items.reduce((sum: number, item: any) => sum + item.total, 0)
+                    total_amount: items.reduce((sum: number, item: any) => sum + item.total, 0)
                 }))
                 // Clear pending assets after processing
                 localStorage.removeItem('pendingPOAssets')
@@ -143,7 +151,7 @@ const CreatePurchaseOrder = () => {
 
     // Persistence of the whole PO draft
     useEffect(() => {
-        if (po.ventureId === ventureId && po.items.length > 0) {
+        if (po.vendor_id === ventureId && po.items.length > 0) {
             localStorage.setItem(`po_draft_${ventureId}`, JSON.stringify(po))
         }
     }, [po, ventureId])
@@ -154,54 +162,19 @@ const CreatePurchaseOrder = () => {
         if (selectedventure && !storedDraft) {
             setPo(prev => ({
                 ...prev,
-                clientDetails: {
+                vendor_id: selectedventure.id,
+                client_details: {
                     name: selectedventure.name,
                     address: selectedventure.address || "",
-                    attn: selectedventure.contactPersons?.find(p => p.isPrimary)?.name || "",
-                    email: selectedventure.email || "",
-                    phone: selectedventure.contactPersons?.find(p => p.isPrimary)?.phone || ""
+                    attn: (selectedventure.contactPersons as any[])?.find(p => p.isPrimary || p.is_primary)?.name || "",
+                    email: (selectedventure.contactPersons as any[])?.find(p => p.isPrimary || p.is_primary)?.email || selectedventure.email || "",
+                    phone: (selectedventure.contactPersons as any[])?.find(p => p.isPrimary || p.is_primary)?.phone || selectedventure.phone || ""
                 }
             }))
         }
     }, [selectedventure, ventureId])
 
-    // Persistence & Auto-Increment Logic
-    useEffect(() => {
-        const pendingAssets = localStorage.getItem('pendingPOAssets')
-        const storedDraft = localStorage.getItem(`po_draft_${ventureId}`)
-
-        // Only load draft if there are no pending assets waiting to be loaded
-        if (storedDraft && !pendingAssets) {
-            try {
-                const parsed = JSON.parse(storedDraft)
-                setPo(parsed)
-            } catch (e) {
-                console.error("Failed to parse draft", e)
-            }
-        }
-
-        const storedPOs = localStorage.getItem('purchaseOrders')
-        if (storedPOs) {
-            try {
-                const pos: PurchaseOrder[] = JSON.parse(storedPOs)
-                if (pos.length > 0) {
-                    // Extract numbers for robust sorting
-                    const getPONumber = (id: string) => {
-                        const match = id.match(/RDS LPO (\d+)_(\d+)/)
-                        if (!match) return 0
-                        return parseInt(match[1]) * 1000 + parseInt(match[2])
-                    }
-
-                    const sortedPOs = [...pos].sort((a, b) => getPONumber(b.id) - getPONumber(a.id))
-                    const lastPO = sortedPOs[0]
-                    const nextId = calculateNextPONumber(lastPO.id)
-                    setPo((prev: PurchaseOrder) => ({ ...prev, id: nextId }))
-                }
-            } catch (e) {
-                console.error("Failed to parse stored POs:", e)
-            }
-        }
-    }, [])
+    // Auto-Increment Logic for PO Number removed per user request (relying on backend/default)
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -260,11 +233,11 @@ const CreatePurchaseOrder = () => {
         // Newlines in strings are preserved as-is by JSON.stringify — the backend receives
         // the same `\n` characters typed into the textareas (notes, gst, payment_terms, description).
         const payloadJson = {
-            vendor_id: po.ventureId,
+            vendor_id: po.vendor_id,
             company_id: "C-0001",
             gst: po.gst,
             notes: po.notes,
-            payment_terms: po.paymentTerms,
+            payment_terms: po.payment_terms,
             items,
         };
 
@@ -285,6 +258,7 @@ const CreatePurchaseOrder = () => {
         }
 
         try {
+            setIsSaving(true)
             let resultAction;
             if (isEditing && POId) {
                 resultAction = await dispatch(updatePurchaseOrder({ poId: POId, payload }));
@@ -309,6 +283,8 @@ const CreatePurchaseOrder = () => {
         } catch (error) {
             toast.error("Internal Server Error");
             console.error(error);
+        } finally {
+            setIsSaving(false)
         }
     }
 
@@ -372,7 +348,7 @@ const CreatePurchaseOrder = () => {
 
             {/* --- FLOATING ACTION BUTTONS (OUTSIDE SHEET) --- */}
             <div className="fixed bottom-8 left-1/2 -translate-x-1/2 flex gap-4 z-50 no-print animate-in fade-in slide-in-from-bottom-8 duration-500">
-              
+
 
                 <button
                     onClick={() => {
@@ -397,11 +373,22 @@ const CreatePurchaseOrder = () => {
 
                 <button
                     onClick={savePO}
-                    className="flex items-center gap-2 px-8 py-3 bg-black text-white rounded-full shadow-2xl hover:bg-slate-900 transition-all transform hover:-translate-y-1 font-bold text-sm"
+                    disabled={isSaving}
+                    className="flex items-center gap-2 px-8 py-3 bg-black text-white rounded-full shadow-2xl hover:bg-slate-900 transition-all transform hover:-translate-y-1 font-bold text-sm disabled:opacity-70 disabled:cursor-not-allowed"
                 >
-                    <Save size={18} /> Save Purchase Order
+                    {isSaving ? (
+                        <>
+                            <Loader2 size={18} className="animate-spin" />
+                            Saving...
+                        </>
+                    ) : (
+                        <>
+                            <Save size={18} />
+                            Save Purchase Order
+                        </>
+                    )}
                 </button>
-                  <button
+                <button
                     onClick={() => {
                         localStorage.removeItem('pendingPOAssets')
                         localStorage.removeItem(`po_draft_${ventureId}`)

@@ -7,6 +7,16 @@ interface PurchaseOrderState {
     error: string | null;
     purchaseOrders: any[];
     purchaseOrder: any | null;
+    pagination: {
+        page?: number;
+        limit?: number;
+        total: number;
+        totalPages: number;
+    };
+    filterOptions: {
+        status: string[];
+        vendor: string[];
+    };
 }
 
 const initialState: PurchaseOrderState = {
@@ -15,6 +25,11 @@ const initialState: PurchaseOrderState = {
     error: null,
     purchaseOrders: [],
     purchaseOrder: null,
+    pagination: { total: 0, totalPages: 1 },
+    filterOptions: {
+        status: ["waiting_for_approval", "approved", "rejected", "purchased", "Waiting for Approval", "Approved", "Rejected", "Purchased"],
+        vendor: [],
+    },
 };
 
 const getUserId = () => {
@@ -22,7 +37,6 @@ const getUserId = () => {
     return id ? Number(id) : 1;
 };
 
-// Helper to map backend PO to frontend Type
 const mapBackendToFrontendPO = (backendPo: any) => {
     // Try to extract an attached quote file from a few possible backend field names
     const rawFileUrl = backendPo.file_url || backendPo.quote_file || backendPo.attachment_url || backendPo.file || null;
@@ -30,42 +44,33 @@ const mapBackendToFrontendPO = (backendPo: any) => {
     const quoteFile = rawFileUrl ? { name: rawFileName || 'quotation.pdf', url: rawFileUrl } : undefined;
 
     return {
-    id: backendPo.id,
-    date: backendPo.issue_date?.split('T')[0] || new Date().toISOString().split('T')[0],
-    ventureId: backendPo.vendor_id,
-    company_id: backendPo.company_id,
-    totalAmount: backendPo.total_amount,
-    paymentTerms: backendPo.payment_terms || "",
-    gst: backendPo.gst || "",
-    notes: backendPo.notes || "",
-    quoteFile,
-    status: backendPo.status === 'waiting_for_approval' ? 'Waiting for Approval' :
-            backendPo.status === 'approved' ? 'Approved' :
-            backendPo.status === 'rejected' ? 'Rejected' :
-            backendPo.status === 'purchased' ? 'Purchased' : 'Waiting for Approval',
-    clientDetails: {
-        name: backendPo.client_details?.name || "Unknown",
-        address: backendPo.client_details?.address || "",
-        attn: backendPo.client_details?.contactPersons?.[0]?.name || "",
-        email: backendPo.client_details?.email || "",
-        phone: backendPo.client_details?.phone || ""
-    },
-    items: backendPo.items?.map((item: any) => ({
-        id: item.id,
-        specification_id: item.specification_id,
-        asset_type_id: item.asset_type_id,
-        // Preserve newlines exactly as returned by the backend (\n stays \n)
-        description: item.description || "",
-        no_of_items: item.no_of_items,
-        price_per_quantity: item.price_per_quantity,
-        total: (item.no_of_items || 0) * (item.price_per_quantity || 0),
-        specification_values: (item.SpecificationValues || item.specification_values)?.map((sv: any) => ({
-            custom_specification_id: sv.custom_specification_id,
-            field_value: sv.field_value,
-            field_title: sv.field_title,
-            field_type: sv.field_type
+        ...backendPo,
+        issue_date: backendPo.issue_date?.split('T')[0] || new Date().toISOString().split('T')[0],
+        vendor_id: backendPo.vendor_id,
+        total_amount: backendPo.total_amount,
+        payment_terms: backendPo.payment_terms || "",
+        gst: backendPo.gst || "",
+        notes: backendPo.notes || "",
+        quoteFile,
+        client_details: {
+            ...backendPo.client_details,
+            name: backendPo.client_details?.name || "Unknown",
+            address: backendPo.client_details?.address || "",
+            attn: backendPo.client_details?.contactPersons?.[0]?.name || "",
+            email: backendPo.client_details?.email || "",
+            phone: backendPo.client_details?.phone || "",
+            contactPersons: backendPo.client_details?.contactPersons || [],
+        },
+        items: backendPo.items?.map((item: any) => ({
+            ...item,
+            total: (item.no_of_items || 0) * (item.price_per_quantity || 0),
+            specification_values: (item.SpecificationValues || item.specification_values)?.map((sv: any) => ({
+                custom_specification_id: sv.custom_specification_id,
+                field_value: sv.field_value,
+                field_title: sv.field_title,
+                field_type: sv.field_type
+            })) || []
         })) || []
-    })) || []
     };
 };
 
@@ -84,13 +89,61 @@ export const createPurchaseOrder = createAsyncThunk(
 
 export const getPurchaseOrders = createAsyncThunk(
     "purchaseOrder/getList",
-    async (_, { rejectWithValue }) => {
+    async (params: { page?: number; limit?: number; search?: string; filters?: any[] } = {}, { rejectWithValue }) => {
         try {
             const userId = getUserId();
-            const response = await api.getEvents(`/api/v1/users/${userId}/purchase-order`);
-            return response.data.data.map(mapBackendToFrontendPO);
+            const queryParams = new URLSearchParams();
+            if (params?.page) queryParams.append("page", params.page.toString());
+            if (params?.limit) queryParams.append("limit", params.limit.toString());
+            if (params?.search) queryParams.append("search", params.search);
+            
+            if (params?.filters && params.filters.length > 0) {
+                params.filters.forEach(filter => {
+                    const backendKey = filter.id === 'status' ? 'status' : filter.id;
+                    if (Array.isArray(filter.value)) {
+                        if (filter.value.length > 0) {
+                            queryParams.append(backendKey, filter.value.join(","));
+                        }
+                    } else if (filter.value !== undefined && filter.value !== null) {
+                        queryParams.append(backendKey, filter.value.toString());
+                    }
+                });
+            }
+
+            const queryString = queryParams.toString();
+            const url = `/api/v1/users/${userId}/purchase-order${queryString ? `?${queryString}` : ""}`;
+            
+            const response = await api.getEvents(url);
+            // Handling both formats: response.data.response (standard) or legacy response.data.data
+            const result = response.data.response || response.data;
+            return result;
         } catch (err: any) {
             return rejectWithValue(err.response?.data?.error || err.message || "Failed to get purchase orders");
+        }
+    }
+);
+
+export const fetchPOFilterOptions = createAsyncThunk(
+    "purchaseOrder/fetchFilterOptions",
+    async (category: string, { rejectWithValue }) => {
+        try {
+            const userId = getUserId();
+            const response = await api.getEvents(`/api/v1/users/${userId}/purchase-order/filter?category=${category}`);
+            // Robust data extraction: prioritize arrays within different common keys
+            let data = response.data;
+            if (response.data.response && Array.isArray(response.data.response)) {
+                data = response.data.response;
+            } else if (response.data.data && Array.isArray(response.data.data)) {
+                data = response.data.data;
+            } else if (response.data.results && Array.isArray(response.data.results)) {
+                data = response.data.results;
+            } else if (response.data.response?.data && Array.isArray(response.data.response.data)) {
+                data = response.data.response.data;
+            }
+            
+            return { category, data: Array.isArray(data) ? data : [] };
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || err.message || "Failed to fetch filter options");
         }
     }
 );
@@ -135,11 +188,27 @@ const purchaseOrderSlice = createSlice({
             })
             .addCase(getPurchaseOrders.fulfilled, (state, action) => {
                 state.loadingList = false;
-                state.purchaseOrders = action.payload || [];
+                // Handle different response formats
+                const data = action.payload.purchase_orders || action.payload.data || [];
+                state.purchaseOrders = data.map(mapBackendToFrontendPO);
+                state.pagination = {
+                    page: action.payload.page,
+                    limit: action.payload.limit,
+                    total: action.payload.total_purchase_orders || action.payload.total || 0,
+                    totalPages: action.payload.total_pages || 1,
+                };
             })
             .addCase(getPurchaseOrders.rejected, (state, action) => {
                 state.loadingList = false;
                 state.error = action.payload as string;
+            })
+            .addCase(fetchPOFilterOptions.fulfilled, (state, action) => {
+                const { category, data } = action.payload;
+                if (category === 'vendor') {
+                    state.filterOptions.vendor = data;
+                } else if (category === 'status') {
+                    state.filterOptions.status = data;
+                }
             })
             // UPDATE
             .addCase(updatePurchaseOrder.pending, (state) => {

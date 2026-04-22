@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { type Asset, type AssetType, AssetTypePrefixes, type SoftwareAsset, type CustomField } from "./asset-types";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Calendar, User, Hash, Cpu, Box, ShieldCheck, Plus, Trash2, Store, Settings } from "lucide-react";
+import { User, Hash, Box, Plus, Trash2, Store, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -109,7 +109,7 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
     const { specifications, assetTypes } = useAppSelector((state) => state.specification) || { specifications: [], assetTypes: [] };
     const { vendor: backendVendors } = useAppSelector((state) => state.vendor) || { vendor: [] };
     const { employees: backendEmployees } = useAppSelector((state) => state.employee) || { employees: [] };
-    const { purchaseOrders } = useAppSelector((state) => state.purchaseOrder) || { purchaseOrders: [] };
+
     
     // Dynamic Specification Types
     const [customTypes, setCustomTypes] = useState<string[]>([]);
@@ -267,19 +267,7 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
         }
     };
 
-    const getUniqueValues = (key: string) => {
-        // Source: Backend Purchase Orders items (contains history of all spec values used)
-        const poValues = purchaseOrders.flatMap(po => 
-            po.items?.flatMap((item: any) => {
-                // Return all values where the field title matches the key (case insensitive)
-                return item.specification_values
-                    ?.filter((sv: any) => sv.field_title.toLowerCase() === key.toLowerCase())
-                    .map((sv: any) => sv.field_value) || [];
-            }) || []
-        );
 
-        return Array.from(new Set(poValues)).filter(Boolean);
-    };
 
     const handleAddCustomField = async () => {
         if (!newField.name) return;
@@ -717,7 +705,7 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {field.options?.map((opt, idx) => (
-                                                        <SelectItem key={opt.options || idx} value={opt.options}>
+                                                        <SelectItem key={idx} value={opt.options || ""}>
                                                             {opt.name}
                                                         </SelectItem>
                                                     ))}

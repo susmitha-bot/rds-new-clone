@@ -22,7 +22,7 @@ export default function AddAssetPage() {
         // Hydrate backend data for suggestions
         dispatch(getVendors({ page: 1, limit: 1000 }));
         dispatch(fetchEmployeeList({ page: 1, limit: 1000 }));
-        dispatch(getPurchaseOrders());
+        dispatch(getPurchaseOrders({}));
         dispatch(getSpecifications());
 
         // Load existing assets from localStorage to compute IDs
