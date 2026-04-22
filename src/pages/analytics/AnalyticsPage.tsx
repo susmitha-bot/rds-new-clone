@@ -285,7 +285,7 @@ export default function AnalyticsPage() {
             const last4 = fyRevenueData.slice(startIdx, currentIdx + 1)
             const current = last4[last4.length - 1]
             const prev = last4[last4.length - 2]
-            const delta = current.revenue - prev.revenue
+            const delta = current?.revenue - prev?.revenue
             const maxRev = Math.max(...last4.map(d => d.revenue))
             return (
               <Card className="border-slate-200 shadow-xs">
@@ -308,7 +308,7 @@ export default function AnalyticsPage() {
                         <div
                           key={d.month}
                           className={`w-3.5 rounded-sm ${i === last4.length - 1 ? (delta >= 0 ? 'bg-teal-200' : 'bg-rose-200') : 'bg-slate-200'}`}
-                          style={{ height: `${(d.revenue / maxRev) * 48}px` }}
+                          style={{ height: `${(d?.revenue / maxRev) * 48}px` }}
                         />
                       ))}
                     </div>

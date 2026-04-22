@@ -1,0 +1,627 @@
+"use client"
+
+import React, { useState, useRef, useMemo } from "react"
+import { useSearchParams } from "react-router-dom"
+import {
+  Lock,
+  ShieldCheck,
+  LayoutDashboard,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+} from "lucide-react"
+import {
+  IconSearch,
+  IconChevronLeft,
+  IconChevronRight,
+  IconChevronsLeft,
+  IconChevronsRight,
+  IconPlus,
+  IconDotsVertical,
+  IconCircleCheck,
+  IconShieldCheck,
+  IconUsers,
+  IconSettings,
+  IconTrash,
+} from "@tabler/icons-react"
+import { Button } from "@/components/ui/button"
+import { Switch } from "@/components/ui/switch"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Badge } from "@/components/ui/badge"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+  DialogDescription,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  useReactTable,
+  getCoreRowModel,
+  type ColumnFiltersState,
+  type ColumnDef,
+} from "@tanstack/react-table"
+import { DataTableFilterHub } from "@/components/common/data-table-filter-hub"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchRoleList, createRole, updateRole, deleteRole } from "@/store/slices/rolesSlice"
+import { toast } from "sonner"
+import { useDebounce } from "@/hooks/use-debounce"
+
+type DashboardType = "Analytic Dashboard" | "Staff Dashboard"
+
+interface PermissionDef {
+  id: string
+  label: string
+  description: string
+  dashboard: DashboardType
+}
+
+interface Role {
+  id: string | number
+  name: string
+  description: string
+  isActive: boolean
+  usersCount?: number
+  isSystem?: boolean
+  dashboard?: DashboardType
+  permissions?: string[]
+}
+
+const PERMISSION_DEFS: PermissionDef[] = [
+  { id: "ana_proj_all", label: "Show All Projects", description: "View all projects regardless of assignment.", dashboard: "Analytic Dashboard" },
+  { id: "proj_create", label: "Project Creation", description: "Create and initialize new projects.", dashboard: "Analytic Dashboard" },
+  { id: "scope_create", label: "Scope Creation", description: "Define and edit project scope details.", dashboard: "Analytic Dashboard" },
+  { id: "inv_manage", label: "Invoice Management", description: "Create, edit, and track project invoices.", dashboard: "Analytic Dashboard" },
+  { id: "ana_claim_req", label: "Claim Requests", description: "Manage and approve reimbursement claims.", dashboard: "Analytic Dashboard" },
+  { id: "cust_add", label: "Add Customers", description: "Register new clients and customer profiles.", dashboard: "Analytic Dashboard" },
+  { id: "budget_limited", label: "Show Limited Amount", description: "View restricted budget figures (for Project Managers).", dashboard: "Analytic Dashboard" },
+  { id: "staff_proj_all", label: "Show Full List", description: "See all projects instead of only assigned ones.", dashboard: "Staff Dashboard" },
+  { id: "staff_view_assigned", label: "View Assigned Projects", description: "Standard view of projects assigned to user.", dashboard: "Staff Dashboard" },
+  { id: "staff_claim_req", label: "Claim Requests", description: "Submit and track personal claim requests.", dashboard: "Staff Dashboard" },
+  { id: "log_hours", label: "Timesheet Logging", description: "Log daily work hours and task progress.", dashboard: "Staff Dashboard" },
+]
+
+export function RolesPermissionsContent() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const dispatch = useAppDispatch()
+
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [search, setSearch] = useState("")
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
+  const [pageIndex, setPageIndex] = useState(0)
+  const pageSize = 9
+  const debouncedSearch = useDebounce(search, 500)
+  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const roleId = searchParams.get("permission")
+
+  const [isSaving, setIsSaving] = useState(false)
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
+  const [newRoleName, setNewRoleName] = useState("")
+  const [deletePopoverOpenId, setDeletePopoverOpenId] = useState<number | string | null>(null)
+  const [openDropdownId, setOpenDropdownId] = useState<number | string | null>(null)
+
+  const { roles: fetchedRoles, loading, totalPages, totalRoles } = useAppSelector((state) => state.roles)
+
+  const columns = useMemo<ColumnDef<Role>[]>(() => [
+    { accessorKey: "id", header: "ID" },
+    { accessorKey: "name", header: "Name" },
+    { accessorKey: "status", header: "Status" },
+  ], [])
+
+  const table = useReactTable({
+    data: fetchedRoles as any,
+    columns,
+    state: { columnFilters },
+    onColumnFiltersChange: (updater) => { setColumnFilters(updater); setPageIndex(0) },
+    getCoreRowModel: getCoreRowModel(),
+    manualFiltering: true,
+  })
+
+  const filterCategories = [
+    {
+      id: "status",
+      title: "Status",
+      options: [
+        { label: "Active", value: "active" },
+        { label: "Inactive", value: "inactive" },
+      ],
+    },
+  ]
+
+  const statusValue = useMemo(() => {
+    const statusCol = columnFilters.find(f => f.id === "status")
+    if (!statusCol) return "all"
+    const vals = statusCol.value as string[]
+    return vals.length === 1 ? vals[0] : "all"
+  }, [columnFilters])
+
+  React.useEffect(() => {
+    dispatch(fetchRoleList({ page: pageIndex + 1, limit: pageSize, search: debouncedSearch, status: statusValue }))
+  }, [dispatch, debouncedSearch, statusValue, pageIndex])
+
+  const roles = useMemo(() => {
+    const sorted = [...fetchedRoles].sort((a, b) => {
+      const aName = a.name.toLowerCase()
+      const bName = b.name.toLowerCase()
+      if (aName === "administrator") return -1
+      if (bName === "administrator") return 1
+      return 0
+    })
+    return sorted.map(r => {
+      const role = r as any
+      return {
+        ...r,
+        isSystem: r.name.toLowerCase() === "administrator",
+        dashboard: r.name.toLowerCase() === "administrator" ? "Analytic Dashboard" : (role.dashboard || "Analytic Dashboard"),
+        usersCount: role.usersCount || 0,
+        permissions: role.permissions || (r.name.toLowerCase() === "administrator"
+          ? PERMISSION_DEFS.filter(p => p.dashboard === "Analytic Dashboard").map(p => p.id)
+          : []),
+      }
+    }) as Role[]
+  }, [fetchedRoles])
+
+  const selectedRole = useMemo(() =>
+    roles.find(r => String(r.id) === roleId) || null,
+    [roles, roleId]
+  )
+
+  const handleOpenPermissions = (role: Role) => {
+    setSearchParams({ permission: String(role.id) })
+  }
+
+  const handleBackToList = () => {
+    setSearchParams({})
+  }
+
+  const triggerSaveIndicator = () => {
+    setIsSaving(true)
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current)
+    saveTimeoutRef.current = setTimeout(() => setIsSaving(false), 2000)
+  }
+
+  const handleTogglePermission = (permId: string) => {
+    if (!selectedRole || selectedRole.isSystem) return
+    const hasPerm = selectedRole.permissions?.includes(permId)
+    const newPerms = hasPerm
+      ? selectedRole.permissions?.filter(p => p !== permId)
+      : [...(selectedRole.permissions || []), permId]
+    dispatch(updateRole({ id: Number(selectedRole.id), payload: { permissions: newPerms } as any }))
+      .unwrap()
+      .then(() => triggerSaveIndicator())
+      .catch(() => toast.error("Failed to update permissions"))
+  }
+
+  const handleDashboardChange = (dashboard: DashboardType) => {
+    if (!selectedRole || selectedRole.isSystem) return
+    dispatch(updateRole({ id: Number(selectedRole.id), payload: { dashboard, permissions: [] } as any }))
+      .unwrap()
+      .then(() => triggerSaveIndicator())
+      .catch(() => toast.error("Failed to change dashboard"))
+  }
+
+  const handleToggleStatus = (role: Role) => {
+    if (role.isSystem) { toast.error("Global Administrator cannot be deactivated"); return }
+    dispatch(updateRole({ id: Number(role.id), payload: { isActive: !role.isActive } }))
+      .unwrap()
+      .then(() => toast.success(`Role ${!role.isActive ? "activated" : "deactivated"} successfully`))
+      .catch(() => toast.error("Failed to update role status"))
+  }
+
+  const handleCreateRole = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newRoleName.trim()) return
+    dispatch(createRole({ name: newRoleName }))
+      .unwrap()
+      .then(() => {
+        toast.success("Role created successfully")
+        setIsAddDialogOpen(false)
+        setNewRoleName("")
+        dispatch(fetchRoleList({ page: 1, limit: pageSize }))
+      })
+      .catch((err) => toast.error(err || "Failed to create role"))
+  }
+
+  const handleDeleteRole = (id: number | string) => {
+    const role = roles.find(r => String(r.id) === String(id))
+    if (role?.isSystem) return
+    setIsDeleting(true)
+    dispatch(deleteRole(Number(id)))
+      .unwrap()
+      .then(() => {
+        toast.success("Role deleted successfully")
+        setDeletePopoverOpenId(null)
+        setOpenDropdownId(null)
+      })
+      .catch(() => toast.error("Failed to delete role"))
+      .finally(() => setIsDeleting(false))
+  }
+
+  const currentDashboardPerms = selectedRole
+    ? PERMISSION_DEFS.filter(p => p.dashboard === selectedRole.dashboard)
+    : []
+
+  return (
+    <div className="space-y-4  overflow-hidden">
+      {/* Breadcrumb row when in permission detail view */}
+      {roleId && selectedRole && (
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleBackToList}
+              className="flex items-center gap-1 text-[11px] font-black uppercase tracking-widest text-muted-foreground hover:text-slate-900 transition-colors"
+            >
+              <IconChevronLeft className="h-3.5 w-3.5" />
+              Roles
+            </button>
+            <IconChevronRight className="h-3.5 w-3.5 text-slate-300" />
+            <span className="text-[11px] font-black uppercase tracking-widest text-slate-900">
+              {selectedRole.name}
+            </span>
+          </div>
+          {isSaving && (
+            <div className="flex items-center gap-2">
+              <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Saved</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* VIEW 1: Role List */}
+      {!roleId && (
+        <div className="space-y-4 w-full animate-in fade-in slide-in-from-left-4 duration-300">
+          <div className="flex items-center justify-between w-full px-2 border-muted-foreground/5 shrink-0">
+            <div className="flex items-center gap-3">
+              <h2 className="text-[11px] font-bold tracking-[0.2em] text-muted-foreground uppercase">
+                User Roles
+              </h2>
+              <div className="h-4 w-px bg-muted-foreground/10" />
+              <span className="text-[11px] text-muted-foreground/60 font-medium">
+                {totalRoles} Roles Total
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+                <Input
+                  placeholder="Search ..."
+                  value={search}
+                  onChange={(e) => { setSearch(e.target.value); setPageIndex(0) }}
+                  className="h-9 w-64 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
+                />
+              </div>
+
+              <DataTableFilterHub table={table} categories={filterCategories} hideLabel={true} />
+
+              <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button className="h-9 gap-2 bg-slate-900 text-white hover:bg-slate-800 rounded-lg text-xs font-medium px-4">
+                    <IconPlus className="h-3.5 w-3.5" />
+                    Add Role
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Add New Role</DialogTitle>
+                    <DialogDescription>
+                      Create a new user role. You can configure permissions later.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <form onSubmit={handleCreateRole}>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="name" className="text-right">Role Name</Label>
+                        <Input
+                          id="name"
+                          value={newRoleName}
+                          onChange={(e) => setNewRoleName(e.target.value)}
+                          className="col-span-3"
+                          placeholder="e.g. Sales Executive"
+                          required
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button type="submit" disabled={loading}>
+                        {loading ? "Creating..." : "Create Role"}
+                      </Button>
+                    </DialogFooter>
+                  </form>
+                </DialogContent>
+              </Dialog>
+            </div>
+          </div>
+
+          <div className=" grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
+            {roles.map((role) => {
+              const rolePermsCount = PERMISSION_DEFS.filter(p => p.dashboard === role.dashboard).length
+              const hasFullAccess = (role.permissions?.length || 0) === rolePermsCount && rolePermsCount > 0
+              return (
+                <div
+                  key={role.id}
+                  className={`group bg-white border rounded-xl p-5 shadow-sm hover:shadow-md transition-all relative flex flex-col ${!role.isActive ? "opacity-60 bg-slate-50/50" : ""}`}
+                >
+                  <div className="flex items-start justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <div>
+                        <h3 className={`text-base font-bold ${!role.isActive ? "text-slate-400" : "text-slate-900"}`}>{role.name}</h3>
+                        <Badge variant="secondary" className={`mt-1 text-[10px] bg-slate-50 text-slate-500 ${!role.isActive ? "opacity-50" : ""}`}>
+                          {role.dashboard}
+                        </Badge>
+                      </div>
+                    </div>
+
+                    <DropdownMenu
+                      open={openDropdownId === role.id}
+                      onOpenChange={(open) => {
+                        if (!open && deletePopoverOpenId === role.id) return
+                        setOpenDropdownId(open ? role.id : null)
+                        if (!open) setDeletePopoverOpenId(null)
+                      }}
+                    >
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors">
+                          <IconDotsVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-52">
+                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                        <DropdownMenuItem onClick={() => { handleOpenPermissions(role); setOpenDropdownId(null) }}>
+                          <IconSettings className="mr-2 h-4 w-4 text-slate-500" />
+                          Permissions Settings
+                        </DropdownMenuItem>
+                        {!role.isSystem && (
+                          <>
+                            <DropdownMenuItem onClick={() => handleToggleStatus(role)}>
+                              <IconCircleCheck className={`mr-2 h-4 w-4 ${role.isActive ? "text-amber-500" : "text-emerald-500"}`} />
+                              {role.isActive ? "Deactivate Role" : "Activate Role"}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <Popover
+                              open={deletePopoverOpenId === role.id}
+                              onOpenChange={(open) => {
+                                setDeletePopoverOpenId(open ? role.id : null)
+                                if (!open) setOpenDropdownId(null)
+                              }}
+                            >
+                              <PopoverTrigger asChild>
+                                <DropdownMenuItem
+                                  className="flex items-center gap-2.5 px-3 py-2 text-[12px] font-medium text-red-500 hover:bg-red-50 rounded-md"
+                                  onSelect={(e) => { e.preventDefault(); setDeletePopoverOpenId(role.id) }}
+                                >
+                                  <IconTrash className="h-3.5 w-3.5" />
+                                  Delete Role
+                                </DropdownMenuItem>
+                              </PopoverTrigger>
+                              <PopoverContent
+                                side="left"
+                                align="start"
+                                className="w-64 p-4 shadow-xl border-muted-foreground/10"
+                                onInteractOutside={(e) => e.preventDefault()}
+                              >
+                                <div className="space-y-3">
+                                  <div className="space-y-1">
+                                    <h4 className="text-sm font-bold leading-none text-slate-900 pr-4">Delete Role</h4>
+                                    <p className="text-xs text-slate-500 leading-normal">
+                                      Are you sure you want to delete <strong>{role.name}</strong>? This will remove all associated permissions.
+                                    </p>
+                                  </div>
+                                  <div className="flex items-center gap-2 pt-1 justify-end">
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-8 text-[11px] font-bold px-3 border-slate-200 text-slate-600"
+                                      onClick={() => { setDeletePopoverOpenId(null); setOpenDropdownId(null) }}
+                                      disabled={isDeleting}
+                                    >
+                                      Cancel
+                                    </Button>
+                                    <Button
+                                      variant="destructive"
+                                      size="sm"
+                                      className="h-8 text-[11px] font-bold px-3 bg-red-600 hover:bg-red-700"
+                                      onClick={() => handleDeleteRole(role.id)}
+                                      disabled={isDeleting}
+                                    >
+                                      {isDeleting && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}
+                                      Delete
+                                    </Button>
+                                  </div>
+                                </div>
+                              </PopoverContent>
+                            </Popover>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+
+                  <div className="flex-1">
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Permissions</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {hasFullAccess ? (
+                        <Badge className="bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-50 shadow-none flex items-center gap-1 text-[10px]">
+                          <IconShieldCheck className="h-3 w-3" /> Full {role.dashboard} Access
+                        </Badge>
+                      ) : (
+                        <>
+                          {role.permissions?.slice(0, 4).map((permId) => {
+                            const label = PERMISSION_DEFS.find(p => p.id === permId)?.label
+                            return (
+                              <Badge key={permId} variant="outline" className="text-[10px] font-medium px-2 py-0 border-slate-200 text-slate-600 bg-slate-50/30">
+                                {label}
+                              </Badge>
+                            )
+                          })}
+                          {(role.permissions?.length || 0) > 4 && (
+                            <span className="text-[10px] text-slate-400 font-medium self-center ml-0.5">
+                              +{(role.permissions?.length || 0) - 4} more
+                            </span>
+                          )}
+                          {(role.permissions?.length || 0) === 0 && (
+                            <span className="text-[10px] text-slate-400 italic">No permissions assigned</span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className={`mt-6 pt-4 border-t flex items-center text-xs font-medium ${!role.isActive ? "text-slate-300" : "text-slate-500"}`}>
+                    <IconUsers className={`h-4 w-4 mr-2 ${!role.isActive ? "text-slate-200" : "text-slate-400"}`} />
+                    {role.usersCount} active members
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+
+          {(loading || roles.length > 0) && (
+            <div className={`flex items-center justify-between px-4 mt-8 border-t border-muted-foreground/5 pt-6 ${loading ? "opacity-50 pointer-events-none" : ""}`}>
+              <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
+                Displaying <span>{(pageIndex * pageSize) + 1}</span> to <span>{Math.min((pageIndex + 1) * pageSize, totalRoles)}</span> of <span>{totalRoles}</span> records
+              </div>
+              <div className="flex items-center gap-1.5 text-muted-foreground">
+                <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary text-primary transition-all rounded-md" onClick={() => setPageIndex(0)} disabled={loading || pageIndex === 0}>
+                  <IconChevronsLeft className="h-3.5 w-3.5" />
+                </Button>
+                <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary text-primary transition-all rounded-md" onClick={() => setPageIndex(prev => Math.max(0, prev - 1))} disabled={loading || pageIndex === 0}>
+                  <IconChevronLeft className="h-3.5 w-3.5" />
+                </Button>
+                <div className="px-3 text-[11px] font-bold text-muted-foreground/80">
+                  {pageIndex + 1} / {totalPages}
+                </div>
+                <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all text-primary rounded-md" onClick={() => setPageIndex(prev => Math.min(totalPages - 1, prev + 1))} disabled={loading || pageIndex === totalPages - 1}>
+                  <IconChevronRight className="h-3.5 w-3.5" />
+                </Button>
+                <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary text-primary transition-all rounded-md" onClick={() => setPageIndex(totalPages - 1)} disabled={loading || pageIndex === totalPages - 1}>
+                  <IconChevronsRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {!loading && roles.length === 0 && (
+            <div className="flex flex-col items-center justify-center py-20 bg-muted/5 rounded-2xl border border-dashed border-muted-foreground/20 mt-4">
+              <div className="h-12 w-12 rounded-full bg-muted/10 flex items-center justify-center mb-4">
+                <IconSearch className="h-6 w-6 text-muted-foreground/30" />
+              </div>
+              <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">No roles found</h3>
+              <p className="text-xs text-slate-500 mt-1">Try adjusting your filters or search query.</p>
+              <Button variant="link" className="text-primary font-bold mt-2 text-xs uppercase tracking-tight" onClick={() => { setSearch(""); setColumnFilters([]); setPageIndex(0) }}>
+                Clear all filters
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* VIEW 2: Permission Detail */}
+      {roleId && selectedRole && (
+        <div className="animate-in fade-in slide-in-from-right-4 duration-300 max-w-4xl">
+          <div className="mb-8">
+            <div className="flex items-center gap-3 mb-2">
+              <h1 className="text-3xl font-bold text-slate-900 tracking-tight">{selectedRole.name}</h1>
+              {selectedRole.isSystem && <Lock className="h-5 w-5 text-slate-300" />}
+            </div>
+            <p className="text-base text-slate-500">
+              Configure the access level and environment for this role. Changes are saved automatically.
+            </p>
+          </div>
+
+          <div className="mb-8">
+            <h3 className="text-sm font-medium text-slate-900 mb-4 flex items-center gap-2">
+              <LayoutDashboard className="h-4 w-4 text-slate-500" />
+              Access Level & Environment
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div
+                onClick={() => !selectedRole.isSystem && handleDashboardChange("Analytic Dashboard")}
+                className={`relative p-5 rounded-xl border transition-all cursor-pointer flex flex-col gap-3 ${selectedRole.dashboard === "Analytic Dashboard" ? "border-slate-800 bg-slate-50 ring-1 ring-slate-800" : "border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50"} ${selectedRole.isSystem ? "opacity-50 cursor-not-allowed" : ""}`}
+              >
+                {selectedRole.dashboard === "Analytic Dashboard" && <CheckCircle2 className="h-5 w-5 text-slate-800 absolute top-3 right-3" />}
+                <div>
+                  <h4 className="font-bold text-slate-900">Analytic Dashboard</h4>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">Full analytics, configuration, and management capabilities.</p>
+                </div>
+              </div>
+              <div
+                onClick={() => !selectedRole.isSystem && handleDashboardChange("Staff Dashboard")}
+                className={`relative p-5 rounded-xl border transition-all cursor-pointer flex flex-col gap-3 ${selectedRole.dashboard === "Staff Dashboard" ? "border-slate-800 bg-slate-50 ring-1 ring-slate-800" : "border-slate-200 hover:border-slate-300 bg-white hover:bg-slate-50"} ${selectedRole.isSystem ? "opacity-50 cursor-not-allowed" : ""}`}
+              >
+                {selectedRole.dashboard === "Staff Dashboard" && <CheckCircle2 className="h-5 w-5 text-slate-800 absolute top-3 right-3" />}
+                <div>
+                  <h4 className="font-bold text-slate-900">Staff Dashboard</h4>
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">Limited view focused on assigned tasks, timesheets, and claims.</p>
+                </div>
+              </div>
+            </div>
+            <div className="mt-4">
+              {selectedRole.dashboard === "Analytic Dashboard" ? (
+                <Alert className="bg-slate-50 border-slate-200 text-slate-600">
+                  <ShieldCheck className="h-4 w-4 stroke-slate-600" />
+                  <AlertTitle className="text-slate-900 font-semibold">Broad System Access</AlertTitle>
+                  <AlertDescription className="text-slate-700/80 text-xs">Users with this role will see sensitive financial data and project configurations.</AlertDescription>
+                </Alert>
+              ) : (
+                <Alert className="bg-slate-50 border-slate-200 text-slate-600">
+                  <AlertCircle className="h-4 w-4 stroke-slate-500" />
+                  <AlertTitle className="text-slate-800 font-semibold">Restricted Operational Access</AlertTitle>
+                  <AlertDescription className="text-slate-500 text-xs">Features are limited to individual execution. Analytics and configuration settings are hidden.</AlertDescription>
+                </Alert>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-6 pb-8">
+            <div>
+              <h3 className="text-lg font-bold text-slate-900">
+                {selectedRole.dashboard === "Analytic Dashboard" ? "Administrative" : "Operational"} Permissions
+              </h3>
+              <p className="text-sm text-slate-500">Toggle specific actions allowed within the {selectedRole.dashboard}.</p>
+            </div>
+            <div className="bg-white rounded-xl border shadow-sm overflow-hidden divide-y divide-slate-100">
+              {currentDashboardPerms.length > 0 ? (
+                currentDashboardPerms.map((perm) => (
+                  <div key={perm.id} className="flex items-center justify-between p-5 hover:bg-slate-50/50 transition-colors">
+                    <div className="flex flex-col">
+                      <span className="text-sm font-semibold text-slate-900">{perm.label}</span>
+                      <span className="text-xs text-slate-500">{perm.description}</span>
+                    </div>
+                    <Switch
+                      checked={selectedRole.permissions?.includes(perm.id)}
+                      onCheckedChange={() => handleTogglePermission(perm.id)}
+                      disabled={selectedRole.isSystem}
+                      className="data-[state=checked]:bg-slate-900"
+                    />
+                  </div>
+                ))
+              ) : (
+                <div className="p-8 text-center text-slate-500 text-sm">No permissions available for this dashboard type.</div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

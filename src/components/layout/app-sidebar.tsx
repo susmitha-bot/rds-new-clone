@@ -95,16 +95,16 @@ const data = {
       url: "/activity",
       icon: IconActivity,
     },
-    {
-      title: "Roles & Permissions",
-      url: "/role",
-      icon: IconUser,
-    },
-    {
-      title: "Currency Settings",
-      url: "/currency-settings",
-      icon: IconCoins,
-    }
+    // {
+    //   title: "Roles & Permissions",
+    //   url: "/role",
+    //   icon: IconUser,
+    // },
+    // {
+    //   title: "Currency Settings",
+    //   url: "/currency-settings",
+    //   icon: IconCoins,
+    // }
   ],
   navClouds: [
     {
