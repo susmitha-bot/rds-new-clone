@@ -555,6 +555,7 @@ const StaffProjectDetails = () => {
       <CreateScopeModal
         isOpen={isModalOpen}
         setIsOpen={setIsModalOpen}
+        projectId={id ?? ""}
         totalProjectBudget={90000}
         alreadyAllocated={900}
       />

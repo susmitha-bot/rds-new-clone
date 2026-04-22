@@ -15,7 +15,7 @@ import { toast } from "sonner"
 const CustomerCreationForm = ({
   onSuccess,
   onCancel,
-  hideHeader = false
+  hideHeader: _hideHeader = false
 }: {
   onSuccess?: (customerData: any) => void
   onCancel?: () => void

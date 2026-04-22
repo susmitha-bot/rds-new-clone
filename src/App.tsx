@@ -107,7 +107,7 @@ export function App() {
         <Route path='/create/newproject' element={<ProjectCreatePage />} />
         <Route path='/create/scope' element={<CreateScopePage />} />
         <Route path="/project/:projectId/scope/:scopeId/edit" element={<EditScopePage />} />
-        <Route path="/scopeDetails/:projectId/:scopeId" element={<ScopeDetailPage />} />
+        <Route path="/project/:projectId/scope/:scopeId" element={<ScopeDetailPage />} />
         <Route path="/role" element={<RolePermissionPage />} />
         <Route path="/team" element={<TeamPage />} />
         <Route path="/customers" element={<CustomersPage />} />

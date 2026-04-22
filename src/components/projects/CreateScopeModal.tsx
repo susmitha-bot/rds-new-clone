@@ -154,17 +154,6 @@ export default function CreateScopeModal({
   const fmt = (val: number) =>
     new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 }).format(val)
 
-  const buildSheetDetails = () => ({
-    no_of_sheets: sheetCount,
-    sheet_details: sheetDetails.map((s) => ({
-      sheet_name: s.name,
-      price: s.price,
-      drawing_number: s.drawing_number,
-      drawing_description: s.drawing_description,
-      drawing_category: s.drawing_category,
-    })),
-  })
-
   const handleSubmit = async () => {
     const isSheetBased = sheetPricingMode === "sheet"
     const mappedSheetDetails = sheetDetails.map((s) => ({

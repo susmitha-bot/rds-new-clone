@@ -130,121 +130,6 @@ const subProjectsHourly = [
 //   { id: 7, title: "Partition plans and modelling", baseBudget: 150000, variationAmount: 20000,status: "Optional", assignee: "-" },
 //   { id: 8, title: "Reflected Ceiling plans and modelling",baseBudget: 450000, variationAmount: 0, status: "Optional", assignee: "-" }
 // ]
-const tasks = [
-  {
-    id: 1,
-    title: "Inground Services modeling and plan",
-    baseBudget: 500000,
-    variationAmount: 50000,
-    status: "To Do",
-    assignees: [
-      { name: "You", color: "bg-orange-100" },
-      { name: "Anjana Shaji", color: "bg-gray-100" },
-      { name: "Anoop S Kumar", color: "bg-slate-200" },
-      { name: "Anju T", color: "bg-purple-100" },
-      { name: "Thinkal Joy", color: "bg-slate-50" },
-      { name: "Aziya Nazar", color: "bg-gray-50" }
-    ],
-    dueDate: "2024-06-15",
-    priority: "High",
-    progress: 0,
-    type: "Model"
-  },
-  {
-    id: 2,
-    title: "Construction Tracker",
-    baseBudget: 800000,
-    variationAmount: 100000,
-    status: "In Progress",
-    assignees: [
-      { name: "Anugrahith T M", color: "bg-slate-200" },
-      { name: "Reshma Kumar S", color: "bg-gray-100" }
-    ],
-    dueDate: "2024-05-30",
-    priority: "Medium",
-    progress: 45,
-    type: "Sheet"
-  },
-  {
-    id: 3,
-    title: "Early validation",
-    baseBudget: 400000,
-    variationAmount: 0,
-    status: "On Hold",
-    assignees: [
-      { name: "Aswini S U", color: "bg-gray-100" },
-      { name: "Anjana Shaji", color: "bg-slate-300" },
-      { name: "Anoop S Kumar", color: "bg-slate-200" }
-    ],
-    dueDate: "2024-04-10",
-    priority: "High",
-    progress: 90,
-    type: "Model"
-  },
-  {
-    id: 4,
-    title: "Temporary Works",
-    baseBudget: 300000,
-    variationAmount: 80000,
-    status: "Completed",
-    assignees: [{ name: "Anju T", color: "bg-slate-300" }],
-    dueDate: "2024-03-01",
-    priority: "Low",
-    progress: 100,
-    type: "Sheet"
-  },
-  {
-    id: 5,
-    title: "Bulk Excavation Level Modelling",
-    baseBudget: 600000,
-    variationAmount: 120002,
-    status: "Optional",
-    assignees: [],
-    dueDate: "2024-07-20",
-    priority: "Low",
-    progress: 0,
-    type: "Model"
-  },
-  {
-    id: 6,
-    title: "Concrete profile plans & Modelling",
-    baseBudget: 255555,
-    variationAmount: 155555,
-    status: "Optional",
-    assignees: [{ name: "Thinkal Joy", color: "bg-gray-100" }],
-    dueDate: "2024-08-05",
-    priority: "Medium",
-    progress: 0,
-    type: "Model"
-  },
-  {
-    id: 7,
-    title: "Partition plans and modelling",
-    baseBudget: 150000,
-    variationAmount: 20000,
-    status: "Optional",
-    assignees: [
-      { name: "Aziya Nazar", color: "bg-slate-50" },
-      { name: "Anugrahith T M", color: "bg-gray-50" }
-    ],
-    dueDate: "2024-08-18",
-    priority: "Medium",
-    progress: 0,
-    type: "Sheet"
-  },
-  {
-    id: 8,
-    title: "Reflected Ceiling plans and modelling",
-    baseBudget: 450000,
-    variationAmount: 0,
-    status: "Optional",
-    assignees: [],
-    dueDate: "2024-09-01",
-    priority: "Medium",
-    progress: 0,
-    type: "Sheet"
-  }
-];
 
 /* -------------------------------------------------------------------------- */
 /* ASSIGNEES (RIGHT CARD)                                                      */
@@ -481,7 +366,7 @@ const ProjectDetails = () => {
     assignees: [],
     baseBudget: s.initial_fund,
     variationAmount: s.variation,
-    dueDate: s.end_date ? new Date(s.end_date as string).toLocaleDateString("en-AU") : "-",
+    dueDate: s.end_date && !(s.end_date as string).startsWith("0001-01-01") ? new Date(s.end_date as string).toLocaleDateString("en-AU") : "N/A",
     priority: "Medium" as const,
     progress: 0,
     type: s.scope_type,
