@@ -52,9 +52,10 @@ interface AssetTableProps {
     onEdit: (asset: Asset) => void
     onDelete: (assetId: string) => void
     isHr?: boolean
+    specifications?: any[]
 }
 
-export function AssetTable({ data, onEdit, onDelete, isHr }: AssetTableProps) {
+export function AssetTable({ data, onEdit, onDelete, isHr, specifications }: AssetTableProps) {
     const [sorting, setSorting] = React.useState<SortingState>([])
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
@@ -273,7 +274,9 @@ export function AssetTable({ data, onEdit, onDelete, isHr }: AssetTableProps) {
         {
             id: "type",
             title: "Type",
-            options: Array.from(new Set(data.map(item => item.type))).map(t => ({ label: t, value: t }))
+            options: specifications && specifications.length > 0 
+                ? specifications.map(s => ({ label: s.specification, value: s.specification }))
+                : Array.from(new Set(data.map(item => item.type))).map(t => ({ label: t, value: t }))
         },
         {
             id: "brand",
