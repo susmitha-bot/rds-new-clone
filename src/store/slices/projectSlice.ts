@@ -121,6 +121,19 @@ export const deleteProject = createAsyncThunk(
   }
 );
 
+export const addAssignee = createAsyncThunk(
+  "project/addAssignee",
+  async ({ projectId, employeeId }: { projectId: string | number; employeeId: number }, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.postEvents(`/api/v1/user/${userId}/project/${projectId}/assignee`, { employeeId });
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to add assignee");
+    }
+  }
+);
+
 export const fetchIndustryTypes = createAsyncThunk(
   "project/fetchIndustryTypes",
   async (_, { rejectWithValue }) => {
@@ -209,6 +222,18 @@ const projectSlice = createSlice({
       })
       .addCase(fetchIndustryTypes.fulfilled, (state, action) => {
         state.industryTypes = action.payload || [];
+      })
+      .addCase(addAssignee.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(addAssignee.fulfilled, (state) => {
+        state.loading = false;
+        state.success = true;
+      })
+      .addCase(addAssignee.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload as string;
       });
   },
 });

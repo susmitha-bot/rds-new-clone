@@ -10,7 +10,8 @@ import {
   ZoomOut,
   Maximize,
   X,
-  Building2
+  Building2,
+  Plus
 } from "lucide-react"
 
 
@@ -31,6 +32,7 @@ import ProjectStatusPanel from "@/components/ui/project-status-panel"
 import ProjectFinancialOverview from "@/components/projects/ProjectFinancialOverview"
 import InvoiceTable from "@/components/invoices/InvoiceTable"
 import CreateScopeModal from "@/components/projects/CreateScopeModal"
+import AddAssigneeModal from "@/components/projects/AddAssigneeModal"
 
 
 
@@ -136,7 +138,7 @@ const subProjectsHourly = [
 /* -------------------------------------------------------------------------- */
 
 type Assignee = {
-  id: string
+  id: string | number
   name: string
   email: string
   role: string
@@ -253,9 +255,13 @@ const assigneesSeed: Assignee[] = [
 // }
 
 
-function AssigneesCard({ initial }: { initial: Assignee[] }) {
+function AssigneesCard({ initial, onAddClick }: { initial: Assignee[], onAddClick: () => void }) {
   const [list, setList] = React.useState<Assignee[]>(initial)
   const navigate = useNavigate();
+
+  React.useEffect(() => {
+    setList(initial)
+  }, [initial])
 
   return (
     <div
@@ -276,17 +282,21 @@ function AssigneesCard({ initial }: { initial: Assignee[] }) {
           </p>
         </div>
 
-        <button
-          onClick={() => navigate("/project/p1/workdiary")}
-          className="h-9  border px-2 rounded-lg cursor-pointer bg-black text-white text-[10px] font-semibold transition hover:opacity-80"
-          style={{
-            background: "var(--card)",
-            borderColor: "var(--card-border)",
-            color: "var(--text)",
-          }}
-        >
-          View work Diary
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onAddClick}
+            className="h-8 bg-slate-900 text-white hover:bg-slate-800 px-3 rounded-lg cursor-pointer text-[10px] font-bold gap-1.5 inline-flex items-center transition-colors shadow-sm"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Assignee
+          </button>
+          <button
+            onClick={() => navigate("/project/p1/workdiary")}
+            className="h-8 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-3 rounded-lg cursor-pointer text-[10px] font-bold transition-colors shadow-sm"
+          >
+            View work Diary
+          </button>
+        </div>
       </div>
 
       <div
@@ -326,12 +336,7 @@ function AssigneesCard({ initial }: { initial: Assignee[] }) {
             <button
               type="button"
               onClick={() => setList((prev) => prev.filter((x) => x.id !== a.id))}
-              className="shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold hover:opacity-80"
-              style={{
-                borderColor: "var(--card-border)",
-                background: "#fff",
-                color: "var(--text)",
-              }}
+              className="shrink-0 h-7 px-2.5 rounded-full border border-slate-200 bg-white text-[10px] font-bold text-slate-600 hover:bg-slate-50 transition-colors shadow-xs"
             >
               Remove
             </button>
@@ -359,7 +364,7 @@ const ProjectDetails = () => {
   const { projectDetail, detailLoading } = useAppSelector((state) => state.project)
   const { scopes } = useAppSelector((state) => state.scope)
 
-  
+
 
   React.useEffect(() => {
     if (id) {
@@ -369,6 +374,7 @@ const ProjectDetails = () => {
   }, [id, dispatch])
 
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [isAddAssigneeModalOpen, setIsAddAssigneeModalOpen] = useState(false)
   const [showFullDesc, setShowFullDesc] = React.useState(false)
   const [searchParams] = useSearchParams();
   const admin = searchParams.get("admin") === "true";
@@ -806,7 +812,10 @@ const ProjectDetails = () => {
                   <ProjectAnalyticsWidget subProjects={isFinancial ? subProjectsFinancial : subProjectsHourly as any} setIsFinancial={setIsFinancial} />
                 </div>
                 <div>
-                  <AssigneesCard initial={assigneesSeed} />
+                  <AssigneesCard 
+                    initial={projectDetail.projectManager || []} 
+                    onAddClick={() => setIsAddAssigneeModalOpen(true)}
+                  />
                 </div>
 
               </div>
@@ -1008,6 +1017,15 @@ const ProjectDetails = () => {
         totalProjectBudget={project.totalBudget ?? 0}
         alreadyAllocated={0}
       />
+
+      {projectDetail && (
+        <AddAssigneeModal
+          isOpen={isAddAssigneeModalOpen}
+          onClose={() => setIsAddAssigneeModalOpen(false)}
+          projectId={id!}
+          existingAssigneeIds={(projectDetail.projectManager || []).map((m: any) => m.id)}
+        />
+      )}
     </>
   )
 }
