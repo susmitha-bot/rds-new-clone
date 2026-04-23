@@ -23,7 +23,7 @@ export const fetchMicrosoftTeams = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
-      const response = await api.getEvents(`/api/v1/user/${userId}/microsoft-team`);
+      const response = await api.getEvents(`/api/v1/users/${userId}/microsoft-team`);
       return response.data.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch Microsoft teams");

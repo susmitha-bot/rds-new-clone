@@ -10,7 +10,8 @@ import { useNavigate } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Users, Loader2 } from "lucide-react"
 import { Separator } from "@/components/ui/separator"
-import { api } from "@/services/EventService"
+import { fetchEmployeeHierarchy } from "@/store/slices/employeeslice"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
 
 // Helper to count descendants
 const countDescendants = (node: any): number => {
@@ -110,54 +111,20 @@ const OrgNode = ({ nodeDatum, toggleNode }: { nodeDatum: any; toggleNode: any })
 
 export default function TeamPage() {
     const navigate = useNavigate();
+    const dispatch = useAppDispatch();
     const treeContainerRef = React.useRef<HTMLDivElement>(null);
     const [translate, setTranslate] = React.useState({ x: 0, y: 0 });
-    const [hierarchyData, setHierarchyData] = React.useState<any>(null);
-    const [isLoading, setIsLoading] = React.useState(true);
-
-    const transformHierarchy = (node: any): any => {
-        return {
-            name: node.name || 'Unknown',
-            attributes: {
-                role: node.role || 'No Role',
-                employeeNo: node.employeeNo || "",
-                profilePic: node.profilePic || ""
-            },
-            children: node.children?.map((child: any) => transformHierarchy(child)) || []
-        };
-    };
+    
+    const { hierarchyData, loading: isLoading } = useAppSelector((state) => state.employee);
 
     React.useEffect(() => {
-        const fetchHierarchy = async () => {
-            try {
-                setIsLoading(true);
-                const response = await api.getEvents('/api/v1/employee/hierarchy');
-                const data = response.data.response.data;
-                if (data && data.length > 0) {
-                    if (data.length === 1) {
-                        setHierarchyData(transformHierarchy(data[0]));
-                    } else {
-                        setHierarchyData({
-                            name: "Organization",
-                            attributes: { isVirtualRoot: true },
-                            children: data.map((item: any) => transformHierarchy(item))
-                        });
-                    }
-                }
-            } catch (error) {
-                console.error("Failed to fetch hierarchy:", error);
-            } finally {
-                setIsLoading(false);
-            }
-        };
-
-        fetchHierarchy();
+        dispatch(fetchEmployeeHierarchy());
 
         if (treeContainerRef.current) {
             const { width } = treeContainerRef.current.getBoundingClientRect();
             setTranslate({ x: width / 2, y: 100 });
         }
-    }, []);
+    }, [dispatch]);
 
     return (
         <SidebarProvider
