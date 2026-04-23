@@ -51,7 +51,8 @@ export const fetchBankList = createAsyncThunk(
       }
 
       const queryString = queryParams.toString();
-      const url = `/api/v1/banks${queryString ? `?${queryString}` : ""}`;
+      const userId = localStorage.getItem("userId");
+      const url = `/api/v1/users/${userId}/banks${queryString ? `?${queryString}` : ""}`;
       const response = await api.getEvents(url);
       return response.data.response;
     } catch (err: any) {
@@ -65,7 +66,8 @@ export const fetchBankDetail = createAsyncThunk(
   "bank/fetchDetail",
   async (id: string | number, { rejectWithValue }) => {
     try {
-      const response = await api.getEvents(`/api/v1/banks/${id.toString()}`);
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/banks/${id.toString()}`);
       return response.data.response?.bank || response.data.bank || response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to fetch bank details");
@@ -78,7 +80,8 @@ export const createBank = createAsyncThunk(
   "bank/create",
   async (payload: Partial<Bank>, { rejectWithValue }) => {
     try {
-      const response = await api.postEvents("/api/v1/banks", payload);
+      const userId = localStorage.getItem("userId");
+      const response = await api.postEvents(`/api/v1/users/${userId}/banks`, payload);
       return response.data.response?.bank || response.data.bank || response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to create bank");
@@ -91,7 +94,8 @@ export const updateBank = createAsyncThunk(
   "bank/update",
   async ({ id, payload }: { id: string | number; payload: Partial<Bank> }, { rejectWithValue }) => {
     try {
-      const response = await api.patchEvent(`/api/v1/banks/${id.toString()}/update`, payload);
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/banks/${id.toString()}/update`, payload);
       return response.data.response?.bank || response.data.bank || response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to update bank");
@@ -104,7 +108,8 @@ export const deleteBank = createAsyncThunk(
   "bank/delete",
   async (id: string | number, { rejectWithValue }) => {
     try {
-      await api.deleteEvents(`/api/v1/banks/${id.toString()}/delete`);
+      const userId = localStorage.getItem("userId");
+      await api.deleteEvents(`/api/v1/users/${userId}/banks/${id.toString()}/delete`);
       return id;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to delete bank");

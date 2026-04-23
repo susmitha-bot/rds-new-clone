@@ -26,7 +26,8 @@ export const createVendor = createAsyncThunk(
     "vendor/create",
     async ({ data }: { data: {} }, { rejectWithValue }) => {
         try {
-            const response = await api.postEvents("/api/v1/vendor", data);
+            const userId = localStorage.getItem("userId");
+            const response = await api.postEvents(`/api/v1/users/${userId}/vendor`, data);
             return response.data
         } catch (err: any) {
             return rejectWithValue(err.response?.data?.error || "failed to create vendor");
@@ -73,7 +74,8 @@ export const getVendors = createAsyncThunk(
                 });
             }
 
-            const response = await api.getEvents("/api/v1/vendor", {
+            const userId = localStorage.getItem("userId");
+            const response = await api.getEvents(`/api/v1/users/${userId}/vendor`, {
                 params: queryParams,
                 paramsSerializer: {
                     indexes: null, 
@@ -92,7 +94,8 @@ export const getVendorById = createAsyncThunk(
     "vendor/getvendorbyid",
     async ({ vendor_id }: { vendor_id: string }, { rejectWithValue }) => {
         try {
-            const response = await api.getEvents(`/api/v1/vendor/${vendor_id}`);
+            const userId = localStorage.getItem("userId");
+            const response = await api.getEvents(`/api/v1/users/${userId}/vendor/${vendor_id}`);
             return response.data
         } catch (err: any) {
             return rejectWithValue(err.response?.data?.error || "failed to get vendor");
@@ -103,7 +106,8 @@ export const editVendor = createAsyncThunk(
     "vendor/editvendor",
     async ({ type, data, vendor_id }: { type: string, data: {}, vendor_id: string }, { rejectWithValue }) => {
         try {
-            const response = await api.patchEvent(`/api/v1/vendor/${vendor_id}/update?update_type=${type}`, data);
+            const userId = localStorage.getItem("userId");
+            const response = await api.patchEvent(`/api/v1/users/${userId}/vendor/${vendor_id}/update?update_type=${type}`, data);
             return response.data
         } catch (err: any) {
             return rejectWithValue(err.response?.data?.error || "failed to update vendor");
@@ -114,7 +118,8 @@ export const editContactPerson = createAsyncThunk(
     "vendor/editcontactperson",
     async ({ type, data, vendor_id, contact_id }: { type: string, data: {}, vendor_id: string, contact_id: string }, { rejectWithValue }) => {
         try {
-            const response = await api.patchEvent(`/api/v1/vendor/${vendor_id}/update?update_type=${type}&contact_id=${contact_id}`, data);
+            const userId = localStorage.getItem("userId");
+            const response = await api.patchEvent(`/api/v1/users/${userId}/vendor/${vendor_id}/update?update_type=${type}&contact_id=${contact_id}`, data);
             return response.data
         } catch (err: any) {
             return rejectWithValue(err.response?.data?.error || "failed to edit contact person");
@@ -125,7 +130,8 @@ export const addContact = createAsyncThunk(
     "vendor/addcontact",
     async ({ data, vendor_id }: { data: {}, vendor_id: string }, { rejectWithValue }) => {
         try {
-            const response = await api.postEvents(`/api/v1/vendor/${vendor_id}/contact_person`, data);
+            const userId = localStorage.getItem("userId");
+            const response = await api.postEvents(`/api/v1/users/${userId}/vendor/${vendor_id}/contact_person`, data);
             return response.data
         } catch (err: any) {
             return rejectWithValue(err.response?.data?.error || "failed to add contact person");
@@ -136,7 +142,8 @@ export const removeContactPerson = createAsyncThunk(
     "vendor/removecontact",
     async ({ contact_id, vendor_id }: { contact_id: string, vendor_id: string }, { rejectWithValue }) => {
         try {
-            await api.deleteEvents(`/api/v1/vendor/${vendor_id}/contact_person/${contact_id}/delete`);
+            const userId = localStorage.getItem("userId");
+            await api.deleteEvents(`/api/v1/users/${userId}/vendor/${vendor_id}/contact_person/${contact_id}/delete`);
             return contact_id
         } catch (err: any) {
             return rejectWithValue(err.response?.data?.error || "failed to remove contactperson");
@@ -148,7 +155,8 @@ export const deleteVendor = createAsyncThunk(
     "vendor/deletevendor",
     async ({ vendor_id }: { vendor_id: string }, { rejectWithValue }) => {
         try {
-            await api.deleteEvents(`/api/v1/vendor/${vendor_id}/delete`);
+            const userId = localStorage.getItem("userId");
+            await api.deleteEvents(`/api/v1/users/${userId}/vendor/${vendor_id}/delete`);
             return vendor_id
         } catch (err: any) {
             return rejectWithValue(err.response?.data?.error || "failed to delete vendor");
@@ -159,7 +167,8 @@ export const setPrimaryContact = createAsyncThunk(
     "vendor/primarycontact",
     async ({ contact_id, vendor_id, previous }: { contact_id: string, vendor_id: string, previous: number }, { rejectWithValue }) => {
         try {
-            await api.patchEvent(`/api/v1/vendor/${vendor_id}/contact_person/${contact_id}/update_primary`, {
+            const userId = localStorage.getItem("userId");
+            await api.patchEvent(`/api/v1/users/${userId}/vendor/${vendor_id}/contact_person/${contact_id}/update_primary`, {
                 "is_primary": true
             });
             return { previous, contact_id }
@@ -172,7 +181,8 @@ export const updateStatus = createAsyncThunk(
     "vendor/updatestatus",
     async ({ vendor_id,data }: { vendor_id: string,data:{} }, { rejectWithValue }) => {
         try {
-            const response =await api.patchEvent(`/api/v1/vendor/${vendor_id}/update_status`, data);
+            const userId = localStorage.getItem("userId");
+            const response =await api.patchEvent(`/api/v1/users/${userId}/vendor/${vendor_id}/update_status`, data);
             return response.data
         } catch (err: any) {
             return rejectWithValue(err.response?.data?.error || "failed to set primary contact person  ");

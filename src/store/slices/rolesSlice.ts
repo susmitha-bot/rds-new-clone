@@ -34,8 +34,8 @@ export const fetchRoleList = createAsyncThunk(
       if (params.limit) queryParams.append("limit", params.limit.toString());
       if (params.search) queryParams.append("search", params.search);
       if (params.status && params.status !== "all") queryParams.append("status", params.status);
-
-      const url = `/api/v1/roles${queryParams.toString() ? `?${queryParams.toString()}` : ""}`;
+      const userId = localStorage.getItem("userId");
+      const url = `/api/v1/users/${userId}/roles${queryParams.toString() ? `?${queryParams.toString()}` : ""}`;
       const response = await api.getEvents(url);
       return response.data;
     } catch (err: any) {
@@ -49,7 +49,8 @@ export const createRole = createAsyncThunk(
   "roles/create",
   async (payload: { name: string }, { rejectWithValue }) => {
     try {
-      const response = await api.postEvents("/api/v1/roles", payload);
+      const userId = localStorage.getItem("userId");
+      const response = await api.postEvents(`/api/v1/users/${userId}/roles`, payload);
       return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to create role");
@@ -62,7 +63,8 @@ export const updateRole = createAsyncThunk(
   "roles/update",
   async ({ id, payload }: { id: number; payload: { name?: string; isActive?: boolean } }, { rejectWithValue }) => {
     try {
-      const response = await api.patchEvent(`/api/v1/roles/${id}`, payload);
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/roles/${id}`, payload);
       return response.data.message; 
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to update role");
@@ -75,7 +77,8 @@ export const deleteRole = createAsyncThunk(
   "roles/delete",
   async (id: number, { rejectWithValue }) => {
     try {
-      await api.deleteEvents(`/api/v1/roles/${id}`);
+      const userId = localStorage.getItem("userId");
+      await api.deleteEvents(`/api/v1/users/${userId}/roles/${id}`);
       return id;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to delete role");

@@ -64,7 +64,7 @@ export const fetchScopes = createAsyncThunk(
   async (projectId: string | number, { rejectWithValue }) => {
     const userId = localStorage.getItem("userId");
     try {
-      const response = await api.getEvents(`/api/v1/user/${userId}/project/${projectId}/scope`);
+      const response = await api.getEvents(`/api/v1/users/${userId}/project/${projectId}/scope`);
       return (response.data?.response?.data ?? []) as Scope[];
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch scopes");
@@ -77,7 +77,7 @@ export const fetchScopeById = createAsyncThunk(
   async ({ projectId, scopeId }: { projectId: string | number; scopeId: string | number }, { rejectWithValue }) => {
     const userId = localStorage.getItem("userId");
     try {
-      const response = await api.getEvents(`/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}`);
+      const response = await api.getEvents(`/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}`);
       return (response.data?.response?.data ?? response.data?.data ?? response.data) as Scope;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch scope");
@@ -90,7 +90,7 @@ export const createScope = createAsyncThunk(
   async ({projectId,payload}: { projectId: string | number; payload: Record<string, unknown> }, { rejectWithValue }) => {
     const userId = localStorage.getItem("userId");
     try {
-      const response = await api.postEvents(`/api/v1/user/${userId}/project/${projectId}/scope`, payload);
+      const response = await api.postEvents(`/api/v1/users/${userId}/project/${projectId}/scope`, payload);
       return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to create scope");
@@ -106,7 +106,7 @@ export const updateScope = createAsyncThunk(
   ) => {
     const userId = localStorage.getItem("userId");
     try {
-      const response = await api.patchEvent(`/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}`, payload);
+      const response = await api.patchEvent(`/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}`, payload);
       return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to update scope");
@@ -119,7 +119,7 @@ export const deleteScope = createAsyncThunk(
   async ({ projectId, scopeId }: { projectId: string | number; scopeId: string | number }, { rejectWithValue }) => {
     const userId = localStorage.getItem("userId");
     try {
-      await api.deleteEvents(`/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}`);
+      await api.deleteEvents(`/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}`);
       return scopeId;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to delete scope");
@@ -132,8 +132,8 @@ export const fetchSheets = createAsyncThunk(
   async ({ projectId, scopeId, scopeType }: { projectId: string | number; scopeId: string | number; scopeType: string }, { rejectWithValue }) => {
     const userId = localStorage.getItem("userId");
     const endpointMap: Record<string, string> = {
-      "2d_model": `/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}/sheet`,
-      "custom":   `/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}/custom_sheet`,
+      "2d_model": `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/sheet`,
+      "custom":   `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/custom_sheet`,
     };
     const url = endpointMap[scopeType];
     if (!url) return rejectWithValue(`Unknown scope type: ${scopeType}`);
@@ -154,8 +154,8 @@ export const deleteSheet = createAsyncThunk(
   ) => {
     const userId = localStorage.getItem("userId");
     const endpointMap: Record<string, string> = {
-      "2d_model": `/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}/sheet/${sheetId}`,
-      "custom":   `/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}/custom_sheet/${sheetId}`,
+      "2d_model": `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/sheet/${sheetId}`,
+      "custom":   `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/custom_sheet/${sheetId}`,
     };
     const url = endpointMap[scopeType];
     if (!url) return rejectWithValue(`Unknown scope type: ${scopeType}`);
@@ -181,8 +181,8 @@ export const createSheet = createAsyncThunk(
   ) => {
     const userId = localStorage.getItem("userId");
     const endpointMap: Record<string, string> = {
-      "2d_model": `/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}/sheet`,
-      "custom":   `/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}/custom_sheet`,
+      "2d_model": `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/sheet`,
+      "custom":   `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/custom_sheet`,
     };
     const url = endpointMap[scopeType];
     if (!url) return rejectWithValue(`Unknown scope type: ${scopeType}`);
@@ -208,8 +208,8 @@ export const importSheets = createAsyncThunk(
   ) => {
     const userId = localStorage.getItem("userId");
     const endpointMap: Record<string, string> = {
-      "2d_model": `/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}/sheet/import`,
-      "custom":   `/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}/custom_sheet/import`,
+      "2d_model": `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/sheet/import`,
+      "custom":   `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/custom_sheet/import`,
     };
     const url = endpointMap[scopeType];
     if (!url) return rejectWithValue(`Unknown scope type: ${scopeType}`);
@@ -229,7 +229,7 @@ export const fetchSheetStatuses = createAsyncThunk(
   async (projectId: string | number, { rejectWithValue }) => {
     const userId = localStorage.getItem("userId");
     try {
-      const response = await api.getEvents(`/api/v1/user/${userId}/project/${projectId}/scope/sheet/statuses`);
+      const response = await api.getEvents(`/api/v1/users/${userId}/project/${projectId}/scope/sheet/statuses`);
       const data = response.data?.response?.data ?? response.data?.data ?? response.data;
       return (Array.isArray(data) ? data : []) as string[];
     } catch (err: any) {
@@ -252,8 +252,8 @@ export const updateSheetStatus = createAsyncThunk(
   ) => {
     const userId = localStorage.getItem("userId");
     const endpointMap: Record<string, string> = {
-      "2d_model": `/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}/sheet/${sheetId}/update_status`,
-      "custom":   `/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}/custom_sheet/${sheetId}/update_status`,
+      "2d_model": `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/sheet/${sheetId}/update_status`,
+      "custom":   `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/custom_sheet/${sheetId}/update_status`,
     };
     const url = endpointMap[scopeType];
     if (!url) return rejectWithValue(`Unknown scope type: ${scopeType}`);
@@ -273,7 +273,7 @@ export const importScopes = createAsyncThunk(
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const response = await api.postEvents(`/api/v1/user/${userId}/project/${projectId}/scope/import`, formData);
+      const response = await api.postEvents(`/api/v1/users/${userId}/project/${projectId}/scope/import`, formData);
       return response.data?.response?.data ?? response.data?.data ?? response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to import scopes");
@@ -295,8 +295,8 @@ export const updateSheet = createAsyncThunk(
   ) => {
     const userId = localStorage.getItem("userId");
     const endpointMap: Record<string, string> = {
-      "2d_model": `/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}/sheet/${sheetId}`,
-      "custom":   `/api/v1/user/${userId}/project/${projectId}/scope/${scopeId}/custom_sheet/${sheetId}`,
+      "2d_model": `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/sheet/${sheetId}`,
+      "custom":   `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/custom_sheet/${sheetId}`,
     };
     const url = endpointMap[scopeType];
     if (!url) return rejectWithValue(`Unknown scope type: ${scopeType}`);

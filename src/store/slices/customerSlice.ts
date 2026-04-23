@@ -92,7 +92,8 @@ export const createCustomer = createAsyncThunk(
   "customer/create",
   async (payload: FormData, { rejectWithValue }) => {
     try {
-      const response = await api.postEvents('/api/v1/customer', payload);
+      const userId = localStorage.getItem("userId");
+      const response = await api.postEvents(`/api/v1/users/${userId}/customer`, payload);
       console.log(response.data);
       return response.data as Customer;
     } catch (err: any) {
@@ -115,7 +116,8 @@ export const fetchCustomerList = createAsyncThunk(
       if (params.state) queryParams.append("state", params.state);
 
       const queryString = queryParams.toString();
-      const url = `/api/v1/customer${queryString ? `?${queryString}` : ""}`;
+      const userId = localStorage.getItem("userId");
+      const url = `/api/v1/users/${userId}/customer${queryString ? `?${queryString}` : ""}`;
       const response = await api.getEvents(url);
       console.log("Fetched Customers:", response.data.response.data);
       return response.data.response;
@@ -130,7 +132,8 @@ export const fetchCustomerById = createAsyncThunk(
   "customer/fetchById",
   async (id: number, { rejectWithValue }) => {
     try {
-      const response = await api.getEvents(`/api/v1/customer/${id}`);
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/customer/${id}`);
       return response.data.data as Customer;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error);
@@ -143,7 +146,8 @@ export const deleteCustomer = createAsyncThunk(
   "customer/delete",
   async (id: number, { rejectWithValue }) => {
     try {
-     const response = await api.deleteEvents(`/api/v1/customer/${id}/delete`);
+      const userId = localStorage.getItem("userId");
+     const response = await api.deleteEvents(`/api/v1/users/${userId}/customer/${id}/delete`);
       return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error);
@@ -159,7 +163,8 @@ export const editCustomer = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
-      const response = await api.patchEvent(`/api/v1/customer/${id}/update?update_type=${updateType}`, data);
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/customer/${id}/update?update_type=${updateType}`, data);
       return response.data.response.data as Customer;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error ?? "Failed to update customer");
@@ -171,7 +176,8 @@ export const deleteCustomerLogo = createAsyncThunk(
   "customer/deleteLogo",
   async (id: number, { rejectWithValue }) => {
     try {
-      const response = await api.deleteEvents(`/api/v1/customer/${id}/delete_logo`);
+      const userId = localStorage.getItem("userId");
+      const response = await api.deleteEvents(`/api/v1/users/${userId}/customer/${id}/delete_logo`);
       return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error);
@@ -183,7 +189,8 @@ export const fetchCompanyTypes = createAsyncThunk(
   "customer/fetchCompanyTypes",
   async (_, { rejectWithValue }) => {
     try {
-      const response = await api.getEvents("/api/v1/customer/list_company_types");
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/customer/list_company_types`);
       console.log("response", response.data);
       return response.data.company_types;
 
@@ -200,7 +207,8 @@ export const addCustomerContact = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
-      const response = await api.postEvents(`/api/v1/customer/${id}/contact_person`, data);
+      const userId = localStorage.getItem("userId");
+      const response = await api.postEvents(`/api/v1/users/${userId}/customer/${id}/contact_person`, data);
       return response.data.response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error ?? "Failed to add contact person");
@@ -215,7 +223,8 @@ export const deleteCustomerContact = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
-      await api.deleteEvents(`/api/v1/customer/${customerId}/contact_person/${contactId}/delete`);
+      const userId = localStorage.getItem("userId");
+      await api.deleteEvents(`/api/v1/users/${userId}/customer/${customerId}/contact_person/${contactId}/delete`);
       return contactId;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error ?? "Failed to delete contact person");
@@ -230,8 +239,10 @@ export const editCustomerContact = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
-      // Using ?update_type=contact_person as per user's pattern request
-      const response = await api.patchEvent(`/api/v1/customer/${customerId}/update?update_type=contact_persons&contact_id=${contactId}`, data);
+      // Using ?update_type=contact_person as
+      // const userId = localStorage.getItem("userId"); per user's pattern request
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/customer/${customerId}/update?update_type=contact_persons&contact_id=${contactId}`, data);
       return response.data.response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error ?? "Failed to update contact person");
@@ -243,7 +254,8 @@ export const fetchCustomerContacts = createAsyncThunk(
   "customer/fetchContacts",
   async (customerId: number, { rejectWithValue }) => {
     try {
-      const response = await api.getEvents(`/api/v1/customer/${customerId}/contact_person`);
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/customer/${customerId}/contact_person`);
       console.log("Contacts",response.data.response.data)
       return response.data.response.data; 
     } catch (err: any) {
@@ -259,7 +271,8 @@ export const setPrimaryCustomerContact = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
-      await api.patchEvent(`/api/v1/customer/${customerId}/contact_person/${contactId}/update_primary`, {
+      const userId = localStorage.getItem("userId");
+      await api.patchEvent(`/api/v1/users/${userId}/customer/${customerId}/contact_person/${contactId}/update_primary`, {
         is_primary: true 
       });
       return contactId;
@@ -276,7 +289,8 @@ export const updateCustomerBank = createAsyncThunk(
     { rejectWithValue }
   ) => {
     try {
-      const response = await api.patchEvent(`/api/v1/customer/${id}/update?update_type=bank_details`, data);
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/customer/${id}/update?update_type=bank_details`, data);
       return response.data.response.data as Customer;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error ?? "Failed to update bank details");
