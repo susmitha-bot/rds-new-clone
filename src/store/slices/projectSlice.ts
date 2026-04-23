@@ -45,7 +45,7 @@ export const createProject = createAsyncThunk(
   async (payload: FormData, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
-      const response = await api.postEvents(`/api/v1/user/${userId}/project`, payload, {
+      const response = await api.postEvents(`/api/v1/users/${userId}/project`, payload, {
         headers: { "Content-Type": "multipart/form-data" },
       });
       return response.data;
@@ -61,7 +61,7 @@ export const fetchProjects = createAsyncThunk(
     try {
       const userId = localStorage.getItem("userId");
       const queryString = new URLSearchParams(params as any).toString();
-      const response = await api.getEvents(`/api/v1/user/${userId}/project?${queryString}`);
+      const response = await api.getEvents(`/api/v1/users/${userId}/project?${queryString}`);
       return response.data.response;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch projects");
@@ -74,7 +74,7 @@ export const fetchProjectManagers = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
-      const response = await api.getEvents(`/api/v1/user/${userId}/project/managers`);
+      const response = await api.getEvents(`/api/v1/users/${userId}/project/managers`);
       return response.data.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch managers");
@@ -87,7 +87,7 @@ export const fetchProjectDetail = createAsyncThunk(
   async (projectId: string | number, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
-      const response = await api.getEvents(`/api/v1/user/${userId}/project/${projectId}`);
+      const response = await api.getEvents(`/api/v1/users/${userId}/project/${projectId}`);
       return response.data.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch project detail");
@@ -100,7 +100,7 @@ export const updateProject = createAsyncThunk(
   async ({ projectId, payload }: { projectId: string | number; payload: FormData }, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
-      const response = await api.putEvent(`/api/v1/user/${userId}/project/${projectId}`, payload);
+      const response = await api.putEvent(`/api/v1/users/${userId}/project/${projectId}`, payload);
       return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to update project");
@@ -113,7 +113,7 @@ export const deleteProject = createAsyncThunk(
   async (projectId: string | number, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
-      await api.deleteEvents(`/api/v1/user/${userId}/project/${projectId}`);
+      await api.deleteEvents(`/api/v1/users/${userId}/project/${projectId}`);
       return projectId;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to delete project");
@@ -139,7 +139,7 @@ export const fetchIndustryTypes = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
-      const response = await api.getEvents(`/api/v1/user/${userId}/project/industry-types`);
+      const response = await api.getEvents(`/api/v1/users/${userId}/project/industry-types`);
       return response.data.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch industry types");

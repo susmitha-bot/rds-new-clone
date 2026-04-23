@@ -9,6 +9,7 @@ interface EmployeeState {
   loading: boolean;
   managerLoading: boolean;
   error: string | null;
+  hierarchyData: any | null;
   pagination: {
     page?: number;
     limit?: number;
@@ -24,6 +25,7 @@ const initialState: EmployeeState = {
   loading: false,
   managerLoading: false,
   error: null,
+  hierarchyData: null,
   pagination: { total: 0, totalPages: 1 },
 };
 
@@ -50,7 +52,8 @@ export const fetchEmployeeList = createAsyncThunk(
       }
 
       const queryString = queryParams.toString();
-      const url = `/api/v1/employee${queryString ? `?${queryString}` : ""}`;
+      const userId = localStorage.getItem("userId");
+      const url = `/api/v1/users/${userId}/employee${queryString ? `?${queryString}` : ""}`;
 
       const response = await api.getEvents(url);
       return response.data.response;
@@ -64,8 +67,47 @@ export const fetchManagerList = createAsyncThunk(
   "employee/fetchManagerList",
   async (_, { rejectWithValue }) => {
     try {
-      const response = await api.getEvents("/api/v1/employee?limit=1000&type=permanent");
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/employee?limit=1000&type=permanent`);
       return response.data.response.employees || [];
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "failed");
+    }
+  }
+);
+
+const transformHierarchy = (node: any): any => {
+  return {
+    name: node.name || 'Unknown',
+    attributes: {
+      role: node.role || 'No Role',
+      employeeNo: node.employeeNo || "",
+      profilePic: node.profilePic || ""
+    },
+    children: node.children?.map((child: any) => transformHierarchy(child)) || []
+  };
+};
+
+export const fetchEmployeeHierarchy = createAsyncThunk(
+  "employee/fetchHierarchy",
+  async (_, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/employee/hierarchy`);
+      const data = response.data.response.data;
+      
+      if (data && data.length > 0) {
+        if (data.length === 1) {
+          return transformHierarchy(data[0]);
+        } else {
+          return {
+            name: "Organization",
+            attributes: { isVirtualRoot: true },
+            children: data.map((item: any) => transformHierarchy(item))
+          };
+        }
+      }
+      return null;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
     }
@@ -78,7 +120,8 @@ export const fetchEmployeeDetail = createAsyncThunk(
   "employee/fetchDetail",
   async (id: string, { rejectWithValue }) => {
     try {
-      const response = await api.getEvents(`/api/v1/employee/${id}`);
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/employee/${id}`);
       return response.data.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
@@ -90,7 +133,8 @@ export const createEmployee = createAsyncThunk(
   "employee/create",
   async (payload: FormData, { rejectWithValue }) => {
     try {
-      const response = await api.postEvents("/api/v1/employee", payload, {
+      const userId = localStorage.getItem("userId");
+      const response = await api.postEvents(`/api/v1/users/${userId}/employee`, payload, {
         headers: { "Content-Type": "multipart/form-data" },
       });
       return response.data;
@@ -104,7 +148,8 @@ export const editEmployee = createAsyncThunk(
   "employee/edit",
   async ({ id, payload }: { id: string; payload: FormData }, { rejectWithValue }) => {
     try {
-      const response = await api.putEvent(`/api/v1/employee/${id}`, payload, {
+      const userId = localStorage.getItem("userId");
+      const response = await api.putEvent(`/api/v1/users/${userId}/employee/${id}`, payload, {
         headers: { "Content-Type": "multipart/form-data" },
       });
       return response.data;
@@ -118,7 +163,8 @@ export const deleteEmployee = createAsyncThunk(
   "employee/delete",
   async (id: string, { rejectWithValue }) => {
     try {
-      await api.deleteEvents(`/api/v1/employee/${id}`);
+      const userId = localStorage.getItem("userId");
+      await api.deleteEvents(`/api/v1/users/${userId}/employee/${id}`);
       return id;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
@@ -130,7 +176,8 @@ export const removeEmployeeFile = createAsyncThunk(
   "employee/removeFile",
   async ({ id, type }: { id: string; type: "profile_picture" | "signature" }, { rejectWithValue }) => {
     try {
-      const response = await api.deleteEvents(`/api/v1/employee/${id}/file-remove?type=${type}`);
+      const userId = localStorage.getItem("userId");
+      const response = await api.deleteEvents(`/api/v1/users/${userId}/employee/${id}/file-remove?type=${type}`);
       return { id, type, data: response.data };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
@@ -213,6 +260,19 @@ const employeeSlice = createSlice({
       })
       .addCase(fetchManagerList.rejected, (state) => {
         state.managerLoading = false;
+      })
+      
+      .addCase(fetchEmployeeHierarchy.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+      .addCase(fetchEmployeeHierarchy.fulfilled, (state, action) => {
+        state.loading = false;
+        state.hierarchyData = action.payload;
+      })
+      .addCase(fetchEmployeeHierarchy.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload as string;
       });
 
   },

@@ -343,7 +343,7 @@ export function POApprovalSettings() {
         try {
             const [phasesRes, employeesRes] = await Promise.all([
                 api.getEvents(`/api/v1/users/${userId}/purchase/approval`),
-                api.getEvents('/api/v1/employee?limit=1000')
+                api.getEvents(`/api/v1/users/${userId}/employee`)
             ])
             if (phasesRes.data.success) {
                 setPhases(phasesRes.data.data.sort((a: ApprovalPhase, b: ApprovalPhase) => a.phase - b.phase))

@@ -25,7 +25,8 @@ export const fetchCurrencyList = createAsyncThunk(
   "currency/fetchList",
   async (_, { rejectWithValue }) => {
     try {
-      const response = await api.getEvents("/api/v1/currency");
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/currency`);
       return response.data.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to fetch currencies");
@@ -38,7 +39,8 @@ export const createCurrency = createAsyncThunk(
   "currency/create",
   async (payload: Omit<Currency, 'id'>, { rejectWithValue }) => {
     try {
-      const response = await api.postEvents("/api/v1/currency", payload);
+      const userId = localStorage.getItem("userId");
+      const response = await api.postEvents(`/api/v1/users/${userId}/currency`, payload);
       return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to create currency");
@@ -51,7 +53,8 @@ export const updateCurrencyRate = createAsyncThunk(
   "currency/updateRate",
   async ({ id, conversionRate }: { id: number | string; conversionRate: number | string }, { rejectWithValue }) => {
     try {
-      const response = await api.patchEvent(`/api/v1/currency/${id}`, { conversionRate });
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/currency/${id}`, { conversionRate });
       return response.data.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to update conversion rate");
@@ -64,7 +67,8 @@ export const updateFullCurrency = createAsyncThunk(
   "currency/updateFull",
   async ({ id, payload }: { id: number | string; payload: Partial<Currency> }, { rejectWithValue }) => {
     try {
-      const response = await api.patchEvent(`/api/v1/currency/${id}`, payload);
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/currency/${id}`, payload);
       return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to update currency");
@@ -76,7 +80,8 @@ export const deleteCurrency = createAsyncThunk(
   "currency/delete",
   async (id: number | string, { rejectWithValue }) => {
     try {
-      await api.deleteEvents(`/api/v1/currency/${id}`);
+      const userId = localStorage.getItem("userId");
+      await api.deleteEvents(`/api/v1/users/${userId}/currency/${id}`);
       return id;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed to delete currency");

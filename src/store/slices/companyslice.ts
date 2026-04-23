@@ -62,7 +62,8 @@ export const fetchCompanyList = createAsyncThunk(
       }
 
       const queryString = queryParams.toString();
-      const url = `/api/v1/company${queryString ? `?${queryString}` : ""}`;
+      const userId = localStorage.getItem("userId");
+      const url = `/api/v1/users/${userId}/company${queryString ? `?${queryString}` : ""}`;
 
       const response = await api.getEvents(url);
       return response.data.response;
@@ -77,7 +78,8 @@ export const fetchCompanyDetail = createAsyncThunk(
   "company/fetchDetail",
   async (id: string, { rejectWithValue }) => {
     try {
-      const response = await api.getEvents(`/api/v1/company/${id}`);
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/company/${id}`);
       // Assuming singular company is also nested under response
       return response.data.company;
     } catch (err: any) {
@@ -91,8 +93,9 @@ export const createCompany = createAsyncThunk(
   "company/create",
   async (payload: FormData | any, { rejectWithValue }) => {
     try {
+      const userId = localStorage.getItem("userId");
       // If payload is FormData, keep it as is; otherwise, use it directly
-      const response = await api.postEvents("/api/v1/company", payload, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const response = await api.postEvents(`/api/v1/users/${userId}/company`, payload, { headers: { 'Content-Type': 'multipart/form-data' } });
       return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
@@ -105,7 +108,8 @@ export const editCompany = createAsyncThunk(
   "company/edit",
   async ({ id, payload }: { id: string; payload: FormData | any }, { rejectWithValue }) => {
     try {
-      const response = await api.patchEvent(`/api/v1/company/${id}/update`, payload, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/company/${id}/update`, payload, { headers: { 'Content-Type': 'multipart/form-data' } });
       return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
@@ -118,7 +122,8 @@ export const changeCompanyStatus = createAsyncThunk(
   "company/changeStatus",
   async ({ id, status }: { id: string; status: string }, { rejectWithValue }) => {
     try {
-      const response = await api.patchEvent(`/api/v1/company/${id}/status?status=${status}`, {});
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/company/${id}/status?status=${status}`, {});
       return response.data.response.company;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");
@@ -139,7 +144,8 @@ export const fetchFilterOptions = createAsyncThunk(
       };
       const backendCategory = categoryMap[category] || category;
 
-      const response = await api.getEvents(`/api/v1/company/filter?category=${backendCategory}`);
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/company/filter?category=${backendCategory}`);
 
       return { category, data: response.data.data };
     } catch (err: any) {

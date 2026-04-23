@@ -18,8 +18,7 @@ import {
 
 
 
-import { AppSidebar } from "@/components/layout/app-sidebar"
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
+import { SidebarInset,  SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { ProjectGauge } from "@/components/projects/project-gauge"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
