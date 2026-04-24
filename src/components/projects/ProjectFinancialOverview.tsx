@@ -2,8 +2,8 @@ import { useSelector } from "react-redux"
 import type { RootState } from "@/store/store"
 
 const ProjectFinancialOverview = ({ admin = false }: { admin?: boolean }) => {
-  const { projectDetail } = useSelector((state: RootState) => state.project)
-  
+  const { project: projectDetail } = useSelector((state: RootState) => state.project)
+
   const totalBudget = projectDetail?.contractAmount || 0
   
   const metrics = [

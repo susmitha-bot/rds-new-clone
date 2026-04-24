@@ -107,7 +107,7 @@ export function App() {
         <Route path="/reset-password" element={<ProtectedRoute accessBY="non-authed"><ChangePasswordPage /></ProtectedRoute>} />
         <Route path="/" element={<DashboardPage />} />
         <Route path='/create/newproject' element={<ProjectCreatePage />} />
-        <Route path='/create/scope' element={<CreateScopePage />} />
+        <Route path='/project/:projectId/scope/create' element={<CreateScopePage />} />
         <Route path="/project/:projectId/scope/:scopeId/edit" element={<EditScopePage />} />
         <Route path="/project/:projectId/scope/:scopeId" element={<ScopeDetailPage />} />
         <Route path="/role" element={<RolePermissionPage />} />

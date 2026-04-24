@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react"
 import { useParams } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchScopeById, fetchSheets, deleteSheet, fetchSheetStatuses, updateSheetStatus } from "@/store/slices/scopeSlice"
+import { fetchScopeById, fetchSheets, deleteSheet, fetchSheetStatuses, updateSheetStatus, createTechnicalUpdate, fetchTechnicalUpdates, deleteTechnicalUpdate, updateTechnicalUpdate, fetchActivityClaims, createActivityClaim, deleteActivityClaim, updateActivityClaim, updateActivityClaimStatus, type TechnicalUpdate, type ActivityClaim } from "@/store/slices/scopeSlice"
 import CreateSheetModal from "@/components/scope/CreateSheetModal"
 import EditSheetModal from "@/components/scope/EditSheetModal"
 import ImportSheetModal from "@/components/scope/ImportSheetModal"
@@ -22,9 +22,7 @@ import {
   CheckCircle2,
   FileText,
   AlertCircle,
-  MoreVertical,
   Check,
-  X,
   Upload,
   ChevronDown,
 } from "lucide-react"
@@ -99,7 +97,9 @@ const availableUsers = [
 const ScopeDetailpage = () => {
   const { projectId, scopeId } = useParams()
   const dispatch = useAppDispatch()
-  const { selectedScope, scopeDetailLoading, sheets, sheetStatuses } = useAppSelector((state) => state.scope)
+  const { selectedScope, scopeDetailLoading, sheets, sheetStatuses, technicalUpdates, technicalUpdatesLoading, activityClaims, activityClaimsLoading } = useAppSelector((state) => state.scope)
+
+  const [activeTab, setActiveTab] = useState("Pending")
 
   useEffect(() => {
     if (projectId && scopeId) {
@@ -118,6 +118,18 @@ const ScopeDetailpage = () => {
       dispatch(fetchSheets({ projectId, scopeId, scopeType: selectedScope.scope_type as string }))
     }
   }, [projectId, scopeId, selectedScope?.scope_type, dispatch])
+
+  useEffect(() => {
+    const userId = localStorage.getItem("userId")
+    if (userId) {
+      dispatch(fetchTechnicalUpdates({ employeeId: 1 }))
+    }
+  }, [dispatch])
+
+  useEffect(() => {
+    const params = activeTab !== "All" ? { status: activeTab.toLowerCase() } : {}
+    dispatch(fetchActivityClaims(params))
+  }, [dispatch, activeTab])
 
   const scope = {
     title: (selectedScope?.scope_title as string) ?? "",
@@ -213,6 +225,78 @@ const ScopeDetailpage = () => {
   // Claims State
   // --- REPLACE YOUR OLD CLAIMS STATE WITH THIS ---
 
+  // Technical Update Modal State
+  const [isTechUpdateModalOpen, setIsTechUpdateModalOpen] = useState(false)
+  const [techUpdateData, setTechUpdateData] = useState({ date: "", update_description: "" })
+  const [isTechUpdateSubmitting, setIsTechUpdateSubmitting] = useState(false)
+
+  // Technical Update Actions State
+  const [techUpdateDropdownId, setTechUpdateDropdownId] = useState<string | number | null>(null)
+  const [techUpdateDeleteId, setTechUpdateDeleteId] = useState<string | number | null>(null)
+  const [editingTechUpdate, setEditingTechUpdate] = useState<TechnicalUpdate | null>(null)
+  const [editTechUpdateData, setEditTechUpdateData] = useState({ date: "", update_description: "" })
+  const [isEditTechUpdateSubmitting, setIsEditTechUpdateSubmitting] = useState(false)
+
+  const handleSubmitTechUpdate = async () => {
+    if (!techUpdateData.date || !techUpdateData.update_description.trim()) return
+    setIsTechUpdateSubmitting(true)
+    try {
+      
+      await dispatch(createTechnicalUpdate({
+        payload: {
+          date: new Date(techUpdateData.date).toISOString(),
+          update_description: techUpdateData.update_description.trim(),
+        },
+      })).unwrap()
+      await  dispatch(fetchTechnicalUpdates({ employeeId: 1 }))
+      toast.success("Technical update submitted successfully.")
+      setTechUpdateData({ date: "", update_description: "" })
+      setIsTechUpdateModalOpen(false)
+    } catch (err: any) {
+      toast.error(err || "Failed to submit technical update.")
+    } finally {
+      setIsTechUpdateSubmitting(false)
+    }
+  }
+
+  const handleDeleteTechUpdate = async (updateId: string | number) => {
+  
+    try {
+      await dispatch(deleteTechnicalUpdate({ employeeId:1, updateId })).unwrap()
+     await  dispatch(fetchTechnicalUpdates({ employeeId: 1 }))
+
+      toast.success("Technical update deleted successfully.")
+    } catch (err: any) {
+      toast.error(err || "Failed to delete technical update.")
+    } finally {
+      setTechUpdateDeleteId(null)
+      setTechUpdateDropdownId(null)
+    }
+  }
+
+  const handleUpdateTechUpdate = async () => {
+    if (!editingTechUpdate?.id || !editTechUpdateData.date || !editTechUpdateData.update_description.trim()) return
+   
+    setIsEditTechUpdateSubmitting(true)
+    try {
+      await dispatch(updateTechnicalUpdate({
+        employeeId: 1,
+        updateId: editingTechUpdate.id,
+        payload: {
+          date: new Date(editTechUpdateData.date).toISOString(),
+          update_description: editTechUpdateData.update_description.trim(),
+        },
+      })).unwrap()
+      toast.success("Technical update saved successfully.")
+      dispatch(fetchTechnicalUpdates({ employeeId: 1 }))
+      setEditingTechUpdate(null)
+    } catch (err: any) {
+      toast.error(err || "Failed to update technical update.")
+    } finally {
+      setIsEditTechUpdateSubmitting(false)
+    }
+  }
+
   // 1. New Modal State
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false)
 
@@ -293,135 +377,99 @@ const ScopeDetailpage = () => {
   }
 
   // Staff Content (Updates & Claims)
-  const [staffUpdates] = useState([
-    {
-      id: 1,
-      date: "2025-06-20",
-      author: "Ajith",
-      description: "Completed the core architectural framework for the main structure. This involved coordinating with the structural engineering team to ensure all load-bearing elements align with the latest design revisions."
-    },
-    {
-      id: 2,
-      date: "2025-06-25",
-      author: "Sarah Chen",
-      description: "Detailed modeling of the north-side retaining walls finished. Coordination with MEP team for sleeve openings is in progress."
-    },
-    {
-      id: 3,
-      date: "2025-06-27",
-      author: "Michael Vance",
-      description: "Completed stress analysis for the primary support columns. Results show 15% margin over required safety standards."
-    },
-    {
-      id: 4,
-      date: "2025-06-30",
-      author: "Ajith",
-      description: "Updated the site plan with precise GPS coordinate data from the latest survey. Resolved minor discrepancies in the eastern boundary line."
-    },
-    {
-      id: 5,
-      date: "2025-07-02",
-      author: "Sarah Chen",
-      description: "MEP integration for the HVAC system has been initiated. Preliminary duct routing is complete for the basement levels."
+  const staffUpdates = technicalUpdates
+
+  
+
+  // Activity Claim Modal State
+  const [isClaimModalOpen, setIsClaimModalOpen] = useState(false)
+  const [claimData, setClaimData] = useState({ date: "", type: "", hours: "", description: "" })
+  const [isClaimSubmitting, setIsClaimSubmitting] = useState(false)
+
+  // Activity Claim Actions State
+  const [claimDropdownId, setClaimDropdownId] = useState<string | number | null>(null)
+  const [claimDeleteId, setClaimDeleteId] = useState<string | number | null>(null)
+  const [editingClaim, setEditingClaim] = useState<ActivityClaim | null>(null)
+  const [editClaimData, setEditClaimData] = useState({ date: "", type: "", hours: "", description: "" })
+  const [isEditClaimSubmitting, setIsEditClaimSubmitting] = useState(false)
+
+  // Activity Claim Status State (optimistic like sheets)
+  const [claimStatusPopoverId, setClaimStatusPopoverId] = useState<string | number | null>(null)
+  const [updatingClaimStatusId, setUpdatingClaimStatusId] = useState<string | number | null>(null)
+  const [optimisticClaimStatuses, setOptimisticClaimStatuses] = useState<Record<string | number, string>>({})
+
+  const claimStatusOptions = ["pending", "approved", "rejected"]
+
+  const handleClaimStatusChange = async (claimId: string | number, prevStatus: string, newStatus: string) => {
+    if (prevStatus === newStatus) { setClaimStatusPopoverId(null); return }
+    setOptimisticClaimStatuses(prev => ({ ...prev, [claimId]: newStatus }))
+    setClaimStatusPopoverId(null)
+    setUpdatingClaimStatusId(claimId)
+    try {
+      await dispatch(updateActivityClaimStatus({ claimId, status: newStatus })).unwrap()
+    } catch (err: any) {
+      setOptimisticClaimStatuses(prev => ({ ...prev, [claimId]: prevStatus }))
+      toast.error(err || "Failed to update claim status")
+    } finally {
+      setUpdatingClaimStatusId(null)
     }
-  ])
-
-  const [staffClaims, setStaffClaims] = useState([
-    {
-      id: 1,
-      date: "2025-06-22",
-      staff: "Ajith",
-      type: "Meeting",
-      hours: 2,
-      status: "Pending",
-      description: "Internal coordination meeting with the structural team."
-    },
-    {
-      id: 2,
-      date: "2025-06-24",
-      staff: "Sarah Chen",
-      type: "Modeling",
-      hours: 4.5,
-      status: "Approved",
-      description: "Refining the grade beam geometry based on revised geotechnical data."
-    },
-    {
-      id: 3,
-      date: "2025-06-28",
-      staff: "Michael Vance",
-      type: "Review",
-      hours: 3,
-      status: "Pending",
-      description: "Final quality check on the substructure model before client submission."
-    },
-    {
-      id: 4,
-      date: "2025-06-24",
-      staff: "Ajith",
-      type: "Coordination",
-      hours: 1.5,
-      status: "Approved",
-      description: "MEP conflict resolution for North Wing foundations."
-    },
-    {
-      id: 5,
-      date: "2025-06-26",
-      staff: "Sarah Chen",
-      type: "Documentation",
-      hours: 2,
-      status: "Rejected",
-      description: "Drafting preliminary shop drawings (Need revision based on new seismic data)."
-    },
-    {
-      id: 6,
-      date: "2025-07-01",
-      staff: "Ajith",
-      type: "Modeling",
-      hours: 5,
-      status: "Approved",
-      description: "Implementing structural steel revisions as per client RFI-202."
-    },
-    {
-      id: 7,
-      date: "2025-07-03",
-      staff: "Michael Vance",
-      type: "Review",
-      hours: 2.5,
-      status: "Pending",
-      description: "Detailed review of the fire safety modeling and egress path calculations."
-    },
-    {
-      id: 8,
-      date: "2025-07-04",
-      staff: "Sarah Chen",
-      type: "Modeling",
-      hours: 6,
-      status: "Pending",
-      description: "Integrating facade panel details into the main architectural model."
-    },
-    {
-      id: 9,
-      date: "2025-07-05",
-      staff: "Ajith",
-      type: "Meeting",
-      hours: 1,
-      status: "Approved",
-      description: "Bi-weekly sync with the client to demonstrate progress on the north wing."
-    }
-  ])
-
-  const [activeTab, setActiveTab] = useState("Pending")
-
-  const handleApproveClaim = (id: number) => {
-    setStaffClaims(prev => prev.map(c =>
-      c.id === id ? { ...c, status: "Approved" } : c
-    ))
   }
 
-  const handleRejectClaim = (id: number) => {
-    setStaffClaims(prev => prev.map(c =>
-      c.id === id ? { ...c, status: "Rejected" } : c
-    ))
+  const handleSubmitClaim = async () => {
+    if (!claimData.date || !claimData.type || !claimData.hours || !claimData.description.trim()) return
+    setIsClaimSubmitting(true)
+    try {
+      await dispatch(createActivityClaim({
+        date: new Date(claimData.date).toISOString(),
+        type: claimData.type,
+        hours: parseFloat(claimData.hours),
+        description: claimData.description.trim(),
+      })).unwrap()
+      toast.success("Activity claim submitted successfully.")
+       const params = activeTab !== "All" ? { status: activeTab.toLowerCase() } : {}
+      dispatch(fetchActivityClaims(params))
+      setClaimData({ date: "", type: "", hours: "", description: "" })
+      setIsClaimModalOpen(false)
+    } catch (err: any) {
+      toast.error(err || "Failed to submit activity claim.")
+    } finally {
+      setIsClaimSubmitting(false)
+    }
+  }
+
+  const handleDeleteClaim = async (claimId: string | number) => {
+    try {
+      await dispatch(deleteActivityClaim(claimId)).unwrap()
+      toast.success("Activity claim deleted successfully.")
+    } catch (err: any) {
+      toast.error(err || "Failed to delete activity claim.")
+    } finally {
+      setClaimDeleteId(null)
+      setClaimDropdownId(null)
+    }
+  }
+
+  const handleUpdateClaim = async () => {
+    if (!editingClaim?.id || !editClaimData.date || !editClaimData.type || !editClaimData.hours || !editClaimData.description.trim()) return
+    setIsEditClaimSubmitting(true)
+    try {
+      await dispatch(updateActivityClaim({
+        claimId: editingClaim.id,
+        payload: {
+          date: new Date(editClaimData.date).toISOString(),
+          type: editClaimData.type,
+          hours: parseFloat(editClaimData.hours),
+          description: editClaimData.description.trim(),
+        },
+      })).unwrap()
+      toast.success("Activity claim updated successfully.")
+      dispatch(fetchActivityClaims({}))
+      setEditingClaim(null)
+    } catch (err: any) {
+      toast.error(err || "Failed to update activity claim.")
+    } finally {
+      setIsEditClaimSubmitting(false)
+    }
   }
 
   const handleRemoveAssignee = (id: number, e: React.MouseEvent) => {
@@ -925,7 +973,11 @@ const ScopeDetailpage = () => {
                 <TableBody>
                   {claims.map((claim) => (
                     <TableRow key={claim.id} className="hover:bg-slate-50/30">
-                      <TableCell className="text-xs text-slate-500 font-medium">{claim.date}</TableCell>
+                      <TableCell className="text-xs text-slate-500 font-medium whitespace-nowrap">
+                        {claim.date
+                          ? new Date(claim.date).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
+                          : "N/A"}
+                      </TableCell>
                       <TableCell>
                         <div className="flex flex-col justify-center">
                           <span className="text-xs text-slate-700 font-semibold line-clamp-1">{claim.description}</span>
@@ -979,31 +1031,148 @@ const ScopeDetailpage = () => {
 
           {/* --- STAFF TECHNICAL UPDATES --- */}
           <section className="px-4 space-y-4 pt-10 border-t border-slate-100">
-            <div>
-              <h3 className="text-lg font-bold text-slate-900">Staff Technical Updates</h3>
-              <p className="text-xs text-slate-500">Detailed technical logs from the modeling team</p>
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Staff Technical Updates</h3>
+                <p className="text-xs text-slate-500">Detailed technical logs from the modeling team</p>
+              </div>
+              <Button
+                onClick={() => {
+                  setTechUpdateData({ date: "", update_description: "" })
+                  setIsTechUpdateModalOpen(true)
+                }}
+                className="bg-slate-900 text-white font-bold text-xs uppercase tracking-wider h-9 shadow-lg shadow-slate-200 hover:bg-slate-800"
+              >
+                <Plus className="h-3.5 w-3.5 mr-2" /> Add Technical Update
+              </Button>
             </div>
 
-            <div className="border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm min-h-[250px]">
+            <div className="relative border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm min-h-[150px]">
+              {technicalUpdatesLoading && (
+                <div className="absolute inset-0 z-20 bg-white/60 transition-all duration-300 rounded-lg">
+                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+                    <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-slate-600" />
+                  </div>
+                </div>
+              )}
               <Table>
                 <TableHeader className="bg-slate-50/50">
                   <TableRow>
                     <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Date</TableHead>
                     <TableHead className="text-[10px] font-black uppercase text-slate-400 w-40">Staff Member</TableHead>
                     <TableHead className="text-[10px] font-black uppercase text-slate-400">Update Description</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-slate-400 w-16 text-right sticky right-0 bg-slate-50">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {staffUpdates.map((update) => (
-                    <TableRow key={update.id} className="hover:bg-slate-50/30">
-                      <TableCell className="text-xs text-slate-500 font-medium">{update.date}</TableCell>
+                  {!technicalUpdatesLoading && staffUpdates.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={4} className="h-24 text-center text-muted-foreground text-sm">
+                        No technical updates found.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  {staffUpdates.map((update, idx) => (
+                    <TableRow key={update.id ?? idx} className="hover:bg-slate-50/30">
+                      <TableCell className="text-xs text-slate-500 font-medium whitespace-nowrap">
+                        {update.date
+                          ? new Date(update.date).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
+                          : "N/A"}
+                      </TableCell>
                       <TableCell>
-                        <span className="text-xs font-bold text-slate-700">{update.author}</span>
+                        <span className="text-xs font-bold text-slate-700">{update.employee?.name ?? "—"}</span>
                       </TableCell>
                       <TableCell>
                         <p className="text-xs text-slate-600 leading-relaxed font-medium py-2">
-                          {update.description}
+                          {update.update_description}
                         </p>
+                      </TableCell>
+                      <TableCell className="text-right sticky right-0 bg-white z-10">
+                        <DropdownMenu
+                          open={techUpdateDropdownId === (update.id ?? idx)}
+                          onOpenChange={(open) => {
+                            if (!open && techUpdateDeleteId === (update.id ?? idx)) return
+                            setTechUpdateDropdownId(open ? (update.id ?? idx) : null)
+                            if (!open) setTechUpdateDeleteId(null)
+                          }}
+                        >
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700"
+                              onClick={() => setTechUpdateDropdownId(update.id ?? idx)}
+                            >
+                              <IconDotsVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-42">
+                            <DropdownMenuItem
+                              className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
+                              onClick={() => {
+                                setEditingTechUpdate(update)
+                                setEditTechUpdateData({
+                                  date: update.date ? update.date.split("T")[0] : "",
+                                  update_description: update.update_description,
+                                })
+                                setTechUpdateDropdownId(null)
+                              }}
+                            >
+                              <IconPencil className="h-4 w-4 text-slate-500" />
+                              Edit Update
+                            </DropdownMenuItem>
+                            <Popover
+                              open={techUpdateDeleteId === (update.id ?? idx)}
+                              onOpenChange={(open) => {
+                                setTechUpdateDeleteId(open ? (update.id ?? idx) : null)
+                                if (!open) setTechUpdateDropdownId(null)
+                              }}
+                            >
+                              <PopoverTrigger asChild>
+                                <DropdownMenuItem
+                                  className="text-[#dd8083] focus:text-[#dd8083] focus:bg-[#dd8083]/10 gap-2.5 text-xs font-medium cursor-pointer"
+                                  onSelect={(e) => {
+                                    e.preventDefault()
+                                    setTechUpdateDeleteId(update.id ?? idx)
+                                  }}
+                                >
+                                  <IconTrash className="h-4 w-4 text-[#dd8083]" />
+                                  Delete Update
+                                </DropdownMenuItem>
+                              </PopoverTrigger>
+                              <PopoverContent
+                                side="left"
+                                align="start"
+                                className="w-56 p-4 shadow-xl border-muted-foreground/10 relative z-50"
+                                onInteractOutside={(e) => e.preventDefault()}
+                              >
+                                <div className="space-y-3">
+                                  <div className="space-y-1">
+                                    <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Update</h4>
+                                    <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure? This action cannot be undone.</p>
+                                  </div>
+                                  <div className="flex items-center gap-2 pt-1 justify-end">
+                                    <Button
+                                      variant="outline"
+                                      size="sm"
+                                      className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                      onClick={() => { setTechUpdateDeleteId(null); setTechUpdateDropdownId(null) }}
+                                    >
+                                      Cancel
+                                    </Button>
+                                    <Button
+                                      variant="destructive"
+                                      size="sm"
+                                      className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
+                                      onClick={() => handleDeleteTechUpdate(update.id!)}
+                                    >
+                                      Delete
+                                    </Button>
+                                  </div>
+                                </div>
+                              </PopoverContent>
+                            </Popover>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -1014,9 +1183,20 @@ const ScopeDetailpage = () => {
 
           {/* --- STAFF ACTIVITY CLAIMS --- */}
           <section className="px-4 space-y-4 pt-10 border-t border-slate-100 pb-20">
-            <div>
-              <h3 className="text-lg font-bold text-slate-900">Staff Activity Claims</h3>
-              <p className="text-xs text-slate-500">Hourly logs and activity claims pending approval</p>
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Staff Activity Claims</h3>
+                <p className="text-xs text-slate-500">Hourly logs and activity claims pending approval</p>
+              </div>
+              <Button
+                onClick={() => {
+                  setClaimData({ date: "", type: "", hours: "", description: "" })
+                  setIsClaimModalOpen(true)
+                }}
+                className="bg-slate-900 text-white font-bold text-xs uppercase tracking-wider h-9 shadow-lg shadow-slate-200 hover:bg-slate-800"
+              >
+                <Plus className="h-3.5 w-3.5 mr-2" /> Add Claim
+              </Button>
             </div>
 
             <div className="space-y-4">
@@ -1028,7 +1208,14 @@ const ScopeDetailpage = () => {
                   <TabsTrigger value="Rejected" className="text-[10px] font-black uppercase tracking-wider px-4">Rejected</TabsTrigger>
                 </TabsList>
 
-                <div className="mt-4 border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm overflow-x-auto min-h-[250px]">
+                <div className="relative mt-4 border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm overflow-x-auto min-h-37.5">
+                  {activityClaimsLoading && (
+                    <div className="absolute inset-0 z-20 bg-white/60 transition-all duration-300 rounded-lg">
+                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+                        <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-slate-600" />
+                      </div>
+                    </div>
+                  )}
                   <Table>
                     <TableHeader className="bg-slate-50/50">
                       <TableRow>
@@ -1037,69 +1224,180 @@ const ScopeDetailpage = () => {
                         <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Type</TableHead>
                         <TableHead className="text-[10px] font-black uppercase text-slate-400 w-24 text-center">Hours</TableHead>
                         <TableHead className="text-[10px] font-black uppercase text-slate-400">Description</TableHead>
-                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-32 text-center">Actions</TableHead>
+                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-28">Status</TableHead>
+                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-16 text-right sticky right-0 bg-slate-50">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {staffClaims
-                        .filter(claim => activeTab === "All" || claim.status === activeTab)
-                        .map((claim) => (
-                          <TableRow key={claim.id} className="hover:bg-slate-50/30">
-                            <TableCell className="text-xs text-slate-500 font-medium">{claim.date}</TableCell>
+                      {!activityClaimsLoading && activityClaims.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={7} className="h-24 text-center text-muted-foreground text-sm">
+                            No activity claims found.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      {activityClaims.map((claim, idx) => (
+                          <TableRow key={claim.id ?? idx} className="hover:bg-slate-50/30">
+                            <TableCell className="text-xs text-slate-500 font-medium whitespace-nowrap">
+                              {claim.date
+                                ? new Date(claim.date).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
+                                : "N/A"}
+                            </TableCell>
                             <TableCell>
-                              <span className="text-xs font-bold text-slate-700">{claim.staff}</span>
+                              <span className="text-xs font-bold text-slate-700">{claim.employee?.name ?? "—"}</span>
                             </TableCell>
                             <TableCell>
                               <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight bg-slate-100 px-1.5 py-0.5 rounded">
-                                {claim.type}
+                                {claim.type ?? "—"}
                               </span>
                             </TableCell>
                             <TableCell className="text-center">
-                              <span className="text-xs font-black text-slate-700">{claim.hours}h</span>
+                              <span className="text-xs font-black text-slate-700">{claim.hours ?? 0}h</span>
                             </TableCell>
                             <TableCell>
                               <p className="text-xs text-slate-600 leading-relaxed font-medium py-2" title={claim.description}>
                                 {claim.description}
                               </p>
                             </TableCell>
-                            <TableCell>
-                              <div className="flex justify-center">
-                                {claim.status === "Pending" ? (
-                                  <Popover>
+                            <TableCell onClick={(e) => e.stopPropagation()}>
+                              {(() => {
+                                const displayStatus = optimisticClaimStatuses[claim.id!] ?? claim.status ?? "pending"
+                                const isUpdating = updatingClaimStatusId === (claim.id ?? idx)
+                                const colorMap: Record<string, string> = {
+                                  approved: "bg-teal-50 text-teal-700",
+                                  rejected: "bg-red-50 text-red-700",
+                                  pending: "bg-amber-50 text-amber-700",
+                                }
+                                const dotMap: Record<string, string> = {
+                                  approved: "bg-teal-400",
+                                  rejected: "bg-red-400",
+                                  pending: "bg-amber-400",
+                                }
+                                return (
+                                  <Popover
+                                    open={claimStatusPopoverId === (claim.id ?? idx)}
+                                    onOpenChange={(open) => setClaimStatusPopoverId(open ? (claim.id ?? idx) : null)}
+                                  >
                                     <PopoverTrigger asChild>
-                                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-600">
-                                        <MoreVertical className="h-4 w-4" />
-                                      </Button>
+                                      <button
+                                        disabled={isUpdating}
+                                        className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap transition-colors ${colorMap[displayStatus] ?? "bg-slate-50 text-slate-500"} ${isUpdating ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:opacity-80"}`}
+                                      >
+                                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotMap[displayStatus] ?? "bg-slate-400"}`} />
+                                        {displayStatus}
+                                        <ChevronDown className="h-3 w-3 opacity-0 group-hover:opacity-60 transition-opacity shrink-0 -mr-0.5" />
+                                      </button>
                                     </PopoverTrigger>
-                                    <PopoverContent className="w-40 p-1.5" align="end">
-                                      <div className="flex flex-col gap-1">
-                                        <Button
-                                          variant="ghost"
-                                          size="sm"
-                                          className="flex items-center justify-start gap-2 h-9 px-3 text-xs font-bold text-teal-600 hover:text-teal-700 hover:bg-teal-50"
-                                          onClick={() => handleApproveClaim(claim.id)}
-                                        >
-                                          <Check className="h-3.5 w-3.5" /> Approve Claim
-                                        </Button>
-                                        <Button
-                                          variant="ghost"
-                                          size="sm"
-                                          className="flex items-center justify-start gap-2 h-9 px-3 text-xs font-bold text-red-500 hover:text-red-600 hover:bg-red-50"
-                                          onClick={() => handleRejectClaim(claim.id)}
-                                        >
-                                          <X className="h-3.5 w-3.5" /> Reject Claim
-                                        </Button>
+                                    <PopoverContent side="bottom" align="start" className="w-40 p-1.5 shadow-2xl">
+                                      <div className="flex flex-col gap-0.5">
+                                        {claimStatusOptions.map((opt) => {
+                                          const isCurrent = displayStatus === opt
+                                          return (
+                                            <button
+                                              key={opt}
+                                              onClick={() => handleClaimStatusChange(claim.id!, displayStatus, opt)}
+                                              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium transition-colors w-full text-left capitalize ${isCurrent ? "bg-slate-50 text-slate-900" : "text-slate-600 hover:bg-slate-50"}`}
+                                            >
+                                              <span className={`h-2 w-2 rounded-full shrink-0 ${isCurrent ? "bg-slate-800" : "border border-slate-300 bg-transparent"}`} />
+                                              {opt}
+                                              {isCurrent && <Check className="h-3 w-3 ml-auto" />}
+                                            </button>
+                                          )
+                                        })}
                                       </div>
                                     </PopoverContent>
                                   </Popover>
-                                ) : (
-                                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${claim.status === 'Approved' ? 'bg-teal-50 text-teal-700 border border-teal-200' :
-                                    'bg-red-50 text-red-700 border border-red-200'
-                                    }`}>
-                                    {claim.status}
-                                  </span>
-                                )}
-                              </div>
+                                )
+                              })()}
+                            </TableCell>
+                            <TableCell className="text-right sticky right-0 bg-white z-10">
+                              <DropdownMenu
+                                open={claimDropdownId === (claim.id ?? idx)}
+                                onOpenChange={(open) => {
+                                  if (!open && claimDeleteId === (claim.id ?? idx)) return
+                                  setClaimDropdownId(open ? (claim.id ?? idx) : null)
+                                  if (!open) setClaimDeleteId(null)
+                                }}
+                              >
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700"
+                                    onClick={() => setClaimDropdownId(claim.id ?? idx)}
+                                  >
+                                    <IconDotsVertical className="h-4 w-4" />
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-42">
+                                  <DropdownMenuItem
+                                    className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
+                                    onClick={() => {
+                                      setEditingClaim(claim)
+                                      setEditClaimData({
+                                        date: claim.date ? claim.date.split("T")[0] : "",
+                                        type: claim.type ?? "",
+                                        hours: String(claim.hours ?? ""),
+                                        description: claim.description ?? "",
+                                      })
+                                      setClaimDropdownId(null)
+                                    }}
+                                  >
+                                    <IconPencil className="h-4 w-4 text-slate-500" />
+                                    Edit Claim
+                                  </DropdownMenuItem>
+                                  <Popover
+                                    open={claimDeleteId === (claim.id ?? idx)}
+                                    onOpenChange={(open) => {
+                                      setClaimDeleteId(open ? (claim.id ?? idx) : null)
+                                      if (!open) setClaimDropdownId(null)
+                                    }}
+                                  >
+                                    <PopoverTrigger asChild>
+                                      <DropdownMenuItem
+                                        className="text-[#dd8083] focus:text-[#dd8083] focus:bg-[#dd8083]/10 gap-2.5 text-xs font-medium cursor-pointer"
+                                        onSelect={(e) => {
+                                          e.preventDefault()
+                                          setClaimDeleteId(claim.id ?? idx)
+                                        }}
+                                      >
+                                        <IconTrash className="h-4 w-4 text-[#dd8083]" />
+                                        Delete Claim
+                                      </DropdownMenuItem>
+                                    </PopoverTrigger>
+                                    <PopoverContent
+                                      side="left"
+                                      align="start"
+                                      className="w-56 p-4 shadow-xl border-muted-foreground/10 relative z-50"
+                                      onInteractOutside={(e) => e.preventDefault()}
+                                    >
+                                      <div className="space-y-3">
+                                        <div className="space-y-1">
+                                          <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Claim</h4>
+                                          <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure? This action cannot be undone.</p>
+                                        </div>
+                                        <div className="flex items-center gap-2 pt-1 justify-end">
+                                          <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                            onClick={() => { setClaimDeleteId(null); setClaimDropdownId(null) }}
+                                          >
+                                            Cancel
+                                          </Button>
+                                          <Button
+                                            variant="destructive"
+                                            size="sm"
+                                            className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
+                                            onClick={() => handleDeleteClaim(claim.id!)}
+                                          >
+                                            Delete
+                                          </Button>
+                                        </div>
+                                      </div>
+                                    </PopoverContent>
+                                  </Popover>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
                             </TableCell>
                           </TableRow>
                         ))}
@@ -1172,6 +1470,244 @@ const ScopeDetailpage = () => {
             </DialogContent>
           </Dialog>
 
+
+          {/* TECHNICAL UPDATE MODAL */}
+          <Dialog open={isTechUpdateModalOpen} onOpenChange={setIsTechUpdateModalOpen}>
+            <DialogContent className="sm:max-w-106.25 gap-0 p-0 overflow-hidden">
+              <DialogHeader className="bg-slate-50 px-6 py-4 border-b border-slate-100">
+                <DialogTitle className="text-lg font-bold text-slate-800">Add Technical Update</DialogTitle>
+                <DialogDescription className="text-xs text-slate-500 font-medium">
+                  Log a technical update for this scope.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="px-6 py-5 space-y-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Date</Label>
+                  <Input
+                    type="date"
+                    value={techUpdateData.date}
+                    onChange={(e) => setTechUpdateData({ ...techUpdateData, date: e.target.value })}
+                    className="h-10 border-slate-200"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Update Description</Label>
+                  <Textarea
+                    placeholder="Describe the technical update..."
+                    value={techUpdateData.update_description}
+                    onChange={(e) => setTechUpdateData({ ...techUpdateData, update_description: e.target.value })}
+                    className="min-h-30 border-slate-200 resize-none"
+                  />
+                </div>
+              </div>
+              <DialogFooter className="py-4 px-6 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+                <Button
+                  variant="ghost"
+                  className="h-9 text-xs font-bold text-slate-600 hover:text-slate-900"
+                  onClick={() => setIsTechUpdateModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleSubmitTechUpdate}
+                  disabled={!techUpdateData.date || !techUpdateData.update_description.trim() || isTechUpdateSubmitting}
+                  className="h-9 text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 px-6"
+                >
+                  {isTechUpdateSubmitting ? "Submitting..." : "Submit Update"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          {/* EDIT TECHNICAL UPDATE MODAL */}
+          <Dialog open={!!editingTechUpdate} onOpenChange={(open) => { if (!open) setEditingTechUpdate(null) }}>
+            <DialogContent className="sm:max-w-106.25 gap-0 p-0 overflow-hidden">
+              <DialogHeader className="bg-slate-50 px-6 py-4 border-b border-slate-100">
+                <DialogTitle className="text-lg font-bold text-slate-800">Edit Technical Update</DialogTitle>
+                <DialogDescription className="text-xs text-slate-500 font-medium">
+                  Update the technical log entry.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="px-6 py-5 space-y-4">
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Date</Label>
+                  <Input
+                    type="date"
+                    value={editTechUpdateData.date}
+                    onChange={(e) => setEditTechUpdateData({ ...editTechUpdateData, date: e.target.value })}
+                    className="h-10 border-slate-200"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Update Description</Label>
+                  <Textarea
+                    placeholder="Describe the technical update..."
+                    value={editTechUpdateData.update_description}
+                    onChange={(e) => setEditTechUpdateData({ ...editTechUpdateData, update_description: e.target.value })}
+                    className="min-h-30 border-slate-200 resize-none"
+                  />
+                </div>
+              </div>
+              <DialogFooter className="py-4 px-6 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+                <Button
+                  variant="ghost"
+                  className="h-9 text-xs font-bold text-slate-600 hover:text-slate-900"
+                  onClick={() => setEditingTechUpdate(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleUpdateTechUpdate}
+                  disabled={!editTechUpdateData.date || !editTechUpdateData.update_description.trim() || isEditTechUpdateSubmitting}
+                  className="h-9 text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 px-6"
+                >
+                  {isEditTechUpdateSubmitting ? "Saving..." : "Save Changes"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          {/* EDIT ACTIVITY CLAIM MODAL */}
+          <Dialog open={!!editingClaim} onOpenChange={(open) => { if (!open) setEditingClaim(null) }}>
+            <DialogContent className="sm:max-w-106.25 gap-0 p-0 overflow-hidden">
+              <DialogHeader className="bg-slate-50 px-6 py-4 border-b border-slate-100">
+                <DialogTitle className="text-lg font-bold text-slate-800">Edit Activity Claim</DialogTitle>
+                <DialogDescription className="text-xs text-slate-500 font-medium">
+                  Update the activity claim details.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="px-6 py-5 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Date</Label>
+                    <Input
+                      type="date"
+                      value={editClaimData.date}
+                      onChange={(e) => setEditClaimData({ ...editClaimData, date: e.target.value })}
+                      className="h-10 border-slate-200"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Hours</Label>
+                    <Input
+                      type="number"
+                      min="0.5"
+                      step="0.5"
+                      placeholder="e.g. 3.5"
+                      value={editClaimData.hours}
+                      onChange={(e) => setEditClaimData({ ...editClaimData, hours: e.target.value })}
+                      className="h-10 border-slate-200"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Type</Label>
+                  <Input
+                    placeholder="e.g. Modeling, Meeting, Review..."
+                    value={editClaimData.type}
+                    onChange={(e) => setEditClaimData({ ...editClaimData, type: e.target.value })}
+                    className="h-10 border-slate-200"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Description</Label>
+                  <Textarea
+                    placeholder="Describe the work done..."
+                    value={editClaimData.description}
+                    onChange={(e) => setEditClaimData({ ...editClaimData, description: e.target.value })}
+                    className="min-h-30 border-slate-200 resize-none"
+                  />
+                </div>
+              </div>
+              <DialogFooter className="py-4 px-6 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+                <Button
+                  variant="ghost"
+                  className="h-9 text-xs font-bold text-slate-600 hover:text-slate-900"
+                  onClick={() => setEditingClaim(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleUpdateClaim}
+                  disabled={!editClaimData.date || !editClaimData.type || !editClaimData.hours || !editClaimData.description.trim() || isEditClaimSubmitting}
+                  className="h-9 text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 px-6"
+                >
+                  {isEditClaimSubmitting ? "Saving..." : "Save Changes"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          {/* ADD ACTIVITY CLAIM MODAL */}
+          <Dialog open={isClaimModalOpen} onOpenChange={setIsClaimModalOpen}>
+            <DialogContent className="sm:max-w-106.25 gap-0 p-0 overflow-hidden">
+              <DialogHeader className="bg-slate-50 px-6 py-4 border-b border-slate-100">
+                <DialogTitle className="text-lg font-bold text-slate-800">Add Activity Claim</DialogTitle>
+                <DialogDescription className="text-xs text-slate-500 font-medium">
+                  Log hours or activity for approval.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="px-6 py-5 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Date</Label>
+                    <Input
+                      type="date"
+                      value={claimData.date}
+                      onChange={(e) => setClaimData({ ...claimData, date: e.target.value })}
+                      className="h-10 border-slate-200"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Hours</Label>
+                    <Input
+                      type="number"
+                      min="0.5"
+                      step="0.5"
+                      placeholder="e.g. 3.5"
+                      value={claimData.hours}
+                      onChange={(e) => setClaimData({ ...claimData, hours: e.target.value })}
+                      className="h-10 border-slate-200"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Type</Label>
+                  <Input
+                    placeholder="e.g. Modeling, Meeting, Review..."
+                    value={claimData.type}
+                    onChange={(e) => setClaimData({ ...claimData, type: e.target.value })}
+                    className="h-10 border-slate-200"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Description</Label>
+                  <Textarea
+                    placeholder="Describe the work done..."
+                    value={claimData.description}
+                    onChange={(e) => setClaimData({ ...claimData, description: e.target.value })}
+                    className="min-h-30 border-slate-200 resize-none"
+                  />
+                </div>
+              </div>
+              <DialogFooter className="py-4 px-6 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
+                <Button
+                  variant="ghost"
+                  className="h-9 text-xs font-bold text-slate-600 hover:text-slate-900"
+                  onClick={() => setIsClaimModalOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleSubmitClaim}
+                  disabled={!claimData.date || !claimData.type || !claimData.hours || !claimData.description.trim() || isClaimSubmitting}
+                  className="h-9 text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 px-6"
+                >
+                  {isClaimSubmitting ? "Submitting..." : "Submit Claim"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
           {/* 2. USER DETAILS MODAL (Updated Spacing) */}
           <Dialog open={!!selectedUser} onOpenChange={() => setSelectedUser(null)}>
