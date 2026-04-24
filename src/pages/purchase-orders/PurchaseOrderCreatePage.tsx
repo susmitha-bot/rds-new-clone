@@ -53,10 +53,25 @@ const CreatePurchaseOrder = () => {
     console.log("selectedventure",selectedventure);
     
 
+    const CREATE_DRAFT_KEY = "po_draft_new"
+
     useEffect(() => {
         dispatch(getSpecifications());
             dispatch(getPurchaseOrders({}));
     }, [dispatch, isEditing, purchaseOrders.length]);
+
+    // Clear the create draft when navigating away (not on refresh).
+    // beforeunload fires on refresh but NOT on SPA navigation, so we use it as a signal.
+    useEffect(() => {
+        if (isEditing) return;
+        let isRefresh = false;
+        const markRefresh = () => { isRefresh = true; };
+        window.addEventListener('beforeunload', markRefresh);
+        return () => {
+            window.removeEventListener('beforeunload', markRefresh);
+            if (!isRefresh) localStorage.removeItem(CREATE_DRAFT_KEY);
+        };
+    }, [isEditing]);
 
     useEffect(() => {
         if (!isEditing) {
@@ -74,11 +89,17 @@ const CreatePurchaseOrder = () => {
     const [po, setPo] = useState<PurchaseOrder>(() => {
         if (isEditing && POId && purchaseOrders.length > 0) {
             const existingPO = purchaseOrders.find((p: any) => p.id === POId)
-            console.log("existingPO", existingPO);
             if(existingPO) setSelectedventure(existingPO?.client_details)
             if (existingPO) return existingPO;
         }
 
+        // Restore create draft from localStorage on refresh
+        if (!isEditing) {
+            try {
+                const saved = localStorage.getItem(CREATE_DRAFT_KEY)
+                if (saved) return JSON.parse(saved)
+            } catch {}
+        }
 
         return {
             id: DEFAULT_PO_ID,
@@ -163,12 +184,12 @@ const CreatePurchaseOrder = () => {
         }
     }, [])
 
-    // Persistence of the whole PO draft
+    // Persist entire draft on every change (create mode only)
     useEffect(() => {
-        if (po.vendor_id === ventureId && po.items.length > 0) {
-            localStorage.setItem(`po_draft_${ventureId}`, JSON.stringify(po))
+        if (!isEditing) {
+            localStorage.setItem(CREATE_DRAFT_KEY, JSON.stringify(po))
         }
-    }, [po, ventureId])
+    }, [po, isEditing])
 
     // Sync PO details when vendor is loaded AND no draft exists
     useEffect(() => {
@@ -209,6 +230,22 @@ const CreatePurchaseOrder = () => {
     };
 
     const savePO = async () => {
+        const missingCompany = !po.company_id
+        const missingVendor = !po.vendor_id || !po.client_details?.name
+
+        if (missingCompany && missingVendor) {
+            toast.error("Please select a company and vendor before saving.")
+            return
+        }
+        if (missingCompany) {
+            toast.error("Please select a company before saving.")
+            return
+        }
+        if (missingVendor) {
+            toast.error("Please select a vendor before saving.")
+            return
+        }
+
         // Build each item's backend payload by deriving spec_id, asset_type_id, and specification_values
         // from the asset form values (assetDetails) captured during the asset-selection step.
         const items = po.items.map((item: any) => {
@@ -248,7 +285,7 @@ const CreatePurchaseOrder = () => {
         // the same `\n` characters typed into the textareas (notes, gst, payment_terms, description).
         const payloadJson = {
             vendor_id: po.vendor_id,
-            company_id: "C-0001",
+            company_id: po.company_id,
             gst: po.gst,
             notes: po.notes,
             payment_terms: po.payment_terms,
@@ -288,6 +325,7 @@ const CreatePurchaseOrder = () => {
                     toast.success("Purchase Order Created Successfully!");
                     localStorage.removeItem('pendingPOAssets')
                     localStorage.removeItem(`po_draft_${ventureId}`)
+                    localStorage.removeItem(CREATE_DRAFT_KEY)
                     localStorage.removeItem('temp_po_vendor_details')
                     navigate("/purchase-orders")
                 } else {
@@ -326,6 +364,7 @@ const CreatePurchaseOrder = () => {
                 <PurchaseOrderForm
                     po={po}
                     onPoChange={setPo}
+                    isEditing={isEditing}
                 />
 
                 {/* --- QUOTE ATTACHMENT (BELOW PAGE) --- */}
@@ -406,6 +445,7 @@ const CreatePurchaseOrder = () => {
                     onClick={() => {
                         localStorage.removeItem('pendingPOAssets')
                         localStorage.removeItem(`po_draft_${ventureId}`)
+                        localStorage.removeItem(CREATE_DRAFT_KEY)
                         localStorage.removeItem('temp_po_vendor_details')
                         navigate("/purchase-orders")
                     }}

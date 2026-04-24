@@ -565,7 +565,7 @@ export default function CompanyNewPage() {
                                                 <SelectContent>
                                                     {currencies && currencies.map((c: any) => (
                                                         <SelectItem key={c.id} value={c.currencyCode}>
-                                                            {c.currencyCode}
+                                                            {c.currencyName} ({c.currencyCode})
                                                         </SelectItem>
                                                     ))}
                                                 </SelectContent>
