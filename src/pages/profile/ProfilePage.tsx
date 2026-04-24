@@ -10,7 +10,7 @@ import {
     Trash2,
 } from "lucide-react"
 import { UserActivity } from "@/components/common/UserActivity"
-import { ProfilePicCropperModal } from "@/components/employees/ProfilePicCropperModal"
+import { LogoCropperModal } from "@/components/companies/LogoCropperModal"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -18,6 +18,10 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchEmployeeDetail, editEmployee, removeEmployeeFile } from "@/store/slices/employeeslice"
+import { updateAuthUser } from "@/store/slices/authSlice"
+import profileMan from "@/assets/placeholderProfiles/profileMan.jpg"
+import profileWomen from "@/assets/placeholderProfiles/profileWomen.jpg"
+import profileOther from "@/assets/placeholderProfiles/profileOther.jpg"
 import { PhoneInput } from "@/components/common/PhoneInput"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { toast } from "sonner"
@@ -50,10 +54,14 @@ export default function ProfilePage() {
         personalMobile: "",
         personalEmail: ""
     })
+    const userId = localStorage.getItem("userId") || ""
 
     // Fetch employee data on mount
     useEffect(() => {
-        dispatch(fetchEmployeeDetail("1"))
+        const userId = localStorage.getItem("userId");
+        if (userId) {
+            dispatch(fetchEmployeeDetail(userId.toString()));
+        }
     }, [dispatch])
 
     // Sync previews when employee data loads
@@ -108,12 +116,13 @@ export default function ProfilePage() {
         if (!employeeDetail) return
         setIsRemovingFile(true)
         try {
-            await dispatch(removeEmployeeFile({ id: "1", type: "profile_picture" })).unwrap()
+            await dispatch(removeEmployeeFile({ id: userId, type: "profile_picture" })).unwrap()
             setProfilePicPreview(null)
             setProfilePicFile(null)
             setShowRemoveProfilePic(false)
             toast.success("Profile picture removed")
-            dispatch(fetchEmployeeDetail("1"))
+            dispatch(updateAuthUser({ profilePic: undefined }))
+            dispatch(fetchEmployeeDetail(userId))
         } catch (error) {
             toast.error("Failed to remove profile picture")
         } finally {
@@ -125,12 +134,12 @@ export default function ProfilePage() {
         if (!employeeDetail) return
         setIsRemovingFile(true)
         try {
-            await dispatch(removeEmployeeFile({ id: "1", type: "signature" })).unwrap()
+            await dispatch(removeEmployeeFile({ id: userId, type: "signature" })).unwrap()
             setSignaturePreview(null)
             setSignatureFile(null)
             setShowRemoveSignature(false)
             toast.success("Signature removed")
-            dispatch(fetchEmployeeDetail("1"))
+            dispatch(fetchEmployeeDetail(userId))
         } catch (error) {
             toast.error("Failed to remove signature")
         } finally {
@@ -186,13 +195,18 @@ export default function ProfilePage() {
         if (signatureFile) formData.append("signature", signatureFile)
 
         try {
-            const resultAction = await dispatch(editEmployee({ id: "1", payload: formData }))
+            const resultAction = await dispatch(editEmployee({ id: userId, payload: formData }))
             if (editEmployee.fulfilled.match(resultAction)) {
                 toast.success("Profile updated successfully!")
                 setProfilePicFile(null)
                 setSignatureFile(null)
-                // Refresh local data
-                dispatch(fetchEmployeeDetail("1"))
+                const updated = resultAction.payload as any
+                dispatch(updateAuthUser({
+                    name: updated?.name,
+                    email: updated?.email,
+                    profilePic: updated?.profilePic,
+                }))
+                dispatch(fetchEmployeeDetail(userId))
             } else {
                 toast.error(resultAction.payload as string || "Failed to update profile")
             }
@@ -258,6 +272,11 @@ export default function ProfilePage() {
 
     const emp = employeeDetail
 
+    const genderPlaceholder =
+        emp?.gender === "female" ? profileWomen :
+        emp?.gender === "male"   ? profileMan :
+        profileOther
+
     return (
         <SidebarInset>
             {/* Header */}
@@ -281,7 +300,7 @@ export default function ProfilePage() {
                             {/* Profile image with hover overlay */}
                             <div className="relative group">
                                 <img
-                                    src={profilePicPreview || "https://i.pravatar.cc/200?img=21"}
+                                    src={profilePicPreview || genderPlaceholder}
                                     alt={emp?.name || "Profile"}
                                     className="h-40 w-40 rounded-md border-4 border-white shadow-md object-cover bg-slate-100 transition-all"
                                 />
@@ -571,7 +590,7 @@ export default function ProfilePage() {
                 </div>
             </main>
 
-            <ProfilePicCropperModal 
+            <LogoCropperModal
                 isOpen={isProfileCropperOpen}
                 onClose={() => {
                     setIsProfileCropperOpen(false)
@@ -579,6 +598,9 @@ export default function ProfilePage() {
                 }}
                 imageSrc={tempProfilePicSrc}
                 onCrop={handleProfileCropComplete}
+                shape="square"
+                title="Crop Profile Picture"
+                description="Select the area to use as your profile picture."
             />
 
             {/* Edit Contact Info Modal */}

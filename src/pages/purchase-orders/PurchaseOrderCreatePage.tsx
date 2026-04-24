@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { createPurchaseOrder, getPurchaseOrders, updatePurchaseOrder } from "@/store/slices/purchaseOrderSlice"
+import { createPurchaseOrder, getPurchaseOrders, updatePurchaseOrder, fetchNextPOId } from "@/store/slices/purchaseOrderSlice"
 import { getSpecifications } from "@/store/slices/specificationSlice"
 import { toast } from "sonner"
 import {
@@ -35,7 +35,7 @@ const CreatePurchaseOrder = () => {
     const { ventureId, id: POId } = useParams()
     const navigate = useNavigate()
     const dispatch = useAppDispatch()
-    const { purchaseOrders } = useAppSelector((state) => state.purchaseOrder) || { purchaseOrders: [] }
+    const { purchaseOrders, nextPOId } = useAppSelector((state) => state.purchaseOrder) || { purchaseOrders: [], nextPOId: null }
     console.log("purchaseOrders", purchaseOrders);
 
     const { specifications, assetTypes } = useAppSelector((state) => state.specification) || { specifications: [], assetTypes: [] }
@@ -44,6 +44,7 @@ const CreatePurchaseOrder = () => {
     // Guard: only sync po from the store once (initial load). Prevents background API
     // responses from overwriting local edits the user has made after the page loaded.
     const poSyncedRef = useRef(false);
+    const nextIdAppliedRef = useRef(false);
     const [isSaving, setIsSaving] = useState(false)
 
     // const selectedventure = ventureId ? getVendorById(ventureId) : null
@@ -56,6 +57,19 @@ const CreatePurchaseOrder = () => {
         dispatch(getSpecifications());
             dispatch(getPurchaseOrders({}));
     }, [dispatch, isEditing, purchaseOrders.length]);
+
+    useEffect(() => {
+        if (!isEditing) {
+            dispatch(fetchNextPOId());
+        }
+    }, [dispatch, isEditing]);
+
+    useEffect(() => {
+        if (!isEditing && nextPOId && !nextIdAppliedRef.current) {
+            nextIdAppliedRef.current = true;
+            setPo(prev => ({ ...prev, id: nextPOId }));
+        }
+    }, [nextPOId, isEditing]);
 
     const [po, setPo] = useState<PurchaseOrder>(() => {
         if (isEditing && POId && purchaseOrders.length > 0) {

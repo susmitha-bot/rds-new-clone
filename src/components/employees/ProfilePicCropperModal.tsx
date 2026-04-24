@@ -144,8 +144,8 @@ export function ProfilePicCropperModal({ isOpen, onClose, imageSrc, onCrop }: Pr
                             />
 
                             <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                                <div className="w-[80%] aspect-square rounded-full border-2 border-white shadow-[0_0_0_9999px_rgba(15,23,42,0.6)] z-10 relative">
-                                    <div className="absolute inset-0 border border-white/20 rounded-full" />
+                                <div className="w-[80%] aspect-square rounded-md border-2 border-white shadow-[0_0_0_9999px_rgba(15,23,42,0.6)] z-10 relative">
+                                    <div className="absolute inset-0 border border-white/20 rounded-md" />
                                     <div className="absolute top-1/2 left-0 w-full h-px bg-white/30" />
                                     <div className="absolute left-1/2 top-0 h-full w-px bg-white/30" />
                                 </div>

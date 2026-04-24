@@ -31,8 +31,15 @@ ApiClient.interceptors.response.use(
   (response: AxiosResponse) => response,
   (error) => {
 
-    if (error.response?.data?.message === 'token expired' && error.config && !error.config.__isRetryRequest) {
-      console.log('Error: token expired');
+    const isTokenExpired =
+      error.response?.data?.message === 'token expired' ||
+      error.response?.status === 401;
+
+    if (isTokenExpired && error.config && !error.config.__isRetryRequest) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('userId');
+      localStorage.removeItem('isLoggedIn');
+      window.location.href = '/login';
     }
 
     if (error.response?.status === 403) {

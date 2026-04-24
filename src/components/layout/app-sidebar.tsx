@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useAppSelector } from "@/store/hooks"
 import {
   IconActivity,
   IconCamera,
@@ -192,6 +193,13 @@ const data = {
 }
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const [isSearchOpen, setIsSearchOpen] = React.useState(false)
+  const authUser = useAppSelector((state) => state.auth.user)
+
+  const sidebarUser = {
+    name: authUser?.name || localStorage.getItem("userName") || "User",
+    email: authUser?.email || localStorage.getItem("userEmail") || "",
+    avatar: authUser?.profilePic || "",
+  }
 
   return (
     <>
@@ -226,7 +234,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           />
         </SidebarContent>
         <SidebarFooter>
-          <NavUser user={data.user} />
+          <NavUser user={sidebarUser} />
         </SidebarFooter>
       </Sidebar>
       <GlobalSearch open={isSearchOpen} onOpenChange={setIsSearchOpen} />

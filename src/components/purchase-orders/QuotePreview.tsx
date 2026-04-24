@@ -101,15 +101,12 @@ export function QuotePreview({ file, onRemove, readOnly = false }: QuotePreviewP
                         ))}
                     </Document>
                 ) : (
-                    <div className="w-full max-w-[750px] shadow-[0_20px_50px_rgba(0,0,0,0.1)] border border-slate-200 rounded-lg overflow-hidden bg-white">
+                    <div className="w-[210mm] min-h-[297mm] bg-white shadow-[0_20px_50px_rgba(0,0,0,0.1)] flex items-center justify-center p-6">
                         <img
                             src={fileSource}
                             alt="Quote preview"
-                            className="w-full h-auto"
+                            className="max-w-full max-h-[273mm] object-contain"
                         />
-                        <div className="bg-slate-50 py-3 border-t border-slate-100 text-center">
-                            <span className="text-[9px] font-black text-slate-400 uppercase tracking-[0.2em]">Image Preview</span>
-                        </div>
                     </div>
                 )}
             </div>

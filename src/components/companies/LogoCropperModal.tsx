@@ -16,9 +16,11 @@ interface LogoCropperModalProps {
     imageSrc: string | null
     onCrop: (croppedBlob: Blob, originalFile?: File) => void
     shape?: 'circle' | 'square'
+    title?: string
+    description?: string
 }
 
-export function LogoCropperModal({ isOpen, onClose, imageSrc, onCrop, shape = 'circle' }: LogoCropperModalProps) {
+export function LogoCropperModal({ isOpen, onClose, imageSrc, onCrop, shape = 'circle', title = "Crop and Adjust Logo", description = "Please select the visible area of the logo to use as your company avatar." }: LogoCropperModalProps) {
     const [zoom, setZoom] = useState(1)
     const [rotation, setRotation] = useState(0)
     const [offset, setOffset] = useState({ x: 0, y: 0 })
@@ -116,8 +118,8 @@ export function LogoCropperModal({ isOpen, onClose, imageSrc, onCrop, shape = 'c
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
             <DialogContent className="sm:max-w-3xl p-0 overflow-hidden bg-white border-none shadow-2xl">
                 <DialogHeader className="p-6 border-b bg-slate-50/50">
-                    <DialogTitle className="text-xl font-bold text-slate-900">Crop and Adjust Logo</DialogTitle>
-                    <p className="text-sm text-slate-500 mt-1">Please select the visible area of the logo to use as your company avatar.</p>
+                    <DialogTitle className="text-xl font-bold text-slate-900">{title}</DialogTitle>
+                    <p className="text-sm text-slate-500 mt-1">{description}</p>
                 </DialogHeader>
 
                 <div className="flex flex-col md:flex-row p-8 gap-8">

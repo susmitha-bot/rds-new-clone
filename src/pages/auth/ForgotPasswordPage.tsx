@@ -1,21 +1,31 @@
+"use client"
+
 import { useState } from 'react'
 import Logo from "@/assets/images/RDSLogo.png"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
-import { Mail, ArrowLeft, CheckCircle2 } from "lucide-react"
+import { Mail, ArrowLeft, CheckCircle2, Loader2 } from "lucide-react"
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { useNavigate } from 'react-router-dom'
+import { useAppDispatch, useAppSelector } from '@/store/hooks'
+import { forgotPassword } from '@/store/slices/authSlice'
+import { toast } from 'sonner'
 
 const ForgotPassword = () => {
     const navigate = useNavigate()
+    const dispatch = useAppDispatch()
+    const { loading } = useAppSelector((state) => state.auth)
     const [email, setEmail] = useState("")
     const [isSent, setIsSent] = useState(false)
 
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        // Handle forgot password logic here
-        console.log('Reset Email:', email);
-        setIsSent(true);
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault()
+        const result = await dispatch(forgotPassword(email))
+        if (forgotPassword.fulfilled.match(result)) {
+            setIsSent(true)
+        } else {
+            toast.error(result.payload as string)
+        }
     }
 
     return (
@@ -26,22 +36,17 @@ const ForgotPassword = () => {
                         <div className="flex justify-center">
                             <div className="relative">
                                 <div className="absolute inset-0 bg-gray-100 rounded-full blur-xl opacity-50"></div>
-                                <img
-                                    src={Logo}
-                                    alt="Company Logo"
-                                    className="relative h-12 w-auto object-contain"
-                                />
+                                <img src={Logo} alt="Company Logo" className="relative h-12 w-auto object-contain" />
                             </div>
                         </div>
-
                         <div className="">
                             <h1 className="text-xl font-bold tracking-tight text-gray-900">
                                 {isSent ? "Email Sent" : "Forgot Password"}
                             </h1>
                             <p className="text-sm text-gray-500">
                                 {isSent
-                                    ? "Please check your inbox for the verification link"
-                                    : "Enter your email to receive a verification link"}
+                                    ? "Please check your inbox for the reset link"
+                                    : "Enter your email to receive a reset link"}
                             </p>
                         </div>
                     </CardHeader>
@@ -53,11 +58,11 @@ const ForgotPassword = () => {
                                     <CheckCircle2 className="h-8 w-8 text-emerald-500" />
                                 </div>
                                 <p className="text-sm font-medium text-gray-900 text-center">
-                                    Verification link sent to <span className="text-primary">{email}</span>
+                                    Reset link sent to <span className="text-primary">{email}</span>
                                 </p>
                                 <Button
                                     variant="ghost"
-                                    onClick={() => setIsSent(false)}
+                                    onClick={() => { setIsSent(false); setEmail("") }}
                                     className="text-gray-500 hover:text-gray-900 text-xs mt-2 font-semibold cursor-pointer"
                                 >
                                     Try another email
@@ -73,17 +78,16 @@ const ForgotPassword = () => {
                                         onChange={(e) => setEmail(e.target.value)}
                                         required
                                     />
-                                    <InputGroupAddon>
-                                        <Mail className="h-5 w-5" />
-                                    </InputGroupAddon>
+                                    <InputGroupAddon><Mail className="h-5 w-5" /></InputGroupAddon>
                                 </InputGroup>
 
                                 <Button
                                     type="submit"
                                     size="sm"
+                                    disabled={loading}
                                     className="w-full h-12 rounded-md bg-black text-white hover:bg-gray-800 shadow-lg text-base font-medium mt-2 transition-all active:scale-[0.98] cursor-pointer"
                                 >
-                                    Confirm
+                                    {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Send Reset Link'}
                                 </Button>
                             </form>
                         )}
