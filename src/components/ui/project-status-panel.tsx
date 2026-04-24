@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { User2, Calendar, Plus, MoreVertical, Upload } from "lucide-react"
+import { useState, useMemo } from "react"
+import { User2, Calendar, Plus, MoreVertical, Upload, Search, Loader2, X, Check } from "lucide-react"
 import ImportScopeModal from "@/components/scope/ImportScopeModal"
 import {
   Popover,
@@ -25,9 +25,16 @@ import {
 } from "./select"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
-import { useAppDispatch } from "@/store/hooks"
-import { deleteScope, fetchScopes } from "@/store/slices/scopeSlice"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import {
+  deleteScope,
+  fetchScopes,
+  addScopeAssignees,
+  removeScopeAssignees,
+  type ScopeAssignee,
+} from "@/store/slices/scopeSlice"
 import { IconChevronsLeft, IconChevronLeft, IconChevronRight, IconChevronsRight } from "@tabler/icons-react"
+import type { ProjectAssignee } from "@/types/project"
 
 type Assignee = {
   name: string
@@ -43,7 +50,7 @@ type Task = {
   variationAmount: number
   dueDate: string
   priority: "High" | "Medium" | "Low"
-  progress: number,
+  progress: number
   type: string
 }
 
@@ -57,86 +64,281 @@ const formatDate = (date: string | null | undefined) => {
   return d
 }
 
-const AvatarStack = ({ assignees }: { assignees: Assignee[] }) => {
-  const STACK_LIMIT = 4
-  const hasAssignees = assignees.length > 0
-  const showOverflow = assignees.length > STACK_LIMIT
-  const displayLimit = showOverflow ? STACK_LIMIT - 1 : STACK_LIMIT
-  const displayAssignees = assignees.slice(0, displayLimit)
-  const overflowCount = assignees.length - displayLimit
+/* ── ScopeAssigneesCell ─────────────────────────────────────────────────── */
+
+function ScopeAssigneesCell({
+  scopeId,
+  projectId,
+  projectAssignees,
+}: {
+  scopeId: number | string
+  projectId: number | string
+  projectAssignees: ProjectAssignee[]
+}) {
+  const dispatch = useAppDispatch()
+
+  // Single source of truth: scope.assignees normalized from scope_assignees by fetchScopes
+  const scopes = useAppSelector((state) => state.scope.scopes)
+
+  // String coercion handles API string IDs vs number props
+  const scopeAssignees = useMemo(
+    () => (scopes.find((s) => String(s.id) === String(scopeId))?.assignees ?? []) as ScopeAssignee[],
+    [scopes, scopeId]
+  )
+
+  // Selection pool: project.assignees MINUS users already in THIS scope.
+  // Recomputes whenever scopes updates (e.g. after silent fetchScopes on add/remove).
+  const available = useMemo(() => {
+    const assignedToThisScope = new Set(scopeAssignees.map((a) => a.employee_id))
+    return projectAssignees.filter((pa) => !assignedToThisScope.has(pa.employee_id))
+  }, [scopeAssignees, projectAssignees])
+
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState("")
+  const [addingId, setAddingId] = useState<number | null>(null)
+  const [removingId, setRemovingId] = useState<number | null>(null)
+  const [selectedUsers, setSelectedUsers] = useState<Set<number>>(new Set())
+  const [isBulkRemoving, setIsBulkRemoving] = useState(false)
+
+  const filtered = useMemo(
+    () =>
+      search.trim()
+        ? available.filter(
+            (pa) =>
+              pa.employee.name.toLowerCase().includes(search.toLowerCase()) ||
+              pa.employee.employeeNo?.toLowerCase().includes(search.toLowerCase())
+          )
+        : available,
+    [available, search]
+  )
+
+  const toggleUser = (id: number) => {
+    setSelectedUsers((prev) => {
+      const next = new Set(prev)
+      next.has(id) ? next.delete(id) : next.add(id)
+      return next
+    })
+  }
+
+  const handleAdd = async (pa: ProjectAssignee) => {
+    if (addingId !== null) return
+    setAddingId(pa.employee_id)
+    try {
+      const result = await dispatch(
+        addScopeAssignees({ projectId, scopeId, employee_ids: [pa.employee_id] })
+      ).unwrap()
+      toast.success(result?.data?.message || result?.data?.response?.message || "Assignee added")
+      await dispatch(fetchScopes({ projectId, silent: true }))
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to add assignee")
+    } finally {
+      setAddingId(null)
+    }
+  }
+
+  const handleRemove = async (sa: ScopeAssignee) => {
+    if (removingId !== null || isBulkRemoving) return
+    setRemovingId(sa.employee_id)
+    try {
+      const result = await dispatch(
+        removeScopeAssignees({ projectId, scopeId, employee_ids: [sa.employee_id] })
+      ).unwrap()
+      toast.success(result?.data?.message || result?.data?.response?.message || "Assignee removed")
+      setSelectedUsers((prev) => { const n = new Set(prev); n.delete(sa.employee_id); return n })
+      await dispatch(fetchScopes({ projectId, silent: true }))
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to remove assignee")
+    } finally {
+      setRemovingId(null)
+    }
+  }
+
+  const handleBulkRemove = async () => {
+    if (selectedUsers.size === 0 || isBulkRemoving) return
+    const ids = Array.from(selectedUsers)
+    setIsBulkRemoving(true)
+    try {
+      const result = await dispatch(
+        removeScopeAssignees({ projectId, scopeId, employee_ids: ids })
+      ).unwrap()
+      toast.success(result?.data?.message || result?.data?.response?.message || `${ids.length} assignee(s) removed`)
+      setSelectedUsers(new Set())
+      await dispatch(fetchScopes({ projectId, silent: true }))
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to remove assignees")
+    } finally {
+      setIsBulkRemoving(false)
+    }
+  }
+
+  const VISIBLE = 3
+  const overflow = scopeAssignees.length - VISIBLE
+  const hasSelection = selectedUsers.size > 0
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setSearch(""); setSelectedUsers(new Set()) } }}>
       <PopoverTrigger asChild>
-        <button className="flex -space-x-2 overflow-visible outline-none rounded-full hover:opacity-80 transition-opacity">
-          {hasAssignees ? (
+        <button className="flex items-center -space-x-2 hover:opacity-80 transition-opacity outline-none">
+          {scopeAssignees.length === 0 ? (
+            <div className="h-7 w-7 rounded-full border-2 border-dashed border-slate-200 flex items-center justify-center text-slate-300 bg-white">
+              <Plus size={11} />
+            </div>
+          ) : (
             <>
-              {displayAssignees.map((person, i) => (
-                <div
-                  key={i}
-                  className={`h-8 w-8 rounded-full border-2 border-white ${person.color} flex items-center justify-center shrink-0 shadow-sm overflow-hidden`}
-                >
-                  {person.name === "You" ? (
-                    <div className="bg-slate-800 h-full w-full flex items-center justify-center text-white">
-                      <User2 size={12} />
-                    </div>
-                  ) : (
-                    <div className="h-full w-full flex items-center justify-center text-slate-500 font-bold text-sm">
-                      {person.name.charAt(0)}
-                    </div>
-                  )}
-                </div>
+              {scopeAssignees.slice(0, VISIBLE).map((sa) => (
+                <img
+                  key={sa.employee_id}
+                  src={sa.employee.profilePic || `https://ui-avatars.com/api/?name=${encodeURIComponent(sa.employee.name)}&size=28&bold=true`}
+                  alt={sa.employee.name}
+                  className="h-7 w-7 rounded-full border-2 border-white object-cover shadow-sm"
+                />
               ))}
-              {showOverflow && (
-                <div className="h-7 w-7 rounded-full border-2 border-white bg-slate-100 flex items-center justify-center text-xs font-bold text-slate-500 shrink-0 shadow-sm">
-                  +{overflowCount}
+              {overflow > 0 && (
+                <div className="h-7 w-7 rounded-full border-2 border-white bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-500 shadow-sm">
+                  +{overflow}
                 </div>
               )}
+              <div className="h-7 w-7 rounded-full border-2 border-dashed border-slate-200 flex items-center justify-center text-slate-300 bg-white ml-1">
+                <Plus size={11} />
+              </div>
             </>
-          ) : (
-            <div className="h-7 w-7 rounded-full border-2 border-dashed border-slate-200 flex items-center justify-center text-slate-300">
-              <Plus size={12} />
-            </div>
           )}
         </button>
       </PopoverTrigger>
 
-      <PopoverContent className="w-65 p-5 rounded-2xl shadow-2xl border-slate-200" side="top" align="start">
-        <h4 className="text-center text-sm font-bold text-slate-800 mb-5">Team Members</h4>
+      <PopoverContent className="w-68 p-0 rounded-xl shadow-2xl border-slate-100 overflow-hidden" side="top" align="start">
+        {/* Assigned users section */}
+        <div className="px-4 pt-3 pb-2 border-b border-slate-100">
+          <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1">
+            {scopeAssignees.length > 0 ? `${scopeAssignees.length} Assigned` : "Assign Team Member"}
+          </p>
 
-        <div className="grid grid-cols-3 gap-y-5 gap-x-2 justify-items-center">
-          {assignees.map((person, i) => (
-            <div key={i} className="flex flex-col items-center gap-1.5 group cursor-default">
-              <div className={`h-11 w-11 rounded-full ${person.color} flex items-center justify-center border border-slate-100 shadow-sm transition-transform group-hover:scale-105`}>
-                {person.name === "You" ? (
-                  <div className="bg-slate-800 h-full w-full rounded-full flex items-center justify-center text-white">
-                    <User2 size={18} />
-                  </div>
-                ) : (
-                  <span className="text-xs font-bold text-slate-600">{person.name.charAt(0)}</span>
-                )}
+          {scopeAssignees.length > 0 && (
+            <>
+              <div className="flex flex-col gap-0.5">
+                {scopeAssignees.map((sa) => {
+                  const isSelected = selectedUsers.has(sa.employee_id)
+                  const isThisRemoving = removingId === sa.employee_id
+                  return (
+                    <div
+                      key={sa.employee_id}
+                      onClick={() => !isThisRemoving && toggleUser(sa.employee_id)}
+                      className={`group flex items-center gap-2 px-2 py-1.5 rounded-lg transition-all select-none ${isThisRemoving ? "opacity-40 pointer-events-none" : "cursor-pointer"} ${isSelected ? "bg-slate-100" : "hover:bg-slate-50"}`}
+                    >
+                      {/* Checkbox */}
+                      <div className={`h-3.5 w-3.5 rounded border flex items-center justify-center shrink-0 transition-colors ${isSelected ? "bg-slate-700 border-slate-700" : "border-slate-200 group-hover:border-slate-400"}`}>
+                        {isSelected && <Check className="h-2 w-2 text-white" strokeWidth={3} />}
+                      </div>
+                      <img
+                        src={sa.employee.profilePic || `https://ui-avatars.com/api/?name=${encodeURIComponent(sa.employee.name)}&size=20`}
+                        className="h-5 w-5 rounded-full object-cover shrink-0"
+                        alt={sa.employee.name}
+                      />
+                      <span className="text-[11px] font-medium text-slate-700 flex-1 truncate">{sa.employee.name}</span>
+                      {/* Individual remove — hidden during bulk select or other remove in progress */}
+                      {!hasSelection && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); handleRemove(sa) }}
+                          disabled={isThisRemoving || isBulkRemoving}
+                          className={`flex items-center justify-center h-4 w-4 rounded-full transition-all shrink-0 ${isThisRemoving ? "opacity-100 text-slate-400" : "opacity-0 group-hover:opacity-100 text-slate-300 hover:text-red-400 hover:bg-red-50"} disabled:opacity-60`}
+                        >
+                          {isThisRemoving
+                            ? <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                            : <X className="h-2.5 w-2.5" />
+                          }
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
-              <span className="text-xs text-slate-500 font-semibold truncate w-16 text-center">
-                {person.name}
-              </span>
-            </div>
-          ))}
 
-          {/* Add Button strictly inside Popover */}
-          <button className="flex flex-col items-center gap-1.5 group">
-            <div className="h-11 w-11 rounded-full bg-blue-50 flex items-center justify-center border-2 border-dashed border-blue-200 text-blue-500 group-hover:border-blue-400 group-hover:bg-blue-100 group-hover:text-blue-600 transition-all">
-              <Plus size={20} />
-            </div>
-            <span className="text-xs text-blue-500 font-bold text-center group-hover:text-blue-600">Add</span>
-          </button>
+              {/* Bulk remove action bar */}
+              {hasSelection && (
+                <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between">
+                  <span className="text-[10px] text-slate-400 font-medium">{selectedUsers.size} selected</span>
+                  <button
+                    onClick={handleBulkRemove}
+                    disabled={isBulkRemoving}
+                    className="flex items-center gap-1 text-[10px] font-bold text-red-500 hover:text-red-600 disabled:opacity-50 transition-colors"
+                  >
+                    {isBulkRemoving && <Loader2 className="h-2.5 w-2.5 animate-spin" />}
+                    Remove {selectedUsers.size > 1 ? `(${selectedUsers.size})` : ""}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
         </div>
+
+        {/* Search + add from project pool */}
+        {available.length > 0 ? (
+          <div>
+            <div className="px-3 py-2 border-b border-slate-50">
+              <div className="relative">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-slate-400" />
+                <input
+                  className="w-full pl-7 pr-3 h-7 text-xs bg-slate-50 border border-slate-100 rounded-lg focus:outline-none focus:ring-1 focus:ring-slate-300"
+                  placeholder="Search project members..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  autoFocus
+                />
+              </div>
+            </div>
+            <div className="max-h-40 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-100">
+              {filtered.length === 0 ? (
+                <p className="text-xs text-slate-400 text-center py-4">No members match</p>
+              ) : (
+                filtered.map((pa) => (
+                  <button
+                    key={pa.employee_id}
+                    disabled={addingId === pa.employee_id}
+                    onClick={() => handleAdd(pa)}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-slate-50 transition-colors text-left disabled:opacity-60"
+                  >
+                    <img
+                      src={pa.employee.profilePic || `https://ui-avatars.com/api/?name=${encodeURIComponent(pa.employee.name)}&size=28`}
+                      className="h-7 w-7 rounded-full border border-slate-100 object-cover shrink-0"
+                      alt={pa.employee.name}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-slate-800 truncate">{pa.employee.name}</div>
+                      <div className="text-[10px] text-slate-400 font-medium truncate">{pa.employee.role}</div>
+                    </div>
+                    {addingId === pa.employee_id ? (
+                      <Loader2 className="h-3 w-3 animate-spin text-slate-400 ml-auto shrink-0" />
+                    ) : (
+                      <Plus className="h-3 w-3 text-slate-300 ml-auto shrink-0" />
+                    )}
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-slate-400 text-center py-4 px-3">
+            {projectAssignees.length === 0 ? "No project assignees available" : "All project members already assigned"}
+          </p>
+        )}
       </PopoverContent>
     </Popover>
   )
 }
 
-export default function ProjectTaskTable({ tasks, setIsOpen, admin, projectId }: { tasks: Task[], admin: boolean, setIsOpen: (open: boolean) => void, projectId?: string | number }) {
+/* ── Main Table ─────────────────────────────────────────────────────────── */
 
+export default function ProjectTaskTable({
+  tasks,
+  admin,
+  projectId,
+  projectAssignees = [],
+}: {
+  tasks: Task[]
+  admin: boolean
+  projectId?: string | number
+  projectAssignees?: ProjectAssignee[]
+}) {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null)
@@ -156,9 +358,9 @@ export default function ProjectTaskTable({ tasks, setIsOpen, admin, projectId }:
       setDeleteLoader(true)
       await dispatch(deleteScope({ projectId: projectId!, scopeId })).unwrap()
       toast.success("Scope deleted successfully")
-      dispatch(fetchScopes(projectId!))
+      dispatch(fetchScopes({ projectId: projectId! }))
     } catch (error) {
-      toast.error(error as string || "Failed to delete scope")
+      toast.error((error as string) || "Failed to delete scope")
     } finally {
       setDeleteLoader(false)
       setPopoverId(null)
@@ -181,7 +383,7 @@ export default function ProjectTaskTable({ tasks, setIsOpen, admin, projectId }:
             </button>
             <button
               className="flex items-center cursor-pointer gap-2 bg-slate-900 text-white px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-800 transition-colors shadow-sm"
-              onClick={() => setIsOpen(true)}
+              onClick={() => navigate(`/project/${projectId}/scope/create`)}
             >
               <Plus size={14} />
               Create Scope
@@ -197,7 +399,7 @@ export default function ProjectTaskTable({ tasks, setIsOpen, admin, projectId }:
         <div className="col-span-2 text-center">Progress</div>
         <div className="col-span-2 text-center">Assignees</div>
         <div className="col-span-1 text-right">Allocation</div>
-        <div className=" text-right">Action</div>
+        <div className="text-right">Action</div>
       </div>
 
       <div className="divide-y divide-slate-50">
@@ -209,7 +411,7 @@ export default function ProjectTaskTable({ tasks, setIsOpen, admin, projectId }:
         {paginatedTasks.map((t) => (
           <div key={t.id} className="grid grid-cols-12 gap-8 px-6 py-5 items-center hover:bg-slate-50/30 transition-colors">
             <div className="col-span-3 flex items-center gap-4 cursor-pointer" onClick={() => navigate(`/project/${projectId}/scope/${t.id}`)}>
-              <span className="text-sm font-mono text-slate-300">{t.id.toString().padStart(2, '0')}</span>
+              <span className="text-sm font-mono text-slate-300">{t.id.toString().padStart(2, "0")}</span>
               <div className="truncate">
                 <div className="text-sm font-bold text-slate-700">{t.title}</div>
                 <div className="flex items-center gap-2 mt-1 text-xs text-slate-400 font-medium">
@@ -217,6 +419,7 @@ export default function ProjectTaskTable({ tasks, setIsOpen, admin, projectId }:
                 </div>
               </div>
             </div>
+
             <div className="col-span-1 flex justify-center">
               <div className="text-sm text-slate-500">{t.type}</div>
             </div>
@@ -237,7 +440,17 @@ export default function ProjectTaskTable({ tasks, setIsOpen, admin, projectId }:
             </div>
 
             <div className="col-span-2 flex justify-center">
-              <AvatarStack assignees={t.assignees} />
+              {projectId != null ? (
+                <ScopeAssigneesCell
+                  scopeId={t.id}
+                  projectId={projectId}
+                  projectAssignees={projectAssignees}
+                />
+              ) : (
+                <div className="h-7 w-7 rounded-full border-2 border-dashed border-slate-200 flex items-center justify-center text-slate-300">
+                  <User2 size={12} />
+                </div>
+              )}
             </div>
 
             <div className="col-span-1 text-right">
@@ -248,6 +461,7 @@ export default function ProjectTaskTable({ tasks, setIsOpen, admin, projectId }:
                 </div>
               )}
             </div>
+
             <div className="text-right" onClick={(e) => e.stopPropagation()}>
               <DropdownMenu
                 open={menuOpenId === String(t.id)}

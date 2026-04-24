@@ -9,6 +9,42 @@ export interface ProjectManager {
   mobile?: string;
 }
 
+export interface AssigneeEmployee {
+  id: number;
+  name: string;
+  role: string;
+  employeeNo: string;
+  profilePic: string;
+  email: string;
+  mobile: string;
+  type: string;
+  status: string;
+  greathrId: number;
+  roleId: number;
+  reportingManager: number;
+  dateOfBirth: string;
+  gender: string;
+  dateOfJoin: string;
+  probationPeriod: number;
+  confirmationDate: string;
+  personalEmail: string;
+  personalMobile: string;
+  address1: string;
+  address2: string;
+  city: string;
+  state: string;
+  country: string;
+  digitalSignature: string;
+  payScale: string;
+  token: string;
+}
+
+export interface ProjectAssignee {
+  project_id: number;
+  employee_id: number;
+  employee: AssigneeEmployee;
+}
+
 export interface Project {
   id: number;
   projectTitle: string;
@@ -27,6 +63,7 @@ export interface Project {
   visibilityPercentage: number;
   visibileAmount: number;
   projectManager: ProjectManager[];
+  projectAssignees: ProjectAssignee[];
   startDate: string;
   endDate: string;
   customer?: {

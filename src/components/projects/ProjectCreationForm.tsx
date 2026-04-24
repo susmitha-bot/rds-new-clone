@@ -118,7 +118,7 @@ const Select = ({ value, onChange, options, disabled = false, placeholder, class
   const filteredOptions = displayOptions.filter(opt => {
     const isPlaceholder = typeof opt !== 'string' && (opt.value === "" || opt.value === undefined || opt.value === null);
     if (isPlaceholder) return false;
-    
+
     const val = typeof opt === 'string' ? opt : opt.value?.toString();
     // Exclude __NEW__ from the scrollable list entirely since it will be in the fixed footer
     if (val === '__NEW__') return false;
@@ -166,26 +166,26 @@ const Select = ({ value, onChange, options, disabled = false, placeholder, class
       <SelectTrigger className={`w-full bg-white border-slate-300 rounded-md h-9 text-sm focus:ring-2 focus:ring-slate-500 transition-all ${className}`}>
         <SelectValue placeholder={effectivePlaceholder} />
       </SelectTrigger>
-      <SelectContent 
-        className="bg-white border-slate-200" 
-        position="popper" 
+      <SelectContent
+        className="bg-white border-slate-200"
+        position="popper"
         sideOffset={4}
         fixedHeader={showSearch ? (
-          <div 
-            className="p-2 bg-white" 
+          <div
+            className="p-2 bg-white"
             onKeyDownCapture={(e) => e.stopPropagation()}
             onPointerDownCapture={(e) => e.stopPropagation()}
           >
             <div className="relative">
               <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-              <Input 
+              <Input
                 ref={inputRef}
                 placeholder={searchPlaceholder}
                 className="h-8 pl-8 pr-8 text-xs border-slate-200 focus:ring-1 focus:ring-slate-400"
                 value={searchValue}
                 onChange={(e) => setSearchValue(e.target.value)}
                 onKeyDownCapture={(e) => {
-                  e.stopPropagation(); 
+                  e.stopPropagation();
                   if (e.key === 'Enter' && onAddCustom && searchValue.trim()) {
                     e.preventDefault();
                     onAddCustom(searchValue.trim());
@@ -197,7 +197,7 @@ const Select = ({ value, onChange, options, disabled = false, placeholder, class
                 onKeyUpCapture={(e) => e.stopPropagation()}
               />
               {onAddCustom && (
-                <button 
+                <button
                   disabled={isAddDisabled}
                   onClick={(e) => {
                     if (isAddDisabled) return;
@@ -248,9 +248,9 @@ const Select = ({ value, onChange, options, disabled = false, placeholder, class
               const label = typeof opt === 'string' ? opt : (opt as any).label;
               const val = typeof opt === 'string' ? opt : (opt as any).value.toString();
               return (
-                <SelectItem 
-                  key={i} 
-                  value={val} 
+                <SelectItem
+                  key={i}
+                  value={val}
                   className="text-sm"
                 >
                   {label}
@@ -294,7 +294,7 @@ export default function ProjectCreationForm() {
   const { currencies } = useSelector((state: RootState) => state.currency);
   const { customers } = useSelector((state: RootState) => state.customer);
   const { teams: microsoftTeams } = useSelector((state: RootState) => state.microsoftTeam);
-  const { loading: projectLoading, success: projectSuccess, managers, createdProject, projectDetail, industryTypes } = useSelector((state: RootState) => state.project);
+  const { loading: projectLoading, success: projectSuccess, managers, createdProject, project: projectDetail, industryTypes } = useSelector((state: RootState) => state.project);
 
   const [searchParams] = useSearchParams();
   const editId = searchParams.get('editProject');
@@ -332,7 +332,7 @@ export default function ProjectCreationForm() {
     dispatch(fetchIndustryTypes());
 
     if (editId) {
-      dispatch(fetchProjectDetail(editId));
+      dispatch(fetchProjectDetail({ id: editId }));
     } else {
       // If we're not in edit mode, ensure form is clean
       setFormData(initialFormState);
@@ -602,7 +602,7 @@ export default function ProjectCreationForm() {
                 onChange={(val) => {
                   if (val === '__NEW__') {
                     setShowCustomerDialog(true);
-                    setSelectKey(prev => prev + 1); 
+                    setSelectKey(prev => prev + 1);
                   } else {
                     handleClientChange(val);
                   }
@@ -621,34 +621,34 @@ export default function ProjectCreationForm() {
             </div>
           </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-              <div>
-                <Label>Point of Contact</Label>
-                <InputGroup>
-                  <InputGroupAddon><User className="w-4 h-4 text-slate-400" /></InputGroupAddon>
-                  <InputGroupInput
-                    placeholder="Full Name"
-                    value={formData.clientContactPerson}
-                    onChange={(e) => setFormData({ ...formData, clientContactPerson: e.target.value })}
-                    disabled={true}
-                    className="bg-slate-50 text-slate-500"
-                  />
-                </InputGroup>
-              </div>
-              <div>
-                <Label>Contact Email</Label>
-                <InputGroup>
-                  <InputGroupAddon><Mail className="w-4 h-4 text-slate-400" /></InputGroupAddon>
-                  <InputGroupInput
-                    placeholder="email@client.com"
-                    value={formData.clientEmail}
-                    onChange={(e) => setFormData({ ...formData, clientEmail: e.target.value })}
-                    disabled={true}
-                    className="bg-slate-50 text-slate-500"
-                  />
-                </InputGroup>
-              </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+            <div>
+              <Label>Point of Contact</Label>
+              <InputGroup>
+                <InputGroupAddon><User className="w-4 h-4 text-slate-400" /></InputGroupAddon>
+                <InputGroupInput
+                  placeholder="Full Name"
+                  value={formData.clientContactPerson}
+                  onChange={(e) => setFormData({ ...formData, clientContactPerson: e.target.value })}
+                  disabled={true}
+                  className="bg-slate-50 text-slate-500"
+                />
+              </InputGroup>
             </div>
+            <div>
+              <Label>Contact Email</Label>
+              <InputGroup>
+                <InputGroupAddon><Mail className="w-4 h-4 text-slate-400" /></InputGroupAddon>
+                <InputGroupInput
+                  placeholder="email@client.com"
+                  value={formData.clientEmail}
+                  onChange={(e) => setFormData({ ...formData, clientEmail: e.target.value })}
+                  disabled={true}
+                  className="bg-slate-50 text-slate-500"
+                />
+              </InputGroup>
+            </div>
+          </div>
         </CardContent>
       </Card>
 
@@ -747,10 +747,10 @@ export default function ProjectCreationForm() {
                 </div>
                 <div>
                   <Label>Internal Priority</Label>
-                  <Select 
-                    options={['Low', 'Medium', 'High']} 
-                    value={formData.priority} 
-                    onChange={(val) => setFormData({ ...formData, priority: val })} 
+                  <Select
+                    options={['Low', 'Medium', 'High']}
+                    value={formData.priority}
+                    onChange={(val) => setFormData({ ...formData, priority: val })}
                   />
                 </div>
               </div>
@@ -1032,10 +1032,10 @@ export default function ProjectCreationForm() {
         </button>
         <button
           onClick={handleInitializeProject}
-          disabled={projectLoading}
+          disabled={projectLoading.list}
           className="px-8 py-2.5 rounded-lg bg-slate-900 text-white shadow-lg hover:bg-slate-700 font-semibold flex items-center gap-2 transition-all disabled:opacity-50"
         >
-          {projectLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
+          {projectLoading.list ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
           {isEditMode ? 'Update Project' : 'Initialize Project'}
         </button>
       </div>
@@ -1050,33 +1050,59 @@ export default function ProjectCreationForm() {
               <X className="w-4 h-4" />
             </button>
 
-            <div className="p-8 text-center">
-              <h2 className="text-2xl font-bold text-slate-900 mb-2">Project Created!</h2>
-              <p className="text-slate-500 mb-8 italic">"{createdProject.projectTitle}" has been successfully initialized.</p>
+            <div className="p-8 text-center max-w-full">
+              <h2 className="text-2xl font-bold text-slate-900 mb-2">
+                Project Created!
+              </h2>
 
-              <div className="bg-slate-50 rounded-xl p-6 text-left mb-8 space-y-4 border border-slate-100">
-                <div className="flex justify-between items-center border-b border-slate-100 pb-3">
-                  <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">Name</span>
-                  <span className="text-sm font-bold text-slate-800">{createdProject.projectTitle}</span>
+              <p className="text-slate-500 mb-8 italic">
+                "{createdProject.projectTitle}" has been successfully initialized.
+              </p>
+
+              <div className="bg-slate-50 rounded-xl p-6 text-left mb-8 space-y-4 border border-slate-100 w-full">
+
+                {/* Name */}
+                <div className="flex items-start justify-between border-b border-slate-100 pb-3 gap-4">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 shrink-0">
+                    Name
+                  </span>
+                  <span className="text-sm font-bold text-slate-900 text-right break-words max-w-[70%]">
+                    {createdProject.projectTitle}
+                  </span>
                 </div>
+
+                {/* Code */}
                 {createdProject.projectShortWord && (
-                  <div className="flex justify-between items-center border-b border-slate-100 pb-3">
-                    <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">Code</span>
-                    <span className="text-xs font-mono bg-slate-200/50 px-2 py-0.5 rounded text-slate-700">{createdProject.projectShortWord}</span>
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3 gap-4">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 shrink-0">
+                      Code
+                    </span>
+                    <span className="text-xs font-mono bg-slate-200/60 px-2 py-0.5 rounded text-slate-700 shrink-0">
+                      {createdProject.projectShortWord}
+                    </span>
                   </div>
                 )}
-                <div className="flex justify-between items-center border-b border-slate-100 pb-3">
-                  <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">Region</span>
-                  <span className="text-sm font-semibold text-slate-700 truncate ml-4 max-w-[200px] text-right">
+
+                {/* Region */}
+                <div className="flex items-start justify-between border-b border-slate-100 pb-3 gap-4">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 shrink-0">
+                    Region
+                  </span>
+                  <span className="text-sm font-semibold text-slate-800 text-right break-words max-w-[70%]">
                     {companies.find(c => c.id === createdProject.companyId)?.name || createdProject.companyId}
                   </span>
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-[10px] uppercase tracking-wider font-bold text-slate-400">Client</span>
-                  <span className="text-sm font-semibold text-slate-700">
+
+                {/* Client */}
+                <div className="flex items-start justify-between gap-4">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 shrink-0">
+                    Client
+                  </span>
+                  <span className="text-sm font-semibold text-slate-800 text-right break-words max-w-[70%] leading-relaxed">
                     {customers.find(c => c.id === createdProject.customerId)?.orgName || createdProject.customerId}
                   </span>
                 </div>
+
               </div>
 
               <div className="grid grid-cols-2 gap-4">
@@ -1089,6 +1115,7 @@ export default function ProjectCreationForm() {
                 >
                   Back
                 </button>
+
                 <button
                   onClick={() => {
                     const id = createdProject.id;
@@ -1114,7 +1141,7 @@ export default function ProjectCreationForm() {
       />
 
       <Dialog open={showCustomerDialog} onOpenChange={setShowCustomerDialog}>
-        <DialogContent 
+        <DialogContent
           className="max-w-[95vw] sm:max-w-[90vw] md:max-w-7xl h-[92vh] rounded-2xl p-0 border-none shadow-2xl transition-all duration-150 will-change-transform overflow-hidden flex flex-col bg-white"
         >
           <div className="z-50 border-b border-slate-100 px-10 py-6 flex flex-col gap-1 bg-white shrink-0">
@@ -1124,7 +1151,7 @@ export default function ProjectCreationForm() {
             </DialogDescription>
           </div>
           <div className="px-10 py-8 flex-1 overflow-y-auto custom-scrollbar">
-            <CustomerCreationForm 
+            <CustomerCreationForm
               onSuccess={handleCustomerSuccess}
               onCancel={() => setShowCustomerDialog(false)}
             />

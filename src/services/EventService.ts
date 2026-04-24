@@ -56,8 +56,8 @@ const api = {
   postEvents(url: string, data: Record<string, unknown> | FormData | unknown[], config?: AxiosRequestConfig) {
     return ApiClient.post(url, data, config);
   },
-  deleteEvents(url: string) {
-    return ApiClient.delete(url);
+  deleteEvents(url: string,config?:AxiosRequestConfig) {
+    return ApiClient.delete(url,config);
   },
   patchEvent(url: string, data: Record<string, unknown> | FormData | unknown[], config?: AxiosRequestConfig) {
     return ApiClient.patch(url, data, config);
