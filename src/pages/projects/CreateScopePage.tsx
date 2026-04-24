@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState } from "react"
-import { useLocation, useNavigate } from "react-router-dom"
+import { useNavigate, useParams } from "react-router-dom"
 import {
   CalendarDays,
   Wallet,
@@ -34,13 +34,9 @@ import { createScope, importSheets } from "@/store/slices/scopeSlice"
 
 export default function CreateScopePage() {
   const navigate = useNavigate()
-  const { state } = useLocation() as {
-    state: { projectId: string | number; totalProjectBudget: number; alreadyAllocated: number } | null
-  }
-
-  const projectId = state?.projectId ?? ""
-  const totalProjectBudget = state?.totalProjectBudget ?? 0
-  const alreadyAllocated = state?.alreadyAllocated ?? 0
+  const { projectId = "" } = useParams<{ projectId: string }>()
+  const totalProjectBudget = 0
+  const alreadyAllocated = 0
 
   const dispatch = useAppDispatch()
   const [loading, setLoading] = useState(false)

@@ -1,8 +1,18 @@
 import { api } from "@/services/EventService";
-import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import type { Project } from "@/types/project";
+import { createAsyncThunk, createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import type { Project, ProjectAssignee } from "@/types/project";
+
+// ── State ────────────────────────────────────────────────────────────────────
+
+interface LoadingState {
+  list: boolean;          // create / update / delete (list-level)
+  project: boolean;       // fetching full project detail (skipped on silent)
+  addAssignee: boolean;
+  removeAssignee: boolean;
+}
 
 interface ProjectState {
+  // List page
   projects: Project[];
   pagination: {
     limit: number;
@@ -11,34 +21,37 @@ interface ProjectState {
     total_projects: number;
   };
   managers: any[];
-  createdProject: Project | null;
-  projectDetail: Project | null;
-  loading: boolean;
-  detailLoading: boolean;
   managersLoading: boolean;
+  createdProject: Project | null;
+  industryTypes: string[];
+
+  // Detail page
+  project: Project | null;
+
+  loading: LoadingState;
   error: string | null;
   success: boolean;
-  industryTypes: string[];
 }
 
 const initialState: ProjectState = {
   projects: [],
-  pagination: {
-    limit: 10,
-    page: 1,
-    total_pages: 1,
-    total_projects: 0,
-  },
+  pagination: { limit: 10, page: 1, total_pages: 1, total_projects: 0 },
   managers: [],
-  createdProject: null,
-  projectDetail: null,
-  loading: false,
-  detailLoading: false,
   managersLoading: false,
+  createdProject: null,
+  industryTypes: [],
+  project: null,
+  loading: {
+    list: false,
+    project: false,
+    addAssignee: false,
+    removeAssignee: false,
+  },
   error: null,
   success: false,
-  industryTypes: [],
 };
+
+// ── Thunks ───────────────────────────────────────────────────────────────────
 
 export const createProject = createAsyncThunk(
   "project/create",
@@ -82,13 +95,18 @@ export const fetchProjectManagers = createAsyncThunk(
   }
 );
 
+/**
+ * Fetch full project detail.
+ * Pass `silent: true` for background syncs — skips the loading.project flag
+ * so the UI never enters a global loading state.
+ */
 export const fetchProjectDetail = createAsyncThunk(
   "project/fetchDetail",
-  async (projectId: string | number, { rejectWithValue }) => {
+  async ({ id, silent = false }: { id: string | number; silent?: boolean }, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
-      const response = await api.getEvents(`/api/v1/users/${userId}/project/${projectId}`);
-      return response.data.data;
+      const response = await api.getEvents(`/api/v1/users/${userId}/project/${id}`);
+      return { data: response.data.data, silent };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch project detail");
     }
@@ -123,13 +141,38 @@ export const deleteProject = createAsyncThunk(
 
 export const addAssignee = createAsyncThunk(
   "project/addAssignee",
-  async ({ projectId, employeeId }: { projectId: string | number; employeeId: number }, { rejectWithValue }) => {
+  async (
+    { projectId, employee_ids }: { projectId: string | number; employee_ids: number[] },
+    { rejectWithValue }
+  ) => {
     try {
       const userId = localStorage.getItem("userId");
-      const response = await api.postEvents(`/api/v1/user/${userId}/project/${projectId}/assignee`, { employeeId });
+      const response = await api.postEvents(
+        `/api/v1/users/${userId}/project/${projectId}/assignees`,
+        { employee_ids }
+      );
       return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to add assignee");
+    }
+  }
+);
+
+export const deleteAssignee = createAsyncThunk(
+  "project/removeAssignee",
+  async (
+    { projectId, employee_ids }: { projectId: string | number; employee_ids: number[] },
+    { rejectWithValue }
+  ) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.deleteEvents(
+        `/api/v1/users/${userId}/project/${projectId}/assignees`,
+        { data: { employee_ids } }
+      );
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to remove assignee");
     }
   }
 );
@@ -147,6 +190,8 @@ export const fetchIndustryTypes = createAsyncThunk(
   }
 );
 
+// ── Slice ─────────────────────────────────────────────────────────────────────
+
 const projectSlice = createSlice({
   name: "project",
   initialState,
@@ -154,24 +199,41 @@ const projectSlice = createSlice({
     resetProjectStatus: (state) => {
       state.success = false;
       state.error = null;
-    }
+    },
+    // Optimistic removal — fires before API call, UI updates instantly
+    removeAssigneeOptimistic: (state, action: PayloadAction<number[]>) => {
+      if (state.project) {
+        state.project.projectAssignees = state.project.projectAssignees.filter(
+          (a) => !action.payload.includes(a.employee_id)
+        );
+      }
+    },
+    // Rollback — restores previous assignee list on API failure
+    rollbackAssignees: (state, action: PayloadAction<ProjectAssignee[]>) => {
+      if (state.project) {
+        state.project.projectAssignees = action.payload;
+      }
+    },
   },
   extraReducers: (builder) => {
     builder
+      // ── createProject ───────────────────────────────────────────────────────
       .addCase(createProject.pending, (state) => {
-        state.loading = true;
+        state.loading.list = true;
         state.error = null;
         state.success = false;
       })
       .addCase(createProject.fulfilled, (state, action) => {
-        state.loading = false;
+        state.loading.list = false;
         state.success = true;
         state.createdProject = action.payload.response.data;
       })
       .addCase(createProject.rejected, (state, action) => {
-        state.loading = false;
+        state.loading.list = false;
         state.error = action.payload as string;
       })
+
+      // ── fetchProjects ───────────────────────────────────────────────────────
       .addCase(fetchProjects.fulfilled, (state, action) => {
         state.projects = action.payload.projects || [];
         state.pagination = {
@@ -181,6 +243,8 @@ const projectSlice = createSlice({
           total_projects: action.payload.total_projects,
         };
       })
+
+      // ── fetchProjectManagers ────────────────────────────────────────────────
       .addCase(fetchProjectManagers.pending, (state) => {
         state.managersLoading = true;
       })
@@ -191,52 +255,80 @@ const projectSlice = createSlice({
       .addCase(fetchProjectManagers.rejected, (state) => {
         state.managersLoading = false;
       })
-      .addCase(fetchProjectDetail.pending, (state) => {
-        state.detailLoading = true;
+
+      // ── fetchProjectDetail ──────────────────────────────────────────────────
+      // silent=true: background sync — no loading spinner, no page flicker
+      .addCase(fetchProjectDetail.pending, (state, action) => {
+        if (!action.meta.arg.silent) {
+          state.loading.project = true;
+        }
         state.error = null;
       })
       .addCase(fetchProjectDetail.fulfilled, (state, action) => {
-        state.detailLoading = false;
-        state.projectDetail = action.payload;
+        state.loading.project = false;
+        state.project = action.payload.data;
       })
       .addCase(fetchProjectDetail.rejected, (state, action) => {
-        state.detailLoading = false;
+        state.loading.project = false;
         state.error = action.payload as string;
       })
+
+      // ── updateProject ───────────────────────────────────────────────────────
       .addCase(updateProject.pending, (state) => {
-        state.loading = true;
+        state.loading.list = true;
         state.error = null;
         state.success = false;
       })
       .addCase(updateProject.fulfilled, (state) => {
-        state.loading = false;
+        state.loading.list = false;
         state.success = true;
       })
       .addCase(updateProject.rejected, (state, action) => {
-        state.loading = false;
+        state.loading.list = false;
         state.error = action.payload as string;
       })
+
+      // ── deleteProject ───────────────────────────────────────────────────────
       .addCase(deleteProject.fulfilled, (state, action) => {
-        state.projects = state.projects.filter(p => p.id !== action.payload);
+        state.projects = state.projects.filter((p) => p.id !== action.payload);
         state.pagination.total_projects -= 1;
       })
+
+      // ── fetchIndustryTypes ──────────────────────────────────────────────────
       .addCase(fetchIndustryTypes.fulfilled, (state, action) => {
         state.industryTypes = action.payload || [];
       })
+
+      // ── addAssignee ─────────────────────────────────────────────────────────
+      // assignees list is synced via silent fetchProjectDetail after success
       .addCase(addAssignee.pending, (state) => {
-        state.loading = true;
+        state.loading.addAssignee = true;
         state.error = null;
       })
       .addCase(addAssignee.fulfilled, (state) => {
-        state.loading = false;
+        state.loading.addAssignee = false;
         state.success = true;
       })
       .addCase(addAssignee.rejected, (state, action) => {
-        state.loading = false;
+        state.loading.addAssignee = false;
+        state.error = action.payload as string;
+      })
+
+      // ── deleteAssignee ──────────────────────────────────────────────────────
+      // assignees list is managed via removeAssigneeOptimistic + rollbackAssignees
+      .addCase(deleteAssignee.pending, (state) => {
+        state.loading.removeAssignee = true;
+        state.error = null;
+      })
+      .addCase(deleteAssignee.fulfilled, (state) => {
+        state.loading.removeAssignee = false;
+      })
+      .addCase(deleteAssignee.rejected, (state, action) => {
+        state.loading.removeAssignee = false;
         state.error = action.payload as string;
       });
   },
 });
 
-export const { resetProjectStatus } = projectSlice.actions;
+export const { resetProjectStatus, removeAssigneeOptimistic, rollbackAssignees } = projectSlice.actions;
 export default projectSlice.reducer;

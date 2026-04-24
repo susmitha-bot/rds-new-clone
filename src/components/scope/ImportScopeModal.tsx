@@ -44,7 +44,7 @@ export default function ImportScopeModal({ open, onOpenChange, projectId }: Impo
     setIsSubmitting(true)
     try {
       await dispatch(importScopes({ projectId, file })).unwrap()
-      await dispatch(fetchScopes(projectId))
+      await dispatch(fetchScopes({ projectId }))
       toast.success("Scopes imported successfully.")
       handleClose()
     } catch (err: any) {

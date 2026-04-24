@@ -18,11 +18,17 @@ import {
 
 
 
-import { SidebarInset,  SidebarTrigger } from "@/components/ui/sidebar"
+import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { ProjectGauge } from "@/components/projects/project-gauge"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchProjectDetail } from "@/store/slices/projectSlice"
+import {
+  fetchProjectDetail,
+  deleteAssignee,
+  removeAssigneeOptimistic,
+  rollbackAssignees,
+} from "@/store/slices/projectSlice"
+import { toast } from "sonner"
 import { fetchScopes } from "@/store/slices/scopeSlice"
 
 
@@ -30,8 +36,15 @@ import ProjectAnalyticsWidget from "@/components/projects/project-analytics-widg
 import ProjectStatusPanel from "@/components/ui/project-status-panel"
 import ProjectFinancialOverview from "@/components/projects/ProjectFinancialOverview"
 import InvoiceTable from "@/components/invoices/InvoiceTable"
-import CreateScopeModal from "@/components/projects/CreateScopeModal"
+
+const MemoizedProjectAnalyticsWidget = React.memo(ProjectAnalyticsWidget)
+const MemoizedProjectStatusPanel = React.memo(ProjectStatusPanel)
+const MemoizedProjectFinancialOverview = React.memo(ProjectFinancialOverview)
+const MemoizedInvoiceTable = React.memo(InvoiceTable)
+
 import AddAssigneeModal from "@/components/projects/AddAssigneeModal"
+import type { ProjectAssignee } from "@/types/project"
+
 
 
 
@@ -58,6 +71,12 @@ const ThemeStyle = () => (
     }
   `}</style>
 )
+
+interface AssigneesCardProps {
+  onAddClick: () => void
+  projectId: string | number
+}
+
 
 /* -------------------------------------------------------------------------- */
 /* MOCK PROJECT DATA                                                           */
@@ -136,72 +155,7 @@ const subProjectsHourly = [
 /* ASSIGNEES (RIGHT CARD)                                                      */
 /* -------------------------------------------------------------------------- */
 
-type Assignee = {
-  id: string | number
-  name: string
-  email: string
-  role: string
-  avatarUrl: string
-}
 
-const assigneesSeed: Assignee[] = [
-  {
-    id: "a1",
-    name: "Anjana Shaji",
-    email: "RDS0141", // using Emp ID as username
-    role: "BIM Engineer",
-    avatarUrl: "https://i.pravatar.cc/100?img=21",
-  },
-  {
-    id: "a2",
-    name: "Anoop S Kumar",
-    email: "RDS0146",
-    role: "Senior BIM Modeler",
-    avatarUrl: "https://i.pravatar.cc/100?img=11",
-  },
-  {
-    id: "a3",
-    name: "Anju T",
-    email: "RDS0155",
-    role: "BIM Engineer",
-    avatarUrl: "https://i.pravatar.cc/100?img=32",
-  },
-  {
-    id: "a4",
-    name: "Thinkal Joy",
-    email: "RDS0174",
-    role: "BIM Modeler",
-    avatarUrl: "https://i.pravatar.cc/100?img=47",
-  },
-  {
-    id: "a5",
-    name: "Aziya Nazar",
-    email: "RDS0196",
-    role: "Junior BIM Modeler",
-    avatarUrl: "https://i.pravatar.cc/100?img=18",
-  },
-  {
-    id: "a6",
-    name: "Anugrahith T M",
-    email: "RDS0198",
-    role: "Team Lead",
-    avatarUrl: "https://i.pravatar.cc/100?img=29",
-  },
-  {
-    id: "a7",
-    name: "Reshma Kumar S",
-    email: "RDS0200",
-    role: "BIM Modeler",
-    avatarUrl: "https://i.pravatar.cc/100?img=56",
-  },
-  {
-    id: "a8",
-    name: "Aswini S U",
-    email: "RDS0203",
-    role: "BIM Modeler",
-    avatarUrl: "https://i.pravatar.cc/100?img=64",
-  },
-];
 
 
 /* -------------------------------------------------------------------------- */
@@ -254,33 +208,212 @@ const assigneesSeed: Assignee[] = [
 // }
 
 
-function AssigneesCard({ initial, onAddClick }: { initial: Assignee[], onAddClick: () => void }) {
-  const [list, setList] = React.useState<Assignee[]>(initial)
-  const navigate = useNavigate();
+/* ---- AssigneeCard ---- */
+function AssigneeCard({
+  assignee,
+  onRemove,
+}: {
+  assignee: ProjectAssignee
+  onRemove: () => void
+}) {
+  const { employee } = assignee
+  return (
+    <div className="flex items-center justify-between gap-3 bg-white border border-slate-100 rounded-xl p-3 shadow-sm hover:bg-slate-50/80 transition-all duration-200">
+      <div className="flex items-center gap-3 min-w-0">
+        <img
+          src={
+            employee.profilePic ||
+            `https://ui-avatars.com/api/?name=${encodeURIComponent(employee.name)}&size=32`
+          }
+          alt={employee.name}
+          className="h-8 w-8 rounded-full object-cover border border-slate-100 shadow-sm"
+        />
+        <div className="min-w-0 leading-tight">
+          <div className="text-sm font-bold text-slate-900 truncate">{employee.name}</div>
+          <div className="flex items-center gap-2 mt-0.5">
+            <span className="text-[10px] font-mono bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded tracking-tighter">
+              {employee.employeeNo}
+            </span>
+            <span className="text-[10px] font-medium text-slate-400 uppercase tracking-widest whitespace-nowrap">
+              {employee.role}
+            </span>
+          </div>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Mark ${employee.name} for removal`}
+        className="shrink-0 h-7 px-2.5 rounded-full border border-slate-200 bg-white text-[10px] font-bold text-slate-600 hover:bg-[#f06569]/10 hover:border-[#f06569]/30 hover:text-[#f06569] transition-all duration-150"
+      >
+        Remove
+      </button>
+    </div>
+  )
+}
 
-  React.useEffect(() => {
-    setList(initial)
-  }, [initial])
+/* ---- PendingRemovalCard ---- */
+function PendingRemovalCard({
+  assignee,
+  onUndo,
+}: {
+  assignee: ProjectAssignee
+  onUndo: () => void
+}) {
+  const { employee } = assignee
+  return (
+    <div className="flex items-center justify-between gap-3 bg-[#f06569]/8 border border-[#f06569]/20 rounded-xl p-3 transition-all duration-200">
+      <div className="flex items-center gap-3 min-w-0">
+        <img
+          src={
+            employee.profilePic ||
+            `https://ui-avatars.com/api/?name=${encodeURIComponent(employee.name)}&size=32`
+          }
+          alt={employee.name}
+          className="h-8 w-8 rounded-full object-cover border border-[#f06569]/20 shadow-sm opacity-60"
+        />
+        <div className="min-w-0 leading-tight">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-bold text-slate-500 truncate line-through">
+              {employee.name}
+            </span>
+            <span className="shrink-0 text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-full bg-[#f06569]/10 text-[#f06569] border border-[#f06569]/25">
+              Pending
+            </span>
+          </div>
+          <div className="flex items-center gap-2 mt-0.5">
+            <span className="text-[10px] font-mono bg-[#f06569]/10 text-slate-400 px-1.5 py-0.5 rounded tracking-tighter">
+              {employee.employeeNo}
+            </span>
+            <span className="text-[10px] font-medium text-slate-400 uppercase tracking-widest whitespace-nowrap">
+              {employee.role}
+            </span>
+          </div>
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={onUndo}
+        aria-label={`Restore ${employee.name}`}
+        className="shrink-0 h-7 px-2.5 rounded-full border border-slate-200 bg-white text-[10px] font-bold text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition-all duration-150"
+      >
+        Undo
+      </button>
+    </div>
+  )
+}
+
+/* ---- ActionBar ---- */
+function ActionBar({
+  count,
+  onUndoAll,
+  onConfirm,
+  isConfirming,
+}: {
+  count: number
+  onUndoAll: () => void
+  onConfirm: () => void
+  isConfirming: boolean
+}) {
+  return (
+    <div className="mt-2 bg-white border border-[#f06569]/25 rounded-xl px-4 py-3 flex items-center justify-between gap-3">
+      <span className="text-[10px] font-black uppercase tracking-widest text-[#f06569]">
+        {count} assignee{count !== 1 ? "s" : ""} pending removal
+      </span>
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onUndoAll}
+          aria-label="Undo all pending removals"
+          className="h-7 px-3 rounded-lg border border-slate-200 bg-transparent text-[10px] cursor-pointer font-bold text-slate-600 hover:bg-slate-50 transition-all"
+        >
+          Undo All
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={isConfirming}
+          aria-label="Confirm removal of pending assignees"
+          className="h-7 px-3 rounded-lg bg-[#f06569] text-white text-[10px] font-bold cursor-pointer hover:bg-[#d94a55] disabled:opacity-60 transition-all flex items-center gap-1.5"
+        >
+          {isConfirming ? (
+            <>
+              <span className="h-3 w-3 border-2 border-white/30 border-t-white rounded-full animate-spin inline-block" />
+              Removing...
+            </>
+          ) : (
+            "Confirm Removal"
+          )}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/* ---- AssigneesCard ---- */
+const AssigneesCard = React.memo(({ onAddClick, projectId }: AssigneesCardProps) => {
+  const dispatch = useAppDispatch()
+  const navigate = useNavigate()
+  const { id } = useParams()
+
+  // Fine-grained selectors — this component re-renders ONLY when assignees or
+  // the remove-loading flag change, not on any other project state update
+  const manager = useAppSelector((state) => state.project.project?.projectManager?.[0] ?? null)
+  const allAssignees = useAppSelector((state) => state.project.project?.projectAssignees ?? [])
+  const isRemoving = useAppSelector((state) => state.project.loading.removeAssignee)
+
+  // Local staging — IDs only; full objects are derived from Redux
+  const [pendingRemovalIds, setPendingRemovalIds] = React.useState<number[]>([])
+
+  const activeAssignees = React.useMemo(
+    () => allAssignees.filter((a) => !pendingRemovalIds.includes(a.employee_id)),
+    [allAssignees, pendingRemovalIds]
+  )
+  const pendingAssignees = React.useMemo(
+    () => allAssignees.filter((a) => pendingRemovalIds.includes(a.employee_id)),
+    [allAssignees, pendingRemovalIds]
+  )
+  const hasPending = pendingRemovalIds.length > 0
+
+  const handleRemove = React.useCallback((employeeId: number) => {
+    setPendingRemovalIds((prev) => [...prev, employeeId])
+  }, [])
+
+  const handleUndo = React.useCallback((employeeId: number) => {
+    setPendingRemovalIds((prev) => prev.filter((x) => x !== employeeId))
+  }, [])
+
+  const handleUndoAll = React.useCallback(() => setPendingRemovalIds([]), [])
+
+  const handleConfirmRemoval = async () => {
+    if (pendingRemovalIds.length === 0) return
+    const idsToRemove = [...pendingRemovalIds]
+    const snapshot = [...allAssignees] // capture before optimistic removal for rollback
+
+    // Optimistic: remove from Redux immediately, clear staging
+    dispatch(removeAssigneeOptimistic(idsToRemove))
+    setPendingRemovalIds([])
+
+    try {
+      await dispatch(deleteAssignee({ projectId, employee_ids: idsToRemove })).unwrap()
+      toast.success(
+        `${idsToRemove.length} assignee${idsToRemove.length !== 1 ? "s" : ""} removed successfully`
+      )
+    } catch {
+      // Rollback Redux to pre-removal state
+      dispatch(rollbackAssignees(snapshot))
+      toast.error("Failed to remove assignees. Changes reverted.")
+    }
+  }
 
   return (
-    <div
-      className="rounded-2xl h-full border p-5"
-      style={{
-        background: "var(--card)",
-        borderColor: "var(--card-border)",
-        boxShadow: "var(--card-shadow)",
-      }}
-    >
+    <div className="border border-slate-100 shadow-sm rounded-2xl p-5 h-full flex flex-col">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-xl font-semibold" style={{ color: "var(--text)" }}>
-            Project Assignees
-          </h3>
-          <p className="mt-1 text-xs" style={{ color: "var(--muted)" }}>
-            Add/remove assignees
-          </p>
+          <h3 className="text-xl font-semibold text-slate-900">Project Assignees</h3>
+          <p className="mt-1 text-xs text-slate-500">Add/remove assignees</p>
         </div>
-
         <div className="flex items-center gap-2">
           <button
             onClick={onAddClick}
@@ -290,67 +423,113 @@ function AssigneesCard({ initial, onAddClick }: { initial: Assignee[], onAddClic
             Add Assignee
           </button>
           <button
-            onClick={() => navigate("/project/p1/workdiary")}
+            onClick={() => navigate(`/project/${id}/workdiary`)}
             className="h-8 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-3 rounded-lg cursor-pointer text-[10px] font-bold transition-colors shadow-sm"
           >
-            View work Diary
+            View Work Diary
           </button>
         </div>
       </div>
 
-      <div
-        className="mt-4 space-y-2 pr-2"
-        style={{
-          maxHeight: 8 * 53,
-          overflowY: list.length > 6 ? "auto" : "visible",
-        }}
-      >
-        {list.map((a) => (
-          <div
-            key={a.id}
-            className="flex items-center justify-between gap-3 rounded-xl border px-3 py-2"
-            style={{ borderColor: "var(--card-border)", background: "#fff" }}
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <img
-                src={a.avatarUrl}
-                alt={a.name}
-                className="h-10 w-10 rounded-full object-cover border"
-                style={{ borderColor: "var(--card-border)" }}
-              />
-
-              <div className="min-w-0 leading-tight">
-                <div className="truncate text-sm font-semibold" style={{ color: "var(--text)" }}>
-                  {a.name}
+      <div className="mt-4 flex-1 flex flex-col min-h-0">
+        <div
+          className="overflow-y-auto scrollbar-thin pr-2 space-y-4"
+          style={{ maxHeight: hasPending ? 360 : 430 }}
+        >
+          {/* Project Manager — always on top */}
+          {manager && (
+            <div>
+              <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">
+                Project Manager
+              </p>
+              <div className="flex items-center gap-3 bg-white border border-slate-100 rounded-xl p-3 shadow-sm">
+                <img
+                  src={
+                    manager.profilePic ||
+                    `https://ui-avatars.com/api/?name=${encodeURIComponent(manager.name)}&size=32`
+                  }
+                  alt={manager.name}
+                  className="h-8 w-8 rounded-full object-cover border border-slate-100 shadow-sm"
+                />
+                <div className="min-w-0 leading-tight flex-1">
+                  <div className="text-sm font-bold text-slate-900 truncate">{manager.name}</div>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className="text-[10px] font-mono bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded tracking-tighter">
+                      {`EMP-${manager.id}`}
+                    </span>
+                    <span className="text-[10px] font-medium text-slate-400 uppercase tracking-widest whitespace-nowrap">
+                      {manager.role}
+                    </span>
+                  </div>
                 </div>
-                <div className="truncate text-xs mt-0.5" style={{ color: "var(--muted)" }}>
-                  {a.email}
-                </div>
-                <div className="truncate text-[11px] mt-1" style={{ color: "rgba(15,23,42,0.65)" }}>
-                  {a.role}
-                </div>
+                <span className="shrink-0 text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-500 border border-indigo-100">
+                  Manager
+                </span>
               </div>
             </div>
+          )}
 
-            <button
-              type="button"
-              onClick={() => setList((prev) => prev.filter((x) => x.id !== a.id))}
-              className="shrink-0 h-7 px-2.5 rounded-full border border-slate-200 bg-white text-[10px] font-bold text-slate-600 hover:bg-slate-50 transition-colors shadow-xs"
-            >
-              Remove
-            </button>
+          {/* Active Assignees */}
+          <div className="flex flex-col min-h-0">
+            <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2 block">
+              Assignees
+            </p>
+            <div className="space-y-2">
+              {activeAssignees.length === 0 ? (
+                <p className="text-xs py-4 text-center text-slate-400">No assignees yet.</p>
+              ) : (
+                activeAssignees.map((a) => (
+                  <AssigneeCard
+                    key={a.employee_id}
+                    assignee={a}
+                    onRemove={() => handleRemove(a.employee_id)}
+                  />
+                ))
+              )}
+            </div>
           </div>
-        ))}
-      </div>
 
-      {list.length > 4 && (
-        <div className="mt-3 text-[11px]" style={{ color: "var(--muted)" }}>
-          Showing {Math.min(4, list.length)} of {list.length}. Scroll to view more.
+          {/* Pending Removals — derived from Redux, staged locally by ID */}
+          {hasPending && (
+            <div>
+              <p className="text-[10px] font-black uppercase text-[#f06569] tracking-widest mb-2 block">
+                Pending Removals
+              </p>
+              <div className="space-y-2">
+                {pendingAssignees.map((a) => (
+                  <PendingRemovalCard
+                    key={a.employee_id}
+                    assignee={a}
+                    onUndo={() => handleUndo(a.employee_id)}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
-      )}
+
+        {/* Scroll hint — outside scroll container so it never scrolls away */}
+        {(activeAssignees.length > 5 || (manager && activeAssignees.length > 4)) && (
+          <p className="mt-2 text-[10px] text-slate-400 uppercase tracking-widest font-bold text-left">
+            SCROLL TO VIEW ALL TEAM MEMBERS
+          </p>
+        )}
+
+        {/* ActionBar — uses Redux loading.removeAssignee for the spinner */}
+        {hasPending && (
+          <div className="mt-auto pt-2">
+            <ActionBar
+              count={pendingRemovalIds.length}
+              onUndoAll={handleUndoAll}
+              onConfirm={handleConfirmRemoval}
+              isConfirming={isRemoving}
+            />
+          </div>
+        )}
+      </div>
     </div>
   )
-}
+})
 
 /* -------------------------------------------------------------------------- */
 /* PAGE                                                                        */
@@ -360,19 +539,17 @@ const ProjectDetails = () => {
   const { id } = useParams()
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
-  const { projectDetail, detailLoading } = useAppSelector((state) => state.project)
+  const projectDetail = useAppSelector((state) => state.project.project)
+  const detailLoading = useAppSelector((state) => state.project.loading.project)
   const { scopes } = useAppSelector((state) => state.scope)
-
-
 
   React.useEffect(() => {
     if (id) {
-      dispatch(fetchProjectDetail(id))
-      dispatch(fetchScopes(id))
+      dispatch(fetchProjectDetail({ id }))
+      dispatch(fetchScopes({ projectId: id }))
     }
   }, [id, dispatch])
 
-  const [isModalOpen, setIsModalOpen] = useState(false)
   const [isAddAssigneeModalOpen, setIsAddAssigneeModalOpen] = useState(false)
   const [showFullDesc, setShowFullDesc] = React.useState(false)
   const [searchParams] = useSearchParams();
@@ -409,7 +586,21 @@ const ProjectDetails = () => {
     setImagePos({ x: 0, y: 0 });
   }
 
-  if (detailLoading) {
+  // Must be declared before any early returns — Rules of Hooks
+  const scopeTasks = React.useMemo(() => scopes.map((s) => ({
+    id: s.id as number,
+    title: s.scope_title,
+    status: s.status || "N/A",
+    assignees: [],
+    baseBudget: s.initial_fund ?? 0,
+    variationAmount: s.variation ?? 0,
+    dueDate: s.end_date || "",
+    priority: "Medium" as const,
+    progress: s.pm_visibility ?? 0,
+    type: s.scope_type || "N/A",
+  })), [scopes])
+
+  if (detailLoading && !projectDetail) {
     return (
       <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
         <div className="overflow-y-auto flex-1 w-full bg-slate-50/20">
@@ -446,7 +637,7 @@ const ProjectDetails = () => {
     description: projectDetail.projectDescription,
     startDate: projectDetail.startDate ? new Date(projectDetail.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : "-",
     deliveryDate: projectDetail.endDate ? new Date(projectDetail.endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : "-",
-    projectManager: projectDetail.projectManager?.map(m => m.name).join(', ') || "Unassigned",
+    projectManager: projectDetail.projectManager?.map((m: { name: string }) => m.name).join(', ') || "Unassigned",
     clientName: projectDetail.customer?.orgName || "-",
     location: projectDetail.address || null,
     assigneeStrength: projectDetail.projectManager?.length || 0,
@@ -735,7 +926,7 @@ const ProjectDetails = () => {
                     </div>
 
                     {/* RIGHT: Progress Circle */}
-                    <div className="flex flex-col items-center justify-center lg:min-w-[200px]">
+                    <div className="flex flex-col items-center justify-center lg:min-w-50">
                       {/* <div className="relative flex items-center justify-center">
           <svg className="h-32 w-32 transform -rotate-90">
             <circle cx="64" cy="64" r="58" stroke="#f1f5f9" strokeWidth="10" fill="transparent" />
@@ -804,19 +995,18 @@ const ProjectDetails = () => {
                 </div>
               </section>
 
-              <div className=" grid  lg:grid-col-2 xl:grid-cols-3 gap-4">
-                <div className=" lg:col-span-1 xl:col-span-2">
-
-                  <ProjectFinancialOverview admin={admin} />
-                  <ProjectAnalyticsWidget subProjects={isFinancial ? subProjectsFinancial : subProjectsHourly as any} setIsFinancial={setIsFinancial} />
-                </div>
-                <div>
-                  <AssigneesCard 
-                    initial={projectDetail.projectManager || []} 
-                    onAddClick={() => setIsAddAssigneeModalOpen(true)}
+              <div className="grid lg:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div className="lg:col-span-1 xl:col-span-2 flex flex-col gap-4">
+                  <MemoizedProjectFinancialOverview admin={admin} />
+                  <MemoizedProjectAnalyticsWidget
+                    subProjects={isFinancial ? subProjectsFinancial : subProjectsHourly as any}
+                    setIsFinancial={setIsFinancial}
                   />
                 </div>
-
+                <AssigneesCard
+                  onAddClick={() => setIsAddAssigneeModalOpen(true)}
+                  projectId={id!}
+                />
               </div>
               {/* ANALYTICS + TOTAL GROWTH */}
               {/* <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -899,21 +1089,10 @@ const ProjectDetails = () => {
               {/* </section> */}
               {
                 admin &&
-                <InvoiceTable />
+                <MemoizedInvoiceTable />
               }
 
-              <ProjectStatusPanel setIsOpen={setIsModalOpen} tasks={scopes.map((s) => ({
-                id: s.id as number,
-                title: s.scope_title,
-                status: s.status || "N/A",
-                assignees: [],
-                baseBudget: s.initial_fund ?? 0,
-                variationAmount: s.variation ?? 0,
-                dueDate: s.end_date || "",
-                priority: "Medium" as const,
-                progress: s.pm_visibility ?? 0,
-                type: s.scope_type || "N/A",
-              }))} admin={admin} projectId={id} />
+              <MemoizedProjectStatusPanel tasks={scopeTasks} admin={admin} projectId={id} projectAssignees={projectDetail?.projectAssignees ?? []} />
               {/* <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2">
             </div>
@@ -1009,20 +1188,13 @@ const ProjectDetails = () => {
           </div>
         </div>
       )}
-      <CreateScopeModal
-        isOpen={isModalOpen}
-        setIsOpen={setIsModalOpen}
-        projectId={id ?? ""}
-        totalProjectBudget={project.totalBudget ?? 0}
-        alreadyAllocated={0}
-      />
 
       {projectDetail && (
         <AddAssigneeModal
           isOpen={isAddAssigneeModalOpen}
           onClose={() => setIsAddAssigneeModalOpen(false)}
           projectId={id!}
-          existingAssigneeIds={(projectDetail.projectManager || []).map((m: any) => m.id)}
+          existingAssigneeIds={(projectDetail.projectAssignees ?? []).map((a: ProjectAssignee) => a.employee_id)}
         />
       )}
     </>

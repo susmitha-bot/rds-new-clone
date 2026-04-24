@@ -22,7 +22,8 @@ import type { AppDispatch, RootState } from "@/store/store"
 
 const ProjectList = () => {
   const dispatch = useDispatch<AppDispatch>();
-  const { projects, loading, pagination } = useSelector((state: RootState) => state.project);
+  const { projects, loading: loadingState, pagination } = useSelector((state: RootState) => state.project);
+  const loading = loadingState.list;
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [pageSize, setPageSize] = useState(10)
