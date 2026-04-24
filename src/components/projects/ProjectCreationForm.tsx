@@ -294,7 +294,7 @@ export default function ProjectCreationForm() {
   const { currencies } = useSelector((state: RootState) => state.currency);
   const { customers } = useSelector((state: RootState) => state.customer);
   const { teams: microsoftTeams } = useSelector((state: RootState) => state.microsoftTeam);
-  const { loading: projectLoading, success: projectSuccess, managers, createdProject, projectDetail, industryTypes } = useSelector((state: RootState) => state.project);
+  const { loading: projectLoading, success: projectSuccess, managers, createdProject, project: projectDetail, industryTypes } = useSelector((state: RootState) => state.project);
 
   const [searchParams] = useSearchParams();
   const editId = searchParams.get('editProject');
@@ -332,7 +332,7 @@ export default function ProjectCreationForm() {
     dispatch(fetchIndustryTypes());
 
     if (editId) {
-      dispatch(fetchProjectDetail(editId));
+      dispatch(fetchProjectDetail({ id: editId }));
     } else {
       // If we're not in edit mode, ensure form is clean
       setFormData(initialFormState);
@@ -1032,10 +1032,10 @@ export default function ProjectCreationForm() {
         </button>
         <button
           onClick={handleInitializeProject}
-          disabled={projectLoading}
+          disabled={projectLoading.list}
           className="px-8 py-2.5 rounded-lg bg-slate-900 text-white shadow-lg hover:bg-slate-700 font-semibold flex items-center gap-2 transition-all disabled:opacity-50"
         >
-          {projectLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
+          {projectLoading.list ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
           {isEditMode ? 'Update Project' : 'Initialize Project'}
         </button>
       </div>

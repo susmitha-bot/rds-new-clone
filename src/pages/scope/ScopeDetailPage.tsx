@@ -22,9 +22,7 @@ import {
   CheckCircle2,
   FileText,
   AlertCircle,
-  MoreVertical,
   Check,
-  X,
   Upload,
   ChevronDown,
 } from "lucide-react"
@@ -465,7 +463,7 @@ const ScopeDetailpage = () => {
         },
       })).unwrap()
       toast.success("Activity claim updated successfully.")
-      dispatch(fetchActivityClaims())
+      dispatch(fetchActivityClaims({}))
       setEditingClaim(null)
     } catch (err: any) {
       toast.error(err || "Failed to update activity claim.")
