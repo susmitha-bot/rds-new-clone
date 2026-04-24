@@ -1,9 +1,9 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { getPurchaseOrders, updatePurchaseOrder } from "@/store/slices/purchaseOrderSlice"
+import { getPurchaseOrders, updatePurchaseOrder, cancelPurchaseOrder, approvePurchaseOrder } from "@/store/slices/purchaseOrderSlice"
 import { getSpecifications } from "@/store/slices/specificationSlice"
 import {
     Plus,
@@ -41,9 +41,77 @@ import { type AssetFormValues } from "@/components/assets/AssetForm"
 import { type Asset, type SoftwareAsset } from "@/components/assets/asset-types"
 import { injectAssetsFromPO } from "@/lib/purchaseOrderAssetInjections"
 import { defaultSystems, defaultHrAssets, defaultSoftwareAssets } from "@/components/assets/seed-data"
+import { buildMergedPurchaseOrderPdf, downloadBlob } from "@/lib/poToPdf"
+import PurchaseOrderForm from "@/components/purchase-orders/PurchaseOrderForm"
+import { toast } from "sonner"
 
 import { useDebounce } from "@/hooks/use-debounce"
 import { Loader2 } from "lucide-react"
+
+// Save with native file picker (shows "Save As" dialog); falls back to auto-download
+async function saveWithDialog(blob: Blob, filename: string) {
+    if ('showSaveFilePicker' in window) {
+        try {
+            const handle = await (window as any).showSaveFilePicker({
+                suggestedName: filename,
+                types: [{ description: 'PDF File', accept: { 'application/pdf': ['.pdf'] } }],
+            });
+            const writable = await handle.createWritable();
+            await writable.write(blob);
+            await writable.close();
+            return;
+        } catch (e: any) {
+            if (e?.name === 'AbortError') return; // user cancelled
+        }
+    }
+    downloadBlob(blob, filename);
+}
+
+// Renders the PO form off-screen, generates a merged PDF, saves it, then calls onDone.
+function POExportRenderer({ po, onDone }: { po: PurchaseOrder; onDone: () => void }) {
+    const containerRef = useRef<HTMLDivElement>(null);
+    const exportStartedRef = useRef(false);
+
+    useEffect(() => {
+        if (exportStartedRef.current) return;
+        exportStartedRef.current = true;
+        const run = async () => {
+            if (!containerRef.current) return;
+            // Wait for PurchaseOrderForm's layout effects to settle (splitLevel measurement)
+            await new Promise(r => setTimeout(r, 900));
+            if (!containerRef.current) return;
+            try {
+                const effectiveQuoteFile = po.quoteFile;
+                const blob = await buildMergedPurchaseOrderPdf(containerRef.current, effectiveQuoteFile);
+                const safeId = (po.id || 'purchase-order').replace(/[^a-z0-9_-]/gi, '_');
+                await saveWithDialog(blob, `${safeId}.pdf`);
+                toast.success('PDF exported successfully', { id: 'po-export', duration: 2000 });
+            } catch (e) {
+                console.error('PDF export failed:', e);
+                toast.error('Failed to export PDF', { id: 'po-export', duration: 4000 });
+            }
+            onDone();
+        };
+        run();
+    }, []);
+
+    return (
+        <div
+            ref={containerRef}
+            style={{
+                position: 'fixed',
+                left: '-10000px',
+                top: 0,
+                width: '210mm',
+                pointerEvents: 'none',
+                zIndex: -1,
+                visibility: 'hidden',
+            }}
+        >
+            <PurchaseOrderForm po={po} readOnly={true} />
+        </div>
+    );
+}
 
 const PurchaseOrderPage = () => {
     const navigate = useNavigate()
@@ -57,6 +125,8 @@ const PurchaseOrderPage = () => {
     const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
     const [pendingAssets, setPendingAssets] = useState<AssetFormValues[]>([])
     const [editAssetsSeed, setEditAssetsSeed] = useState<AssetFormValues[] | undefined>(undefined)
+    const [exportingPO, setExportingPO] = useState<PurchaseOrder | null>(null)
+    const [isExporting, setIsExporting] = useState(false)
 
     // Controlled table states
     const [search, setSearch] = useState("")
@@ -151,12 +221,42 @@ const PurchaseOrderPage = () => {
         }
     };
 
-    const handleDeletePO = (id: string) => {
-        if (confirm(`Are you sure you want to cancel/delete PO: ${id}?`)) {
-           // Wait, backend has NO delete API in user examples, but I can dispatch a cancel payload
-           dispatch(updatePurchaseOrder({ poId: id, payload: { status: 'cancelled' } }));
+    const handleDeletePO = async (id: string) => {
+        try {
+            await dispatch(cancelPurchaseOrder(id)).unwrap();
+            toast.success('Purchase order cancelled');
+            dispatch(getPurchaseOrders({
+                page: pagination.pageIndex + 1,
+                limit: pagination.pageSize,
+                search: debouncedSearch,
+                filters: columnFilters
+            }));
+        } catch (err: any) {
+            toast.error(err || 'Failed to cancel purchase order');
         }
     }
+
+    const handleApproveReject = async (id: string, action: 'approved' | 'rejected', description: string) => {
+        try {
+            await dispatch(approvePurchaseOrder({ poId: id, payload: { status: action, description } })).unwrap();
+            toast.success(`Purchase order ${action === 'approved' ? 'approved' : 'rejected'} successfully`);
+            dispatch(getPurchaseOrders({
+                page: pagination.pageIndex + 1,
+                limit: pagination.pageSize,
+                search: debouncedSearch,
+                filters: columnFilters
+            }));
+        } catch (err: any) {
+            toast.error(err || `Failed to ${action} purchase order`);
+        }
+    }
+
+    const handleExportPO = (po: PurchaseOrder) => {
+        if (isExporting) return;
+        setIsExporting(true);
+        toast.loading('Preparing PDF...', { id: 'po-export' });
+        setExportingPO(po);
+    };
 
     const handleViewPO = (po: PurchaseOrder) => {
         // Ensure preview always shows standard terms/gst/notes if they are short or missing
@@ -214,6 +314,8 @@ const PurchaseOrderPage = () => {
                         onDelete={handleDeletePO}
                         onView={handleViewPO}
                         onStatusChange={handleStatusChange}
+                        onApproveReject={handleApproveReject}
+                        onExport={handleExportPO}
                         pageCount={serverPagination?.totalPages || 1}
                         rowCount={serverPagination?.total || 0}
                         pagination={pagination}
@@ -277,8 +379,16 @@ const PurchaseOrderPage = () => {
                 </DialogContent>
             </Dialog>
 
-            {/* SEED DATA COMPONENT REMOVED */}
-            {/* <SeedPOs /> */}
+            {/* Off-screen renderer for PDF export */}
+            {exportingPO && (
+                <POExportRenderer
+                    po={exportingPO}
+                    onDone={() => {
+                        setExportingPO(null);
+                        setIsExporting(false);
+                    }}
+                />
+            )}
 
             <PurchaseOrderPreviewModal
                 isOpen={isViewPOOpen}

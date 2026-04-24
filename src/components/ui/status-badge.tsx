@@ -16,7 +16,6 @@ export type ValidStatus =
     | string;
 
 export const StatusBadge = ({ status }: { status: ValidStatus }) => {
-    // Styles match InvoiceTable exact appearance with fallbacks for unknown statuses, but using original colors
     const styles: Record<string, string> = {
         // Invoices
         "Paid": "bg-emerald-50 text-emerald-500 font-medium border-emerald-200 rounded-xl",
@@ -24,13 +23,20 @@ export const StatusBadge = ({ status }: { status: ValidStatus }) => {
         "Pending": "bg-blue-50 text-blue-500 border-blue-200 font-medium rounded-xl",
         "Overdue": "bg-rose-50 text-rose-500 border-rose-200 font-medium rounded-xl",
 
-        // Purchase Orders (Original Colors: #79BDB8, amber, red, violet)
-        "Approved": "bg-[#79BDB8]/10 text-[#79BDB8] border-[#79BDB8]/30 font-medium rounded-xl",
-        "Waiting for Approval": "bg-amber-50 text-amber-500 border-amber-200 font-medium rounded-xl",
-        "Rejected": "bg-red-50 text-red-500 border-red-200 font-medium rounded-xl",
-        "Purchased": "bg-violet-50 text-violet-500 border-violet-200 font-medium rounded-xl",
+        // Purchase Orders — display (title case)
+        "Approved": "bg-teal-50 text-teal-600 border-teal-200 font-medium rounded-xl",
+        "Waiting for Approval": "bg-amber-50 text-amber-600 border-amber-200 font-medium rounded-xl",
+        "Rejected": "bg-rose-50 text-rose-500 border-rose-200 font-medium rounded-xl",
+        "Purchased": "bg-indigo-50 text-indigo-500 border-indigo-200 font-medium rounded-xl",
 
-        // Assets (Original Colors: emerald, #7a9cbc, amber, red)
+        // Purchase Orders — snake_case (from backend)
+        "approved": "bg-teal-50 text-teal-600 border-teal-200 font-medium rounded-xl",
+        "waiting_for_approval": "bg-amber-50 text-amber-600 border-amber-200 font-medium rounded-xl",
+        "rejected": "bg-rose-50 text-rose-500 border-rose-200 font-medium rounded-xl",
+        "mark_as_purchased": "bg-indigo-50 text-indigo-500 border-indigo-200 font-medium rounded-xl",
+        "cancelled": "bg-slate-100 text-slate-400 border-slate-200 font-medium rounded-xl",
+
+        // Assets
         "Available": "bg-emerald-50 text-emerald-500 border-emerald-200 font-medium rounded-xl",
         "In Use": "bg-[#7a9cbc]/10 text-[#7a9cbc] border-[#7a9cbc]/30 font-medium rounded-xl",
         "Maintenance": "bg-amber-50 text-amber-500 border-amber-200 font-medium rounded-xl",
@@ -47,13 +53,24 @@ export const StatusBadge = ({ status }: { status: ValidStatus }) => {
         "Archived": "bg-slate-50 text-slate-500 border-slate-200 font-medium rounded-xl",
     };
 
-    const currentStyle = styles[status] || "bg-slate-50 text-slate-500 border-slate-200 font-medium rounded-xl";
+    const displayText = status.replace(/_/g, ' ').toUpperCase();
+
+    let currentStyle = styles[status];
+    if (!currentStyle) {
+        if (status.startsWith('approved_by_')) {
+            currentStyle = "bg-emerald-50 text-emerald-600 border-emerald-200 font-medium rounded-xl";
+        } else if (status.startsWith('rejected_by_')) {
+            currentStyle = "bg-red-50 text-red-500 border-red-200 font-medium rounded-xl";
+        } else {
+            currentStyle = "bg-slate-50 text-slate-500 border-slate-200 font-medium rounded-xl";
+        }
+    }
 
     return (
         <div
             className={`inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold border uppercase tracking-wide ${currentStyle}`}
         >
-            {status}
+            {displayText}
         </div>
     );
 };

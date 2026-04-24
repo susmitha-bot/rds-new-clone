@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>PO Log — Full Page Mockup</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Inter, system-ui, sans-serif; background: #f1f5f9; display: flex; align-items: center; justify-content: center; min-height: 100vh; gap: 32px; padding: 32px; }
+  .frame { width: 900px; height: 620px; background: #fff; border-radius: 12px; box-shadow: 0 8px 40px rgba(0,0,0,0.13); overflow: hidden; display: flex; border: 1px solid #e2e8f0; cursor: pointer; transition: box-shadow 0.2s, border-color 0.2s; }
+  .frame:hover { box-shadow: 0 12px 48px rgba(0,0,0,0.18); border-color: #94a3b8; }
+  .frame.selected { border: 2px solid #334155; box-shadow: 0 0 0 4px #e2e8f0; }
+  .sidebar { width: 56px; background: #fff; border-right: 1px solid #f1f5f9; display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 6px; flex-shrink: 0; }
+  .sb-icon { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+  .sb-icon svg { width: 16px; height: 16px; color: #94a3b8; }
+  .sb-icon.active { background: #f1f5f9; }
+  .sb-icon.active svg { color: #334155; }
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .topbar { height: 48px; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; padding: 0 16px; gap: 8px; flex-shrink: 0; background: #fff; }
+  .sep { width: 1px; height: 16px; background: #e2e8f0; margin: 0 4px; }
+  .back-btn { display: flex; align-items: center; gap: 4px; color: #94a3b8; font-size: 11px; font-weight: 600; padding: 3px 6px; border-radius: 5px; cursor: pointer; }
+  .back-btn:hover { background: #f8fafc; color: #475569; }
+  .content { flex: 1; overflow-y: auto; background: #fff; }
+  .content::-webkit-scrollbar { width: 4px; }
+  .content::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 4px; }
+  .inner { max-width: 560px; margin: 0 auto; padding: 24px 28px; }
+  .page-header { display: flex; align-items: flex-start; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 18px; margin-bottom: 24px; }
+  .page-title { font-size: 22px; font-weight: 700; letter-spacing: -0.03em; color: #1e293b; margin-bottom: 4px; }
+  .page-sub { font-size: 12px; color: #94a3b8; }
+  .po-mono { font-family: monospace; font-weight: 700; background: #f1f5f9; padding: 1px 6px; border-radius: 4px; color: #475569; font-size: 10px; }
+  .entry-count { font-size: 10px; font-weight: 700; color: #64748b; background: #f1f5f9; padding: 4px 12px; border-radius: 99px; white-space: nowrap; margin-top: 2px; }
+  .cycle-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .cycle-label { font-size: 9px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.18em; color: #94a3b8; white-space: nowrap; }
+  .cycle-line { flex: 1; height: 1px; background: #f1f5f9; }
+  .timeline-entry { display: flex; gap: 14px; }
+  .dot-col { display: flex; flex-direction: column; align-items: center; width: 14px; flex-shrink: 0; padding-top: 6px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+  .dot.teal { background: #2dd4bf; box-shadow: 0 0 0 3px #ccfbf1; }
+  .dot.rose { background: #fb7185; box-shadow: 0 0 0 3px #ffe4e6; }
+  .vline { width: 1px; background: #e2e8f0; flex: 1; margin-top: 5px; min-height: 24px; }
+  .card { flex: 1; background: #fff; border: 1px solid #f1f5f9; border-radius: 12px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 10px; }
+  .badge { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; padding: 3px 8px; border-radius: 5px; border: 1px solid; }
+  .badge.teal { background: #f0fdfa; color: #0d9488; border-color: #99f6e4; }
+  .badge.rose { background: #fff1f2; color: #f43f5e; border-color: #fecdd3; }
+  .card-date { font-size: 10px; color: #94a3b8; font-weight: 500; white-space: nowrap; }
+  .meta-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .meta-text { font-size: 10px; color: #64748b; font-weight: 600; }
+  .meta-dot { color: #e2e8f0; font-size: 12px; }
+  .meta-name { font-size: 10px; color: #64748b; }
+  .meta-tag { font-size: 9px; font-weight: 700; color: #94a3b8; background: #f1f5f9; padding: 1px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .no-desc { font-size: 10px; color: #cbd5e1; font-style: italic; }
+  .quote-box { background: #f8fafc; border-left: 2px solid #e2e8f0; border-radius: 0 8px 8px 0; padding: 8px 12px; }
+  .quote-text { font-size: 10px; color: #475569; font-style: italic; }
+  .label { font-size: 11px; font-weight: 600; color: #334155; text-align: center; margin-top: 12px; }
+  .sublabel { font-size: 10px; color: #94a3b8; text-align: center; margin-top: 3px; }
+  .selected-badge { display: none; background: #1e293b; color: #fff; font-size: 10px; font-weight: 700; padding: 4px 12px; border-radius: 99px; text-align: center; margin-top: 8px; }
+  .frame.selected .selected-badge { display: inline-block; }
+  .wrapper { display: flex; flex-direction: column; align-items: center; }
+  h1.page-heading { font-size: 22px; font-weight: 700; text-align: center; color: #1e293b; margin-bottom: 6px; letter-spacing: -0.02em; }
+  p.page-desc { font-size: 13px; color: #94a3b8; text-align: center; margin-bottom: 32px; }
+</style>
+</head>
+<body>
+
+<!-- Option A1 -->
+<div class="wrapper">
+  <div class="frame" id="a1" onclick="selectOption('a1')">
+    <!-- Sidebar (icon-only, like collapsed app sidebar) -->
+    <div class="sidebar">
+      <div style="width:24px;height:24px;background:#1e293b;border-radius:6px;margin-bottom:8px;"></div>
+      <div class="sb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+      <div class="sb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg></div>
+      <div class="sb-icon active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg></div>
+      <div class="sb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg></div>
+      <div class="sb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14"/></svg></div>
+    </div>
+
+    <!-- Main content area -->
+    <div class="main">
+      <!-- Top bar -->
+      <div class="topbar">
+        <!-- Hamburger -->
+        <div style="display:flex;flex-direction:column;gap:3px;cursor:pointer;padding:4px;">
+          <div style="width:14px;height:1.5px;background:#94a3b8;border-radius:2px;"></div>
+          <div style="width:14px;height:1.5px;background:#94a3b8;border-radius:2px;"></div>
+          <div style="width:14px;height:1.5px;background:#94a3b8;border-radius:2px;"></div>
+        </div>
+        <div class="sep"></div>
+        <div class="back-btn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 19l-7-7 7-7"/></svg>
+          Purchase Orders
+        </div>
+        <div class="sep"></div>
+        <span style="font-size:10px;font-family:monospace;font-weight:700;color:#64748b;background:#f1f5f9;padding:1px 7px;border-radius:4px;">RDS-LPO-043</span>
+        <div class="sep"></div>
+        <span style="font-size:12px;font-weight:700;color:#1e293b;">Activity Log</span>
+      </div>
+
+      <!-- Page content -->
+      <div class="content">
+        <div class="inner">
+
+          <!-- Page heading — same as PO page -->
+          <div class="page-header">
+            <div>
+              <div class="page-title">Activity Log</div>
+              <div class="page-sub">
+                Approval history for <span class="po-mono">RDS-LPO-043</span>
+              </div>
+            </div>
+            <span class="entry-count">2 entries</span>
+          </div>
+
+          <!-- Cycle 2 -->
+          <div class="cycle-row">
+            <span class="cycle-label">Cycle 2</span>
+            <div class="cycle-line"></div>
+          </div>
+
+          <!-- Approved entry -->
+          <div class="timeline-entry" style="margin-bottom:16px;">
+            <div class="dot-col">
+              <div class="dot teal"></div>
+              <div class="vline"></div>
+            </div>
+            <div class="card" style="margin-bottom:16px;">
+              <div class="card-top">
+                <span class="badge teal">✓ Approved Phase 1</span>
+                <span class="card-date">Apr 23, 2026 · 1:06 PM</span>
+              </div>
+              <div class="meta-row">
+                <span class="meta-text">Phase 1</span>
+                <span class="meta-dot">·</span>
+                <span class="meta-name">Vibin Sagar</span>
+                <span class="meta-tag">Manager</span>
+              </div>
+              <span class="no-desc">No description provided</span>
+            </div>
+          </div>
+
+          <!-- Cycle 1 -->
+          <div class="cycle-row" style="margin-top:8px;">
+            <span class="cycle-label">Cycle 1</span>
+            <div class="cycle-line"></div>
+          </div>
+
+          <!-- Rejected entry -->
+          <div class="timeline-entry">
+            <div class="dot-col">
+              <div class="dot rose"></div>
+            </div>
+            <div class="card">
+              <div class="card-top">
+                <span class="badge rose">✗ Rejected Phase 1</span>
+                <span class="card-date">Apr 23, 2026 · 1:02 PM</span>
+              </div>
+              <div class="meta-row">
+                <span class="meta-text">Phase 1</span>
+                <span class="meta-dot">·</span>
+                <span class="meta-name">Vibin Sagar</span>
+                <span class="meta-tag">Manager</span>
+              </div>
+              <div class="quote-box">
+                <span class="quote-text">"not qualified"</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="label">Option A1 — Centered content (max-w-350)</div>
+  <div class="sublabel">Same width constraint as detail/settings pages</div>
+  <div class="selected-badge">✓ Selected</div>
+</div>
+
+
+<!-- Option A2 — Full width like PO list page -->
+<div class="wrapper">
+  <div class="frame" id="a2" onclick="selectOption('a2')">
+    <div class="sidebar">
+      <div style="width:24px;height:24px;background:#1e293b;border-radius:6px;margin-bottom:8px;"></div>
+      <div class="sb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+      <div class="sb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg></div>
+      <div class="sb-icon active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 01-8 0"/></svg></div>
+      <div class="sb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg></div>
+      <div class="sb-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 010 14.14M4.93 4.93a10 10 0 000 14.14"/></svg></div>
+    </div>
+
+    <div class="main">
+      <div class="topbar">
+        <div style="display:flex;flex-direction:column;gap:3px;cursor:pointer;padding:4px;">
+          <div style="width:14px;height:1.5px;background:#94a3b8;border-radius:2px;"></div>
+          <div style="width:14px;height:1.5px;background:#94a3b8;border-radius:2px;"></div>
+          <div style="width:14px;height:1.5px;background:#94a3b8;border-radius:2px;"></div>
+        </div>
+        <div class="sep"></div>
+        <div class="back-btn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 19l-7-7 7-7"/></svg>
+          Purchase Orders
+        </div>
+        <div class="sep"></div>
+        <span style="font-size:10px;font-family:monospace;font-weight:700;color:#64748b;background:#f1f5f9;padding:1px 7px;border-radius:4px;">RDS-LPO-043</span>
+        <div class="sep"></div>
+        <span style="font-size:12px;font-weight:700;color:#1e293b;">Activity Log</span>
+      </div>
+
+      <!-- Full width content — like PO list page (max-w-400, wider) -->
+      <div class="content">
+        <div style="max-width:680px;margin:0 auto;padding:24px 28px;">
+
+          <!-- Page heading -->
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;border-bottom:1px solid #f1f5f9;padding-bottom:18px;margin-bottom:24px;">
+            <div>
+              <div style="font-size:22px;font-weight:700;letter-spacing:-0.03em;color:#1e293b;margin-bottom:4px;">Activity Log</div>
+              <div style="font-size:12px;color:#94a3b8;">
+                Approval history for <span style="font-family:monospace;font-weight:700;background:#f1f5f9;padding:1px 6px;border-radius:4px;color:#475569;font-size:10px;">RDS-LPO-043</span>
+              </div>
+            </div>
+            <span style="font-size:10px;font-weight:700;color:#64748b;background:#f1f5f9;padding:4px 12px;border-radius:99px;white-space:nowrap;margin-top:2px;">2 entries</span>
+          </div>
+
+          <!-- Cycle 2 -->
+          <div class="cycle-row">
+            <span class="cycle-label">Cycle 2</span>
+            <div class="cycle-line"></div>
+          </div>
+
+          <!-- Approved -->
+          <div class="timeline-entry" style="margin-bottom:16px;">
+            <div class="dot-col">
+              <div class="dot teal"></div>
+              <div class="vline"></div>
+            </div>
+            <div class="card" style="margin-bottom:16px;">
+              <div class="card-top">
+                <span class="badge teal">✓ Approved Phase 1</span>
+                <span class="card-date">Apr 23, 2026 · 1:06 PM</span>
+              </div>
+              <div class="meta-row">
+                <span class="meta-text">Phase 1</span>
+                <span class="meta-dot">·</span>
+                <span class="meta-name">Vibin Sagar</span>
+                <span class="meta-tag">Manager</span>
+              </div>
+              <span class="no-desc">No description provided</span>
+            </div>
+          </div>
+
+          <!-- Cycle 1 -->
+          <div class="cycle-row" style="margin-top:8px;">
+            <span class="cycle-label">Cycle 1</span>
+            <div class="cycle-line"></div>
+          </div>
+
+          <!-- Rejected -->
+          <div class="timeline-entry">
+            <div class="dot-col">
+              <div class="dot rose"></div>
+            </div>
+            <div class="card">
+              <div class="card-top">
+                <span class="badge rose">✗ Rejected Phase 1</span>
+                <span class="card-date">Apr 23, 2026 · 1:02 PM</span>
+              </div>
+              <div class="meta-row">
+                <span class="meta-text">Phase 1</span>
+                <span class="meta-dot">·</span>
+                <span class="meta-name">Vibin Sagar</span>
+                <span class="meta-tag">Manager</span>
+              </div>
+              <div class="quote-box">
+                <span class="quote-text">"not qualified"</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="label">Option A2 — Wider content (max-w-400)</div>
+  <div class="sublabel">Same width as the Purchase Orders list page</div>
+  <div class="selected-badge">✓ Selected</div>
+</div>
+
+<script>
+function selectOption(id) {
+  document.querySelectorAll('.frame').forEach(f => f.classList.remove('selected'));
+  document.getElementById(id).classList.add('selected');
+}
+</script>
+</body>
+</html>

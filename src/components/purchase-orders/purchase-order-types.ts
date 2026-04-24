@@ -21,6 +21,8 @@ export interface PurchaseOrder {
     id: string; // PO Number: RDS LPO 169_00
     issue_date: string;
     vendor_id: string;
+    created_by?: number;
+    next_approver?: number | null;
     client_details: {
         id?: string;
         name: string;

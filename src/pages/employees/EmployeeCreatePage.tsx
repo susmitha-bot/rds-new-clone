@@ -15,7 +15,7 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { createEmployee } from "@/store/slices/employeeslice"
 import { fetchRoleList as fetchRolesList } from "@/store/slices/rolesSlice"
 import { toast } from "sonner"
-import { ProfilePicCropperModal } from "@/components/employees/ProfilePicCropperModal"
+import { LogoCropperModal } from "@/components/companies/LogoCropperModal"
 import { EmployeeSearchSelect } from "@/components/employees/EmployeeSearchSelect"
 import { CreationSuccessDialog } from "@/components/common/CreationSuccessDialog"
 
@@ -226,14 +226,14 @@ export default function EmployeeCreatePage() {
                                 <div className="flex flex-col items-center gap-3">
                                     <Label className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Profile Picture</Label>
                                     <div className="relative group">
-                                        <div className="h-40 w-40 rounded-full border-2 border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden transition-all cursor-pointer">
+                                        <div className="h-40 w-40 rounded-md border-2 border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden transition-all cursor-pointer">
                                             {profilePicPreview ? (
                                                 <img src={profilePicPreview} alt="Profile" className="h-full w-full object-cover" />
                                             ) : (
                                                 <Upload className="text-slate-300" size={24} />
                                             )}
                                             {/* Hover overlay with Change + Remove */}
-                                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-10">
+                                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50 rounded-md opacity-0 group-hover:opacity-100 transition-opacity z-10">
                                                 {/* Change button (triggers file input) */}
                                                 <label className="flex items-center gap-1.5 px-3 py-1.5 bg-white/90 hover:bg-white rounded-md cursor-pointer transition-colors shadow-sm">
                                                     <Camera className="h-3.5 w-3.5 text-slate-700" />
@@ -456,7 +456,7 @@ export default function EmployeeCreatePage() {
                 </main>
             </div>
             
-            <ProfilePicCropperModal 
+            <LogoCropperModal
                 isOpen={isProfileCropperOpen}
                 onClose={() => {
                     setIsProfileCropperOpen(false)
@@ -464,6 +464,9 @@ export default function EmployeeCreatePage() {
                 }}
                 imageSrc={tempProfilePicSrc}
                 onCrop={handleProfileCropComplete}
+                shape="square"
+                title="Crop Profile Picture"
+                description="Select the area to use as the employee profile picture."
             />
 
             {createdEmployee && (

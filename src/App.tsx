@@ -1,6 +1,7 @@
 import React, { Suspense } from "react"
 import { Routes, Route } from "react-router-dom";
 import SidebarLayout from "@/components/layout/SidebarLayout";
+import ProtectedRoute from "@/components/auth/ProtectedRoute";
 
 // ---------- Lazy-loaded pages (code-split) ----------
 
@@ -63,6 +64,7 @@ const VendorCreatePage = React.lazy(() => import("./pages/vendors/VendorCreatePa
 // Purchase Orders
 const PurchaseOrdersPage = React.lazy(() => import("./pages/purchase-orders/PurchaseOrdersPage"));
 const PurchaseOrderCreatePage = React.lazy(() => import("./pages/purchase-orders/PurchaseOrderCreatePage"));
+const PurchaseOrderLogPage = React.lazy(() => import("./pages/purchase-orders/PurchaseOrderLogPage"));
 
 // Companies
 const CompaniesPage = React.lazy(() => import("./pages/companies/CompaniesPage"));
@@ -99,10 +101,10 @@ export function App() {
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/verify-email" element={<VerifyEmailPage />} />
-        <Route path="/change-password" element={<ChangePasswordPage />} />
+        <Route path="/login" element={<ProtectedRoute accessBY="non-authed"><LoginPage /></ProtectedRoute>} />
+        <Route path="/forgot-password" element={<ProtectedRoute accessBY="non-authed"><ForgotPasswordPage /></ProtectedRoute>} />
+        <Route path="/verify-email" element={<ProtectedRoute accessBY="non-authed"><VerifyEmailPage /></ProtectedRoute>} />
+        <Route path="/reset-password" element={<ProtectedRoute accessBY="non-authed"><ChangePasswordPage /></ProtectedRoute>} />
         <Route path="/" element={<DashboardPage />} />
         <Route path='/create/newproject' element={<ProjectCreatePage />} />
         <Route path='/create/scope' element={<CreateScopePage />} />
@@ -116,7 +118,7 @@ export function App() {
         <Route path="/project/:id/workdiary" element={<WorkDairyPage />} />
         <Route path="/invoice/:id" element={<InvoiceDetailPage />} />
 
-        <Route element={<SidebarLayout />}>
+        <Route element={<ProtectedRoute accessBY="authed"><SidebarLayout /></ProtectedRoute>}>
           <Route path="/projects" element={<ProjectsPage />} />
           <Route path="/project/:id" element={<ProjectDetailPage />} />
           <Route path="/employees" element={<EmployeesPage />} />
@@ -134,6 +136,7 @@ export function App() {
           <Route path="/purchase-orders/create/:vendorId" element={<PurchaseOrderCreatePage />} />
           <Route path="/purchase-orders/view/:id" element={<PurchaseOrderCreatePage />} />
           <Route path="/purchase-orders/edit/:id" element={<PurchaseOrderCreatePage />} />
+          <Route path="/purchase-orders/:poId/log" element={<PurchaseOrderLogPage />} />
           <Route path="/banks" element={<BanksPage />} />
           <Route path="/banks/:id" element={<BankDetailPage />} />
           <Route path="/companies" element={<CompaniesPage />} />

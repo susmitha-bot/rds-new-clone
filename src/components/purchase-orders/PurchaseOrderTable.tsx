@@ -31,6 +31,11 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@/components/ui/popover"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
@@ -47,23 +52,28 @@ import {
     IconTruckDelivery,
     IconCheck,
     IconX,
-    IconPaperclip
+    IconPaperclip,
+    IconClipboardList,
 } from "@tabler/icons-react"
+import { Loader2 } from "lucide-react"
 import { type PurchaseOrder } from "./purchase-order-types"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchPOFilterOptions } from "@/store/slices/purchaseOrderSlice"
 import { DataTableFilterHub } from "../common/data-table-filter-hub"
-import { useNavigate, useSearchParams } from "react-router-dom"
+import { useNavigate } from "react-router-dom"
 import { StatusBadge } from "@/components/ui/status-badge"
 import { Input } from "@/components/ui/input"
 import { IconSearch } from "@tabler/icons-react"
 import { type OnChangeFn, type PaginationState } from "@tanstack/react-table"
+import { ApproveRejectDialog } from "./ApproveRejectDialog"
 
 interface PurchaseOrderTableProps {
     data: PurchaseOrder[]
     onDelete: (id: string) => void
     onView: (po: PurchaseOrder) => void
     onStatusChange: (id: string, status: PurchaseOrder['status']) => void
+    onApproveReject: (id: string, action: 'approved' | 'rejected', description: string) => Promise<void>
+    onExport: (po: PurchaseOrder) => void
     pageCount?: number
     rowCount?: number
     pagination: { pageIndex: number; pageSize: number }
@@ -74,14 +84,16 @@ interface PurchaseOrderTableProps {
     onColumnFiltersChange: OnChangeFn<ColumnFiltersState>
 }
 
-export function PurchaseOrderTable({ 
-    data, 
-    onDelete, 
-    onView, 
-    onStatusChange, 
-    pageCount, 
-    rowCount, 
-    pagination, 
+export function PurchaseOrderTable({
+    data,
+    onDelete,
+    onView,
+    onStatusChange,
+    onApproveReject,
+    onExport,
+    pageCount,
+    rowCount,
+    pagination,
     onPaginationChange,
     search,
     onSearchChange,
@@ -90,9 +102,16 @@ export function PurchaseOrderTable({
 }: PurchaseOrderTableProps) {
     const [sorting, setSorting] = React.useState<SortingState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+    const [cancelPopoverOpenId, setCancelPopoverOpenId] = React.useState<string | null>(null)
+    const [openDropdownId, setOpenDropdownId] = React.useState<string | null>(null)
+    const [isCancelling, setIsCancelling] = React.useState(false)
+    const [approveRejectTarget, setApproveRejectTarget] = React.useState<{ poId: string; action: 'approved' | 'rejected' } | null>(null)
+    const [isApproving, setIsApproving] = React.useState(false)
+
+    const loggedInUserId = Number(localStorage.getItem('userId'))
+
     const navigate = useNavigate()
     const dispatch = useAppDispatch()
-    const [searchParams] = useSearchParams()
 
     React.useEffect(() => {
         dispatch(fetchPOFilterOptions("vendor"))
@@ -164,9 +183,12 @@ export function PurchaseOrderTable({
             filterFn: (row, id, value) => value.includes(row.getValue(id)),
             cell: ({ row }) => {
                 const status = row.getValue("status") as string
-                const isAdmin = searchParams.get('admin') === 'true';
+                const canApproveReject =
+                    row.original.next_approver != null &&
+                    Number(row.original.next_approver) === loggedInUserId &&
+                    (status === 'waiting_for_approval' || status === 'Waiting for Approval')
 
-                if (isAdmin && (status === 'Waiting for Approval' || status === 'waiting_for_approval')) {
+                if (canApproveReject) {
                     return (
                         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
                             <Button
@@ -174,9 +196,9 @@ export function PurchaseOrderTable({
                                 size="icon"
                                 onClick={(e) => {
                                     e.stopPropagation();
-                                    onStatusChange(row.original.id, 'Approved');
+                                    setApproveRejectTarget({ poId: row.original.id, action: 'approved' });
                                 }}
-                                className="h-6 w-6 rounded-full   hover:bg-[#79BDB8]/20 text-[#79BDB8] hover:text-[#79BDB8]"
+                                className="h-6 w-6 rounded-full hover:bg-teal-100 text-teal-400 hover:text-teal-600"
                                 title="Approve"
                             >
                                 <IconCheck className="h-3.5 w-3.5" />
@@ -186,9 +208,9 @@ export function PurchaseOrderTable({
                                 size="icon"
                                 onClick={(e) => {
                                     e.stopPropagation();
-                                    onStatusChange(row.original.id, 'Rejected');
+                                    setApproveRejectTarget({ poId: row.original.id, action: 'rejected' });
                                 }}
-                                className="h-6 w-6 rounded-full  hover:bg-red-100/60 text-red-300 hover:text-red-400 "
+                                className="h-6 w-6 rounded-full hover:bg-rose-100 text-rose-300 hover:text-rose-500"
                                 title="Reject"
                             >
                                 <IconX className="h-3.5 w-3.5" />
@@ -197,44 +219,117 @@ export function PurchaseOrderTable({
                     );
                 }
 
-                return (
-                    <StatusBadge status={status} />
-                )
+                return <StatusBadge status={status} />
             }
         },
         {
             id: "actions",
             enableHiding: false,
-            cell: ({ row }) => (
-                <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors">
-                                <IconDots className="h-4 w-4" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-40 shadow-xl border-muted-foreground/10">
-                            {(row.original.status === 'Approved' || row.original.status === 'approved') && (
-                                <DropdownMenuItem onClick={() => onStatusChange(row.original.id, 'Purchased')} className="gap-2 text-xs font-semibold cursor-pointer ">
-                                    <IconTruckDelivery className="h-3.5 w-3.5" /> Mark as Purchased
+            cell: ({ row }) => {
+                const isCreator = row.original.created_by === loggedInUserId
+                const poId = row.original.id
+
+                return (
+                    <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                        <DropdownMenu
+                            open={openDropdownId === poId}
+                            onOpenChange={(open) => {
+                                if (!open && cancelPopoverOpenId === poId) return
+                                setOpenDropdownId(open ? poId : null)
+                                if (!open) setCancelPopoverOpenId(null)
+                            }}
+                        >
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors">
+                                    <IconDots className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-44 shadow-xl border-muted-foreground/10">
+                                {(row.original.status === 'Approved' || row.original.status === 'approved') && (
+                                    <DropdownMenuItem onClick={() => onStatusChange(row.original.id, 'Purchased')} className="gap-2 text-xs font-semibold cursor-pointer">
+                                        <IconTruckDelivery className="h-3.5 w-3.5" /> Mark as Purchased
+                                    </DropdownMenuItem>
+                                )}
+                                <DropdownMenuItem onClick={() => { navigate(`/purchase-orders/edit/${encodeURIComponent(poId)}`); setOpenDropdownId(null) }} className="gap-2 text-xs font-medium cursor-pointer">
+                                    <IconPencil className="h-3.5 w-3.5" /> Edit
                                 </DropdownMenuItem>
-                            )}
-                            <DropdownMenuItem onClick={() => navigate(`/purchase-orders/edit/${encodeURIComponent(row.original.id)}`)} className="gap-2 text-xs font-medium cursor-pointer">
-                                <IconPencil className="h-3.5 w-3.5" /> Edit
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => onView(row.original)} className="gap-2 text-xs font-medium cursor-pointer">
-                                <IconEye className="h-3.5 w-3.5" /> View Details
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => console.log('Export PDF')} className="gap-2 text-xs font-medium cursor-pointer">
-                                <IconDownload className="h-3.5 w-3.5" /> Export PDF
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => onDelete(row.original.id)} className="gap-2 text-xs font-medium cursor-pointer text-red-400/70 focus:text-red-400">
-                                <IconBan className="h-3.5 w-3.5 text-red-400/70" /> Cancel PO
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-            ),
+                                <DropdownMenuItem onClick={() => { onView(row.original); setOpenDropdownId(null) }} className="gap-2 text-xs font-medium cursor-pointer">
+                                    <IconEye className="h-3.5 w-3.5" /> View Details
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => { onExport(row.original); setOpenDropdownId(null) }} className="gap-2 text-xs font-medium cursor-pointer">
+                                    <IconDownload className="h-3.5 w-3.5" /> Export PDF
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => { navigate(`/purchase-orders/${encodeURIComponent(poId)}/log`); setOpenDropdownId(null) }} className="gap-2 text-xs font-medium cursor-pointer">
+                                    <IconClipboardList className="h-3.5 w-3.5" /> View Log
+                                </DropdownMenuItem>
+                                {isCreator && (
+                                    <Popover
+                                        open={cancelPopoverOpenId === poId}
+                                        onOpenChange={(open) => {
+                                            setCancelPopoverOpenId(open ? poId : null)
+                                            if (!open) setOpenDropdownId(null)
+                                        }}
+                                    >
+                                        <PopoverTrigger asChild>
+                                            <DropdownMenuItem
+                                                className="gap-2 text-xs font-medium cursor-pointer text-red-400/70 focus:text-red-400"
+                                                onSelect={(e) => {
+                                                    e.preventDefault()
+                                                    setCancelPopoverOpenId(poId)
+                                                }}
+                                            >
+                                                <IconBan className="h-3.5 w-3.5" /> Cancel PO
+                                            </DropdownMenuItem>
+                                        </PopoverTrigger>
+                                        <PopoverContent
+                                            side="left"
+                                            align="start"
+                                            className="w-56 p-4 shadow-xl border-muted-foreground/10"
+                                            onInteractOutside={(e) => e.preventDefault()}
+                                        >
+                                            <div className="space-y-3">
+                                                <div className="space-y-1">
+                                                    <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Cancel Purchase Order</h4>
+                                                    <p className="text-[11px] text-muted-foreground leading-normal font-medium">
+                                                        Are you sure you want to cancel <strong>{poId}</strong>? This action cannot be undone.
+                                                    </p>
+                                                </div>
+                                                <div className="flex items-center gap-2 pt-1 justify-end">
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                                        onClick={() => { setCancelPopoverOpenId(null); setOpenDropdownId(null) }}
+                                                        disabled={isCancelling}
+                                                    >
+                                                        Cancel
+                                                    </Button>
+                                                    <Button
+                                                        variant="destructive"
+                                                        size="sm"
+                                                        className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
+                                                        onClick={async () => {
+                                                            setIsCancelling(true)
+                                                            await onDelete(poId)
+                                                            setIsCancelling(false)
+                                                            setCancelPopoverOpenId(null)
+                                                            setOpenDropdownId(null)
+                                                        }}
+                                                        disabled={isCancelling}
+                                                    >
+                                                        {isCancelling && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}
+                                                        Confirm
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        </PopoverContent>
+                                    </Popover>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                )
+            },
         },
     ]
 
@@ -276,11 +371,23 @@ export function PurchaseOrderTable({
         {
             id: "status",
             title: "Status",
-            options: filterOptions.status.map(s => ({ label: s, value: s }))
+            options: filterOptions.status.map(s => ({
+                label: s.replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()),
+                value: s
+            }))
         }
     ]
 
+    const handleApproveRejectConfirm = async (description: string) => {
+        if (!approveRejectTarget) return
+        setIsApproving(true)
+        await onApproveReject(approveRejectTarget.poId, approveRejectTarget.action, description)
+        setIsApproving(false)
+        setApproveRejectTarget(null)
+    }
+
     return (
+        <>
         <div className="space-y-4 w-full">
             <div className="w-full">
                 <div className="flex items-center justify-between w-full px-2 border-muted-foreground/5 shrink-0">
@@ -415,5 +522,14 @@ export function PurchaseOrderTable({
                 </div>
             </div>
         </div>
+
+        <ApproveRejectDialog
+            open={approveRejectTarget !== null}
+            onOpenChange={(open) => { if (!open) setApproveRejectTarget(null) }}
+            action={approveRejectTarget?.action ?? 'approved'}
+            onConfirm={handleApproveRejectConfirm}
+            isSubmitting={isApproving}
+        />
+        </>
     )
 }

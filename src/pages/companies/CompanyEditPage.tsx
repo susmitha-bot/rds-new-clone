@@ -69,15 +69,6 @@ const CustomFieldsDisplay = ({
                                         <SelectItem value="boolean">Boolean</SelectItem>
                                     </SelectContent>
                                 </Select>
-                                {showRemoveButton && (
-                                    <button
-                                        onClick={() => onRemove(field.id!)}
-                                        className="h-11 px-3 bg-slate-100 hover:bg-red-100 text-slate-400 hover:text-red-600 rounded-xl transition-colors flex items-center justify-center"
-                                        title="Remove"
-                                    >
-                                        <X className="h-4 w-4" />
-                                    </button>
-                                )}
                             </div>
                         </div>
                     )}
@@ -110,8 +101,18 @@ const CustomFieldsDisplay = ({
                                 className="h-11 rounded-xl"
                             />
                         )}
-                    </div> 
-                    
+                    </div>
+                    <div className="flex justify-end items-end">
+                        {showRemoveButton && (
+                            <button
+                                onClick={() => onRemove(field.id!)}
+                                className="h-11 px-3 bg-slate-100 hover:bg-red-100 text-slate-400 hover:text-red-600 rounded-xl transition-colors flex items-center justify-center"
+                                title="Remove"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        )}
+                    </div>
                     </div>
                     
                     {!showTypeSelector && showRemoveButton && (
@@ -378,7 +379,7 @@ export default function CompanyEditPage() {
                 const taxField = validCustomFields.find(cf => cf.type === "tax")
                 if (!taxField) return null
                 return {
-                    ...(taxField.id && !taxField.id.toString().includes('.') ? { id: taxField.id } : {}),
+                    ...(typeof taxField.id === 'number' ? { id: taxField.id } : {}),
                     company_id: companyDetail?.id,
                     type: "tax",
                     field_title: taxField.field_title,
@@ -421,7 +422,7 @@ export default function CompanyEditPage() {
                 custom_fields: validCustomFields
                     .filter(cf => cf.type === "address")
                     .map(cf => ({
-                        ...(cf.id && !cf.id.toString().includes('.') ? { id: cf.id } : {}),
+                        ...(typeof cf.id === 'number' ? { id: cf.id } : {}),
                         company_id: companyDetail?.id,
                         type: cf.type,
                         field_title: cf.field_title,
@@ -432,7 +433,7 @@ export default function CompanyEditPage() {
             additional_information: validCustomFields
                 .filter(cf => cf.type === "basic_info")
                 .map(cf => ({
-                    ...(cf.id && !cf.id.toString().includes('.') ? { id: cf.id } : {}),
+                    ...(typeof cf.id === 'number' ? { id: cf.id } : {}),
                     company_id: companyDetail?.id,
                     type: cf.type,
                     field_title: cf.field_title,

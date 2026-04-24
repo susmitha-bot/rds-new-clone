@@ -83,8 +83,7 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitti
             return;
         }
 
-        // Strip the company object and swiftCode from the payload as requested
-        const { company, swiftCode: _swiftCode, ...formDataWithoutInternal } = formData as any;
+        const { company, ...formDataWithoutInternal } = formData as any;
 
         let payload: Bank
 

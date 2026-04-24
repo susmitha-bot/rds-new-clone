@@ -1,12 +1,33 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { api } from "@/services/EventService";
 
+export interface POLogEntry {
+    id: number;
+    purchase_order_id: string;
+    phase: number;
+    user_id: number;
+    status: string;
+    description: string;
+    date: string;
+    cycle: number;
+    user: {
+        id: number;
+        name: string;
+        profilePic: string;
+        role: string;
+        email: string;
+    };
+}
+
 interface PurchaseOrderState {
     loading: boolean;
     loadingList: boolean;
+    loadingLog: boolean;
     error: string | null;
     purchaseOrders: any[];
     purchaseOrder: any | null;
+    nextPOId: string | null;
+    poLog: POLogEntry[];
     pagination: {
         page?: number;
         limit?: number;
@@ -22,9 +43,12 @@ interface PurchaseOrderState {
 const initialState: PurchaseOrderState = {
     loading: false,
     loadingList: false,
+    loadingLog: false,
     error: null,
     purchaseOrders: [],
     purchaseOrder: null,
+    nextPOId: null,
+    poLog: [],
     pagination: { total: 0, totalPages: 1 },
     filterOptions: {
         status: ["waiting_for_approval", "approved", "rejected", "purchased", "Waiting for Approval", "Approved", "Rejected", "Purchased"],
@@ -73,6 +97,31 @@ const mapBackendToFrontendPO = (backendPo: any) => {
         })) || []
     };
 };
+
+export const fetchPOLog = createAsyncThunk(
+    "purchaseOrder/fetchLog",
+    async (poId: string, { rejectWithValue }) => {
+        try {
+            const userId = getUserId();
+            const response = await api.getEvents(`/api/v1/users/${userId}/purchase-order/${poId}/approved`);
+            return response.data.data as POLogEntry[];
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || err.message || "Failed to fetch PO log");
+        }
+    }
+);
+
+export const fetchNextPOId = createAsyncThunk(
+    "purchaseOrder/fetchNextId",
+    async (_, { rejectWithValue }) => {
+        try {
+            const response = await api.getEvents("/api/v1/purchase-orders/next-id");
+            return response.data.response.next_id as string;
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || err.message || "Failed to fetch next PO ID");
+        }
+    }
+);
 
 export const createPurchaseOrder = createAsyncThunk(
     "purchaseOrder/create",
@@ -161,6 +210,32 @@ export const updatePurchaseOrder = createAsyncThunk(
     }
 );
 
+export const cancelPurchaseOrder = createAsyncThunk(
+    "purchaseOrder/cancel",
+    async (poId: string, { rejectWithValue }) => {
+        try {
+            const userId = getUserId();
+            await api.patchEvent(`/api/v1/users/${userId}/purchase-order/${poId}/status?status=cancelled`, {});
+            return poId;
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || err.message || "Failed to cancel purchase order");
+        }
+    }
+);
+
+export const approvePurchaseOrder = createAsyncThunk(
+    "purchaseOrder/approve",
+    async ({ poId, payload }: { poId: string; payload: { status: 'approved' | 'rejected'; description: string } }, { rejectWithValue }) => {
+        try {
+            const userId = getUserId();
+            await api.postEvents(`/api/v1/users/${userId}/purchase-order/${poId}/approve`, payload);
+            return { poId, status: payload.status };
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || err.message || "Failed to process approval");
+        }
+    }
+);
+
 const purchaseOrderSlice = createSlice({
     name: "purchaseOrder",
     initialState,
@@ -226,6 +301,58 @@ const purchaseOrderSlice = createSlice({
             .addCase(updatePurchaseOrder.rejected, (state, action) => {
                 state.loading = false;
                 state.error = action.payload as string;
+            })
+            // CANCEL
+            .addCase(cancelPurchaseOrder.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(cancelPurchaseOrder.fulfilled, (state, action) => {
+                state.loading = false;
+                const index = state.purchaseOrders.findIndex(p => p.id === action.payload);
+                if (index !== -1) {
+                    state.purchaseOrders[index] = { ...state.purchaseOrders[index], status: 'cancelled' };
+                }
+            })
+            .addCase(cancelPurchaseOrder.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string;
+            })
+            // APPROVE / REJECT
+            .addCase(approvePurchaseOrder.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(approvePurchaseOrder.fulfilled, (state, action) => {
+                state.loading = false;
+                const index = state.purchaseOrders.findIndex(p => p.id === action.payload.poId);
+                if (index !== -1) {
+                    state.purchaseOrders[index] = { ...state.purchaseOrders[index], status: action.payload.status };
+                }
+            })
+            .addCase(approvePurchaseOrder.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string;
+            })
+            // FETCH NEXT PO ID
+            .addCase(fetchNextPOId.fulfilled, (state, action) => {
+                state.nextPOId = action.payload;
+            })
+            .addCase(fetchNextPOId.rejected, (state) => {
+                state.nextPOId = null;
+            })
+            // FETCH PO LOG
+            .addCase(fetchPOLog.pending, (state) => {
+                state.loadingLog = true;
+                state.poLog = [];
+            })
+            .addCase(fetchPOLog.fulfilled, (state, action) => {
+                state.loadingLog = false;
+                state.poLog = action.payload;
+            })
+            .addCase(fetchPOLog.rejected, (state) => {
+                state.loadingLog = false;
+                state.poLog = [];
             });
     }
 });

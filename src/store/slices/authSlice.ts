@@ -1,0 +1,187 @@
+import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { api } from "@/services/EventService";
+import type { Employee } from "@/pages/employees/employee-types";
+
+interface AuthState {
+    user: Employee | null;
+    token: string | null;
+    loading: boolean;
+    error: string | null;
+}
+
+const initialState: AuthState = {
+    user: null,
+    token: localStorage.getItem("token"),
+    loading: false,
+    error: null,
+};
+
+export const loginUser = createAsyncThunk(
+    "auth/login",
+    async (payload: { email: string; password: string }, { dispatch, rejectWithValue }) => {
+        try {
+            const response = await api.postEvents("/api/v1/auth/login", payload);
+            const result = response.data.response;
+            const token: string = result.token;
+
+            let role = "admin";
+            try {
+                const jwtPayload = JSON.parse(
+                    atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))
+                );
+                role = jwtPayload.role || "admin";
+            } catch {
+                // keep default
+            }
+
+            localStorage.setItem("token", token);
+            localStorage.setItem("userId", String(result.id));
+            localStorage.setItem("userName", result.name || "");
+            localStorage.setItem("userEmail", payload.email);
+            localStorage.setItem("userRole", role);
+            localStorage.setItem("isLoggedIn", "true");
+
+            // Fetch full profile after login
+            dispatch(fetchCurrentUser(String(result.id)));
+
+            return { token, id: result.id, name: result.name };
+        } catch (err: any) {
+            return rejectWithValue(
+                err?.response?.data?.message ||
+                err?.response?.data?.error ||
+                "Invalid credentials"
+            );
+        }
+    }
+);
+
+export const forgotPassword = createAsyncThunk(
+    "auth/forgotPassword",
+    async (email: string, { rejectWithValue }) => {
+        try {
+            const response = await api.postEvents("/api/v1/auth/forgot-password", { email });
+            return response.data.response?.message || "Reset link sent";
+        } catch (err: any) {
+            return rejectWithValue(
+                err?.response?.data?.message ||
+                err?.response?.data?.error ||
+                "Failed to send reset link"
+            );
+        }
+    }
+);
+
+export const resetPassword = createAsyncThunk(
+    "auth/resetPassword",
+    async (
+        payload: { token: string; password: string; confirm_password: string },
+        { rejectWithValue }
+    ) => {
+        try {
+            const { token, ...body } = payload;
+            const response = await api.postEvents(
+                `/api/v1/auth/reset-password?token=${token}`,
+                body
+            );
+            return response.data.response?.message || "Password reset successfully";
+        } catch (err: any) {
+            return rejectWithValue(
+                err?.response?.data?.message ||
+                err?.response?.data?.error ||
+                "Failed to reset password"
+            );
+        }
+    }
+);
+
+export const fetchCurrentUser = createAsyncThunk(
+    "auth/fetchCurrentUser",
+    async (id: string, { rejectWithValue }) => {
+        try {
+            const userId = localStorage.getItem("userId");
+            const response = await api.getEvents(`/api/v1/users/${userId}/employee/${id}`);
+            return response.data.data as Employee;
+        } catch (err: any) {
+            return rejectWithValue(
+                err?.response?.data?.error || "Failed to fetch user profile"
+            );
+        }
+    }
+);
+
+const authSlice = createSlice({
+    name: "auth",
+    initialState,
+    reducers: {
+        updateAuthUser(state, action: { payload: Partial<Employee> }) {
+            if (state.user) {
+                state.user = { ...state.user, ...action.payload }
+            }
+        },
+        logout(state) {
+            state.user = null;
+            state.token = null;
+            state.error = null;
+            localStorage.removeItem("token");
+            localStorage.removeItem("userId");
+            localStorage.removeItem("userName");
+            localStorage.removeItem("userEmail");
+            localStorage.removeItem("userRole");
+            localStorage.removeItem("isLoggedIn");
+        },
+    },
+    extraReducers: (builder) => {
+        builder
+            // Login
+            .addCase(loginUser.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(loginUser.fulfilled, (state, action) => {
+                state.loading = false;
+                state.token = action.payload.token;
+            })
+            .addCase(loginUser.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string;
+            })
+            // Forgot password
+            .addCase(forgotPassword.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(forgotPassword.fulfilled, (state) => {
+                state.loading = false;
+            })
+            .addCase(forgotPassword.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string;
+            })
+            // Reset password
+            .addCase(resetPassword.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(resetPassword.fulfilled, (state) => {
+                state.loading = false;
+            })
+            .addCase(resetPassword.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string;
+            })
+            // Fetch current user
+            .addCase(fetchCurrentUser.pending, (state) => {
+                state.loading = true;
+            })
+            .addCase(fetchCurrentUser.fulfilled, (state, action) => {
+                state.loading = false;
+                state.user = action.payload;
+            })
+            .addCase(fetchCurrentUser.rejected, (state) => {
+                state.loading = false;
+            });
+    },
+});
+
+export const { logout, updateAuthUser } = authSlice.actions;
+export default authSlice.reducer;

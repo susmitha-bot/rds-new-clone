@@ -1,0 +1,219 @@
+<h2>Activity Log — Updated Layout Options</h2>
+<p class="subtitle">Both options: no icon in heading, PO-style title, cycle removed from card, full-page look. Click to select.</p>
+
+<div class="cards">
+
+  <!-- ── Option A1: Dot + Line Timeline ── -->
+  <div class="card" data-choice="a1" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:0;background:#fff;">
+
+      <div style="display:flex;height:520px;font-family:Inter,system-ui,sans-serif;font-size:12px;overflow:hidden;border-radius:8px;">
+
+        <!-- Sidebar -->
+        <div style="width:200px;background:#fff;border-right:1px solid #f1f5f9;display:flex;flex-direction:column;padding:16px 12px;gap:4px;flex-shrink:0;">
+          <div style="height:28px;background:#f1f5f9;border-radius:6px;margin-bottom:12px;"></div>
+          <div style="height:28px;background:#f8fafc;border-radius:6px;display:flex;align-items:center;padding:0 10px;gap:8px;"><div style="width:12px;height:12px;background:#e2e8f0;border-radius:3px;"></div><div style="width:70px;height:8px;background:#e2e8f0;border-radius:3px;"></div></div>
+          <div style="height:28px;background:#f1f5f9;border-radius:6px;display:flex;align-items:center;padding:0 10px;gap:8px;border:1px solid #e2e8f0;"><div style="width:12px;height:12px;background:#94a3b8;border-radius:3px;"></div><div style="width:90px;height:8px;background:#94a3b8;border-radius:3px;"></div></div>
+          <div style="height:28px;background:#f8fafc;border-radius:6px;display:flex;align-items:center;padding:0 10px;gap:8px;"><div style="width:12px;height:12px;background:#e2e8f0;border-radius:3px;"></div><div style="width:55px;height:8px;background:#e2e8f0;border-radius:3px;"></div></div>
+          <div style="height:28px;background:#f8fafc;border-radius:6px;display:flex;align-items:center;padding:0 10px;gap:8px;"><div style="width:12px;height:12px;background:#e2e8f0;border-radius:3px;"></div><div style="width:65px;height:8px;background:#e2e8f0;border-radius:3px;"></div></div>
+          <div style="height:28px;background:#f8fafc;border-radius:6px;display:flex;align-items:center;padding:0 10px;gap:8px;"><div style="width:12px;height:12px;background:#e2e8f0;border-radius:3px;"></div><div style="width:50px;height:8px;background:#e2e8f0;border-radius:3px;"></div></div>
+        </div>
+
+        <!-- Main -->
+        <div style="flex:1;display:flex;flex-direction:column;overflow:hidden;">
+
+          <!-- Top bar -->
+          <div style="height:44px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;padding:0 20px;gap:8px;background:#fff;flex-shrink:0;">
+            <div style="width:12px;height:12px;background:#e2e8f0;border-radius:2px;"></div>
+            <span style="color:#e2e8f0;">|</span>
+            <span style="color:#94a3b8;font-size:11px;font-weight:600;cursor:pointer;">← Purchase Orders</span>
+            <span style="color:#e2e8f0;">|</span>
+            <span style="font-size:10px;font-family:monospace;color:#64748b;font-weight:700;background:#f1f5f9;padding:1px 6px;border-radius:3px;">RDS-LPO-043</span>
+            <span style="color:#e2e8f0;">|</span>
+            <span style="color:#1e293b;font-size:12px;font-weight:700;">Activity Log</span>
+          </div>
+
+          <!-- Scrollable content -->
+          <div style="flex:1;overflow-y:auto;padding:24px 28px;background:#fff;">
+
+            <!-- Page heading — matches PO page style -->
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;border-bottom:1px solid #f1f5f9;padding-bottom:16px;margin-bottom:24px;">
+              <div>
+                <h1 style="font-size:22px;font-weight:700;letter-spacing:-0.03em;color:#1e293b;margin:0 0 4px 0;line-height:1.2;">Activity Log</h1>
+                <p style="font-size:12px;color:#94a3b8;margin:0;">Approval history for <span style="font-family:monospace;font-weight:700;background:#f1f5f9;padding:1px 6px;border-radius:4px;color:#475569;font-size:10px;">RDS-LPO-043</span></p>
+              </div>
+              <span style="font-size:10px;font-weight:700;color:#64748b;background:#f1f5f9;padding:4px 12px;border-radius:99px;margin-top:2px;white-space:nowrap;">2 entries</span>
+            </div>
+
+            <!-- TIMELINE -->
+
+            <!-- Cycle 2 label -->
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+              <span style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:0.18em;color:#94a3b8;white-space:nowrap;">Cycle 2</span>
+              <div style="flex:1;height:1px;background:#f1f5f9;"></div>
+            </div>
+
+            <!-- Entry: Approved -->
+            <div style="display:flex;gap:14px;margin-bottom:16px;">
+              <div style="display:flex;flex-direction:column;align-items:center;width:14px;flex-shrink:0;padding-top:6px;">
+                <div style="width:11px;height:11px;border-radius:50%;background:#2dd4bf;box-shadow:0 0 0 3px #ccfbf1;flex-shrink:0;"></div>
+                <div style="width:1px;background:#e2e8f0;flex:1;margin-top:5px;min-height:28px;"></div>
+              </div>
+              <div style="flex:1;background:#fff;border:1px solid #f1f5f9;border-radius:12px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px;">
+                  <span style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;background:#f0fdfa;color:#0d9488;border:1px solid #99f6e4;padding:3px 8px;border-radius:5px;">✓ Approved Phase 1</span>
+                  <span style="font-size:10px;color:#94a3b8;font-weight:500;white-space:nowrap;">Apr 23, 2026 · 1:06 PM</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:0;">
+                  <span style="font-size:10px;color:#64748b;font-weight:600;">Phase 1</span>
+                  <span style="color:#e2e8f0;">·</span>
+                  <span style="font-size:10px;color:#64748b;">Vibin Sagar</span>
+                  <span style="font-size:9px;font-weight:700;color:#94a3b8;background:#f1f5f9;padding:1px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:0.05em;">Manager</span>
+                </div>
+                <p style="font-size:10px;color:#cbd5e1;font-style:italic;margin:8px 0 0;">No description provided</p>
+              </div>
+            </div>
+
+            <!-- Cycle 1 label -->
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+              <span style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:0.18em;color:#94a3b8;white-space:nowrap;">Cycle 1</span>
+              <div style="flex:1;height:1px;background:#f1f5f9;"></div>
+            </div>
+
+            <!-- Entry: Rejected -->
+            <div style="display:flex;gap:14px;">
+              <div style="display:flex;flex-direction:column;align-items:center;width:14px;flex-shrink:0;padding-top:6px;">
+                <div style="width:11px;height:11px;border-radius:50%;background:#fb7185;box-shadow:0 0 0 3px #ffe4e6;flex-shrink:0;"></div>
+              </div>
+              <div style="flex:1;background:#fff;border:1px solid #f1f5f9;border-radius:12px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px;">
+                  <span style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;background:#fff1f2;color:#f43f5e;border:1px solid #fecdd3;padding:3px 8px;border-radius:5px;">✗ Rejected Phase 1</span>
+                  <span style="font-size:10px;color:#94a3b8;font-weight:500;white-space:nowrap;">Apr 23, 2026 · 1:02 PM</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+                  <span style="font-size:10px;color:#64748b;font-weight:600;">Phase 1</span>
+                  <span style="color:#e2e8f0;">·</span>
+                  <span style="font-size:10px;color:#64748b;">Vibin Sagar</span>
+                  <span style="font-size:9px;font-weight:700;color:#94a3b8;background:#f1f5f9;padding:1px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:0.05em;">Manager</span>
+                </div>
+                <div style="background:#f8fafc;border-left:2px solid #e2e8f0;border-radius:0 8px 8px 0;padding:8px 12px;">
+                  <p style="font-size:10px;color:#475569;font-style:italic;margin:0;">"not qualified"</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <div class="card-body">
+      <h3>A1 — Dot &amp; Line Timeline</h3>
+      <p>Classic timeline with connecting dot and vertical line. Cycle shown only as section divider. No repeat inside cards.</p>
+    </div>
+  </div>
+
+
+  <!-- ── Option A2: Left Border Accent Cards ── -->
+  <div class="card" data-choice="a2" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:0;background:#fff;">
+
+      <div style="display:flex;height:520px;font-family:Inter,system-ui,sans-serif;font-size:12px;overflow:hidden;border-radius:8px;">
+
+        <!-- Sidebar -->
+        <div style="width:200px;background:#fff;border-right:1px solid #f1f5f9;display:flex;flex-direction:column;padding:16px 12px;gap:4px;flex-shrink:0;">
+          <div style="height:28px;background:#f1f5f9;border-radius:6px;margin-bottom:12px;"></div>
+          <div style="height:28px;background:#f8fafc;border-radius:6px;display:flex;align-items:center;padding:0 10px;gap:8px;"><div style="width:12px;height:12px;background:#e2e8f0;border-radius:3px;"></div><div style="width:70px;height:8px;background:#e2e8f0;border-radius:3px;"></div></div>
+          <div style="height:28px;background:#f1f5f9;border-radius:6px;display:flex;align-items:center;padding:0 10px;gap:8px;border:1px solid #e2e8f0;"><div style="width:12px;height:12px;background:#94a3b8;border-radius:3px;"></div><div style="width:90px;height:8px;background:#94a3b8;border-radius:3px;"></div></div>
+          <div style="height:28px;background:#f8fafc;border-radius:6px;display:flex;align-items:center;padding:0 10px;gap:8px;"><div style="width:12px;height:12px;background:#e2e8f0;border-radius:3px;"></div><div style="width:55px;height:8px;background:#e2e8f0;border-radius:3px;"></div></div>
+          <div style="height:28px;background:#f8fafc;border-radius:6px;display:flex;align-items:center;padding:0 10px;gap:8px;"><div style="width:12px;height:12px;background:#e2e8f0;border-radius:3px;"></div><div style="width:65px;height:8px;background:#e2e8f0;border-radius:3px;"></div></div>
+        </div>
+
+        <!-- Main -->
+        <div style="flex:1;display:flex;flex-direction:column;overflow:hidden;">
+
+          <!-- Top bar -->
+          <div style="height:44px;border-bottom:1px solid #f1f5f9;display:flex;align-items:center;padding:0 20px;gap:8px;background:#fff;flex-shrink:0;">
+            <div style="width:12px;height:12px;background:#e2e8f0;border-radius:2px;"></div>
+            <span style="color:#e2e8f0;">|</span>
+            <span style="color:#94a3b8;font-size:11px;font-weight:600;cursor:pointer;">← Purchase Orders</span>
+            <span style="color:#e2e8f0;">|</span>
+            <span style="font-size:10px;font-family:monospace;color:#64748b;font-weight:700;background:#f1f5f9;padding:1px 6px;border-radius:3px;">RDS-LPO-043</span>
+            <span style="color:#e2e8f0;">|</span>
+            <span style="color:#1e293b;font-size:12px;font-weight:700;">Activity Log</span>
+          </div>
+
+          <!-- Scrollable content -->
+          <div style="flex:1;overflow-y:auto;padding:24px 28px;background:#fff;">
+
+            <!-- Page heading -->
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;border-bottom:1px solid #f1f5f9;padding-bottom:16px;margin-bottom:24px;">
+              <div>
+                <h1 style="font-size:22px;font-weight:700;letter-spacing:-0.03em;color:#1e293b;margin:0 0 4px 0;line-height:1.2;">Activity Log</h1>
+                <p style="font-size:12px;color:#94a3b8;margin:0;">Approval history for <span style="font-family:monospace;font-weight:700;background:#f1f5f9;padding:1px 6px;border-radius:4px;color:#475569;font-size:10px;">RDS-LPO-043</span></p>
+              </div>
+              <span style="font-size:10px;font-weight:700;color:#64748b;background:#f1f5f9;padding:4px 12px;border-radius:99px;margin-top:2px;white-space:nowrap;">2 entries</span>
+            </div>
+
+            <!-- TIMELINE -->
+
+            <!-- Cycle 2 label -->
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+              <span style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:0.18em;color:#94a3b8;white-space:nowrap;">Cycle 2</span>
+              <div style="flex:1;height:1px;background:#f1f5f9;"></div>
+            </div>
+
+            <!-- Entry: Approved — left border accent -->
+            <div style="margin-bottom:16px;">
+              <div style="background:#fff;border:1px solid #f1f5f9;border-left:3px solid #2dd4bf;border-radius:12px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px;">
+                  <span style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;background:#f0fdfa;color:#0d9488;border:1px solid #99f6e4;padding:3px 8px;border-radius:5px;">✓ Approved Phase 1</span>
+                  <span style="font-size:10px;color:#94a3b8;font-weight:500;white-space:nowrap;">Apr 23, 2026 · 1:06 PM</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:0;">
+                  <span style="font-size:10px;color:#64748b;font-weight:600;">Phase 1</span>
+                  <span style="color:#e2e8f0;">·</span>
+                  <span style="font-size:10px;color:#64748b;">Vibin Sagar</span>
+                  <span style="font-size:9px;font-weight:700;color:#94a3b8;background:#f1f5f9;padding:1px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:0.05em;">Manager</span>
+                </div>
+                <p style="font-size:10px;color:#cbd5e1;font-style:italic;margin:8px 0 0;">No description provided</p>
+              </div>
+            </div>
+
+            <!-- Cycle 1 label -->
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+              <span style="font-size:9px;font-weight:900;text-transform:uppercase;letter-spacing:0.18em;color:#94a3b8;white-space:nowrap;">Cycle 1</span>
+              <div style="flex:1;height:1px;background:#f1f5f9;"></div>
+            </div>
+
+            <!-- Entry: Rejected — left border accent -->
+            <div>
+              <div style="background:#fff;border:1px solid #f1f5f9;border-left:3px solid #fb7185;border-radius:12px;padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px;">
+                  <span style="font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;background:#fff1f2;color:#f43f5e;border:1px solid #fecdd3;padding:3px 8px;border-radius:5px;">✗ Rejected Phase 1</span>
+                  <span style="font-size:10px;color:#94a3b8;font-weight:500;white-space:nowrap;">Apr 23, 2026 · 1:02 PM</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+                  <span style="font-size:10px;color:#64748b;font-weight:600;">Phase 1</span>
+                  <span style="color:#e2e8f0;">·</span>
+                  <span style="font-size:10px;color:#64748b;">Vibin Sagar</span>
+                  <span style="font-size:9px;font-weight:700;color:#94a3b8;background:#f1f5f9;padding:1px 6px;border-radius:4px;text-transform:uppercase;letter-spacing:0.05em;">Manager</span>
+                </div>
+                <div style="background:#f8fafc;border-left:2px solid #e2e8f0;border-radius:0 8px 8px 0;padding:8px 12px;">
+                  <p style="font-size:10px;color:#475569;font-style:italic;margin:0;">"not qualified"</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <div class="card-body">
+      <h3>A2 — Left Border Accent Cards</h3>
+      <p>No dot or line — each card has a colored left border (teal/rose) showing outcome. Cleaner look, same cycle grouping and heading style.</p>
+    </div>
+  </div>
+
+</div>

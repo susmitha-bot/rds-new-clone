@@ -109,22 +109,73 @@ async function renderPagesToPdfBlob(pageElements: HTMLElement[]): Promise<Blob> 
 }
 
 /**
- * Load quote file bytes (from object URL or base64 data URL) so pdf-lib can parse them.
- * Only PDF quote files are merged directly; images are ignored here (caller falls back).
+ * Convert a JPG or PNG image (from a URL or base64 data URL) into a single-page A4 PDF.
+ * The image is centred and scaled to fit within the page.
  */
-async function loadQuotePdfBytes(source: string): Promise<ArrayBuffer | null> {
+async function imageToPdfBytes(
+    imgBytes: ArrayBuffer,
+    mimeType: "image/jpeg" | "image/png",
+): Promise<ArrayBuffer> {
+    const doc = await PDFDocument.create()
+    const img =
+        mimeType === "image/jpeg"
+            ? await doc.embedJpg(imgBytes)
+            : await doc.embedPng(imgBytes)
+
+    // A4 in PDF points (72 pts/inch): 595.28 x 841.89
+    const A4_W = 595.28
+    const A4_H = 841.89
+    const margin = 28 // ~10mm margin on each side
+    const maxW = A4_W - margin * 2
+    const maxH = A4_H - margin * 2
+    const scale = Math.min(maxW / img.width, maxH / img.height)
+    const drawW = img.width * scale
+    const drawH = img.height * scale
+
+    const page = doc.addPage([A4_W, A4_H])
+    page.drawImage(img, {
+        x: (A4_W - drawW) / 2,
+        y: (A4_H - drawH) / 2,
+        width: drawW,
+        height: drawH,
+    })
+
+    return (await doc.save()) as unknown as ArrayBuffer
+}
+
+/**
+ * Load quote file bytes (from object URL or base64 data URL) so pdf-lib can merge them.
+ * PDF files are loaded directly; JPG/PNG images are converted to a single-page A4 PDF first.
+ */
+async function loadQuoteAsPdfBytes(source: string): Promise<ArrayBuffer | null> {
     try {
         const res = await fetch(source)
         const contentType = res.headers.get("content-type") || ""
         const blob = await res.blob()
+        const srcLower = source.toLowerCase()
+
         const isPdf =
             contentType.includes("pdf") ||
-            source.toLowerCase().endsWith(".pdf") ||
+            srcLower.endsWith(".pdf") ||
             source.startsWith("data:application/pdf")
-        if (!isPdf) return null
-        return await blob.arrayBuffer()
+        if (isPdf) return await blob.arrayBuffer()
+
+        const isJpeg =
+            contentType.includes("image/jpeg") ||
+            srcLower.endsWith(".jpg") ||
+            srcLower.endsWith(".jpeg") ||
+            source.startsWith("data:image/jpeg")
+        if (isJpeg) return await imageToPdfBytes(await blob.arrayBuffer(), "image/jpeg")
+
+        const isPng =
+            contentType.includes("image/png") ||
+            srcLower.endsWith(".png") ||
+            source.startsWith("data:image/png")
+        if (isPng) return await imageToPdfBytes(await blob.arrayBuffer(), "image/png")
+
+        return null
     } catch (e) {
-        console.error("Failed to load quote PDF bytes:", e)
+        console.error("Failed to load/convert quote file:", e)
         return null
     }
 }
@@ -157,7 +208,7 @@ export async function buildMergedPurchaseOrderPdf(
 
     const quoteSource = quoteFile?.base64 || quoteFile?.url
     if (quoteSource) {
-        const quoteBytes = await loadQuotePdfBytes(quoteSource)
+        const quoteBytes = await loadQuoteAsPdfBytes(quoteSource)
         if (quoteBytes) {
             try {
                 const quoteDoc = await PDFDocument.load(quoteBytes)
