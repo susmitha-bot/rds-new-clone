@@ -3,9 +3,8 @@ import type { RootState } from "@/store/store"
 
 const ProjectFinancialOverview = ({ admin = false }: { admin?: boolean }) => {
   const { project: projectDetail } = useSelector((state: RootState) => state.project)
-
   const totalBudget = projectDetail?.contractAmount || 0
-  
+
   const metrics = [
     {
       label: "Total Budget",

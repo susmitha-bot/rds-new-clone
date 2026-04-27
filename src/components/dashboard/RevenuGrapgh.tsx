@@ -20,36 +20,38 @@ import {
   SelectValue 
 } from "@/components/ui/select";
 
-// 1. DEFINE THE TYPE to solve the "isOther" error
 interface ProjectData {
   project: string;
   revenue: number;
-  isOther?: boolean; // The '?' makes it optional
+  isOther?: boolean;
 }
 
-const rawData: ProjectData[] = [
-  { project: "High Street Preston", revenue: 2999990000 },
-  { project: "Next DC M3S2", revenue: 1350000000 },
-  { project: "Next DC M3S4", revenue: 1299000000 },
-  { project: "511 SRC", revenue: 999000000 },
-  { project: "LINDRUM", revenue: 98000000 },
-  { project: "MLCSPR", revenue: 90000000 },
-  { project: "Hanwha", revenue: 83000000 },
-  { project: "Next DC D1S2", revenue: 78000000 },
-  { project: "Spark NEL MCC", revenue: 74000000 },
-  { project: "Chappel Street", revenue: 69000000 },
-  { project: "GreyStar", revenue: 68500000 },
-  { project: "District Living", revenue: 61000000 },
-  { project: "Wynn Rak", revenue: 56000000 },
-  { project: "RUH062", revenue: 54000000 },
-  { project: "SIAEP | Phase 3 | Phase 2", revenue: 52000000 },
-  { project: "DIFC Square | ID As-built", revenue: 49000000 }
-];
+interface StatisticProject {
+  project_id: number;
+  project_name: string;
+  revenue: number;
+  percentage: number;
+}
+
+interface StatisticData {
+  period?: string;
+  projects: StatisticProject[];
+  total_revenue: number;
+}
 
 const GRAY_COLORS = ["#79bdb8", "#588a86", "#8fb8b5", "#a3a3a3", "#d4d4d4", "#e6eae5"];
 
-export default function RevenueDashboard() {
+interface RevenueDashboardProps {
+  statistic?: StatisticData | null;
+}
+
+export default function RevenueDashboard({ statistic }: RevenueDashboardProps) {
   const [timeRange, setTimeRange] = useState("this-month");
+
+  const rawData: ProjectData[] = useMemo(() =>
+    (statistic?.projects ?? []).map((p) => ({ project: p.project_name, revenue: p.revenue })),
+    [statistic]
+  );
 
   const { donutData, othersData, totalRevenue } = useMemo(() => {
     const sorted = [...rawData].sort((a, b) => b.revenue - a.revenue);
@@ -68,7 +70,7 @@ export default function RevenueDashboard() {
       othersData: others,
       totalRevenue: sorted.reduce((sum, item) => sum + item.revenue, 0)
     };
-  }, []);
+  }, [rawData]);
 
   const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {

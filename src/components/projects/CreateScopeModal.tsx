@@ -269,7 +269,7 @@ export default function CreateScopeModal({
                   >
                     <div className="flex items-center gap-3">
                       <FileText size={18} />
-                      <span className="text-sm font-medium">2D Sheets</span>
+                      <span className="text-sm font-medium">2D Model</span>
                     </div>
                     {scopeType === "Sheets" && <Check size={16} className="text-slate-900" />}
                   </button>
@@ -408,7 +408,6 @@ export default function CreateScopeModal({
                                 className="h-9 border-slate-200 text-xs"
                               />
                               <Input
-                                type="number"
                                 placeholder="Drawing No."
                                 value={sheet.drawing_number}
                                 onChange={(e) => updateSheetDetail(i, "drawing_number", e.target.value)}

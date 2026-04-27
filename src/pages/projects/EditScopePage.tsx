@@ -331,7 +331,7 @@ export default function EditScopePage() {
                     <div className="flex items-center justify-between p-4 rounded-lg border border-slate-900 bg-slate-50 text-slate-900">
                       <div className="flex items-center gap-3">
                         <FileText size={18} />
-                        <span className="text-sm font-medium">2D Sheets</span>
+                        <span className="text-sm font-medium">2D Model</span>
                       </div>
                       <Check size={16} className="text-slate-900" />
                     </div>
@@ -426,7 +426,6 @@ export default function EditScopePage() {
                                 className="h-9 border-slate-200 text-xs"
                               />
                               <Input
-                                type="number"
                                 placeholder="Drawing No."
                                 value={sheet.drawing_number}
                                 onChange={(e) => updateSheetDetail(i, "drawing_number", e.target.value)}

@@ -61,7 +61,7 @@ export default function ImportScopeModal({ open, onOpenChange, projectId }: Impo
           <DialogTitle className="text-lg font-bold text-slate-800">Import Scopes</DialogTitle>
           <p className="text-xs text-slate-500 font-medium">Upload a CSV or Excel file to bulk import scopes.</p>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="flex flex-col">
+        <form onSubmit={handleSubmit} className="flex flex-col min-w-0 w-full">
           <div className="px-6 py-5">
             {!file ? (
               <div
@@ -77,7 +77,7 @@ export default function ImportScopeModal({ open, onOpenChange, projectId }: Impo
                 </div>
               </div>
             ) : (
-              <div className="border-2 border-slate-200 rounded-lg px-4 py-3 flex items-center gap-3 bg-slate-50">
+              <div className="border-2 border-slate-200 rounded-lg px-4 py-3 flex items-center gap-3 bg-slate-50 min-w-0 overflow-hidden">
                 <div className="h-9 w-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 shadow-sm">
                   <FileText className="h-4 w-4 text-slate-500" />
                 </div>

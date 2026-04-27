@@ -1041,7 +1041,7 @@ export default function ProjectCreationForm() {
       </div>
 
       {showSuccessDialog && createdProject && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[2px] animate-in fade-in duration-300">
+        <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-[2px] animate-in fade-in duration-300">
           <div className="max-w-md w-full bg-white rounded-2xl shadow-2xl animate-in zoom-in-95 duration-300 relative border-0 overflow-hidden">
             <button
               onClick={handleCloseDialog}

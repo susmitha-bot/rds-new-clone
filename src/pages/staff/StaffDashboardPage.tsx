@@ -76,14 +76,12 @@ export default function StaffDashboard() {
   return (
     <SidebarProvider style={{ "--header-height": "calc(var(--spacing) * 12)" } as React.CSSProperties}>
       <StaffSidebar variant="inset" />
-      <SidebarInset>
+      <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
         <StaffHeader />
-        <div className="flex flex-1 flex-col lg:h-[calc(100vh-var(--header-height))]">
-          <div className="@container/main flex flex-1 flex-col gap-2 min-h-0">
-            <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6 flex-1 min-h-0">
+        <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6 h-[calc(100vh-3rem)] overflow-y-auto">
 
-              {/* 1. TOP METRICS (Aligned with SectionCards) */}
-              <div className="*:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card dark:*:data-[slot=card]:bg-card grid grid-cols-1 gap-4 px-4 *:data-[slot=card]:bg-linear-to-t *:data-[slot=card]:shadow-xs lg:px-6 @xl/main:grid-cols-2 @5xl/main:grid-cols-4">
+              {/* 1. TOP METRICS */}
+              <div className="*:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card dark:*:data-[slot=card]:bg-card grid grid-cols-1 gap-4 px-4 *:data-[slot=card]:bg-linear-to-t *:data-[slot=card]:shadow-xs lg:px-6 sm:grid-cols-2 xl:grid-cols-4">
 
                 {/* Punch In */}
                 <Card className="@container/card">
@@ -142,12 +140,12 @@ export default function StaffDashboard() {
                 </Card>
               </div>
 
-              {/* 2. MAIN CONTENT GRID (Aligned with Main Dashboard) */}
-              <div className="px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch flex-1 min-h-0 pb-6 lg:pb-0">
+              {/* 2. MAIN CONTENT GRID */}
+              <div className="px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-3 gap-6 pb-6">
 
                 {/* Left Side: Assigned Workspaces */}
-                <div className="lg:col-span-2 flex flex-col min-h-0 h-full">
-                  <Card className="w-full flex-1 flex flex-col min-h-0 h-full">
+                <div className="lg:col-span-2 flex flex-col">
+                  <Card className="w-full flex flex-col">
                     <CardHeader className="flex flex-col items-start gap-4 space-y-0 pb-8 sm:flex-row shrink-0">
                       <div className="grid flex-1 gap-1">
                         <CardTitle className="text-xl font-bold pb-2">Assigned Workspaces</CardTitle>
@@ -158,8 +156,8 @@ export default function StaffDashboard() {
                       </CardAction>
                     </CardHeader>
 
-                    <CardContent className="px-6 flex-1 overflow-hidden flex flex-col min-h-0">
-                      <div className="flex-1 overflow-y-auto pr-2 pb-6 max-h-[80vh] lg:max-h-none">
+                    <CardContent className="px-6">
+                      <div className="pr-2 pb-6">
 
 
                         <div className="flex flex-col gap-4">
@@ -404,7 +402,7 @@ export default function StaffDashboard() {
                 </div>
 
                 {/* Right Side: Active Tracker & Activity Feed */}
-                <div className="lg:col-span-1 flex flex-col gap-6 min-h-0 h-full">
+                <div className="lg:col-span-1 flex flex-col gap-6">
                   {/* Ongoing Scope Tracker */}
                   <Card className="relative shrink-0 overflow-hidden border-border/50 @container/card">
                     <CardHeader className="pb-2">
@@ -449,11 +447,9 @@ export default function StaffDashboard() {
                   </Card>
 
                   {/* USER ACTIVITY SESSIONS */}
-                  <div className="space-y-4 flex-1 flex flex-col min-h-0 h-full">
-
-
-                    <Card className="border-border/50 bg-card overflow-hidden flex-1 flex flex-col min-h-0 h-full">
-                      <CardHeader className="border-b border-gray-100 flex flex-row items-center justify-between  shrink-0">
+                  <div className="space-y-4">
+                    <Card className="border-border/50 bg-card overflow-hidden">
+                      <CardHeader className="border-b border-gray-100 flex flex-row items-center justify-between">
                         <div className="flex items-center gap-2">
 
 
@@ -463,8 +459,8 @@ export default function StaffDashboard() {
                           <span className="text-lg">⋮</span>
                         </button>
                       </CardHeader>
-                      <CardContent className="p-0 flex-1 overflow-hidden flex flex-col min-h-0">
-                        <div className="flex-1 overflow-y-auto">
+                      <CardContent className="p-0">
+                        <div>
                           <div className="divide-y divide-border/5">
                             {userActivitySessions.map((group) => (
                               <div key={group.date} className="p-4 space-y-3">
@@ -514,11 +510,9 @@ export default function StaffDashboard() {
                   </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </div >
-      </SidebarInset >
-    </SidebarProvider >
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
   )
 }
 

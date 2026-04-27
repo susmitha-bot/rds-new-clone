@@ -152,11 +152,14 @@ export const fetchScopes = createAsyncThunk(
 
 export const fetchScopeById = createAsyncThunk(
   "scope/fetchById",
-  async ({ projectId, scopeId }: { projectId: string | number; scopeId: string | number }, { rejectWithValue }) => {
+  async (
+    { projectId, scopeId, silent = false }: { projectId: string | number; scopeId: string | number; silent?: boolean },
+    { rejectWithValue }
+  ) => {
     const userId = localStorage.getItem("userId");
     try {
       const response = await api.getEvents(`/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}`);
-      return (response.data?.response?.data ?? response.data?.data ?? response.data) as Scope;
+      return { data: (response.data?.response?.data ?? response.data?.data ?? response.data) as Scope, silent };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch scope");
     }
@@ -381,13 +384,13 @@ export const updateSheet = createAsyncThunk(
 export const fetchTechnicalUpdates = createAsyncThunk(
   "scope/fetchTechnicalUpdates",
   async (
-    { employeeId }: { employeeId: string | number },
+    {userId }: {userId: string | number },
     { rejectWithValue }
   ) => {
-    const userId = localStorage.getItem("userId");
+
     try {
       const response = await api.getEvents(
-        `/api/v1/users/${userId}/employee/${employeeId}/technical-update`
+        `/api/v1/users/${userId}/employee/technical-update`
       );
       const data = response.data?.response?.data ?? response.data?.data ?? response.data;
       return (Array.isArray(data) ? data : []) as TechnicalUpdate[];
@@ -406,7 +409,7 @@ export const createTechnicalUpdate = createAsyncThunk(
     const userId = localStorage.getItem("userId");
     try {
       const response = await api.postEvents(
-        `/api/v1/users/${userId}/employee/1/technical-update`,
+        `/api/v1/users/${userId}/employee/technical-update`,
         payload
       );
       return response.data;
@@ -422,7 +425,7 @@ export const deleteActivityClaim = createAsyncThunk(
     const userId = localStorage.getItem("userId");
     try {
       await api.deleteEvents(
-        `/api/v1/users/${userId}/employee/${userId}/activity-claim/${claimId}`
+        `/api/v1/users/${userId}/employee/activity-claim/${claimId}`
       );
       return claimId;
     } catch (err: any) {
@@ -440,7 +443,7 @@ export const updateActivityClaim = createAsyncThunk(
     const userId = localStorage.getItem("userId");
     try {
       const response = await api.patchEvent(
-        `/api/v1/users/${userId}/employee/${userId}/activity-claim/${claimId}`,
+        `/api/v1/users/${userId}/employee/activity-claim/${claimId}`,
         payload
       );
       return response.data?.response?.data ?? response.data?.data ?? response.data;
@@ -452,11 +455,11 @@ export const updateActivityClaim = createAsyncThunk(
 
 export const fetchActivityClaims = createAsyncThunk(
   "scope/fetchActivityClaims",
-  async (params: { status?: string } = {}, { rejectWithValue }) => {
+  async (params: Record<string, any> = {}, { rejectWithValue }) => {
     const userId = localStorage.getItem("userId");
     try {
       const queryString = new URLSearchParams(params as any).toString();
-      const url = `/api/v1/users/${userId}/employee/${userId}/activity-claim${queryString ? `?${queryString}` : ""}`;
+      const url = `/api/v1/users/${userId}/employee/activity-claim${queryString ? `?${queryString}` : ""}`;
       const response = await api.getEvents(url);
       const data = response.data?.response?.data ?? response.data?.data ?? response.data;
       return (Array.isArray(data) ? data : []) as ActivityClaim[];
@@ -475,7 +478,7 @@ export const updateActivityClaimStatus = createAsyncThunk(
     const userId = localStorage.getItem("userId");
     try {
       const response = await api.patchEvent(
-        `/api/v1/users/${userId}/employee/${userId}/activity-claim/${claimId}/status`,
+        `/api/v1/users/${userId}/employee/activity-claim/${claimId}/status`,
         { status }
       );
       return response.data?.response?.data ?? response.data?.data ?? response.data;
@@ -491,7 +494,7 @@ export const createActivityClaim = createAsyncThunk(
     const userId = localStorage.getItem("userId");
     try {
       const response = await api.postEvents(
-        `/api/v1/users/${userId}/employee/${userId}/activity-claim`,
+        `/api/v1/users/${userId}/employee/activity-claim`,
         payload
       );
       return response.data;
@@ -504,13 +507,13 @@ export const createActivityClaim = createAsyncThunk(
 export const deleteTechnicalUpdate = createAsyncThunk(
   "scope/deleteTechnicalUpdate",
   async (
-    { employeeId, updateId }: { employeeId: string | number; updateId: string | number },
+    { updateId }: { updateId: string | number },
     { rejectWithValue }
   ) => {
     const userId = localStorage.getItem("userId");
     try {
       await api.deleteEvents(
-        `/api/v1/users/${userId}/employee/${employeeId}/technical-update/${updateId}`
+        `/api/v1/users/${userId}/employee/technical-update/${updateId}`
       );
       return updateId;
     } catch (err: any) {
@@ -522,13 +525,13 @@ export const deleteTechnicalUpdate = createAsyncThunk(
 export const updateTechnicalUpdate = createAsyncThunk(
   "scope/updateTechnicalUpdate",
   async (
-    { employeeId, updateId, payload }: { employeeId: string | number; updateId: string | number; payload: Record<string, unknown> },
+    { updateId, payload }: {updateId: string | number; payload: Record<string, unknown> },
     { rejectWithValue }
   ) => {
     const userId = localStorage.getItem("userId");
     try {
       const response = await api.patchEvent(
-        `/api/v1/users/${userId}/employee/${employeeId}/technical-update/${updateId}`,
+        `/api/v1/users/${userId}/employee/technical-update/${updateId}`,
         payload
       );
       return response.data?.response?.data ?? response.data?.data ?? response.data;
@@ -537,7 +540,7 @@ export const updateTechnicalUpdate = createAsyncThunk(
     }
   }
 );
-
+ 
 // Write → then sync: no optimistic payload, return full API response for toast
 export const addScopeAssignees = createAsyncThunk(
   "scope/addAssignees",
@@ -612,8 +615,22 @@ const scopeSlice = createSlice({
         state.error = action.payload as string;
       })
 
-      .addCase(fetchScopeById.pending, (state) => { state.scopeDetailLoading = true; state.error = null; })
-      .addCase(fetchScopeById.fulfilled, (state, action) => { state.scopeDetailLoading = false; state.selectedScope = action.payload; })
+      .addCase(fetchScopeById.pending, (state, action) => {
+        if (!action.meta.arg.silent) state.scopeDetailLoading = true;
+        state.error = null;
+      })
+      .addCase(fetchScopeById.fulfilled, (state, action) => {
+        state.scopeDetailLoading = false;
+        const raw = action.payload.data;
+        // Normalize scope_assignees → assignees (deduplicated by employee_id)
+        const assignees = Array.from(
+          new Map(
+            ((raw.scope_assignees as ScopeAssignee[]) || (raw.assignees as ScopeAssignee[]) || [])
+              .map((a) => [a.employee_id, a])
+          ).values()
+        );
+        state.selectedScope = { ...raw, assignees };
+      })
       .addCase(fetchScopeById.rejected, (state, action) => { state.scopeDetailLoading = false; state.error = action.payload as string; })
 
       .addCase(createScope.pending, (state) => { state.loading = true; state.error = null; state.success = false; })
@@ -703,7 +720,8 @@ const scopeSlice = createSlice({
       .addCase(updateActivityClaimStatus.rejected, (state, action) => { state.loading = false; state.error = action.payload as string; })
 
       // ── addScopeAssignees / removeScopeAssignees ────────────────────────────
-      // State only tracks in-flight flag; scopes[] is refreshed via silent fetchScopes
+      // State tracks in-flight flag; scopes[] is refreshed via silent fetchScopes.
+      // selectedScope.assignees is patched optimistically so ScopeDetailPage stays live.
       .addCase(addScopeAssignees.pending, (state) => { state.addingAssignee = true; })
       .addCase(addScopeAssignees.fulfilled, (state) => { state.addingAssignee = false; })
       .addCase(addScopeAssignees.rejected, (state) => { state.addingAssignee = false; })
@@ -711,15 +729,24 @@ const scopeSlice = createSlice({
       .addCase(removeScopeAssignees.pending, (state) => { state.removingAssignee = true; })
       .addCase(removeScopeAssignees.fulfilled, (state, action) => {
         state.removingAssignee = false;
-        // Immediately remove from local state so UI updates before fetchScopes round-trip
         const { scopeId, employee_ids } = action.meta.arg;
+        const removeSet = new Set(employee_ids.map(String));
+        // Patch scopes[] list
         const scope = state.scopes.find((s) => String(s.id) === String(scopeId));
         if (scope?.assignees) {
-          const removeSet = new Set(employee_ids.map(String));
           scope.assignees = scope.assignees.filter((a) => !removeSet.has(String(a.employee_id)));
         }
+        // Patch selectedScope so ScopeDetailPage reflects the change immediately
+        if (state.selectedScope && String(state.selectedScope.id) === String(scopeId)) {
+          const current = (state.selectedScope.assignees as ScopeAssignee[]) ?? [];
+          state.selectedScope = {
+            ...state.selectedScope,
+            assignees: current.filter((a) => !removeSet.has(String(a.employee_id))),
+          };
+        }
       })
-      .addCase(removeScopeAssignees.rejected, (state) => { state.removingAssignee = false; });
+      .addCase(removeScopeAssignees.rejected, (state) => { state.removingAssignee = false; })
+ 
   },
 });
 

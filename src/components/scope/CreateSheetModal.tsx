@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useAppDispatch } from "@/store/hooks"
 import { createSheet, fetchSheets } from "@/store/slices/scopeSlice"
+import { createSubscopeSheet, fetchSubscopeSheets } from "@/store/slices/subscopeSlice"
 import { toast } from "sonner"
 
 import {
@@ -21,6 +22,7 @@ interface CreateSheetModalProps {
   projectId: string
   scopeId: string
   scopeType: string
+  context?: "scope" | "subscope"
 }
 
 const emptyForm = {
@@ -31,7 +33,7 @@ const emptyForm = {
   drawing_description: "",
 }
 
-export default function CreateSheetModal({ open, onOpenChange, projectId, scopeId, scopeType }: CreateSheetModalProps) {
+export default function CreateSheetModal({ open, onOpenChange, projectId, scopeId, scopeType, context = "scope" }: CreateSheetModalProps) {
   const dispatch = useAppDispatch()
   const [form, setForm] = useState(emptyForm)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -43,19 +45,34 @@ export default function CreateSheetModal({ open, onOpenChange, projectId, scopeI
     e.preventDefault()
     setIsSubmitting(true)
     try {
-      await dispatch(createSheet({
-        projectId,
-        scopeId,
-        scopeType,
-        payload: {
+      if (context === "subscope") {
+        await dispatch(createSubscopeSheet({
+          subtaskId: scopeId,
+          scopeType: scopeType,
+          payload: {
             sheet_name: form.sheet_name,
             drawing_number: form.drawing_number,
             drawing_category: form.drawing_category,
             drawing_description: form.drawing_description,
             price: parseFloat(form.price) || 0,
           },
-      })).unwrap()
-      await dispatch(fetchSheets({ projectId, scopeId, scopeType }))
+        })).unwrap()
+        await dispatch(fetchSubscopeSheets({ subtaskId: scopeId, scopeType: scopeType }))
+      } else {
+        await dispatch(createSheet({
+          projectId,
+          scopeId,
+          scopeType,
+          payload: {
+              sheet_name: form.sheet_name,
+              drawing_number: form.drawing_number,
+              drawing_category: form.drawing_category,
+              drawing_description: form.drawing_description,
+              price: parseFloat(form.price) || 0,
+            },
+        })).unwrap()
+        await dispatch(fetchSheets({ projectId, scopeId, scopeType }))
+      }
       toast.success("Sheet created successfully.")
       setForm(emptyForm)
       onOpenChange(false)

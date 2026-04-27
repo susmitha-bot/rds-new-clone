@@ -3,8 +3,11 @@
 import React, { useState, useMemo, useEffect } from "react"
 import { useParams } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchScopeById, fetchSheets, deleteSheet, fetchSheetStatuses, updateSheetStatus, createTechnicalUpdate, fetchTechnicalUpdates, deleteTechnicalUpdate, updateTechnicalUpdate, fetchActivityClaims, createActivityClaim, deleteActivityClaim, updateActivityClaim, updateActivityClaimStatus, type TechnicalUpdate, type ActivityClaim } from "@/store/slices/scopeSlice"
+import { fetchScopeById, fetchSheets, deleteSheet, fetchSheetStatuses, updateSheetStatus, createTechnicalUpdate, fetchTechnicalUpdates, deleteTechnicalUpdate, updateTechnicalUpdate, fetchActivityClaims, createActivityClaim, deleteActivityClaim, updateActivityClaim, updateActivityClaimStatus, addScopeAssignees, removeScopeAssignees, type TechnicalUpdate, type ActivityClaim, type ScopeAssignee } from "@/store/slices/scopeSlice"
+import { fetchProjectDetail } from "@/store/slices/projectSlice"
+import { fetchSubscopes } from "@/store/slices/subscopeSlice"
 import CreateSheetModal from "@/components/scope/CreateSheetModal"
+import ScopeStatusPanel from "@/components/scope/ScopeStatusPanel"
 import EditSheetModal from "@/components/scope/EditSheetModal"
 import ImportSheetModal from "@/components/scope/ImportSheetModal"
 import { toast } from "sonner"
@@ -14,7 +17,6 @@ import {
   Plus,
   UserPlus,
   BadgeCheck,
-  Trash2,
   Activity,
   Briefcase,
   Layers,
@@ -25,6 +27,7 @@ import {
   Check,
   Upload,
   ChevronDown,
+  Search,
 } from "lucide-react"
 
 import { AppSidebar } from "@/components/layout/app-sidebar"
@@ -78,26 +81,14 @@ const formatSheetDate = (date: string | null | undefined) => {
   return d
 }
 
-// Mock data for avatars
-const avatarImgs: Record<string, string> = {
-  "MV": "https://i.pravatar.cc/150?u=a042581f4e29026704d",
-  "SC": "https://i.pravatar.cc/150?u=a042581f4e29026704e",
-  "AT": "https://i.pravatar.cc/150?u=a042581f4e29026704f",
-  "AN": "https://i.pravatar.cc/150?u=a042581f4e29026704g",
-  "JD": "https://i.pravatar.cc/150?u=a042581f4e29026704h",
-  "RK": "https://i.pravatar.cc/150?u=a042581f4e29026704i",
-}
 
-// Pool of users available to assign
-const availableUsers = [
-  { id: 101, name: "John Doe", code: "RDS0200", defaultRole: "BIM Coordinator", avatar: "JD" },
-  { id: 102, name: "Rahul Kumar", code: "RDS0201", defaultRole: "Junior Modeler", avatar: "RK" },
-]
 
 const ScopeDetailpage = () => {
   const { projectId, scopeId } = useParams()
   const dispatch = useAppDispatch()
   const { selectedScope, scopeDetailLoading, sheets, sheetStatuses, technicalUpdates, technicalUpdatesLoading, activityClaims, activityClaimsLoading } = useAppSelector((state) => state.scope)
+  const { project } = useAppSelector((state) => state.project)
+  const subscopes = useAppSelector((state) => state.subscope?.subscopes ?? [])
 
   const [activeTab, setActiveTab] = useState("Pending")
 
@@ -110,6 +101,7 @@ const ScopeDetailpage = () => {
   useEffect(() => {
     if (projectId) {
       dispatch(fetchSheetStatuses(projectId))
+      dispatch(fetchProjectDetail({ id: projectId, silent: true }))
     }
   }, [projectId, dispatch])
 
@@ -122,7 +114,7 @@ const ScopeDetailpage = () => {
   useEffect(() => {
     const userId = localStorage.getItem("userId")
     if (userId) {
-      dispatch(fetchTechnicalUpdates({ employeeId: 1 }))
+      dispatch(fetchTechnicalUpdates({ userId }))
     }
   }, [dispatch])
 
@@ -130,6 +122,12 @@ const ScopeDetailpage = () => {
     const params = activeTab !== "All" ? { status: activeTab.toLowerCase() } : {}
     dispatch(fetchActivityClaims(params))
   }, [dispatch, activeTab])
+
+  useEffect(() => {
+    if (scopeId) {
+      dispatch(fetchSubscopes({ scopeId }))
+    }
+  }, [dispatch, scopeId])
 
   const scope = {
     title: (selectedScope?.scope_title as string) ?? "",
@@ -149,10 +147,10 @@ const ScopeDetailpage = () => {
   const sheetDetails = sheets.length > 0
     ? sheets
     : (selectedScope as any)?.model_2d?.sheet_details?.length > 0
-    ? (selectedScope as any).model_2d.sheet_details
-    : (selectedScope as any)?.model_custom?.sheet_details?.length > 0
-    ? (selectedScope as any).model_custom.sheet_details
-    : null
+      ? (selectedScope as any).model_2d.sheet_details
+      : (selectedScope as any)?.model_custom?.sheet_details?.length > 0
+        ? (selectedScope as any).model_custom.sheet_details
+        : null
 
   const [showFullDesc, setShowFullDesc] = useState(false)
   const [sheetDropdownId, setSheetDropdownId] = useState<string | number | null>(null)
@@ -180,122 +178,20 @@ const ScopeDetailpage = () => {
     (pagination.pageIndex + 1) * pagination.pageSize
   )
 
-  // Assignees State
-  const [assignees, setAssignees] = useState([
-    {
-      id: 1,
-      name: "Michael Vance",
-      id_code: "RDS0141",
-      role: "Team Lead",
-      isFreelancer: false,
-      avatar: "MV",
-      personalProgress: 35,
-      hourlyRate: 85,
-      hoursSpent: 120,
-      contribution: "Overall coordination, structural logic validation, and final model QA/QC.",
-      updates: [
-        { date: "2025-06-28", action: "Approved waterproofing coordination set." },
-        { date: "2025-06-15", action: "Validated initial pile cap layout." },
-      ]
-    },
-    {
-      id: 2,
-      name: "Sarah Chen",
-      id_code: "RDS0155",
-      role: "BIM Modeler",
-      avatar: "SC",
-      isFreelancer: true,
-      personalProgress: 25,
-      hourlyRate: 55,
-      hoursSpent: 240,
-      contribution: "Detailed modeling of pile caps, grade beams, and diaphragm walls.",
-      updates: [
-        { date: "2025-06-25", action: "Completed modeling of diaphragm walls." },
-      ]
-    },
-  ])
-
-  // New Assignee Form State
-  const [newAssigneeData, setNewAssigneeData] = useState({
-    userId: "",
-    role: "",
-    hourlyRate: ""
-  })
-
-  // Claims State
-  // --- REPLACE YOUR OLD CLAIMS STATE WITH THIS ---
-
-  // Technical Update Modal State
-  const [isTechUpdateModalOpen, setIsTechUpdateModalOpen] = useState(false)
-  const [techUpdateData, setTechUpdateData] = useState({ date: "", update_description: "" })
-  const [isTechUpdateSubmitting, setIsTechUpdateSubmitting] = useState(false)
-
-  // Technical Update Actions State
-  const [techUpdateDropdownId, setTechUpdateDropdownId] = useState<string | number | null>(null)
-  const [techUpdateDeleteId, setTechUpdateDeleteId] = useState<string | number | null>(null)
-  const [editingTechUpdate, setEditingTechUpdate] = useState<TechnicalUpdate | null>(null)
-  const [editTechUpdateData, setEditTechUpdateData] = useState({ date: "", update_description: "" })
-  const [isEditTechUpdateSubmitting, setIsEditTechUpdateSubmitting] = useState(false)
-
-  const handleSubmitTechUpdate = async () => {
-    if (!techUpdateData.date || !techUpdateData.update_description.trim()) return
-    setIsTechUpdateSubmitting(true)
-    try {
-      
-      await dispatch(createTechnicalUpdate({
-        payload: {
-          date: new Date(techUpdateData.date).toISOString(),
-          update_description: techUpdateData.update_description.trim(),
-        },
-      })).unwrap()
-      await  dispatch(fetchTechnicalUpdates({ employeeId: 1 }))
-      toast.success("Technical update submitted successfully.")
-      setTechUpdateData({ date: "", update_description: "" })
-      setIsTechUpdateModalOpen(false)
-    } catch (err: any) {
-      toast.error(err || "Failed to submit technical update.")
-    } finally {
-      setIsTechUpdateSubmitting(false)
-    }
-  }
-
-  const handleDeleteTechUpdate = async (updateId: string | number) => {
-  
-    try {
-      await dispatch(deleteTechnicalUpdate({ employeeId:1, updateId })).unwrap()
-     await  dispatch(fetchTechnicalUpdates({ employeeId: 1 }))
-
-      toast.success("Technical update deleted successfully.")
-    } catch (err: any) {
-      toast.error(err || "Failed to delete technical update.")
-    } finally {
-      setTechUpdateDeleteId(null)
-      setTechUpdateDropdownId(null)
-    }
-  }
-
-  const handleUpdateTechUpdate = async () => {
-    if (!editingTechUpdate?.id || !editTechUpdateData.date || !editTechUpdateData.update_description.trim()) return
-   
-    setIsEditTechUpdateSubmitting(true)
-    try {
-      await dispatch(updateTechnicalUpdate({
-        employeeId: 1,
-        updateId: editingTechUpdate.id,
-        payload: {
-          date: new Date(editTechUpdateData.date).toISOString(),
-          update_description: editTechUpdateData.update_description.trim(),
-        },
-      })).unwrap()
-      toast.success("Technical update saved successfully.")
-      dispatch(fetchTechnicalUpdates({ employeeId: 1 }))
-      setEditingTechUpdate(null)
-    } catch (err: any) {
-      toast.error(err || "Failed to update technical update.")
-    } finally {
-      setIsEditTechUpdateSubmitting(false)
-    }
-  }
+  // Assignees — derived from selectedScope, normalized by the slice
+  const scopeAssignees = useMemo(
+    () => ((selectedScope?.assignees as ScopeAssignee[]) ?? []),
+    [selectedScope]
+  )
+  const [addingAssigneeId, setAddingAssigneeId] = useState<number | null>(null)
+  const [removingAssigneeId, setRemovingAssigneeId] = useState<number | null>(null)
+  const [selectedAssignee, setSelectedAssignee] = useState<ScopeAssignee | null>(null)
+  const [isAddAssigneeOpen, setIsAddAssigneeOpen] = useState(false)
+  const [empList, setEmpList] = useState<any[]>([])
+  const [empSearch, setEmpSearch] = useState("")
+  const [empFetching, setEmpFetching] = useState(false)
+  const [addingEmpId, setAddingEmpId] = useState<number | null>(null)
+  const [confirmRemoveId, setConfirmRemoveId] = useState<number | null>(null)
 
   // 1. New Modal State
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false)
@@ -379,19 +275,7 @@ const ScopeDetailpage = () => {
   // Staff Content (Updates & Claims)
   const staffUpdates = technicalUpdates
 
-  
 
-  // Activity Claim Modal State
-  const [isClaimModalOpen, setIsClaimModalOpen] = useState(false)
-  const [claimData, setClaimData] = useState({ date: "", type: "", hours: "", description: "" })
-  const [isClaimSubmitting, setIsClaimSubmitting] = useState(false)
-
-  // Activity Claim Actions State
-  const [claimDropdownId, setClaimDropdownId] = useState<string | number | null>(null)
-  const [claimDeleteId, setClaimDeleteId] = useState<string | number | null>(null)
-  const [editingClaim, setEditingClaim] = useState<ActivityClaim | null>(null)
-  const [editClaimData, setEditClaimData] = useState({ date: "", type: "", hours: "", description: "" })
-  const [isEditClaimSubmitting, setIsEditClaimSubmitting] = useState(false)
 
   // Activity Claim Status State (optimistic like sheets)
   const [claimStatusPopoverId, setClaimStatusPopoverId] = useState<string | number | null>(null)
@@ -415,91 +299,21 @@ const ScopeDetailpage = () => {
     }
   }
 
-  const handleSubmitClaim = async () => {
-    if (!claimData.date || !claimData.type || !claimData.hours || !claimData.description.trim()) return
-    setIsClaimSubmitting(true)
+  const handleRemoveAssignee = async (sa: ScopeAssignee, e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (removingAssigneeId !== null) return
+    setRemovingAssigneeId(sa.employee_id)
     try {
-      await dispatch(createActivityClaim({
-        date: new Date(claimData.date).toISOString(),
-        type: claimData.type,
-        hours: parseFloat(claimData.hours),
-        description: claimData.description.trim(),
-      })).unwrap()
-      toast.success("Activity claim submitted successfully.")
-       const params = activeTab !== "All" ? { status: activeTab.toLowerCase() } : {}
-      dispatch(fetchActivityClaims(params))
-      setClaimData({ date: "", type: "", hours: "", description: "" })
-      setIsClaimModalOpen(false)
+      const result = await dispatch(
+        removeScopeAssignees({ projectId: projectId!, scopeId: scopeId!, employee_ids: [sa.employee_id] })
+      ).unwrap()
+      toast.success(result?.data?.message || result?.data?.response?.message || "Assignee removed")
+      dispatch(fetchScopeById({ projectId: projectId!, scopeId: scopeId!, silent: true }))
     } catch (err: any) {
-      toast.error(err || "Failed to submit activity claim.")
+      toast.error(err?.message || "Failed to remove assignee")
     } finally {
-      setIsClaimSubmitting(false)
+      setRemovingAssigneeId(null)
     }
-  }
-
-  const handleDeleteClaim = async (claimId: string | number) => {
-    try {
-      await dispatch(deleteActivityClaim(claimId)).unwrap()
-      toast.success("Activity claim deleted successfully.")
-    } catch (err: any) {
-      toast.error(err || "Failed to delete activity claim.")
-    } finally {
-      setClaimDeleteId(null)
-      setClaimDropdownId(null)
-    }
-  }
-
-  const handleUpdateClaim = async () => {
-    if (!editingClaim?.id || !editClaimData.date || !editClaimData.type || !editClaimData.hours || !editClaimData.description.trim()) return
-    setIsEditClaimSubmitting(true)
-    try {
-      await dispatch(updateActivityClaim({
-        claimId: editingClaim.id,
-        payload: {
-          date: new Date(editClaimData.date).toISOString(),
-          type: editClaimData.type,
-          hours: parseFloat(editClaimData.hours),
-          description: editClaimData.description.trim(),
-        },
-      })).unwrap()
-      toast.success("Activity claim updated successfully.")
-      dispatch(fetchActivityClaims({}))
-      setEditingClaim(null)
-    } catch (err: any) {
-      toast.error(err || "Failed to update activity claim.")
-    } finally {
-      setIsEditClaimSubmitting(false)
-    }
-  }
-
-  const handleRemoveAssignee = (id: number, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setAssignees(assignees.filter(user => user.id !== id));
-  }
-
-  const handleAddAssignee = () => {
-    if (!newAssigneeData.userId || !newAssigneeData.role) return;
-
-    const userObj = availableUsers.find(u => u.id.toString() === newAssigneeData.userId);
-    if (!userObj) return;
-
-    const newAssignee = {
-      id: Date.now(),
-      name: userObj.name,
-      id_code: userObj.code,
-      role: newAssigneeData.role, // Custom role from input
-      avatar: userObj.avatar,
-      isFreelancer: false, // Default to false, can be extended
-      personalProgress: 0,
-      hourlyRate: parseFloat(newAssigneeData.hourlyRate),
-      hoursSpent: 0,
-      contribution: "Newly assigned to project.",
-      updates: [{ date: new Date().toLocaleDateString(), action: "Assigned to scope." }]
-    };
-
-    setAssignees([...assignees, newAssignee]);
-    setIsAddUserModalOpen(false);
-    setNewAssigneeData({ userId: "", role: "", hourlyRate: "" });
   }
 
   const handleStatusChange = async (sheetId: string | number, prevStatus: string | undefined, newStatus: string) => {
@@ -552,134 +366,194 @@ const ScopeDetailpage = () => {
         <main className="flex-1 min-h-0 overflow-y-auto p-6 max-w-400 mx-auto w-full">
           <div className="space-y-12 pb-20">
 
-          {/* SCOPE HEADER */}
-          <section className="border-b border-slate-200 pb-8">
-            <div className="flex flex-col md:flex-row justify-between gap-6">
-              <div className="flex-1">
-                <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 border border-teal-100">
-                  {scope.category || "—"}
-                </span>
-                <h2 className="text-2xl font-bold mt-4 tracking-tight text-slate-900 leading-tight">{scope.title || "—"}</h2>
-                <div className="mt-3 flex items-center gap-6 text-xs text-slate-500">
-                  <div className="flex items-center gap-2"><Calendar className="h-4 w-4 opacity-70" /><span>Started: <b className="text-slate-700">{scope.startDate}</b></span></div>
-                  <div className="h-4 w-px bg-slate-200" />
-                  <div className="flex items-center gap-2"><Target className="h-4 w-4 opacity-70" /><span>Due: <b className="text-slate-700">{scope.deliveryDate}</b></span></div>
+            {/* SCOPE HEADER */}
+            <section className="border-b border-slate-200 pb-8">
+              <div className="flex flex-col md:flex-row justify-between gap-6">
+                <div className="flex-1">
+                  <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 border border-teal-100">
+                    {scope.category || "—"}
+                  </span>
+                  <h2 className="text-2xl font-bold mt-4 tracking-tight text-slate-900 leading-tight">{scope.title || "—"}</h2>
+                  <div className="mt-3 flex items-center gap-6 text-xs text-slate-500">
+                    <div className="flex items-center gap-2"><Calendar className="h-4 w-4 opacity-70" /><span>Started: <b className="text-slate-700">{scope.startDate}</b></span></div>
+                    <div className="h-4 w-px bg-slate-200" />
+                    <div className="flex items-center gap-2"><Target className="h-4 w-4 opacity-70" /><span>Due: <b className="text-slate-700">{scope.deliveryDate}</b></span></div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-10 pr-4">
+                  <div>
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Allowed Fund</p>
+                    <p className="text-xl font-bold text-slate-900">${scope.allowedFund.toLocaleString()}</p>
+                  </div>
+                  <div className="h-10 w-px bg-slate-200 self-center" />
+                  <div>
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Available</p>
+                    <p className="text-xl font-bold text-teal-600">${availableToClaim.toLocaleString()}</p>
+                  </div>
                 </div>
               </div>
-              <div className="flex items-center gap-10 pr-4">
-                <div>
-                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Allowed Fund</p>
-                  <p className="text-xl font-bold text-slate-900">${scope.allowedFund.toLocaleString()}</p>
+              {scope.description && (
+                <div className="mt-6 pt-4 border-t border-slate-100">
+                  <p className="text-sm leading-relaxed text-slate-600" style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: showFullDesc ? "unset" : 3, overflow: "hidden" }}>{scope.description}</p>
+                  <button onClick={() => setShowFullDesc(!showFullDesc)} className="mt-2 text-[11px] font-black uppercase tracking-widest text-teal-700">
+                    {showFullDesc ? "Read less" : "Read full brief"}
+                  </button>
                 </div>
-                <div className="h-10 w-px bg-slate-200 self-center" />
-                <div>
-                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Available</p>
-                  <p className="text-xl font-bold text-teal-600">${availableToClaim.toLocaleString()}</p>
+              )}
+              <div className="mt-6 space-y-2">
+                <div className="flex justify-between items-end">
+                  <span className="text-[10px] font-black uppercase text-slate-400">Scope Progress</span>
+                  <span className="text-sm font-bold text-teal-700">{scope.progress}%</span>
                 </div>
+                <Progress value={scope.progress} className="h-1.5" />
               </div>
-            </div>
-            {scope.description && (
-              <div className="mt-6 pt-4 border-t border-slate-100">
-                <p className="text-sm leading-relaxed text-slate-600" style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: showFullDesc ? "unset" : 3, overflow: "hidden" }}>{scope.description}</p>
-                <button onClick={() => setShowFullDesc(!showFullDesc)} className="mt-2 text-[11px] font-black uppercase tracking-widest text-teal-700">
-                  {showFullDesc ? "Read less" : "Read full brief"}
-                </button>
-              </div>
-            )}
-            <div className="mt-6 space-y-2">
-              <div className="flex justify-between items-end">
-                <span className="text-[10px] font-black uppercase text-slate-400">Scope Progress</span>
-                <span className="text-sm font-bold text-teal-700">{scope.progress}%</span>
-              </div>
-              <Progress value={scope.progress} className="h-1.5" />
-            </div>
-          </section>
+            </section>
 
-          {/* ASSIGNEES SECTION */}
-          <section className="px-4 space-y-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">Project Assignees</h3>
-                <p className="text-xs text-slate-500">Team members active on this specific scope</p>
-              </div>
-              <Button onClick={() => setIsAddUserModalOpen(true)} variant="outline" className="border-slate-300 text-slate-700 font-bold text-xs uppercase tracking-wider h-9">
-                <UserPlus className="h-3.5 w-3.5 mr-2" /> Assign Member
-              </Button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {assignees.map((user) => (
-                <div
-                  key={user.id}
-                  onClick={() => setSelectedUser(user)}
-                  className="group relative p-5 rounded-2xl border border-slate-200 bg-white hover:border-teal-500 hover:shadow-md transition-all cursor-pointer"
+            {/* ASSIGNEES SECTION */}
+            <section className="px-4 space-y-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Scope Assignees</h3>
+                  <p className="text-xs text-slate-500">Team members active on this specific scope</p>
+                </div>
+                <Button
+                  onClick={() => {
+                    setIsAddAssigneeOpen(true)
+                    // Only show employees assigned to the parent project
+                    const projectMembers = project?.projectAssignees?.map(pa => pa.employee) || []
+                    setEmpList(projectMembers)
+                  }}
+                  variant="outline"
+                  className="border-slate-300 text-slate-700 font-bold text-xs uppercase tracking-wider h-9"
                 >
-                  {/* Top Row: Avatar & Info */}
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="relative">
-                        <Avatar className="h-14 w-14 border-2 border-white shadow-sm">
-                          <AvatarImage src={avatarImgs[user.avatar]} />
-                          <AvatarFallback className="bg-slate-100 text-slate-600 font-bold">{user.avatar}</AvatarFallback>
-                        </Avatar>
-                        {/* Freelancer Badge Icon */}
-                        {user.isFreelancer && (
-                          <div className="absolute -top-1 -right-1 bg-amber-100 text-amber-700 p-1 rounded-full border border-white" title="Freelancer">
-                            <Briefcase className="h-3 w-3" />
-                          </div>
-                        )}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-sm font-bold text-slate-900 leading-none">{user.name}</p>
-                          {user.role === "Team Lead" && <BadgeCheck className="h-4 w-4 text-teal-600" />}
-                        </div>
-                        <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wider mt-1.5">
-                          {user.role}
-                          {user.isFreelancer && <span className="ml-2 text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded text-[9px] border border-amber-100">EXT</span>}
-                        </p>
-                      </div>
-                    </div>
+                  <UserPlus className="h-3.5 w-3.5 mr-2" /> Assign Member
+                </Button>
+              </div>
 
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-slate-300 hover:text-red-600 hover:bg-red-50 rounded-full p-1 h-8 w-8"
-                      onClick={(e) => handleRemoveAssignee(user.id, e)}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {scopeAssignees.map((sa) => {
+                  const isRemoving = removingAssigneeId === sa.employee_id
+                  const initials = sa.employee.name
+                    .split(" ")
+                    .map((n) => n[0])
+                    .join("")
+                    .toUpperCase()
+                    .slice(0, 2)
+                  return (
+                    <div
+                      key={sa.employee_id}
+                      onClick={() => setSelectedAssignee(sa)}
+                      className="group relative p-5 rounded-2xl border border-slate-200 bg-white hover:border-teal-500 hover:shadow-md transition-all cursor-pointer"
                     >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-
-                  {/* Bottom Row: Stats Dashboard */}
-                  <div className="mt-3 pt-4 border-t border-slate-50 grid grid-cols-2 gap-4">
-                    <div className="space-y-1">
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Logged Time</p>
-                      <div className="flex items-center gap-1.5">
-                        <Clock className="h-3.5 w-3.5 text-slate-400" />
-                        <span className="text-sm font-bold text-slate-700">{user.hoursSpent}h</span>
-                      </div>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Work Progress</p>
-                      <div className="flex items-center gap-2">
-                        <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-teal-500 rounded-full"
-                            style={{ width: `${user.personalProgress}%` }}
-                          />
+                      {/* Top Row: Avatar & Info */}
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center gap-4">
+                          <div className="relative">
+                            <Avatar className="h-14 w-14 border-2 border-white shadow-sm">
+                              <AvatarImage src={sa.employee.profilePic || undefined} />
+                              <AvatarFallback className="bg-primary/5 text-primary text-[10px] font-bold">{initials}</AvatarFallback>
+                            </Avatar>
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-1.5">
+                              <p className="text-sm font-bold text-slate-900 leading-none">{sa.employee.name}</p>
+                            </div>
+                            <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wider mt-1.5">
+                              {sa.employee.role || "Team Member"}
+                            </p>
+                          </div>
                         </div>
-                        <span className="text-xs font-bold text-teal-700">{user.personalProgress}%</span>
+
+                        <Popover
+                          open={confirmRemoveId === sa.employee_id}
+                          onOpenChange={(open) => setConfirmRemoveId(open ? sa.employee_id : null)}
+                        >
+                          <PopoverTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="text-slate-300 hover:text-red-600 hover:bg-red-50 rounded-full p-1 h-8 w-8"
+                              disabled={isRemoving}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setConfirmRemoveId(sa.employee_id)
+                              }}
+                            >
+                              {isRemoving
+                                ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600 inline-block" />
+                                : <IconTrash className="h-4 w-4" />}
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent
+                            side="left"
+                            align="start"
+                            className="w-56 p-4 shadow-xl border-muted-foreground/10 relative z-50 bg-white"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="space-y-3">
+                              <div className="space-y-1">
+                                <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Remove Assignee</h4>
+                                <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure you want to remove this member from the scope?</p>
+                              </div>
+                              <div className="flex items-center gap-2 pt-1 justify-end">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-7 text-[10px] text-slate-600 font-bold px-3 border-slate-200"
+                                  onClick={() => setConfirmRemoveId(null)}
+                                >
+                                  Cancel
+                                </Button>
+                                <Button
+                                  variant="destructive"
+                                  size="sm"
+                                  className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm text-white"
+                                  onClick={(e) => {
+                                    handleRemoveAssignee(sa, e)
+                                    setConfirmRemoveId(null)
+                                  }}
+                                >
+                                  Remove
+                                </Button>
+                              </div>
+                            </div>
+                          </PopoverContent>
+                        </Popover>
+                      </div>
+
+                      {/* Bottom Row: Stats */}
+                      <div className="mt-3 pt-4 border-t border-slate-50 grid grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Employee No.</p>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-bold text-slate-700 font-mono">
+                              {sa.employee.employeeNo || "—"}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Role</p>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-bold text-slate-700">{sa.employee.role || "—"}</span>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+                  )
+                })}
 
-          {/* SHEETS BREAKDOWN */}
-          <section className="px-4 space-y-4">
+                {scopeAssignees.length === 0 && (
+                  <div className="col-span-3 flex flex-col items-center justify-center py-10 rounded-2xl border border-dashed border-slate-200 bg-slate-50/50">
+                    <UserPlus className="h-8 w-8 text-slate-300 mb-2" />
+                    <p className="text-sm font-semibold text-slate-400">No assignees yet</p>
+                    <p className="text-xs text-slate-400 mt-1">Click "Assign Member" to add team members.</p>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* SHEETS BREAKDOWN */}
+            <section className="px-4 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-lg font-bold text-slate-900">Sheets Breakdown</h3>
@@ -706,7 +580,7 @@ const ScopeDetailpage = () => {
               </div>
 
               <div className="border border-slate-200 rounded-lg overflow-x-auto bg-white shadow-sm">
-                <Table className="min-w-[1100px]">
+                <Table className="min-w-275">
                   <TableHeader className="bg-slate-50/50">
                     <TableRow>
                       <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">ID</TableHead>
@@ -740,159 +614,159 @@ const ScopeDetailpage = () => {
                           className="hover:bg-slate-50/50 cursor-pointer"
                           onClick={() => setSelectedSheet(sheet)}
                         >
-                            <TableCell className="text-xs text-slate-500 font-mono whitespace-nowrap">{sheet.id ?? "N/A"}</TableCell>
-                            <TableCell className="text-xs font-semibold text-slate-800 whitespace-nowrap max-w-[140px]">
-                              <span className="block truncate">{sheet.sheet_name ?? sheet.name ?? "N/A"}</span>
-                            </TableCell>
-                            <TableCell className="text-xs font-bold text-slate-900 whitespace-nowrap">${(sheet.price ?? 0).toLocaleString()}</TableCell>
-                            <TableCell className="text-xs text-slate-600 whitespace-nowrap">{sheet.drawing_number ?? "N/A"}</TableCell>
-                            <TableCell className="text-xs text-slate-600 max-w-[120px]">
-                              <span className="block truncate">{sheet.drawing_category ?? "N/A"}</span>
-                            </TableCell>
-                            <TableCell className="text-xs text-slate-600 max-w-[180px]">
-                              <span className="block truncate">{sheet.drawing_description ?? "N/A"}</span>
-                            </TableCell>
-                            <TableCell onClick={(e) => e.stopPropagation()}>
-                              <Popover
-                                open={statusPopoverId === (sheet.id ?? idx)}
-                                onOpenChange={(open) => setStatusPopoverId(open ? (sheet.id ?? idx) : null)}
-                              >
-                                <PopoverTrigger asChild>
-                                  <button
-                                    disabled={isUpdating}
-                                    className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border-none shadow-none whitespace-nowrap transition-colors bg-slate-50 text-slate-500
+                          <TableCell className="text-xs text-slate-500 font-mono whitespace-nowrap">{sheet.id ?? "N/A"}</TableCell>
+                          <TableCell className="text-xs font-semibold text-slate-800 whitespace-nowrap max-w-[140px]">
+                            <span className="block truncate">{sheet.sheet_name ?? sheet.name ?? "N/A"}</span>
+                          </TableCell>
+                          <TableCell className="text-xs font-bold text-slate-900 whitespace-nowrap">${(sheet.price ?? 0).toLocaleString()}</TableCell>
+                          <TableCell className="text-xs text-slate-600 whitespace-nowrap">{sheet.drawing_number ?? "N/A"}</TableCell>
+                          <TableCell className="text-xs text-slate-600 max-w-[120px]">
+                            <span className="block truncate">{sheet.drawing_category ?? "N/A"}</span>
+                          </TableCell>
+                          <TableCell className="text-xs text-slate-600 max-w-[180px]">
+                            <span className="block truncate">{sheet.drawing_description ?? "N/A"}</span>
+                          </TableCell>
+                          <TableCell onClick={(e) => e.stopPropagation()}>
+                            <Popover
+                              open={statusPopoverId === (sheet.id ?? idx)}
+                              onOpenChange={(open) => setStatusPopoverId(open ? (sheet.id ?? idx) : null)}
+                            >
+                              <PopoverTrigger asChild>
+                                <button
+                                  disabled={isUpdating}
+                                  className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border-none shadow-none whitespace-nowrap transition-colors bg-slate-50 text-slate-500
                                       ${isUpdating ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:bg-slate-100"}`}
-                                  >
-                                    <span className="h-1.5 w-1.5 rounded-full shrink-0 bg-slate-400" />
-                                    {displayStatus ?? "N/A"}
-                                    <ChevronDown className="h-3 w-3 opacity-0 group-hover:opacity-60 transition-opacity shrink-0 -mr-0.5" />
-                                  </button>
-                                </PopoverTrigger>
-                                <PopoverContent side="bottom" align="start" className="w-48 p-1.5 shadow-2xl">
-                                  <div className="flex flex-col gap-0.5">
-                                    {sheetStatuses.length === 0 ? (
-                                      <p className="text-[11px] text-slate-400 px-3 py-2">No statuses available</p>
-                                    ) : (
-                                      sheetStatuses.map((opt) => {
-                                        const isCurrent = displayStatus === opt
-                                        return (
-                                          <button
-                                            key={opt}
-                                            onClick={() => handleStatusChange(sheet.id ?? idx, displayStatus, opt)}
-                                            className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium transition-colors w-full text-left
+                                >
+                                  <span className="h-1.5 w-1.5 rounded-full shrink-0 bg-slate-400" />
+                                  {displayStatus ?? "N/A"}
+                                  <ChevronDown className="h-3 w-3 opacity-0 group-hover:opacity-60 transition-opacity shrink-0 -mr-0.5" />
+                                </button>
+                              </PopoverTrigger>
+                              <PopoverContent side="bottom" align="start" className="w-48 p-1.5 shadow-2xl">
+                                <div className="flex flex-col gap-0.5">
+                                  {sheetStatuses.length === 0 ? (
+                                    <p className="text-[11px] text-slate-400 px-3 py-2">No statuses available</p>
+                                  ) : (
+                                    sheetStatuses.map((opt) => {
+                                      const isCurrent = displayStatus === opt
+                                      return (
+                                        <button
+                                          key={opt}
+                                          onClick={() => handleStatusChange(sheet.id ?? idx, displayStatus, opt)}
+                                          className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium transition-colors w-full text-left
                                               ${isCurrent ? "bg-slate-50 text-slate-900" : "text-slate-600 hover:bg-slate-50"}`}
-                                          >
-                                            <span className={`h-2 w-2 rounded-full shrink-0 ${isCurrent ? "bg-slate-800" : "border border-slate-300 bg-transparent"}`} />
-                                            {opt}
-                                            {isCurrent && <Check className="h-3 w-3 ml-auto" />}
-                                          </button>
-                                        )
-                                      })
-                                    )}
-                                  </div>
-                                </PopoverContent>
-                              </Popover>
-                            </TableCell>
-                            <TableCell className="text-xs text-slate-600 whitespace-nowrap">{formatSheetDate(sheet.target_submission_date)}</TableCell>
-                            <TableCell className="text-xs text-slate-600 whitespace-nowrap">{formatSheetDate(sheet.actual_submission_date)}</TableCell>
-                            <TableCell className="text-xs text-slate-600 max-w-[120px]">
-                              <span className="block truncate">{sheet.transmital_ref || "N/A"}</span>
-                            </TableCell>
-                            <TableCell className="text-right sticky right-0 bg-white z-10" onClick={(e) => e.stopPropagation()}>
-                              <DropdownMenu
-                                open={sheetDropdownId === (sheet.id ?? idx)}
-                                onOpenChange={(open) => {
-                                  if (!open && sheetDeleteId === (sheet.id ?? idx)) return
-                                  setSheetDropdownId(open ? (sheet.id ?? idx) : null)
-                                  if (!open) setSheetDeleteId(null)
-                                }}
-                              >
-                                <DropdownMenuTrigger asChild>
-                                  <Button
-                                    variant="ghost"
-                                    className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700"
-                                    onClick={() => setSheetDropdownId(sheet.id ?? idx)}
-                                  >
-                                    <IconDotsVertical className="h-4 w-4" />
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-42">
-                                  <DropdownMenuItem
-                                    className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
-                                    onClick={() => {
-                                      setEditingSheet(sheet)
-                                      setSheetDropdownId(null)
-                                    }}
-                                  >
-                                    <IconPencil className="h-4 w-4 text-slate-500" />
-                                    Edit Sheet
-                                  </DropdownMenuItem>
-                                  <Popover
-                                    open={sheetDeleteId === (sheet.id ?? idx)}
-                                    onOpenChange={(open) => {
-                                      setSheetDeleteId(open ? (sheet.id ?? idx) : null)
-                                      if (!open) setSheetDropdownId(null)
-                                    }}
-                                  >
-                                    <PopoverTrigger asChild>
-                                      <DropdownMenuItem
-                                        className="text-[#dd8083] focus:text-[#dd8083] focus:bg-[#dd8083]/10 gap-2.5 text-xs font-medium cursor-pointer"
-                                        onSelect={(e) => {
-                                          e.preventDefault()
-                                          setSheetDeleteId(sheet.id ?? idx)
-                                        }}
-                                      >
-                                        <IconTrash className="h-4 w-4 text-[#dd8083]" />
-                                        Delete Sheet
-                                      </DropdownMenuItem>
-                                    </PopoverTrigger>
-                                    <PopoverContent
-                                      side="left"
-                                      align="start"
-                                      className="w-56 p-4 shadow-xl border-muted-foreground/10 relative z-50"
-                                      onInteractOutside={(e) => e.preventDefault()}
+                                        >
+                                          <span className={`h-2 w-2 rounded-full shrink-0 ${isCurrent ? "bg-slate-800" : "border border-slate-300 bg-transparent"}`} />
+                                          {opt}
+                                          {isCurrent && <Check className="h-3 w-3 ml-auto" />}
+                                        </button>
+                                      )
+                                    })
+                                  )}
+                                </div>
+                              </PopoverContent>
+                            </Popover>
+                          </TableCell>
+                          <TableCell className="text-xs text-slate-600 whitespace-nowrap">{formatSheetDate(sheet.target_submission_date)}</TableCell>
+                          <TableCell className="text-xs text-slate-600 whitespace-nowrap">{formatSheetDate(sheet.actual_submission_date)}</TableCell>
+                          <TableCell className="text-xs text-slate-600 max-w-[120px]">
+                            <span className="block truncate">{sheet.transmital_ref || "N/A"}</span>
+                          </TableCell>
+                          <TableCell className="text-right sticky right-0 bg-white z-10" onClick={(e) => e.stopPropagation()}>
+                            <DropdownMenu
+                              open={sheetDropdownId === (sheet.id ?? idx)}
+                              onOpenChange={(open) => {
+                                if (!open && sheetDeleteId === (sheet.id ?? idx)) return
+                                setSheetDropdownId(open ? (sheet.id ?? idx) : null)
+                                if (!open) setSheetDeleteId(null)
+                              }}
+                            >
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700"
+                                  onClick={() => setSheetDropdownId(sheet.id ?? idx)}
+                                >
+                                  <IconDotsVertical className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-42">
+                                <DropdownMenuItem
+                                  className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
+                                  onClick={() => {
+                                    setEditingSheet(sheet)
+                                    setSheetDropdownId(null)
+                                  }}
+                                >
+                                  <IconPencil className="h-4 w-4 text-slate-500" />
+                                  Edit Sheet
+                                </DropdownMenuItem>
+                                <Popover
+                                  open={sheetDeleteId === (sheet.id ?? idx)}
+                                  onOpenChange={(open) => {
+                                    setSheetDeleteId(open ? (sheet.id ?? idx) : null)
+                                    if (!open) setSheetDropdownId(null)
+                                  }}
+                                >
+                                  <PopoverTrigger asChild>
+                                    <DropdownMenuItem
+                                      className="text-[#dd8083] focus:text-[#dd8083] focus:bg-[#dd8083]/10 gap-2.5 text-xs font-medium cursor-pointer"
+                                      onSelect={(e) => {
+                                        e.preventDefault()
+                                        setSheetDeleteId(sheet.id ?? idx)
+                                      }}
                                     >
-                                      <div className="space-y-3">
-                                        <div className="space-y-1">
-                                          <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Sheet</h4>
-                                          <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure? This action cannot be undone.</p>
-                                        </div>
-                                        <div className="flex items-center gap-2 pt-1 justify-end">
-                                          <Button
-                                            variant="outline"
-                                            size="sm"
-                                            className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
-                                            onClick={() => { setSheetDeleteId(null); setSheetDropdownId(null) }}
-                                          >
-                                            Cancel
-                                          </Button>
-                                          <Button
-                                            variant="destructive"
-                                            size="sm"
-                                            className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
-                                            onClick={async () => {
-                                              try {
-                                                await dispatch(deleteSheet({ projectId: projectId!, scopeId: scopeId!, sheetId: sheet.id, scopeType: selectedScope?.scope_type as string })).unwrap()
-                                                await dispatch(fetchSheets({ projectId: projectId!, scopeId: scopeId!, scopeType: selectedScope?.scope_type as string }))
-                                                toast.success("Sheet deleted successfully.")
-                                              } catch (err: any) {
-                                                toast.error(err || "Failed to delete sheet.")
-                                              } finally {
-                                                setSheetDeleteId(null)
-                                                setSheetDropdownId(null)
-                                              }
-                                            }}
-                                          >
-                                            Delete
-                                          </Button>
-                                        </div>
+                                      <IconTrash className="h-4 w-4 text-[#dd8083]" />
+                                      Delete Sheet
+                                    </DropdownMenuItem>
+                                  </PopoverTrigger>
+                                  <PopoverContent
+                                    side="left"
+                                    align="start"
+                                    className="w-56 p-4 shadow-xl border-muted-foreground/10 relative z-50"
+                                    onInteractOutside={(e) => e.preventDefault()}
+                                  >
+                                    <div className="space-y-3">
+                                      <div className="space-y-1">
+                                        <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Sheet</h4>
+                                        <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure? This action cannot be undone.</p>
                                       </div>
-                                    </PopoverContent>
-                                  </Popover>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            </TableCell>
-                          </TableRow>
+                                      <div className="flex items-center gap-2 pt-1 justify-end">
+                                        <Button
+                                          variant="outline"
+                                          size="sm"
+                                          className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                          onClick={() => { setSheetDeleteId(null); setSheetDropdownId(null) }}
+                                        >
+                                          Cancel
+                                        </Button>
+                                        <Button
+                                          variant="destructive"
+                                          size="sm"
+                                          className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
+                                          onClick={async () => {
+                                            try {
+                                              await dispatch(deleteSheet({ projectId: projectId!, scopeId: scopeId!, sheetId: sheet.id, scopeType: selectedScope?.scope_type as string })).unwrap()
+                                              await dispatch(fetchSheets({ projectId: projectId!, scopeId: scopeId!, scopeType: selectedScope?.scope_type as string }))
+                                              toast.success("Sheet deleted successfully.")
+                                            } catch (err: any) {
+                                              toast.error(err || "Failed to delete sheet.")
+                                            } finally {
+                                              setSheetDeleteId(null)
+                                              setSheetDropdownId(null)
+                                            }
+                                          }}
+                                        >
+                                          Delete
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  </PopoverContent>
+                                </Popover>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </TableCell>
+                        </TableRow>
                       )
                     })}
                   </TableBody>
@@ -941,302 +815,192 @@ const ScopeDetailpage = () => {
               </div>
             </section>
 
-          {/* --- INVOICING & PROGRESS SECTION --- */}
-          <section className="px-4 space-y-4  ">
-            <div className="flex items-center justify-between border-t border-slate-100 pt-10">
-              <div>
-                <h3 className="text-lg font-bold text-slate-900">Progress History & Invoices</h3>
-                <p className="text-xs text-slate-500">Track incremental updates and sheet submissions</p>
+            {/* --- INVOICING & PROGRESS SECTION --- */}
+            <section className="px-4 space-y-4  ">
+              <div className="flex items-center justify-between border-t border-slate-100 pt-10">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Progress History & Invoices</h3>
+                  <p className="text-xs text-slate-500">Track incremental updates and sheet submissions</p>
+                </div>
+                <Button
+                  onClick={() => {
+                    setUpdateData({ sheetList: "", addedPercentage: 0 });
+                    setIsUpdateModalOpen(true);
+                  }}
+                  className="bg-slate-900 text-white font-bold text-xs uppercase tracking-wider h-9 shadow-lg shadow-slate-200 hover:bg-slate-800"
+                >
+                  <Plus className="h-3.5 w-3.5 mr-2" /> Add Progress Update
+                </Button>
               </div>
-              <Button
-                onClick={() => {
-                  setUpdateData({ sheetList: "", addedPercentage: 0 });
-                  setIsUpdateModalOpen(true);
-                }}
-                className="bg-slate-900 text-white font-bold text-xs uppercase tracking-wider h-9 shadow-lg shadow-slate-200 hover:bg-slate-800"
-              >
-                <Plus className="h-3.5 w-3.5 mr-2" /> Add Progress Update
-              </Button>
-            </div>
 
-            <div className="border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm">
-              <Table>
-                <TableHeader className="bg-slate-50/50">
-                  <TableRow>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Date</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-400">Sheets / Description</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Added Progress</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-400 w-37.5">Invoice ID</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-400 w-35 text-right ">Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {claims.map((claim) => (
-                    <TableRow key={claim.id} className="hover:bg-slate-50/30">
-                      <TableCell className="text-xs text-slate-500 font-medium whitespace-nowrap">
-                        {claim.date
-                          ? new Date(claim.date).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
-                          : "N/A"}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col justify-center">
-                          <span className="text-xs text-slate-700 font-semibold line-clamp-1">{claim.description}</span>
-                          {claim.description.toLowerCase().includes("sheet") && (
-                            <span className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
-                              <Layers className="h-3 w-3" /> Sheets Submitted
+              <div className="border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm">
+                <Table>
+                  <TableHeader className="bg-slate-50/50">
+                    <TableRow>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Date</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400">Sheets / Description</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Added Progress</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-37.5">Invoice ID</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-35 text-right ">Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {claims.map((claim) => (
+                      <TableRow key={claim.id} className="hover:bg-slate-50/30">
+                        <TableCell className="text-xs text-slate-500 font-medium whitespace-nowrap">
+                          {claim.date
+                            ? new Date(claim.date).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
+                            : "N/A"}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col justify-center">
+                            <span className="text-xs text-slate-700 font-semibold line-clamp-1">{claim.description}</span>
+                            {claim.description.toLowerCase().includes("sheet") && (
+                              <span className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                                <Layers className="h-3 w-3" /> Sheets Submitted
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-100 px-2 py-1 rounded">
+                              +{claim.addedProgress}%
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              (Total: {claim.totalProgressSnapshot}%)
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {claim.invoiceId ? (
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                              <FileText className="h-3 w-3 text-slate-400" /> {claim.invoiceId}
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 italic pl-1">--</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="flex justify-end">
+                          {claim.status === "Invoice Cleared" ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold uppercase text-teal-700 border border-teal-200">
+                              <CheckCircle2 className="h-3 w-3 text-teal-600" /> Invoice Cleared
+                            </span>
+                          ) : claim.status === "Invoiced" ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 border border-slate-200">
+                              <FileText className="h-3 w-3 text-blue-600" /> Invoiced
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 border border-amber-100">
+                              <Clock className="h-3 w-3" /> Pending Finance
                             </span>
                           )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-100 px-2 py-1 rounded">
-                            +{claim.addedProgress}%
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            (Total: {claim.totalProgressSnapshot}%)
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {claim.invoiceId ? (
-                          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                            <FileText className="h-3 w-3 text-slate-400" /> {claim.invoiceId}
-                          </div>
-                        ) : (
-                          <span className="text-[11px] text-slate-400 italic pl-1">--</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="flex justify-end">
-                        {claim.status === "Invoice Cleared" ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold uppercase text-teal-700 border border-teal-200">
-                            <CheckCircle2 className="h-3 w-3 text-teal-600" /> Invoice Cleared
-                          </span>
-                        ) : claim.status === "Invoiced" ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 border border-slate-200">
-                            <FileText className="h-3 w-3 text-blue-600" /> Invoiced
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 border border-amber-100">
-                            <Clock className="h-3 w-3" /> Pending Finance
-                          </span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </section>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </section>
 
-          {/* --- STAFF TECHNICAL UPDATES --- */}
-          <section className="px-4 space-y-4 pt-10 border-t border-slate-100">
-            <div className="flex items-center justify-between">
+            {/* --- STAFF TECHNICAL UPDATES --- */}
+            <section className="px-4 space-y-4 pt-10 border-t border-slate-100">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Staff Technical Updates</h3>
                 <p className="text-xs text-slate-500">Detailed technical logs from the modeling team</p>
               </div>
-              <Button
-                onClick={() => {
-                  setTechUpdateData({ date: "", update_description: "" })
-                  setIsTechUpdateModalOpen(true)
-                }}
-                className="bg-slate-900 text-white font-bold text-xs uppercase tracking-wider h-9 shadow-lg shadow-slate-200 hover:bg-slate-800"
-              >
-                <Plus className="h-3.5 w-3.5 mr-2" /> Add Technical Update
-              </Button>
-            </div>
 
-            <div className="relative border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm min-h-[150px]">
-              {technicalUpdatesLoading && (
-                <div className="absolute inset-0 z-20 bg-white/60 transition-all duration-300 rounded-lg">
-                  <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-                    <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-slate-600" />
+              <div className="relative border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm min-h-[150px]">
+                {technicalUpdatesLoading && (
+                  <div className="absolute inset-0 z-20 bg-white/60 transition-all duration-300 rounded-lg">
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+                      <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-slate-600" />
+                    </div>
                   </div>
-                </div>
-              )}
-              <Table>
-                <TableHeader className="bg-slate-50/50">
-                  <TableRow>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Date</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-400 w-40">Staff Member</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-400">Update Description</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase text-slate-400 w-16 text-right sticky right-0 bg-slate-50">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {!technicalUpdatesLoading && staffUpdates.length === 0 && (
+                )}
+                <Table>
+                  <TableHeader className="bg-slate-50/50">
                     <TableRow>
-                      <TableCell colSpan={4} className="h-24 text-center text-muted-foreground text-sm">
-                        No technical updates found.
-                      </TableCell>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Date</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-40">Staff Member</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400">Update Description</TableHead>
                     </TableRow>
-                  )}
-                  {staffUpdates.map((update, idx) => (
-                    <TableRow key={update.id ?? idx} className="hover:bg-slate-50/30">
-                      <TableCell className="text-xs text-slate-500 font-medium whitespace-nowrap">
-                        {update.date
-                          ? new Date(update.date).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
-                          : "N/A"}
-                      </TableCell>
-                      <TableCell>
-                        <span className="text-xs font-bold text-slate-700">{update.employee?.name ?? "—"}</span>
-                      </TableCell>
-                      <TableCell>
-                        <p className="text-xs text-slate-600 leading-relaxed font-medium py-2">
-                          {update.update_description}
-                        </p>
-                      </TableCell>
-                      <TableCell className="text-right sticky right-0 bg-white z-10">
-                        <DropdownMenu
-                          open={techUpdateDropdownId === (update.id ?? idx)}
-                          onOpenChange={(open) => {
-                            if (!open && techUpdateDeleteId === (update.id ?? idx)) return
-                            setTechUpdateDropdownId(open ? (update.id ?? idx) : null)
-                            if (!open) setTechUpdateDeleteId(null)
-                          }}
-                        >
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700"
-                              onClick={() => setTechUpdateDropdownId(update.id ?? idx)}
-                            >
-                              <IconDotsVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-42">
-                            <DropdownMenuItem
-                              className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
-                              onClick={() => {
-                                setEditingTechUpdate(update)
-                                setEditTechUpdateData({
-                                  date: update.date ? update.date.split("T")[0] : "",
-                                  update_description: update.update_description,
-                                })
-                                setTechUpdateDropdownId(null)
-                              }}
-                            >
-                              <IconPencil className="h-4 w-4 text-slate-500" />
-                              Edit Update
-                            </DropdownMenuItem>
-                            <Popover
-                              open={techUpdateDeleteId === (update.id ?? idx)}
-                              onOpenChange={(open) => {
-                                setTechUpdateDeleteId(open ? (update.id ?? idx) : null)
-                                if (!open) setTechUpdateDropdownId(null)
-                              }}
-                            >
-                              <PopoverTrigger asChild>
-                                <DropdownMenuItem
-                                  className="text-[#dd8083] focus:text-[#dd8083] focus:bg-[#dd8083]/10 gap-2.5 text-xs font-medium cursor-pointer"
-                                  onSelect={(e) => {
-                                    e.preventDefault()
-                                    setTechUpdateDeleteId(update.id ?? idx)
-                                  }}
-                                >
-                                  <IconTrash className="h-4 w-4 text-[#dd8083]" />
-                                  Delete Update
-                                </DropdownMenuItem>
-                              </PopoverTrigger>
-                              <PopoverContent
-                                side="left"
-                                align="start"
-                                className="w-56 p-4 shadow-xl border-muted-foreground/10 relative z-50"
-                                onInteractOutside={(e) => e.preventDefault()}
-                              >
-                                <div className="space-y-3">
-                                  <div className="space-y-1">
-                                    <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Update</h4>
-                                    <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure? This action cannot be undone.</p>
-                                  </div>
-                                  <div className="flex items-center gap-2 pt-1 justify-end">
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
-                                      onClick={() => { setTechUpdateDeleteId(null); setTechUpdateDropdownId(null) }}
-                                    >
-                                      Cancel
-                                    </Button>
-                                    <Button
-                                      variant="destructive"
-                                      size="sm"
-                                      className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
-                                      onClick={() => handleDeleteTechUpdate(update.id!)}
-                                    >
-                                      Delete
-                                    </Button>
-                                  </div>
-                                </div>
-                              </PopoverContent>
-                            </Popover>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </section>
+                  </TableHeader>
+                  <TableBody>
+                    {!technicalUpdatesLoading && staffUpdates.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={3} className="h-24 text-center text-muted-foreground text-sm">
+                          No technical updates found.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {staffUpdates.map((update, idx) => (
+                      <TableRow key={update.id ?? idx} className="hover:bg-slate-50/30">
+                        <TableCell className="text-xs text-slate-500 font-medium whitespace-nowrap">
+                          {update.date
+                            ? new Date(update.date).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
+                            : "N/A"}
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-xs font-bold text-slate-700">{update.employee?.name ?? "—"}</span>
+                        </TableCell>
+                        <TableCell>
+                          <p className="text-xs text-slate-600 leading-relaxed font-medium py-2">
+                            {update.update_description}
+                          </p>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </section>
 
-          {/* --- STAFF ACTIVITY CLAIMS --- */}
-          <section className="px-4 space-y-4 pt-10 border-t border-slate-100 pb-20">
-            <div className="flex items-center justify-between">
+            {/* --- STAFF ACTIVITY CLAIMS --- */}
+            <section className="px-4 space-y-4 pt-10 border-t border-slate-100 pb-20">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Staff Activity Claims</h3>
                 <p className="text-xs text-slate-500">Hourly logs and activity claims pending approval</p>
               </div>
-              <Button
-                onClick={() => {
-                  setClaimData({ date: "", type: "", hours: "", description: "" })
-                  setIsClaimModalOpen(true)
-                }}
-                className="bg-slate-900 text-white font-bold text-xs uppercase tracking-wider h-9 shadow-lg shadow-slate-200 hover:bg-slate-800"
-              >
-                <Plus className="h-3.5 w-3.5 mr-2" /> Add Claim
-              </Button>
-            </div>
 
-            <div className="space-y-4">
-              <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                <TabsList className="bg-slate-100/70 p-1 h-9 inline-flex">
-                  <TabsTrigger value="All" className="text-[10px] font-black uppercase tracking-wider px-4">All</TabsTrigger>
-                  <TabsTrigger value="Pending" className="text-[10px] font-black uppercase tracking-wider px-4">Pending</TabsTrigger>
-                  <TabsTrigger value="Approved" className="text-[10px] font-black uppercase tracking-wider px-4">Approved</TabsTrigger>
-                  <TabsTrigger value="Rejected" className="text-[10px] font-black uppercase tracking-wider px-4">Rejected</TabsTrigger>
-                </TabsList>
+              <div className="space-y-4">
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+                  <TabsList className="bg-slate-100/70 p-1 h-9 inline-flex">
+                    <TabsTrigger value="All" className="text-[10px] font-black uppercase tracking-wider px-4">All</TabsTrigger>
+                    <TabsTrigger value="Pending" className="text-[10px] font-black uppercase tracking-wider px-4">Pending</TabsTrigger>
+                    <TabsTrigger value="Approved" className="text-[10px] font-black uppercase tracking-wider px-4">Approved</TabsTrigger>
+                    <TabsTrigger value="Rejected" className="text-[10px] font-black uppercase tracking-wider px-4">Rejected</TabsTrigger>
+                  </TabsList>
 
-                <div className="relative mt-4 border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm overflow-x-auto min-h-37.5">
-                  {activityClaimsLoading && (
-                    <div className="absolute inset-0 z-20 bg-white/60 transition-all duration-300 rounded-lg">
-                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-                        <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-slate-600" />
+                  <div className="relative mt-4 border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm overflow-x-auto min-h-37.5">
+                    {activityClaimsLoading && (
+                      <div className="absolute inset-0 z-20 bg-white/60 transition-all duration-300 rounded-lg">
+                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+                          <div className="h-6 w-6 animate-spin rounded-full border-b-2 border-slate-600" />
+                        </div>
                       </div>
-                    </div>
-                  )}
-                  <Table>
-                    <TableHeader className="bg-slate-50/50">
-                      <TableRow>
-                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Date</TableHead>
-                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-40">Staff</TableHead>
-                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Type</TableHead>
-                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-24 text-center">Hours</TableHead>
-                        <TableHead className="text-[10px] font-black uppercase text-slate-400">Description</TableHead>
-                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-28">Status</TableHead>
-                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-16 text-right sticky right-0 bg-slate-50">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {!activityClaimsLoading && activityClaims.length === 0 && (
+                    )}
+                    <Table>
+                      <TableHeader className="bg-slate-50/50">
                         <TableRow>
-                          <TableCell colSpan={7} className="h-24 text-center text-muted-foreground text-sm">
-                            No activity claims found.
-                          </TableCell>
+                          <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Date</TableHead>
+                          <TableHead className="text-[10px] font-black uppercase text-slate-400 w-40">Staff</TableHead>
+                          <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Type</TableHead>
+                          <TableHead className="text-[10px] font-black uppercase text-slate-400 w-24 text-center">Hours</TableHead>
+                          <TableHead className="text-[10px] font-black uppercase text-slate-400">Description</TableHead>
+                          <TableHead className="text-[10px] font-black uppercase text-slate-400 w-28">Status</TableHead>
+                          <TableHead className="text-[10px] font-black uppercase text-slate-400 w-16 text-right sticky right-0 bg-slate-50">Actions</TableHead>
                         </TableRow>
-                      )}
-                      {activityClaims.map((claim, idx) => (
+                      </TableHeader>
+                      <TableBody>
+                        {!activityClaimsLoading && activityClaims.length === 0 && (
+                          <TableRow>
+                            <TableCell colSpan={7} className="h-24 text-center text-muted-foreground text-sm">
+                              No activity claims found.
+                            </TableCell>
+                          </TableRow>
+                        )}
+                        {activityClaims.map((claim, idx) => (
                           <TableRow key={claim.id ?? idx} className="hover:bg-slate-50/30">
                             <TableCell className="text-xs text-slate-500 font-medium whitespace-nowrap">
                               {claim.date
@@ -1311,658 +1075,345 @@ const ScopeDetailpage = () => {
                               })()}
                             </TableCell>
                             <TableCell className="text-right sticky right-0 bg-white z-10">
-                              <DropdownMenu
-                                open={claimDropdownId === (claim.id ?? idx)}
-                                onOpenChange={(open) => {
-                                  if (!open && claimDeleteId === (claim.id ?? idx)) return
-                                  setClaimDropdownId(open ? (claim.id ?? idx) : null)
-                                  if (!open) setClaimDeleteId(null)
-                                }}
-                              >
+                              <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button
-                                    variant="ghost"
-                                    className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700"
-                                    onClick={() => setClaimDropdownId(claim.id ?? idx)}
-                                  >
+                                  <Button variant="ghost" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700">
                                     <IconDotsVertical className="h-4 w-4" />
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="w-42">
                                   <DropdownMenuItem
                                     className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
-                                    onClick={() => {
-                                      setEditingClaim(claim)
-                                      setEditClaimData({
-                                        date: claim.date ? claim.date.split("T")[0] : "",
-                                        type: claim.type ?? "",
-                                        hours: String(claim.hours ?? ""),
-                                        description: claim.description ?? "",
-                                      })
-                                      setClaimDropdownId(null)
-                                    }}
+                                    onClick={() => handleClaimStatusChange(claim.id!, optimisticClaimStatuses[claim.id!] ?? claim.status ?? "pending", "approved")}
                                   >
-                                    <IconPencil className="h-4 w-4 text-slate-500" />
-                                    Edit Claim
+                                    Approve Claim
                                   </DropdownMenuItem>
-                                  <Popover
-                                    open={claimDeleteId === (claim.id ?? idx)}
-                                    onOpenChange={(open) => {
-                                      setClaimDeleteId(open ? (claim.id ?? idx) : null)
-                                      if (!open) setClaimDropdownId(null)
-                                    }}
+                                  <DropdownMenuItem
+                                    className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
+                                    onClick={() => handleClaimStatusChange(claim.id!, optimisticClaimStatuses[claim.id!] ?? claim.status ?? "pending", "rejected")}
                                   >
-                                    <PopoverTrigger asChild>
-                                      <DropdownMenuItem
-                                        className="text-[#dd8083] focus:text-[#dd8083] focus:bg-[#dd8083]/10 gap-2.5 text-xs font-medium cursor-pointer"
-                                        onSelect={(e) => {
-                                          e.preventDefault()
-                                          setClaimDeleteId(claim.id ?? idx)
-                                        }}
-                                      >
-                                        <IconTrash className="h-4 w-4 text-[#dd8083]" />
-                                        Delete Claim
-                                      </DropdownMenuItem>
-                                    </PopoverTrigger>
-                                    <PopoverContent
-                                      side="left"
-                                      align="start"
-                                      className="w-56 p-4 shadow-xl border-muted-foreground/10 relative z-50"
-                                      onInteractOutside={(e) => e.preventDefault()}
-                                    >
-                                      <div className="space-y-3">
-                                        <div className="space-y-1">
-                                          <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Claim</h4>
-                                          <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure? This action cannot be undone.</p>
-                                        </div>
-                                        <div className="flex items-center gap-2 pt-1 justify-end">
-                                          <Button
-                                            variant="outline"
-                                            size="sm"
-                                            className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
-                                            onClick={() => { setClaimDeleteId(null); setClaimDropdownId(null) }}
-                                          >
-                                            Cancel
-                                          </Button>
-                                          <Button
-                                            variant="destructive"
-                                            size="sm"
-                                            className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
-                                            onClick={() => handleDeleteClaim(claim.id!)}
-                                          >
-                                            Delete
-                                          </Button>
-                                        </div>
-                                      </div>
-                                    </PopoverContent>
-                                  </Popover>
+                                    Reject Claim
+                                  </DropdownMenuItem>
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </TableCell>
                           </TableRow>
                         ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </Tabs>
-            </div>
-          </section>
-
-          {/* --- MODALS --- */}
-
-          {/* 1. ADD ASSIGNEE MODAL */}
-          <Dialog open={isAddUserModalOpen} onOpenChange={setIsAddUserModalOpen}>
-            <DialogContent className="sm:max-w-106.25">
-              <DialogHeader>
-                <DialogTitle>Assign New Member</DialogTitle>
-                <DialogDescription>Select a user to add to this scope.</DialogDescription>
-              </DialogHeader>
-              <div className="grid gap-5 py-4">
-                {/* User Selection */}
-                <div className="space-y-2">
-                  <Label className="text-xs font-bold uppercase text-slate-500">Select User</Label>
-                  <select
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
-                    value={newAssigneeData.userId}
-                    onChange={(e) => {
-                      const user = availableUsers.find(u => u.id.toString() === e.target.value);
-                      setNewAssigneeData({
-                        ...newAssigneeData,
-                        userId: e.target.value,
-                        role: user ? user.defaultRole : ""
-                      })
-                    }}
-                  >
-                    <option value="">-- Select a User --</option>
-                    {availableUsers.map(u => (
-                      <option key={u.id} value={u.id}>{u.name} ({u.code})</option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Role Input */}
-                <div className="space-y-2">
-                  <Label className="text-xs font-bold uppercase text-slate-500">Assign Role / Tag</Label>
-                  <div className="relative">
-                    <Briefcase className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                    <Input
-                      className="pl-9"
-                      placeholder="e.g. Structural Modeler"
-                      value={newAssigneeData.role}
-                      onChange={(e) => setNewAssigneeData({ ...newAssigneeData, role: e.target.value })}
-                    />
+                      </TableBody>
+                    </Table>
                   </div>
-                </div>
-
-                {/* Hourly Rate Input */}
-
+                </Tabs>
               </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setIsAddUserModalOpen(false)}>Cancel</Button>
-                <Button
-                  className="bg-slate-800 hover:bg-slate-900"
-                  onClick={handleAddAssignee}
-                  disabled={!newAssigneeData.userId}
-                >
-                  Confirm Assignment
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+            </section>
+
+            {/* SCOPE STATUS PANEL (SUBSCOPES) */}
+            <section className="px-4">
+              <ScopeStatusPanel
+                subscopes={subscopes}
+                scopeId={scopeId!}
+                projectId={projectId!}
+                scopeType={selectedScope?.scope_type as string}
+              />
+            </section>
+
+            {/* --- MODALS --- */}
 
 
-          {/* TECHNICAL UPDATE MODAL */}
-          <Dialog open={isTechUpdateModalOpen} onOpenChange={setIsTechUpdateModalOpen}>
-            <DialogContent className="sm:max-w-106.25 gap-0 p-0 overflow-hidden">
-              <DialogHeader className="bg-slate-50 px-6 py-4 border-b border-slate-100">
-                <DialogTitle className="text-lg font-bold text-slate-800">Add Technical Update</DialogTitle>
-                <DialogDescription className="text-xs text-slate-500 font-medium">
-                  Log a technical update for this scope.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="px-6 py-5 space-y-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Date</Label>
-                  <Input
-                    type="date"
-                    value={techUpdateData.date}
-                    onChange={(e) => setTechUpdateData({ ...techUpdateData, date: e.target.value })}
-                    className="h-10 border-slate-200"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Update Description</Label>
-                  <Textarea
-                    placeholder="Describe the technical update..."
-                    value={techUpdateData.update_description}
-                    onChange={(e) => setTechUpdateData({ ...techUpdateData, update_description: e.target.value })}
-                    className="min-h-30 border-slate-200 resize-none"
-                  />
-                </div>
-              </div>
-              <DialogFooter className="py-4 px-6 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
-                <Button
-                  variant="ghost"
-                  className="h-9 text-xs font-bold text-slate-600 hover:text-slate-900"
-                  onClick={() => setIsTechUpdateModalOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleSubmitTechUpdate}
-                  disabled={!techUpdateData.date || !techUpdateData.update_description.trim() || isTechUpdateSubmitting}
-                  className="h-9 text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 px-6"
-                >
-                  {isTechUpdateSubmitting ? "Submitting..." : "Submit Update"}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-
-          {/* EDIT TECHNICAL UPDATE MODAL */}
-          <Dialog open={!!editingTechUpdate} onOpenChange={(open) => { if (!open) setEditingTechUpdate(null) }}>
-            <DialogContent className="sm:max-w-106.25 gap-0 p-0 overflow-hidden">
-              <DialogHeader className="bg-slate-50 px-6 py-4 border-b border-slate-100">
-                <DialogTitle className="text-lg font-bold text-slate-800">Edit Technical Update</DialogTitle>
-                <DialogDescription className="text-xs text-slate-500 font-medium">
-                  Update the technical log entry.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="px-6 py-5 space-y-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Date</Label>
-                  <Input
-                    type="date"
-                    value={editTechUpdateData.date}
-                    onChange={(e) => setEditTechUpdateData({ ...editTechUpdateData, date: e.target.value })}
-                    className="h-10 border-slate-200"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Update Description</Label>
-                  <Textarea
-                    placeholder="Describe the technical update..."
-                    value={editTechUpdateData.update_description}
-                    onChange={(e) => setEditTechUpdateData({ ...editTechUpdateData, update_description: e.target.value })}
-                    className="min-h-30 border-slate-200 resize-none"
-                  />
-                </div>
-              </div>
-              <DialogFooter className="py-4 px-6 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
-                <Button
-                  variant="ghost"
-                  className="h-9 text-xs font-bold text-slate-600 hover:text-slate-900"
-                  onClick={() => setEditingTechUpdate(null)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleUpdateTechUpdate}
-                  disabled={!editTechUpdateData.date || !editTechUpdateData.update_description.trim() || isEditTechUpdateSubmitting}
-                  className="h-9 text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 px-6"
-                >
-                  {isEditTechUpdateSubmitting ? "Saving..." : "Save Changes"}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-
-          {/* EDIT ACTIVITY CLAIM MODAL */}
-          <Dialog open={!!editingClaim} onOpenChange={(open) => { if (!open) setEditingClaim(null) }}>
-            <DialogContent className="sm:max-w-106.25 gap-0 p-0 overflow-hidden">
-              <DialogHeader className="bg-slate-50 px-6 py-4 border-b border-slate-100">
-                <DialogTitle className="text-lg font-bold text-slate-800">Edit Activity Claim</DialogTitle>
-                <DialogDescription className="text-xs text-slate-500 font-medium">
-                  Update the activity claim details.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="px-6 py-5 space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Date</Label>
-                    <Input
-                      type="date"
-                      value={editClaimData.date}
-                      onChange={(e) => setEditClaimData({ ...editClaimData, date: e.target.value })}
-                      className="h-10 border-slate-200"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Hours</Label>
-                    <Input
-                      type="number"
-                      min="0.5"
-                      step="0.5"
-                      placeholder="e.g. 3.5"
-                      value={editClaimData.hours}
-                      onChange={(e) => setEditClaimData({ ...editClaimData, hours: e.target.value })}
-                      className="h-10 border-slate-200"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Type</Label>
-                  <Input
-                    placeholder="e.g. Modeling, Meeting, Review..."
-                    value={editClaimData.type}
-                    onChange={(e) => setEditClaimData({ ...editClaimData, type: e.target.value })}
-                    className="h-10 border-slate-200"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Description</Label>
-                  <Textarea
-                    placeholder="Describe the work done..."
-                    value={editClaimData.description}
-                    onChange={(e) => setEditClaimData({ ...editClaimData, description: e.target.value })}
-                    className="min-h-30 border-slate-200 resize-none"
-                  />
-                </div>
-              </div>
-              <DialogFooter className="py-4 px-6 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
-                <Button
-                  variant="ghost"
-                  className="h-9 text-xs font-bold text-slate-600 hover:text-slate-900"
-                  onClick={() => setEditingClaim(null)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleUpdateClaim}
-                  disabled={!editClaimData.date || !editClaimData.type || !editClaimData.hours || !editClaimData.description.trim() || isEditClaimSubmitting}
-                  className="h-9 text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 px-6"
-                >
-                  {isEditClaimSubmitting ? "Saving..." : "Save Changes"}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-
-          {/* ADD ACTIVITY CLAIM MODAL */}
-          <Dialog open={isClaimModalOpen} onOpenChange={setIsClaimModalOpen}>
-            <DialogContent className="sm:max-w-106.25 gap-0 p-0 overflow-hidden">
-              <DialogHeader className="bg-slate-50 px-6 py-4 border-b border-slate-100">
-                <DialogTitle className="text-lg font-bold text-slate-800">Add Activity Claim</DialogTitle>
-                <DialogDescription className="text-xs text-slate-500 font-medium">
-                  Log hours or activity for approval.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="px-6 py-5 space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Date</Label>
-                    <Input
-                      type="date"
-                      value={claimData.date}
-                      onChange={(e) => setClaimData({ ...claimData, date: e.target.value })}
-                      className="h-10 border-slate-200"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Hours</Label>
-                    <Input
-                      type="number"
-                      min="0.5"
-                      step="0.5"
-                      placeholder="e.g. 3.5"
-                      value={claimData.hours}
-                      onChange={(e) => setClaimData({ ...claimData, hours: e.target.value })}
-                      className="h-10 border-slate-200"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Type</Label>
-                  <Input
-                    placeholder="e.g. Modeling, Meeting, Review..."
-                    value={claimData.type}
-                    onChange={(e) => setClaimData({ ...claimData, type: e.target.value })}
-                    className="h-10 border-slate-200"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Description</Label>
-                  <Textarea
-                    placeholder="Describe the work done..."
-                    value={claimData.description}
-                    onChange={(e) => setClaimData({ ...claimData, description: e.target.value })}
-                    className="min-h-30 border-slate-200 resize-none"
-                  />
-                </div>
-              </div>
-              <DialogFooter className="py-4 px-6 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
-                <Button
-                  variant="ghost"
-                  className="h-9 text-xs font-bold text-slate-600 hover:text-slate-900"
-                  onClick={() => setIsClaimModalOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleSubmitClaim}
-                  disabled={!claimData.date || !claimData.type || !claimData.hours || !claimData.description.trim() || isClaimSubmitting}
-                  className="h-9 text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 px-6"
-                >
-                  {isClaimSubmitting ? "Submitting..." : "Submit Claim"}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-
-          {/* 2. USER DETAILS MODAL (Updated Spacing) */}
-          <Dialog open={!!selectedUser} onOpenChange={() => setSelectedUser(null)}>
-            <DialogContent className="sm:max-w-150 p-0 overflow-hidden bg-white">
-              {/* Header */}
-              <div className="p-8 pb-6 border-b bg-slate-50/50">
-                <div className="flex items-start gap-5">
-                  <Avatar className="h-20 w-20 border-4 border-white shadow-md">
-                    <AvatarImage src={avatarImgs[selectedUser?.avatar]} />
-                    <AvatarFallback className="text-xl bg-teal-700 text-white">{selectedUser?.avatar}</AvatarFallback>
-                  </Avatar>
-                  <div className="mt-1">
-                    <h2 className="text-2xl font-bold text-slate-900">{selectedUser?.name}</h2>
-                    <div className="flex items-center gap-3 mt-2 text-sm text-slate-500">
-                      <span className="font-mono bg-slate-200 px-1.5 py-0.5 rounded text-xs text-slate-600">{selectedUser?.id_code}</span>
-                      <Separator orientation="vertical" className="h-4" />
-                      <span className="font-medium text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full text-xs uppercase tracking-wide">{selectedUser?.role}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <ScrollArea className="max-h-[75vh]">
-                <div className="p-8 space-y-8">
-
-                  {/* Financial Stats Grid */}
-                  <div className="grid grid-cols-2 gap-6">
-                    {/* <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 text-center">
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Hourly Rate</p>
-                            <p className="text-xl font-bold text-slate-900">${selectedUser?.hourlyRate}</p>
-                        </div> */}
-                    <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 text-center">
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Hours Logged</p>
-                      <p className="text-xl font-bold text-slate-900">{selectedUser?.hoursSpent}h</p>
-                    </div>
-                    <div className="bg-teal-50 p-4 rounded-xl border border-teal-100 text-center">
-                      <p className="text-[10px] font-black text-teal-600 uppercase tracking-wider mb-1">Total Cost</p>
-                      <p className="text-xl font-bold text-teal-800">${(selectedUser?.hourlyRate * selectedUser?.hoursSpent).toLocaleString()}</p>
-                    </div>
-                  </div>
-
-                  {/* Progress Section */}
-                  <div className="space-y-3">
-                    <div className="flex justify-between items-end">
-                      <span className="text-xs font-bold uppercase text-slate-500 flex items-center gap-2">
-                        <Target className="h-4 w-4" /> Contribution to Scope
-                      </span>
-                      <span className="text-lg font-bold text-slate-900">{selectedUser?.personalProgress}%</span>
-                    </div>
-                    <Progress value={selectedUser?.personalProgress} className="h-2.5 bg-slate-100" />
-                    <p className="text-xs text-slate-400 italic">Based on assigned task completion.</p>
-                  </div>
-
-                  <Separator />
-
-                  {/* Contribution Details */}
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900 mb-3 uppercase tracking-wide">Work Summary</h4>
-                    <p className="text-sm text-slate-600 leading-relaxed bg-slate-50 p-4 rounded-lg border border-slate-100">
-                      "{selectedUser?.contribution}"
-                    </p>
-                  </div>
-
-                  {/* Activity Feed */}
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2 uppercase tracking-wide">
-                      <Activity className="h-4 w-4 text-slate-400" /> Recent Activity
-                    </h4>
-                    <div className="space-y-0 relative border-l-2 border-slate-100 ml-2">
-                      {selectedUser?.updates?.map((update: any, index: number) => (
-                        <div key={index} className="pl-6 pb-6 relative last:pb-0">
-                          <div className="absolute -left-1.75 top-1.5 h-3.5 w-3.5 rounded-full bg-white border-2 border-teal-500" />
-                          <p className="text-xs font-bold text-slate-400 mb-1">{update.date}</p>
-                          <p className="text-sm text-slate-700 font-medium">{update.action}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                </div>
-              </ScrollArea>
-            </DialogContent>
-          </Dialog>
-
-          {/* 3. SHEET DETAIL DIALOG */}
-          <Dialog open={!!selectedSheet} onOpenChange={() => setSelectedSheet(null)}>
-            <DialogContent className="sm:max-w-200 gap-0 p-0 overflow-hidden">
-              <DialogHeader className="bg-slate-50 px-6 py-4 border-b border-slate-100">
-                <div className="flex items-center gap-3">
-                  <DialogTitle className="text-lg font-bold text-slate-800">{selectedSheet?.sheet_name ?? selectedSheet?.name ?? "Sheet Details"}</DialogTitle>
-                  <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border-none shadow-none bg-slate-50 text-slate-500">
-                    <span className="w-1.5 h-1.5 rounded-full bg-slate-400 inline-block shrink-0" />
-                    {selectedSheet?.current_status ?? "N/A"}
-                  </span>
-                </div>
-              </DialogHeader>
-
-              <div className="px-6 py-5 grid grid-cols-3 gap-x-8 gap-y-6 max-h-[60vh] overflow-y-auto">
-                <div className="space-y-1">
-                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Price</p>
-                  <p className="text-sm font-medium text-slate-900">${(selectedSheet?.price ?? 0).toLocaleString()}</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Transmital Ref</p>
-                  <p className="text-sm font-medium text-slate-900">{selectedSheet?.transmital_ref || "N/A"}</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Drawing Number</p>
-                  <p className="text-sm font-medium text-slate-900">{selectedSheet?.drawing_number ?? "N/A"}</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Drawing Category</p>
-                  <p className="text-sm font-medium text-slate-900">{selectedSheet?.drawing_category ?? "N/A"}</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Target Submission</p>
-                  <p className="text-sm font-medium text-slate-900">{formatSheetDate(selectedSheet?.target_submission_date)}</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Actual Submission</p>
-                  <p className="text-sm font-medium text-slate-900">{formatSheetDate(selectedSheet?.actual_submission_date)}</p>
-                </div>
-                <div className="col-span-3 space-y-1">
-                  <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Drawing Description</p>
-                  <p className="text-sm font-medium text-slate-900 leading-relaxed">{selectedSheet?.drawing_description || "N/A"}</p>
-                </div>
-              </div>
-
-            </DialogContent>
-          </Dialog>
-
-          {/* 5. CREATE SHEET MODAL */}
-          <CreateSheetModal
-            open={isCreateSheetOpen}
-            onOpenChange={setIsCreateSheetOpen}
-            projectId={projectId!}
-            scopeId={scopeId!}
-            scopeType={selectedScope?.scope_type as string}
-          />
-
-
-          {/* 4. EDIT SHEET MODAL */}
-          <EditSheetModal
-            sheet={editingSheet}
-            onClose={() => setEditingSheet(null)}
-            projectId={projectId!}
-            scopeId={scopeId!}
-            scopeType={selectedScope?.scope_type as string}
-          />
-
-          <ImportSheetModal
-            open={isImportSheetOpen}
-            onOpenChange={setIsImportSheetOpen}
-            projectId={projectId!}
-            scopeId={scopeId!}
-            scopeType={selectedScope?.scope_type as string}
-          />
-
-          {/* 5. ADD CLAIM MODAL (Already exists) */}
-
-          {/* SIMPLIFIED & SPACIOUS PROGRESS UPDATE MODAL */}
-          <Dialog open={isUpdateModalOpen} onOpenChange={setIsUpdateModalOpen}>
-            <DialogContent className="sm:max-w-200 p-0 border-none shadow-2xl">
-              <div className="p-8">
-                <DialogHeader className="mb-6">
-                  <DialogTitle className="text-2xl font-semibold text-slate-800">New Progress Update</DialogTitle>
-                  <DialogDescription className="text-slate-500">
-                    Update the project completion and list the deliverables for this period.
+            {/* ADD SCOPE ASSIGNEE MODAL */}
+            <Dialog open={isAddAssigneeOpen} onOpenChange={(o) => { setIsAddAssigneeOpen(o); if (!o) { setEmpSearch(""); setEmpList([]) } }}>
+              <DialogContent className="sm:max-w-112.5 p-0 overflow-hidden border-none shadow-2xl bg-white rounded-2xl">
+                <DialogHeader className="px-6 pt-6 pb-4 bg-slate-50/50 border-b border-slate-100 space-y-0">
+                  <DialogTitle className="text-xl font-bold text-slate-800">Assign Member</DialogTitle>
+                  <DialogDescription className="text-[11px] text-slate-400 font-medium uppercase tracking-widest mt-1">
+                    Add team members to this scope
                   </DialogDescription>
+
+                  <div className="relative mt-5 group">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 group-focus-within:text-slate-600 transition-colors" />
+                    <Input
+                      placeholder="Search by name or employee ID..."
+                      className="pl-10 h-11 bg-white border-slate-200 focus:ring-slate-400 focus:border-slate-400 rounded-xl text-sm transition-all shadow-sm"
+                      value={empSearch}
+                      onChange={(e) => setEmpSearch(e.target.value)}
+                    />
+                  </div>
                 </DialogHeader>
 
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
-
-                  {/* LEFT COLUMN: Controls (5/12) */}
-                  <div className="md:col-span-5 space-y-8">
-
-                    {/* Input Area */}
-                    <div className="space-y-3">
-                      <Label className="text-xs font-bold uppercase tracking-widest text-slate-400">
-                        Added Progress (%)
-                      </Label>
-                      <div className="relative">
-                        <Input
-                          type="number"
-                          className="h-14 text-2xl font-medium border-slate-200 focus:ring-teal-500 focus:border-teal-500 rounded-xl"
-                          placeholder="0"
-                          value={updateData.addedPercentage || ""}
-                          onChange={(e) => setUpdateData({ ...updateData, addedPercentage: parseFloat(e.target.value) })}
-                        />
-                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 text-xl">%</span>
-                      </div>
-                      <p className="text-[11px] text-slate-400">
-                        Current project status is <b>{scope.progress}%</b>
-                      </p>
+                <div className="px-3 py-2 max-h-80 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+                  {empFetching ? (
+                    <div className="flex items-center justify-center py-10">
+                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-slate-700 inline-block" />
                     </div>
+                  ) : empList
+                    .filter((e) =>
+                      !scopeAssignees.some((sa) => sa.employee_id === e.id) &&
+                      (empSearch.trim() === "" ||
+                        e.name?.toLowerCase().includes(empSearch.toLowerCase()) ||
+                        e.employeeNo?.toLowerCase().includes(empSearch.toLowerCase()))
+                    )
+                    .length === 0 ? (
+                    <p className="text-xs text-slate-400 text-center py-8">No available members</p>
+                  ) : (
+                    empList
+                      .filter((e) =>
+                        !scopeAssignees.some((sa) => sa.employee_id === e.id) &&
+                        (empSearch.trim() === "" ||
+                          e.name?.toLowerCase().includes(empSearch.toLowerCase()) ||
+                          e.employeeNo?.toLowerCase().includes(empSearch.toLowerCase()))
+                      )
+                      .map((emp) => (
+                        <button
+                          key={emp.id}
+                          disabled={addingEmpId === emp.id}
+                          onClick={async () => {
+                            setAddingEmpId(emp.id)
+                            try {
+                              await dispatch(addScopeAssignees({ projectId: projectId!, scopeId: scopeId!, employee_ids: [emp.id] })).unwrap()
+                              toast.success(`${emp.name} added successfully`)
+                              dispatch(fetchScopeById({ projectId: projectId!, scopeId: scopeId!, silent: true }))
+                            } catch (err: any) {
+                              toast.error(err?.message || "Failed to add assignee")
+                            } finally {
+                              setAddingEmpId(null)
+                            }
+                          }}
+                          className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-100 hover:border-slate-200 hover:bg-slate-50/50 transition-all mb-1.5 text-left disabled:opacity-60"
+                        >
+                          <Avatar className="h-9 w-9 border-2 border-white shadow-sm shrink-0">
+                            <AvatarImage src={emp.profilePic || undefined} />
+                            <AvatarFallback className="bg-primary/5 text-primary text-[10px] font-bold">
+                              {emp.name?.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2)}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-bold text-slate-900 truncate">{emp.name}</div>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <span className="text-[10px] font-mono bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">{emp.employeeNo || `EMP-${emp.id}`}</span>
+                              <span className="text-[10px] font-medium text-slate-400 uppercase tracking-widest truncate">{emp.role}</span>
+                            </div>
+                          </div>
+                          {addingEmpId === emp.id
+                            ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700 shrink-0" />
+                            : <Plus className="h-4 w-4 text-slate-300 shrink-0" />}
+                        </button>
+                      ))
+                  )}
+                </div>
 
-                    {/* Calculation Summary */}
-                    <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 space-y-4">
-                      <div className="flex justify-between items-center">
-                        <span className="text-sm text-slate-500">New Total Progress</span>
-                        <span className="text-sm font-bold text-slate-900">{projectedTotalProgress}%</span>
-                      </div>
-                      <Separator className="bg-slate-200/60" />
-                      <div className="flex justify-between items-center">
-                        <span className="text-sm text-slate-500">Estimated Claim</span>
-                        <span className="text-lg font-bold text-teal-600">
-                          ${previewCalculatedAmount.toLocaleString()}
-                        </span>
-                      </div>
-                    </div>
+                <div className="px-5 py-3 bg-slate-50/50 border-t border-slate-100 flex justify-end">
+                  <Button variant="ghost" className="h-8 text-xs font-bold text-slate-600" onClick={() => setIsAddAssigneeOpen(false)}>Close</Button>
+                </div>
+              </DialogContent>
+            </Dialog>
 
-                    <div className="flex items-start gap-3 p-3 text-amber-600 bg-amber-50/50 rounded-lg border border-amber-100/50">
-                      <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                      <p className="text-[10px] leading-tight">
-                        The claim amount is automatically calculated as {updateData.addedPercentage || 0}% of the total budget (${scope.allowedFund.toLocaleString()}).
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* RIGHT COLUMN: Data Entry (7/12) */}
-                  <div className="md:col-span-7 space-y-3">
-                    <div className="flex justify-between items-end">
-                      <Label className="text-xs font-bold uppercase tracking-widest text-slate-400">
-                        Completed Sheets & Work Notes
-                      </Label>
-                    </div>
-
-                    <Textarea
-                      placeholder="Enter sheet numbers or work descriptions here...&#10;Example:&#10;- S-101 to S-105 submitted&#10;- Zone A columns finalized"
-                      className="min-h-87.5 text-base border-slate-200 focus:ring-teal-500 rounded-xl bg-white shadow-sm resize-none p-4"
-                      value={updateData.sheetList}
-                      onChange={(e) => setUpdateData({ ...updateData, sheetList: e.target.value })}
+            {/* 2. ASSIGNEE DETAIL MODAL */}
+            <Dialog open={!!selectedAssignee} onOpenChange={() => setSelectedAssignee(null)}>
+              <DialogContent className="sm:max-w-md p-0 overflow-hidden bg-white">
+                <DialogHeader className="p-8 pb-6 border-b bg-slate-50/50 flex-row gap-5 items-start space-y-0">
+                  <Avatar className="h-20 w-20 border-4 border-white shadow-md shrink-0">
+                    <AvatarImage
+                      src={selectedAssignee?.employee.profilePic ||
+                        `https://ui-avatars.com/api/?name=${encodeURIComponent(selectedAssignee?.employee.name ?? "")}&size=80&bold=true`}
                     />
+                    <AvatarFallback className="bg-primary/5 text-primary text-[10px] font-bold">
+                      {selectedAssignee?.employee.name.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="mt-1">
+                    <DialogTitle className="text-2xl font-bold text-slate-900 leading-tight">
+                      {selectedAssignee?.employee.name}
+                    </DialogTitle>
+                    <DialogDescription className="flex items-center gap-3 mt-2 text-sm text-slate-500 flex-wrap">
+                      {selectedAssignee?.employee.employeeNo && (
+                        <span className="font-mono bg-slate-200 px-1.5 py-0.5 rounded text-xs text-slate-600">
+                          {selectedAssignee.employee.employeeNo}
+                        </span>
+                      )}
+                      <span className="font-medium text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full text-xs uppercase tracking-wide">
+                        {selectedAssignee?.employee.role || "Team Member"}
+                      </span>
+                    </DialogDescription>
+                  </div>
+                </DialogHeader>
+                <div className="px-8 py-6">
+                  <p className="text-xs text-slate-400 text-center">
+                    Detailed work stats are available in the activity claims section below.
+                  </p>
+                </div>
+              </DialogContent>
+            </Dialog>
+
+            {/* 3. SHEET DETAIL DIALOG */}
+            <Dialog open={!!selectedSheet} onOpenChange={() => setSelectedSheet(null)}>
+              <DialogContent className="sm:max-w-200 gap-0 p-0 overflow-hidden">
+                <DialogHeader className="bg-slate-50 px-6 py-4 border-b border-slate-100">
+                  <div className="flex items-center gap-3">
+                    <DialogTitle className="text-lg font-bold text-slate-800">{selectedSheet?.sheet_name ?? selectedSheet?.name ?? "Sheet Details"}</DialogTitle>
+                    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border-none shadow-none bg-slate-50 text-slate-500">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 inline-block shrink-0" />
+                      {selectedSheet?.current_status ?? "N/A"}
+                    </span>
+                  </div>
+                </DialogHeader>
+
+                <div className="px-6 py-5 grid grid-cols-3 gap-x-8 gap-y-6 max-h-[60vh] overflow-y-auto">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Price</p>
+                    <p className="text-sm font-medium text-slate-900">${(selectedSheet?.price ?? 0).toLocaleString()}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Transmital Ref</p>
+                    <p className="text-sm font-medium text-slate-900">{selectedSheet?.transmital_ref || "N/A"}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Drawing Number</p>
+                    <p className="text-sm font-medium text-slate-900">{selectedSheet?.drawing_number ?? "N/A"}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Drawing Category</p>
+                    <p className="text-sm font-medium text-slate-900">{selectedSheet?.drawing_category ?? "N/A"}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Target Submission</p>
+                    <p className="text-sm font-medium text-slate-900">{formatSheetDate(selectedSheet?.target_submission_date)}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Actual Submission</p>
+                    <p className="text-sm font-medium text-slate-900">{formatSheetDate(selectedSheet?.actual_submission_date)}</p>
+                  </div>
+                  <div className="col-span-3 space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Drawing Description</p>
+                    <p className="text-sm font-medium text-slate-900 leading-relaxed">{selectedSheet?.drawing_description || "N/A"}</p>
                   </div>
                 </div>
 
-                <div className="mt-10 flex justify-end gap-3">
-                  <Button
-                    variant="ghost"
-                    onClick={() => setIsUpdateModalOpen(false)}
-                    className="text-slate-500 hover:text-slate-800"
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    onClick={handleSubmitUpdate}
-                    disabled={!updateData.sheetList || updateData.addedPercentage <= 0 || projectedTotalProgress > 100}
-                    className="bg-slate-600 hover:bg-slate-700 text-white px-10 h-12 rounded-xl font-bold shadow-lg shadow-slate-100"
-                  >
-                    Submit Update
-                  </Button>
+              </DialogContent>
+            </Dialog>
+
+            {/* 5. CREATE SHEET MODAL */}
+            <CreateSheetModal
+              open={isCreateSheetOpen}
+              onOpenChange={setIsCreateSheetOpen}
+              projectId={projectId!}
+              scopeId={scopeId!}
+              scopeType={selectedScope?.scope_type as string}
+            />
+
+
+            {/* 4. EDIT SHEET MODAL */}
+            <EditSheetModal
+              sheet={editingSheet}
+              onClose={() => setEditingSheet(null)}
+              projectId={projectId!}
+              scopeId={scopeId!}
+              scopeType={selectedScope?.scope_type as string}
+            />
+
+            <ImportSheetModal
+              open={isImportSheetOpen}
+              onOpenChange={setIsImportSheetOpen}
+              projectId={projectId!}
+              scopeId={scopeId!}
+              scopeType={selectedScope?.scope_type as string}
+            />
+
+            {/* 5. ADD CLAIM MODAL (Already exists) */}
+
+            {/* SIMPLIFIED & SPACIOUS PROGRESS UPDATE MODAL */}
+            <Dialog open={isUpdateModalOpen} onOpenChange={setIsUpdateModalOpen}>
+              <DialogContent className="sm:max-w-200 p-0 border-none shadow-2xl">
+                <div className="p-8">
+                  <DialogHeader className="mb-6">
+                    <DialogTitle className="text-2xl font-semibold text-slate-800">New Progress Update</DialogTitle>
+                    <DialogDescription className="text-slate-500">
+                      Update the project completion and list the deliverables for this period.
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
+
+                    {/* LEFT COLUMN: Controls (5/12) */}
+                    <div className="md:col-span-5 space-y-8">
+
+                      {/* Input Area */}
+                      <div className="space-y-3">
+                        <Label className="text-xs font-bold uppercase tracking-widest text-slate-400">
+                          Added Progress (%)
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            type="number"
+                            className="h-14 text-2xl font-medium border-slate-200 focus:ring-teal-500 focus:border-teal-500 rounded-xl"
+                            placeholder="0"
+                            value={updateData.addedPercentage || ""}
+                            onChange={(e) => setUpdateData({ ...updateData, addedPercentage: parseFloat(e.target.value) })}
+                          />
+                          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 text-xl">%</span>
+                        </div>
+                        <p className="text-[11px] text-slate-400">
+                          Current project status is <b>{scope.progress}%</b>
+                        </p>
+                      </div>
+
+                      {/* Calculation Summary */}
+                      <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 space-y-4">
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm text-slate-500">New Total Progress</span>
+                          <span className="text-sm font-bold text-slate-900">{projectedTotalProgress}%</span>
+                        </div>
+                        <Separator className="bg-slate-200/60" />
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm text-slate-500">Estimated Claim</span>
+                          <span className="text-lg font-bold text-teal-600">
+                            ${previewCalculatedAmount.toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-3 p-3 text-amber-600 bg-amber-50/50 rounded-lg border border-amber-100/50">
+                        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                        <p className="text-[10px] leading-tight">
+                          The claim amount is automatically calculated as {updateData.addedPercentage || 0}% of the total budget (${scope.allowedFund.toLocaleString()}).
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* RIGHT COLUMN: Data Entry (7/12) */}
+                    <div className="md:col-span-7 space-y-3">
+                      <div className="flex justify-between items-end">
+                        <Label className="text-xs font-bold uppercase tracking-widest text-slate-400">
+                          Completed Sheets & Work Notes
+                        </Label>
+                      </div>
+
+                      <Textarea
+                        placeholder="Enter sheet numbers or work descriptions here...&#10;Example:&#10;- S-101 to S-105 submitted&#10;- Zone A columns finalized"
+                        className="min-h-87.5 text-base border-slate-200 focus:ring-teal-500 rounded-xl bg-white shadow-sm resize-none p-4"
+                        value={updateData.sheetList}
+                        onChange={(e) => setUpdateData({ ...updateData, sheetList: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mt-10 flex justify-end gap-3">
+                    <Button
+                      variant="ghost"
+                      onClick={() => setIsUpdateModalOpen(false)}
+                      className="text-slate-500 hover:text-slate-800"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleSubmitUpdate}
+                      disabled={!updateData.sheetList || updateData.addedPercentage <= 0 || projectedTotalProgress > 100}
+                      className="bg-slate-600 hover:bg-slate-700 text-white px-10 h-12 rounded-xl font-bold shadow-lg shadow-slate-100"
+                    >
+                      Submit Update
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            </DialogContent>
-          </Dialog>
+              </DialogContent>
+            </Dialog>
           </div>
         </main>
       </SidebarInset>

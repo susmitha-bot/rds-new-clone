@@ -1,6 +1,7 @@
 import { useState, useRef } from "react"
 import { useAppDispatch } from "@/store/hooks"
 import { importSheets, fetchSheets } from "@/store/slices/scopeSlice"
+import { importSubscopeSheets, fetchSubscopeSheets } from "@/store/slices/subscopeSlice"
 import { toast } from "sonner"
 import { Upload, FileText, X } from "lucide-react"
 
@@ -16,12 +17,12 @@ import { Button } from "@/components/ui/button"
 interface ImportSheetModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  projectId: string
   scopeId: string
   scopeType: string
+  context?: "scope" | "subscope"
 }
 
-export default function ImportSheetModal({ open, onOpenChange, projectId, scopeId, scopeType }: ImportSheetModalProps) {
+export default function ImportSheetModal({ open, onOpenChange, projectId, scopeId, scopeType, context = "scope" }: ImportSheetModalProps) {
   const dispatch = useAppDispatch()
   const [file, setFile] = useState<File | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -44,8 +45,15 @@ export default function ImportSheetModal({ open, onOpenChange, projectId, scopeI
     if (!file) return
     setIsSubmitting(true)
     try {
-      await dispatch(importSheets({ projectId, scopeId, scopeType, file })).unwrap()
-      await dispatch(fetchSheets({ projectId, scopeId, scopeType }))
+      const formData = new FormData()
+      formData.append("file", file)
+      if (context === "subscope") {
+        await dispatch(importSubscopeSheets({ subtaskId: scopeId, scopeType: scopeType, formData })).unwrap()
+        await dispatch(fetchSubscopeSheets({ subtaskId: scopeId, scopeType: scopeType }))
+      } else {
+        await dispatch(importSheets({ projectId, scopeId, scopeType, file })).unwrap()
+        await dispatch(fetchSheets({ projectId, scopeId, scopeType }))
+      }
       toast.success("Sheets imported successfully.")
       handleClose()
     } catch (err: any) {
@@ -60,9 +68,9 @@ export default function ImportSheetModal({ open, onOpenChange, projectId, scopeI
       <DialogContent className="sm:max-w-md gap-0 p-0 overflow-hidden">
         <DialogHeader className="bg-slate-50 px-6 py-4 border-b border-slate-100">
           <DialogTitle className="text-lg font-bold text-slate-800">Import Sheets</DialogTitle>
-          <p className="text-xs text-slate-500 font-medium">Upload a CSV or Excel file to bulk import sheets.</p>
+          <p className="text-xs text-slate-500 font-medium">Upload a Excel file to bulk import sheets.</p>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="flex flex-col">
+        <form onSubmit={handleSubmit} className="flex flex-col min-w-0 w-full">
           <div className="px-6 py-5">
             {!file ? (
               <div
@@ -74,11 +82,11 @@ export default function ImportSheetModal({ open, onOpenChange, projectId, scopeI
                 </div>
                 <div className="text-center">
                   <p className="text-sm font-bold text-slate-600">Click to upload</p>
-                  <p className="text-xs text-slate-400 mt-0.5">.csv, .xlsx supported</p>
+                  <p className="text-xs text-slate-400 mt-0.5">.xlsx supported</p>
                 </div>
               </div>
             ) : (
-              <div className="border-2 border-slate-200 rounded-lg px-4 py-3 flex items-center gap-3 bg-slate-50">
+              <div className="border-2 border-slate-200 rounded-lg px-4 py-3 flex items-center gap-3 bg-slate-50 min-w-0 overflow-hidden">
                 <div className="h-9 w-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 shadow-sm">
                   <FileText className="h-4 w-4 text-slate-500" />
                 </div>
