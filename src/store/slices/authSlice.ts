@@ -23,6 +23,7 @@ export const loginUser = createAsyncThunk(
             const response = await api.postEvents("/api/v1/auth/login", payload);
             const result = response.data.response;
             const token: string = result.token;
+            const access_control: string = result.access_control || "admin";
 
             let role = "admin";
             try {
@@ -40,11 +41,12 @@ export const loginUser = createAsyncThunk(
             localStorage.setItem("userEmail", payload.email);
             localStorage.setItem("userRole", role);
             localStorage.setItem("isLoggedIn", "true");
+            localStorage.setItem("access_control", access_control);
 
             // Fetch full profile after login
             dispatch(fetchCurrentUser(String(result.id)));
 
-            return { token, id: result.id, name: result.name };
+            return { token, id: result.id, name: result.name, access_control };
         } catch (err: any) {
             return rejectWithValue(
                 err?.response?.data?.message ||
@@ -128,6 +130,7 @@ const authSlice = createSlice({
             localStorage.removeItem("userEmail");
             localStorage.removeItem("userRole");
             localStorage.removeItem("isLoggedIn");
+            localStorage.removeItem("access_control");
         },
     },
     extraReducers: (builder) => {
