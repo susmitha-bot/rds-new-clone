@@ -103,7 +103,8 @@ const data = {
   ],
 }
 
-export function StaffSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+export function 
+StaffSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader>

@@ -1,16 +1,16 @@
-"use client"
-
-import React, { useState } from "react"
+import React, { useState, useEffect, useMemo } from "react"
 import { Play, Timer, Calendar, CheckCircle2, FileText } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { StaffSidebar } from "@/components/staff/staff-sidebar"
 import { StaffHeader } from "@/components/staff/staff-header"
-import { projectData } from "@/data/staff-dashboard-data"
 import { useNavigate } from "react-router-dom"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchEmployeeDashboard } from "@/store/slices/dashboardSlice"
+import { format, isToday, isYesterday, parseISO } from "date-fns"
 
 interface Session {
   id: number;
@@ -26,51 +26,137 @@ interface ActivityGroup {
   sessions: Session[];
 }
 
-const userActivitySessions: ActivityGroup[] = [
-  {
-    date: "Today",
-    sessions: [
-      { id: 1, scopeName: "Electrical Load Analysis", projectName: "Next DC", duration: "2h 15m", time: "09:30 AM - 11:45 AM", status: "Completed" },
-      { id: 2, scopeName: "Cable Tray Routing", projectName: "Next DC", duration: "1h 30m", time: "01:00 PM - 02:30 PM", status: "Active" }
-    ]
-  },
-  {
-    date: "Yesterday",
-    sessions: [
-      { id: 3, scopeName: "Steel Detailing", projectName: "High Street", duration: "4h 00m", time: "10:00 AM - 02:00 PM", status: "Completed" },
-      { id: 4, scopeName: "Project Consultation", projectName: "RDS Design", duration: "0h 45m", time: "03:00 PM - 03:45 PM", status: "Completed" },
-      { id: 5, scopeName: "Site Inspection", projectName: "Next DC", duration: "1h 15m", time: "04:30 PM - 05:45 PM", status: "Completed" }
-    ]
-  },
-  {
-    date: "Feb 01, 2026",
-    sessions: [
-      { id: 6, scopeName: "Documentation Review", projectName: "High Street", duration: "2h 30m", time: "09:00 AM - 11:30 AM", status: "Completed" },
-      { id: 7, scopeName: "BIM Coordination", projectName: "Next DC", duration: "3h 15m", time: "01:00 PM - 04:15 PM", status: "Completed" }
-    ]
-  }
-
-]
-
-
 export default function StaffDashboard() {
   const navigate = useNavigate()
-  const [activeScopeId, setActiveScopeId] = useState<string | null>("s1")
+  const dispatch = useAppDispatch()
+  
+  const { employeeData, employeeLoading } = useAppSelector((state) => state.dashboard)
+  const [activeScopeId, setActiveScopeId] = useState<string | null>(null)
   const [activeSheetId, setActiveSheetId] = useState<string | null>(null)
 
+  useEffect(() => {
+    const userId = localStorage.getItem("userId")
+    if (userId) {
+      dispatch(fetchEmployeeDashboard({ userId: Number(userId) }))
+    }
+  }, [dispatch])
 
+  // Set default active scope if none selected and data loaded
+  useEffect(() => {
+    if (employeeData?.ongoing_tracker?.scope_id) {
+      setActiveScopeId(String(employeeData.ongoing_tracker.scope_id))
+    }
+  }, [employeeData])
 
-  const allScopes = projectData.flatMap(p =>
+  const workedTodayData = useMemo(() => {
+    if (!employeeData?.activity_sessions || employeeData.activity_sessions.length === 0) {
+      return { hours: 0, minutes: 0, punchIn: '--:-- --', percentage: 0 }
+    }
+    
+    const todaySessions = employeeData.activity_sessions.filter((s: any) => 
+      s.start_time && isToday(parseISO(s.start_time))
+    )
+
+    if (todaySessions.length === 0) {
+      return { hours: 0, minutes: 0, punchIn: '--:-- --', percentage: 0 }
+    }
+
+    const sorted = [...todaySessions].sort((a, b) => 
+      new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
+    )
+    const firstSession = sorted[0]
+    const punchIn = format(parseISO(firstSession.start_time), 'hh:mm a')
+
+    let totalMinutes = 0
+    todaySessions.forEach((s: any) => {
+       const start = new Date(s.start_time).getTime()
+       const end = s.end_time ? new Date(s.end_time).getTime() : Date.now()
+       totalMinutes += (end - start) / (1000 * 60)
+    })
+
+    const hours = Math.floor(totalMinutes / 60)
+    const minutes = Math.floor(totalMinutes % 60)
+    const percentage = Math.min(Math.round((totalMinutes / 480) * 100), 100)
+
+    return { hours, minutes, punchIn, percentage }
+  }, [employeeData])
+
+  const transformedProjects = useMemo(() => {
+    if (!employeeData?.projects) return []
+    
+    return employeeData.projects.map((p: any) => ({
+      id: p.id,
+      projectName: p.projectTitle,
+      dueDate: p.endDate ? format(parseISO(p.endDate), 'MMM dd, yyyy') : 'TBD',
+      members: p.projectAssignees?.map((a: any) => ({
+        name: a.employee.name,
+        avatar: a.employee.profilePic
+      })) || [],
+      scopes: p.scopes?.map((s: any) => ({
+        id: String(s.id),
+        name: s.scope_title,
+        totalHours: s.total_progress_percentage || 0,
+        assignedHours: s.estimated_hours || 0,
+        status: s.status,
+        priority: p.priority,
+        type: s.model_2d ? "Sheet" : "Standard",
+        assignedSheets: s.model_2d?.sheet_details?.map((sh: any) => ({
+          id: String(sh.id),
+          name: sh.sheet_name,
+          status: sh.current_status === "COMPLETED" ? "Completed" : "Pending"
+        })) || []
+      })) || []
+    }))
+  }, [employeeData])
+
+  const activityGroups = useMemo(() => {
+    if (!employeeData?.activity_sessions || employeeData.activity_sessions.length === 0) return []
+    
+    const groups: { [key: string]: Session[] } = {}
+    
+    employeeData.activity_sessions.forEach((s: any) => {
+      const date = s.start_time ? format(parseISO(s.start_time), 'yyyy-MM-dd') : 'Today'
+      let label = date
+      if (isToday(parseISO(s.start_time))) label = 'Today'
+      else if (isYesterday(parseISO(s.start_time))) label = 'Yesterday'
+      else label = format(parseISO(s.start_time), 'MMM dd, yyyy')
+
+      if (!groups[label]) groups[label] = []
+      groups[label].push({
+        id: s.id,
+        scopeName: s.scope_title || "Unknown Task",
+        projectName: s.project_title || "Project",
+        duration: s.duration || "0h 0m",
+        time: s.start_time ? `${format(parseISO(s.start_time), 'hh:mm a')} - ${s.end_time ? format(parseISO(s.end_time), 'hh:mm a') : 'Now'}` : '',
+        status: s.end_time ? "Completed" : "Active"
+      })
+    })
+
+    return Object.entries(groups).map(([date, sessions]) => ({ date, sessions }))
+  }, [employeeData])
+
+  const allScopes = useMemo(() => transformedProjects.flatMap(p =>
     p.scopes.map(s => ({ ...s, projectName: p.projectName }))
-  );
+  ), [transformedProjects]);
 
   const activeScope = allScopes.find(s => s.id === activeScopeId);
-  const totalAssignedScopes = allScopes.length;
-  const totalOverdueScopes = allScopes.filter(s => s.status === "Overdue").length;
+  const totalAssignedScopes = employeeData?.overview?.assigned_scopes_count || 0;
+  const totalOverdueScopes = employeeData?.overview?.total_overdue_scopes || 0;
 
   const handleStartScope = (id: string) => {
     setActiveScopeId(id)
     setActiveSheetId(null)
+  }
+
+  if (employeeLoading && !employeeData) {
+    return (
+      <div className="flex items-center justify-center h-screen bg-white">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-12 w-12 border-4 border-[#187c75] border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs font-bold text-zinc-400 uppercase tracking-widest">Loading Dashboard...</p>
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -80,436 +166,356 @@ export default function StaffDashboard() {
         <StaffHeader />
         <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6 h-[calc(100vh-3rem)] overflow-y-auto">
 
-              {/* 1. TOP METRICS */}
-              <div className="*:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card dark:*:data-[slot=card]:bg-card grid grid-cols-1 gap-4 px-4 *:data-[slot=card]:bg-linear-to-t *:data-[slot=card]:shadow-xs lg:px-6 sm:grid-cols-2 xl:grid-cols-4">
+          {/* 1. TOP METRICS */}
+          <div className="*:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card dark:*:data-[slot=card]:bg-card grid grid-cols-1 gap-4 px-4 *:data-[slot=card]:bg-linear-to-t *:data-[slot=card]:shadow-xs lg:px-6 sm:grid-cols-2 xl:grid-cols-4">
 
-                {/* Punch In */}
-                <Card className="@container/card">
-                  <CardHeader>
-                    <CardDescription>Punch In</CardDescription>
-                    <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">08:12 AM</CardTitle>
-                    <CardAction>
-                      <Badge variant="outline">On Time</Badge>
-                    </CardAction>
-                  </CardHeader>
-                  <CardFooter className="flex-row items-center gap-1.5 text-sm pt-0">
-                    <div className="text-muted-foreground">Shift Started</div>
-                  </CardFooter>
-                </Card>
+            {/* Punch In */}
+            <Card className="@container/card">
+              <CardHeader className="pb-2">
+                <CardDescription>Punch In</CardDescription>
+                <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">{workedTodayData.punchIn}</CardTitle>
+                <CardAction>
+                  <Badge variant="outline">{workedTodayData.punchIn !== '--:-- --' ? 'On Time' : 'Waiting'}</Badge>
+                </CardAction>
+              </CardHeader>
+              <CardFooter className="flex flex-row items-center gap-1.5 text-sm pt-0">
+                <div className="text-muted-foreground">{workedTodayData.punchIn !== '--:-- --' ? 'Shift Started' : 'No sessions today'}</div>
+              </CardFooter>
+            </Card>
 
-                {/* Worked Today */}
-                <Card className="@container/card">
-                  <CardHeader>
-                    <CardDescription>Worked Today</CardDescription>
-                    <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">6h 42m</CardTitle>
-                    <CardAction>
-                      <Badge variant="outline">Active</Badge>
-                    </CardAction>
-                  </CardHeader>
-                  <CardFooter className="flex-row items-center gap-1.5 text-sm pt-0">
-                    <div className="text-muted-foreground">80% of daily goal</div>
-                  </CardFooter>
-                </Card>
+            {/* Worked Today */}
+            <Card className="@container/card">
+              <CardHeader className="pb-2">
+                <CardDescription>Worked Today</CardDescription>
+                <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">{workedTodayData.hours}h {workedTodayData.minutes}m</CardTitle>
+                <CardAction>
+                  <Badge variant="outline">{activeScopeId ? 'Active' : 'Standby'}</Badge>
+                </CardAction>
+              </CardHeader>
+              <CardFooter className="flex flex-row items-center gap-1.5 text-sm pt-0">
+                <div className="text-muted-foreground">{workedTodayData.percentage}% of daily goal</div>
+              </CardFooter>
+            </Card>
 
-                {/* Total Overdue */}
-                <Card className="@container/card">
-                  <CardHeader>
-                    <CardDescription>Total Overdue Scopes</CardDescription>
-                    <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl ">{totalOverdueScopes.toString().padStart(2, '0')}</CardTitle>
-                    <CardAction>
-                      <Badge variant="outline" className="">Attention</Badge>
-                    </CardAction>
-                  </CardHeader>
-                  <CardFooter className="flex-row items-center gap-1.5 text-sm pt-0">
-                    <div className="text-muted-foreground">Requires immediate review</div>
-                  </CardFooter>
-                </Card>
+            {/* Total Overdue */}
+            <Card className="@container/card">
+              <CardHeader className="pb-2">
+                <CardDescription>Total Overdue Scopes</CardDescription>
+                <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl ">{totalOverdueScopes.toString().padStart(2, '0')}</CardTitle>
+                <CardAction>
+                  <Badge variant="outline" className="">Attention</Badge>
+                </CardAction>
+              </CardHeader>
+              <CardFooter className="flex flex-row items-center gap-1.5 text-sm pt-0">
+                <div className="text-muted-foreground">Requires immediate review</div>
+              </CardFooter>
+            </Card>
 
-                {/* Assigned Scopes */}
-                <Card className="@container/card">
-                  <CardHeader>
-                    <CardDescription>Assigned Scopes</CardDescription>
-                    <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">{totalAssignedScopes.toString().padStart(2, '0')}</CardTitle>
-                    <CardAction>
-                      <Badge variant="outline">Active Tasks</Badge>
-                    </CardAction>
-                  </CardHeader>
-                  <CardFooter className="flex-row items-center gap-1.5 text-sm pt-0">
-                    <div className="text-muted-foreground">Total workspace scopes</div>
-                  </CardFooter>
-                </Card>
-              </div>
+            {/* Assigned Scopes */}
+            <Card className="@container/card">
+              <CardHeader className="pb-2">
+                <CardDescription>Assigned Scopes</CardDescription>
+                <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">{totalAssignedScopes.toString().padStart(2, '0')}</CardTitle>
+                <CardAction>
+                  <Badge variant="outline">Active Tasks</Badge>
+                </CardAction>
+              </CardHeader>
+              <CardFooter className="flex flex-row items-center gap-1.5 text-sm pt-0">
+                <div className="text-muted-foreground">Total workspace scopes</div>
+              </CardFooter>
+            </Card>
+          </div>
 
-              {/* 2. MAIN CONTENT GRID */}
-              <div className="px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-3 gap-6 pb-6">
+          {/* 2. MAIN CONTENT GRID — FIX: items-stretch so both columns match height */}
+          <div className="px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-3 gap-6 pb-6 items-stretch">
 
-                {/* Left Side: Assigned Workspaces */}
-                <div className="lg:col-span-2 flex flex-col">
-                  <Card className="w-full flex flex-col">
-                    <CardHeader className="flex flex-col items-start gap-4 space-y-0 pb-8 sm:flex-row shrink-0">
-                      <div className="grid flex-1 gap-1">
-                        <CardTitle className="text-xl font-bold pb-2">Assigned Workspaces</CardTitle>
-                        <CardDescription>Manage your active projects and assigned scopes</CardDescription>
-                      </div>
-                      <CardAction>
+            {/* Left Side: Assigned Workspaces — FIX: h-full on wrapper and Card */}
+            <div className="lg:col-span-2 flex flex-col h-full">
+              <Card className="w-full flex flex-col h-full">
+                <CardHeader className="flex flex-col items-start gap-4 space-y-0 pb-8 sm:flex-row shrink-0">
+                  <div className="grid flex-1 gap-1">
+                    <CardTitle className="text-xl font-bold pb-2">Assigned Workspaces</CardTitle>
+                    <CardDescription>Manage your active projects and assigned scopes</CardDescription>
+                  </div>
+                </CardHeader>
 
-                      </CardAction>
-                    </CardHeader>
-
-                    <CardContent className="px-6">
-                      <div className="pr-2 pb-6">
-
-
-                        <div className="flex flex-col gap-4">
-                          {projectData.map((project) => (
-                            <Card key={project.id} className="overflow-hidden border-border/50 bg-card">
-                              <CardHeader className="flex flex-row items-center justify-between border-b border-border/10 py-2 2xl:py-0 bg-muted/5">
-                                <div className="space-y-1">
-                                  <CardTitle className="text-sm font-bold uppercase tracking-tight">{project.projectName}</CardTitle>
-
-                                </div>
-                                <div className="flex gap-3 items-center">
-                                  <div className="flex items-center gap-2">
-                                    <div className="flex -space-x-1.5">
-                                      {project.members.map((m, i) => (
-                                        <Avatar key={i} className="h-7 w-7 border-2 border-background shadow-xs">
-                                          <AvatarFallback className="text-[7px] font-bold bg-muted text-muted-foreground">{m}</AvatarFallback>
-                                        </Avatar>
-                                      ))}
-                                    </div>
-                                    {/* <span className="text-[9px] font-medium text-muted-foreground uppercase">Team</span> */}
-                                  </div>
-                                  <Badge variant="secondary" className="gap-1.5 py-1 px-2.5 font-normal bg-background/50 border-border/50">
-                                    <Calendar className="size-3 text-muted-foreground" />
-                                    <span className="text-[10px]">Due {project.dueDate}</span>
-                                  </Badge>
-                                </div>
-
-                              </CardHeader>
-                              <CardContent className="p-0">
-                                <div className="divide-y divide-border/5">
-                                  {project.scopes.map((scope) => {
-                                    const indicatorColor = scope.status === "Overdue" ? "rgba(201, 106, 106, 0.75)" : "#79bdb8";
-                                    const isActive = activeScopeId === scope.id;
-
-                                    return (
-                                      <div key={scope.id} className={`transition-all duration-200 border-l-3 ${isActive ? 'bg-zinc-50 border-x-[#187c75] shadow-sm' : 'border-transparent hover:bg-muted/5'}`}>
-                                        <div
-                                          className={`2xl:grid grid-cols-4 flex justify-between items-center p-3.5 cursor-pointer`}
-                                          onClick={() => navigate(`/staff/scope/${scope.id}`)}
-                                        >
-                                          {/* Column 1: Scope Progress */}
-                                          <div className="flex w-57.5 items-center col-spa gap-3">
-                                            <div className="h-8 w-8 rounded-lg flex items-center justify-center shrink-0 border border-border/10" style={{ backgroundColor: indicatorColor.includes('rgba') ? indicatorColor.replace('0.75', '0.1') : `${indicatorColor}15` }}>
-                                              <div className="h-2 w-2 rounded-full" style={{ backgroundColor: indicatorColor }} />
-                                            </div>
-                                            <div className="space-y-0.5">
-                                              <p className="text-sm font-semibold truncate max-w-37.5">{scope.name}</p>
-                                              <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
-                                                Logged: <span className="text-foreground font-black">{scope.totalHours}h</span>
-                                              </p>
-                                            </div>
-                                          </div>
-
-                                          {/* Column 2: Assigned Hours */}
-                                          <div className="flex flex-col gap-0.5 items-center px-2">
-                                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-tighter">Assigned Hours</p>
-                                            <p className="text-xs font-black text-zinc-900">{scope.assignedHours}h</p>
-                                          </div>
-
-                                          {/* Column 3: Priority */}
-                                          <div className="flex items-center justify-center px-2">
-                                            <Badge
-                                              variant="outline"
-                                              className={`text-[8px] px-2 py-0 h-4 font-black uppercase tracking-tighter ${scope.priority === 'High' ? 'border-[#e6a1a1] text-[#d48181] bg-red-[#d48181]/50' :
-                                                scope.priority === 'Medium' ? 'border-amber-500/50 text-amber-600/50 bg-amber-300/10' :
-                                                  'border-[#79bdb8] text-[#79bdb8] bg-[#79bdb8]/10'
-                                                }`}
-                                            >
-                                              {scope.priority}
-                                            </Badge>
-                                          </div>
-
-                                          {/* Column 4: Actions — only for non-sheet scopes */}
-                                          {scope.type !== "Sheet" && (
-                                            <div className="flex justify-end">
-                                              {isActive ? (
-                                                <Button
-                                                  onClick={(e) => {
-                                                    e.stopPropagation()
-                                                    handleStartScope(scope.id)
-                                                  }}
-                                                  size="sm"
-                                                  className="h-6 text-[9px] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 px-3 bg-white text-[#187c75]/60 border border-[#187c75]/30 hover:bg-zinc-50 shadow-sm"
-                                                  variant="outline"
-                                                >
-                                                  <span className="relative flex h-1.5 w-1.5">
-                                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#187c75]/60 opacity-75"></span>
-                                                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#187c75]/70"></span>
-                                                  </span>
-                                                  Ongoing
-                                                </Button>
-                                              ) : scope.status === "Reassigned" ? (
-                                                <Button
-                                                  disabled
-                                                  size="sm"
-                                                  className="h-6 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 px-3 bg-red-100 text-red-600 border border-red-200 opacity-80 cursor-not-allowed hover:bg-red-100"
-                                                  variant="outline"
-                                                >
-                                                  Reassigned
-                                                </Button>
-                                              ) : (
-                                                <Button
-                                                  onClick={(e) => {
-                                                    e.stopPropagation()
-                                                    handleStartScope(scope.id)
-                                                  }}
-                                                  size="sm"
-                                                  className="h-6 text-[9px] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 px-3 bg-white border border-border/50 text-primary hover:border-primary hover:bg-white hover:text-primary"
-                                                  variant="default"
-                                                >
-                                                  <Play className="size-2.5 fill-current" />
-                                                  Start
-                                                </Button>
-                                              )}
-                                            </div>
-                                          )}
-
-                                          {/* Column 4: Sheet badge for sheet scopes */}
-                                          {scope.type === "Sheet" && (
-                                            <div className="flex justify-end">
-                                              <Badge variant="outline" className="text-[8px] px-2 py-0 h-5 font-bold uppercase tracking-tighter border-muted-foreground/30 text-muted-foreground">
-                                                <FileText className="size-2.5 mr-1" />
-                                                {scope.assignedSheets?.length || 0} Sheets
-                                              </Badge>
-                                            </div>
-                                          )}
-                                        </div>
-
-                                        {/* Sheet list for sheet-type scopes */}
-                                        {scope.type === "Sheet" && scope.assignedSheets && scope.assignedSheets.length > 0 && (
-                                          <div className="border-t border-border/10 bg-muted/5">
-                                            {scope.assignedSheets.map((sheet, si) => (
-                                              <div key={sheet.id} className={`flex items-center justify-between px-4 py-2 ${si < scope.assignedSheets!.length - 1 ? 'border-b border-border/5' : ''}`}>
-                                                <div className="flex items-center gap-2.5 pl-11">
-                                                  <FileText className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
-                                                  <div>
-                                                    <p className="text-[11px] font-semibold text-foreground">{sheet.name}</p>
-                                                    {/* <p className="text-[9px] font-medium text-muted-foreground uppercase tracking-wider">${sheet.price.toLocaleString()}</p> */}
-                                                  </div>
-                                                </div>
-                                                <div className="flex items-center gap-3">
-                                                  {sheet.status === "Completed" ? (
-                                                    <Badge variant="outline" className="text-[8px] px-2 py-0 h-4 font-bold uppercase tracking-tighter border-[#79bdb8] text-[#79bdb8] bg-[#79bdb8]/10">Done</Badge>
-                                                  ) : activeSheetId === sheet.id ? (
-                                                    <Button
-                                                      onClick={(e) => { e.stopPropagation(); setActiveSheetId(sheet.id) }}
-                                                      size="sm"
-                                                      variant="outline"
-                                                      className="h-6 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 px-3 bg-white text-[#187c75]/60 border border-[#187c75]/30 hover:bg-zinc-50 shadow-sm"
-                                                    >
-                                                      <span className="relative flex h-1.5 w-1.5">
-                                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#187c75]/60 opacity-75" />
-                                                        <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#187c75]/70" />
-                                                      </span>
-                                                      Ongoing
-                                                    </Button>
-                                                  ) : (
-                                                    <Button
-                                                      onClick={(e) => { e.stopPropagation(); setActiveSheetId(sheet.id); setActiveScopeId(scope.id) }}
-                                                      size="sm"
-                                                      variant="default"
-                                                      className="h-6 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 px-3 bg-white border border-border/50 text-primary hover:border-primary hover:bg-white hover:text-primary"
-                                                    >
-                                                      <Play className="size-2.5 fill-current" />
-                                                      Start
-                                                    </Button>
-                                                  )}
-                                                </div>
-                                              </div>
-                                            ))}
-                                          </div>
-                                        )}
-
-                                      </div>
-                                    )
-                                  })}
-                                </div>
-                              </CardContent>
-                            </Card>
-                          ))}
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  {/* Project Hours Bar Graph */}
-                  {/* <Card className="w-full">
-                    <CardHeader className="flex flex-col items-start gap-4 space-y-0 pb-6 sm:flex-row">
-                      <div className="grid flex-1 gap-1">
-                        <CardTitle className="text-xl font-bold">Project Hours Overview</CardTitle>
-                        <CardDescription>Total logged hours per project</CardDescription>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="px-6 overflow-x-auto">
-                      <div className="min-w-[500px]">
-                        <ChartContainer config={chartConfig} className="h-64 w-full">
-                          <BarChart
-                            data={projectHoursData}
-                            margin={{ top: 40, right: 30, left: 20, bottom: 20 }}
-                          >
-                            <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="#e4e4e7" />
-                            <XAxis
-                              dataKey="project"
-                              tickLine={false}
-                              axisLine={false}
-                              tick={{ fontSize: 10, fontWeight: 600 }}
-                              dy={10}
-                            />
-                            <YAxis
-                              tickLine={false}
-                              axisLine={false}
-                              tick={{ fontSize: 10, fontWeight: 600 }}
-                            />
-                            <ChartTooltip
-                              cursor={{ fill: "var(--zinc-100)", opacity: 0.4 }}
-                              content={<ChartTooltipContent />}
-                            />
-                            <Bar
-                              dataKey="hours"
-                              radius={[4, 4, 0, 0]}
-                              barSize={40}
-                            >
-                              {projectHoursData.map((_, index) => (
-                                <Cell
-                                  key={`cell-${index}`}
-                                  fill={index % 2 === 0 ? "#79bdb8b7" : "#8fb8b5"}
-                                />
-                              ))}
-                              <LabelList
-                                dataKey="hours"
-                                position="top"
-                                offset={12}
-                                className="fill-foreground font-bold text-[10px]"
-                                formatter={(value: number) => `${value}h`}
-                              />
-                            </Bar>
-                          </BarChart>
-                        </ChartContainer>
-                      </div>
-                    </CardContent>
-                  </Card> */}
-                </div>
-
-                {/* Right Side: Active Tracker & Activity Feed */}
-                <div className="lg:col-span-1 flex flex-col gap-6">
-                  {/* Ongoing Scope Tracker */}
-                  <Card className="relative shrink-0 overflow-hidden border-border/50 @container/card">
-                    <CardHeader className="pb-2">
-
-                      <CardDescription className="text-center">Ongoing Tracker</CardDescription>
-                      <CardTitle className="text-center text-sm font-bold uppercase tracking-widest text-zinc-800 mt-1">
-                        {activeScopeId ? activeScope?.projectName : 'Standby'}
-                      </CardTitle>
-                    </CardHeader>
-
-                    <CardContent className="flex flex-col items-center justify-center p-8 space-y-6">
-                      <div className="relative">
-                        {/* {activeScopeId && (
-                          <div className="absolute inset-0 rounded-full ring-2 ring-primary/20 animate-ping" />
-                        )} */}
-                        <div className={`w-48 h-48 rounded-full flex flex-col items-center justify-center transition-all duration-500 ${activeScopeId ? 'bg-zinc-50 ring-4 ring-[#187c75]/20 shadow-xl' : 'bg-muted/30 ring-2 ring-border/50'
-                          }`}>
-                          <div className="text-center">
-                            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-[0.2em] mb-1">Total Logged</p>
-                            <div className="flex items-baseline justify-center">
-                              <span className={`text-6xl font-black tabular-nums tracking-tighter transition-colors ${activeScopeId ? 'text-zinc-900' : 'text-muted-foreground/30'}`}>
-                                {activeScopeId ? activeScope?.totalHours : '0.0'}
-                              </span>
-                              <span className="text-xs font-bold text-muted-foreground ml-1 uppercase">Hrs</span>
+                <CardContent className="px-6 flex-1 min-h-0">
+                  <div className="pr-2 pb-6">
+                    <div className="flex flex-col gap-4">
+                      {transformedProjects.map((project) => (
+                        <Card key={project.id} className="overflow-hidden border-border/50 bg-card">
+                          <CardHeader className="flex flex-row items-center justify-between border-b border-border/10 py-2 2xl:py-0 bg-muted/5">
+                            <div className="space-y-1">
+                              <CardTitle className="text-sm font-bold uppercase tracking-tight">{project.projectName}</CardTitle>
                             </div>
-                          </div>
-
-                          {activeScopeId && (
-                            <div className="absolute -bottom-2 flex items-center gap-1.5 bg-zinc-900 text-white px-3 py-1 rounded-full shadow-lg">
-                              <span className="h-1 w-1 rounded-full bg-zinc-100 animate-pulse" />
-                              <span className="text-[8px] font-black uppercase tracking-widest">Active</span>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="text-center w-full">
-                        <h4 className="text-sm font-bold text-foreground line-clamp-1">{activeScopeId ? activeScope?.name : 'No active scope'}</h4>
-                        <p className="text-[10px] text-muted-foreground uppercase mt-1">Personnel Tracking Mode</p>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  {/* USER ACTIVITY SESSIONS */}
-                  <div className="space-y-4">
-                    <Card className="border-border/50 bg-card overflow-hidden">
-                      <CardHeader className="border-b border-gray-100 flex flex-row items-center justify-between">
-                        <div className="flex items-center gap-2">
-
-
-                          <CardTitle className="text-xl font-bold">My Activity Sessions</CardTitle>
-                        </div>
-                        <button className="text-gray-300 hover:text-black transition-colors">
-                          <span className="text-lg">⋮</span>
-                        </button>
-                      </CardHeader>
-                      <CardContent className="p-0">
-                        <div>
-                          <div className="divide-y divide-border/5">
-                            {userActivitySessions.map((group) => (
-                              <div key={group.date} className="p-4 space-y-3">
-                                <h4 className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
-                                  {group.date}
-                                  <div className="flex-1 h-px bg-border/10" />
-                                </h4>
-                                <div className="space-y-3">
-                                  {group.sessions.map((session) => (
-                                    <div key={session.id} className="flex gap-3">
-                                      <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 border border-border/10 ${session.status === 'Active' ? 'bg-zinc-100 border-zinc-200' : 'bg-muted/20'}`}>
-                                        {session.status === 'Active' ? (
-                                          <Timer className="size-4 text-zinc-900 animate-pulse" />
-                                        ) : (
-                                          <CheckCircle2 className="size-4 text-muted-foreground/60" />
-                                        )}
-                                      </div>
-                                      <div className="flex-1 min-w-0">
-                                        <p className="text-[12px] font-bold text-zinc-900 truncate">{session.scopeName}</p>
-                                        <div className="flex items-center justify-between mt-0.5">
-                                          <span className="text-[9px] font-medium text-muted-foreground uppercase">{session.projectName}</span>
-                                          <span className="text-[10px] font-bold text-zinc-900 tabular-nums">{session.duration}</span>
-                                        </div>
-                                        <p className="text-[8px] font-medium text-muted-foreground/60 uppercase mt-0.5 tracking-tighter">{session.time}</p>
-                                      </div>
-                                    </div>
+                            <div className="flex gap-3 items-center">
+                              <div className="flex items-center gap-2">
+                                <div className="flex -space-x-1.5">
+                                  {project.members.map((m: any, i: number) => (
+                                    <Avatar key={i} className="h-7 w-7 border-2 border-background shadow-xs">
+                                      {m.avatar ? <AvatarImage src={m.avatar} /> : null}
+                                      <AvatarFallback className="text-[7px] font-bold bg-muted text-muted-foreground">{m.name.charAt(0)}</AvatarFallback>
+                                    </Avatar>
                                   ))}
                                 </div>
                               </div>
-                            ))}
-                          </div>
-                        </div>
-                        {/* <div className="px-3 bg-muted/5 border-t border-border/5">
-                          <Button variant="ghost" className="w-full py-0 text-[9px] font-bold uppercase tracking-widest text-muted-foreground h-8 hover:bg-zinc-50">
-                            Full Session Log <RotateCcw className="ml-2 size-3" />
-                          </Button>
-                        </div> */}
-                      </CardContent>
-                    </Card>
-                  </div>
-                </div>
+                              <Badge variant="secondary" className="gap-1.5 py-1 px-2.5 font-normal bg-background/50 border-border/50">
+                                <Calendar className="size-3 text-muted-foreground" />
+                                <span className="text-[10px]">Due {project.dueDate}</span>
+                              </Badge>
+                            </div>
+                          </CardHeader>
+                          <CardContent className="p-0">
+                            <div className="divide-y divide-border/5">
+                              {project.scopes.map((scope) => {
+                                const indicatorColor = scope.status === "Overdue" ? "rgba(201, 106, 106, 0.75)" : "#79bdb8";
+                                const isActive = activeScopeId === scope.id;
 
-                {/* Mobile Activity Card (Hidden on Desktop) */}
-                <div className="lg:hidden col-span-1">
-                  <div className="p-4 bg-muted/10 rounded-xl border border-border/50 text-center">
-                    <p className="text-[10px] font-black text-muted-foreground uppercase">Activity logs are better viewed on Desktop</p>
+                                return (
+                                  <div key={scope.id} className={`transition-all duration-200 border-l-3 ${isActive ? 'bg-zinc-50 border-x-[#187c75] shadow-sm' : 'border-transparent hover:bg-muted/5'}`}>
+                                    <div
+                                      className={`2xl:grid grid-cols-4 flex justify-between items-center p-3.5 cursor-pointer`}
+                                      onClick={() => navigate(`/staff/scope/${scope.id}`)}
+                                    >
+                                      {/* Column 1: Scope Progress */}
+                                      <div className="flex w-57.5 items-center col-span-1 gap-3">
+                                        <div className="h-8 w-8 rounded-lg flex items-center justify-center shrink-0 border border-border/10" style={{ backgroundColor: indicatorColor.includes('rgba') ? indicatorColor.replace('0.75', '0.1') : `${indicatorColor}15` }}>
+                                          <div className="h-2 w-2 rounded-full" style={{ backgroundColor: indicatorColor }} />
+                                        </div>
+                                        <div className="space-y-0.5">
+                                          <p className="text-sm font-semibold truncate max-w-37.5">{scope.name}</p>
+                                          <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
+                                            LOGGED: <span className="text-foreground font-black">{scope.totalHours}H</span>
+                                          </p>
+                                        </div>
+                                      </div>
+
+                                      {/* Column 2: Assigned Hours */}
+                                      <div className="flex flex-col gap-0.5 items-center px-2">
+                                        <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-tighter">Assigned Hours</p>
+                                        <p className="text-xs font-black text-zinc-900">{scope.assignedHours}h</p>
+                                      </div>
+
+                                      {/* Column 3: Priority */}
+                                      <div className="flex items-center justify-center px-2">
+                                        <Badge
+                                          variant="outline"
+                                          className={`text-[8px] px-2 py-0 h-4 font-black uppercase tracking-tighter ${scope.priority === 'High' ? 'border-[#e6a1a1] text-[#d48181] bg-[#d48181]/10' :
+                                            scope.priority === 'Medium' ? 'border-amber-500/50 text-amber-600/50 bg-amber-300/10' :
+                                              'border-[#79bdb8] text-[#79bdb8] bg-[#79bdb8]/10'
+                                            }`}
+                                        >
+                                          {scope.priority}
+                                        </Badge>
+                                      </div>
+
+                                      {/* Column 4: Actions */}
+                                      <div className="flex justify-end gap-2 items-center">
+                                        {scope.type === "Sheet" && (
+                                          <Badge variant="outline" className="text-[8px] px-2 py-0 h-5 font-bold uppercase tracking-tighter border-muted-foreground/30 text-muted-foreground">
+                                            <FileText className="size-2.5 mr-1" />
+                                            {scope.assignedSheets?.length || 0} Sheets
+                                          </Badge>
+                                        )}
+                                        
+                                        {isActive ? (
+                                          <Button
+                                            onClick={(e) => {
+                                              e.stopPropagation()
+                                            }}
+                                            size="sm"
+                                            className="h-7 text-[9px] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 px-4 bg-white text-[#187c75] border border-[#187c75]/30 hover:bg-zinc-50 shadow-sm rounded-full"
+                                            variant="outline"
+                                          >
+                                            <span className="relative flex h-1.5 w-1.5">
+                                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#187c75] opacity-75"></span>
+                                              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#187c75]"></span>
+                                            </span>
+                                            Ongoing
+                                          </Button>
+                                        ) : scope.status === "Reassigned" ? (
+                                          <Badge variant="outline" className="h-7 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 px-4 bg-red-50 text-red-600 border-red-100 rounded-full">
+                                            Reassigned
+                                          </Badge>
+                                        ) : (
+                                          <Button
+                                            onClick={(e) => {
+                                              e.stopPropagation()
+                                              handleStartScope(scope.id)
+                                            }}
+                                            size="sm"
+                                            className="h-7 text-[9px] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 px-4 bg-white border border-border/50 text-primary hover:border-primary hover:bg-white hover:text-primary rounded-full shadow-sm"
+                                            variant="default"
+                                          >
+                                            <Play className="size-2.5 fill-current" />
+                                            START
+                                          </Button>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {/* Sheet list for sheet-type scopes */}
+                                    {scope.type === "Sheet" && scope.assignedSheets && scope.assignedSheets.length > 0 && (
+                                      <div className="border-t border-border/10 bg-muted/5 max-h-[250px] overflow-y-auto">
+                                        {scope.assignedSheets.map((sheet: any, si: number) => (
+                                          <div key={sheet.id} className={`flex items-center justify-between px-4 py-2 ${si < scope.assignedSheets!.length - 1 ? 'border-b border-border/5' : ''}`}>
+                                            <div className="flex items-center gap-2.5 pl-11">
+                                              <FileText className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
+                                              <div>
+                                                <p className="text-[11px] font-semibold text-foreground">{sheet.name}</p>
+                                              </div>
+                                            </div>
+                                            <div className="flex items-center gap-3">
+                                              {sheet.status === "Completed" ? (
+                                                <Badge variant="outline" className="text-[8px] px-2 py-0 h-4 font-bold uppercase tracking-tighter border-[#79bdb8] text-[#79bdb8] bg-[#79bdb8]/10">Done</Badge>
+                                              ) : activeSheetId === sheet.id ? (
+                                                <Button
+                                                  onClick={(e) => { e.stopPropagation(); setActiveSheetId(null) }}
+                                                  size="sm"
+                                                  variant="outline"
+                                                  className="h-6 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 px-3 bg-white text-[#187c75] border border-[#187c75]/30 hover:bg-zinc-50 shadow-sm rounded-full"
+                                                >
+                                                  <span className="relative flex h-1.5 w-1.5">
+                                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#187c75] opacity-75" />
+                                                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#187c75]" />
+                                                  </span>
+                                                  Ongoing
+                                                </Button>
+                                              ) : (
+                                                <Button
+                                                  onClick={(e) => { e.stopPropagation(); setActiveSheetId(sheet.id); setActiveScopeId(scope.id) }}
+                                                  size="sm"
+                                                  variant="default"
+                                                  className="h-6 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 px-3 bg-white border border-border/50 text-primary hover:border-primary hover:bg-white hover:text-primary rounded-full"
+                                                >
+                                                  <Play className="size-2.5 fill-current" />
+                                                  START
+                                                </Button>
+                                              )}
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Right Side: Active Tracker & Activity Feed — FIX: h-full so it stretches to match left */}
+            <div className="lg:col-span-1 flex flex-col gap-6 h-full">
+
+              {/* Ongoing Scope Tracker */}
+              <Card className="relative shrink-0 overflow-hidden border-border/50 @container/card">
+                <CardHeader className="pb-2">
+                  <CardDescription className="text-center">Ongoing Tracker</CardDescription>
+                  <CardTitle className="text-center text-sm font-bold uppercase tracking-widest text-zinc-800 mt-1">
+                    {activeScopeId ? activeScope?.projectName : 'Standby'}
+                  </CardTitle>
+                </CardHeader>
+
+                <CardContent className="flex flex-col items-center justify-center p-8 space-y-6">
+                  <div className="relative">
+                    <div className={`w-48 h-48 rounded-full flex flex-col items-center justify-center transition-all duration-500 ${activeScopeId ? 'bg-zinc-50 ring-4 ring-[#187c75]/20 shadow-xl border-12 border-[#187c75]/5' : 'bg-muted/30 ring-2 ring-border/50 border-12 border-zinc-100'
+                      }`}>
+                      <div className="text-center">
+                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-[0.2em] mb-1">Total Logged</p>
+                        <div className="flex items-baseline justify-center">
+                          <span className={`text-6xl font-black tabular-nums tracking-tighter transition-colors ${activeScopeId ? 'text-zinc-900' : 'text-muted-foreground/30'}`}>
+                            {activeScopeId ? activeScope?.totalHours : '0.0'}
+                          </span>
+                          <span className="text-xs font-bold text-muted-foreground ml-1 uppercase">Hrs</span>
+                        </div>
+                      </div>
+
+                      {activeScopeId && (
+                        <div className="absolute -bottom-2 flex items-center gap-1.5 bg-zinc-900 text-white px-3 py-1 rounded-full shadow-lg">
+                          <span className="h-1 w-1 rounded-full bg-zinc-100 animate-pulse" />
+                          <span className="text-[8px] font-black uppercase tracking-widest">Active</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="text-center w-full">
+                    <h4 className="text-sm font-bold text-foreground line-clamp-1">{activeScopeId ? activeScope?.name : 'No active scope'}</h4>
+                    <p className="text-[10px] text-muted-foreground uppercase mt-1">Personnel Tracking Mode</p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* USER ACTIVITY SESSIONS — FIX: flex-1 + flex flex-col so it fills remaining height */}
+              <div className="flex-1 flex flex-col min-h-0">
+                <Card className="border-border/50 bg-card overflow-hidden flex flex-col flex-1">
+                  <CardHeader className="border-b border-gray-100 flex flex-row items-center justify-between shrink-0">
+                    <div className="flex items-center gap-2">
+                      <CardTitle className="text-xl font-bold">My Activity Sessions</CardTitle>
+                    </div>
+                    <button className="text-gray-300 hover:text-black transition-colors">
+                      <span className="text-lg">⋮</span>
+                    </button>
+                  </CardHeader>
+                  {/* FIX: flex-1 + overflow-y-auto replaces fixed max-h-[400px] */}
+                  <CardContent className="p-0 flex-1 flex flex-col min-h-0">
+                    <div className="flex-1 overflow-y-auto min-h-0">
+                      <div className="divide-y divide-border/5">
+                        {activityGroups.length > 0 ? activityGroups.map((group) => (
+                          <div key={group.date} className="p-4 space-y-3">
+                            <h4 className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+                              {group.date}
+                              <div className="flex-1 h-px bg-border/10" />
+                            </h4>
+                            <div className="space-y-3">
+                              {group.sessions.map((session) => (
+                                <div key={session.id} className="flex gap-3">
+                                  <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 border border-border/10 ${session.status === 'Active' ? 'bg-zinc-100 border-zinc-200' : 'bg-muted/20'}`}>
+                                    {session.status === 'Active' ? (
+                                      <Timer className="size-4 text-zinc-900 animate-pulse" />
+                                    ) : (
+                                      <CheckCircle2 className="size-4 text-muted-foreground/60" />
+                                    )}
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <p className="text-[12px] font-bold text-zinc-900 truncate">{session.scopeName}</p>
+                                    <div className="flex items-center justify-between mt-0.5">
+                                      <span className="text-[9px] font-medium text-muted-foreground uppercase">{session.projectName}</span>
+                                      <span className="text-[10px] font-bold text-zinc-900 tabular-nums">{session.duration}</span>
+                                    </div>
+                                    <p className="text-[8px] font-medium text-muted-foreground/60 uppercase mt-0.5 tracking-tighter">{session.time}</p>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )) : (
+                          <div className="flex flex-col items-center justify-center py-10 gap-2 text-center">
+                            <CheckCircle2 className="size-5 text-muted-foreground/30" />
+                            <p className="text-[11px] font-semibold text-muted-foreground/50 uppercase tracking-wide">No activity yet</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
               </div>
+            </div>
+
+            {/* Mobile Activity Card (Hidden on Desktop) */}
+            <div className="lg:hidden col-span-1">
+              <div className="p-4 bg-muted/10 rounded-xl border border-border/50 text-center">
+                <p className="text-[10px] font-black text-muted-foreground uppercase">Activity logs are better viewed on Desktop</p>
+              </div>
+            </div>
+          </div>
         </div>
       </SidebarInset>
     </SidebarProvider>
@@ -517,5 +523,5 @@ export default function StaffDashboard() {
 }
 
 function CardFooter({ children, className }: { children: React.ReactNode, className?: string }) {
-  return <div className={`p-4 ${className}`}>{children}</div>
+  return <div className={`flex px-6 pb-4 ${className}`}>{children}</div>
 }
