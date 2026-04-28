@@ -14,12 +14,14 @@ export interface PermissionItem {
 interface PermissionState {
   permissions: PermissionItem[];
   loading: boolean;
+  togglingAll: boolean;
   error: string | null;
 }
 
 const initialState: PermissionState = {
   permissions: [],
   loading: false,
+  togglingAll: false,
   error: null,
 };
 
@@ -31,7 +33,6 @@ export const fetchPermissions = createAsyncThunk(
       const response = await api.getEvents(
         `/api/v1/users/${userId}/permissions?role_id=${roleId}`
       );
-      // Response: { data: { "Module Name": [{ id, role_id, permission_id, permission, permissions: {...} }] } }
       const grouped: Record<string, any[]> = response.data?.data ?? {};
       const flat: PermissionItem[] = Object.values(grouped)
         .flat()
@@ -60,14 +61,35 @@ export const togglePermission = createAsyncThunk(
     dispatch(optimisticToggle(assignmentId));
     try {
       const userId = localStorage.getItem("userId");
-      await api.patchEvent(
+      const response = await api.patchEvent(
         `/api/v1/users/${userId}/permissions/${permissionId}`,
         [{ permission_id: permissionId, permission: !currentIsEnabled }]
       );
-      return assignmentId;
+      return response.data.message;
     } catch (err: any) {
-      dispatch(optimisticToggle(assignmentId)); // revert on failure
+      dispatch(optimisticToggle(assignmentId));
       return rejectWithValue(err.response?.data?.error || "Failed to update permission");
+    }
+  }
+);
+
+export const toggleAllPermissions = createAsyncThunk(
+  "permission/toggleAll",
+  async (
+    { roleId, newState, snapshot }: { roleId: number; newState: boolean; snapshot: { id: number; isEnabled: boolean }[] },
+    { dispatch, rejectWithValue }
+  ) => {
+    dispatch(batchOptimisticToggle(newState));
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(
+        `/api/v1/users/${userId}/permissions/${roleId}/set-all?permission=${newState}`,
+        {}
+      );
+      return response.data.message as string;
+    } catch (err: any) {
+      dispatch(restorePermissions(snapshot));
+      return rejectWithValue(err.response?.data?.error || "Failed to update permissions");
     }
   }
 );
@@ -84,6 +106,16 @@ const permissionSlice = createSlice({
       const item = state.permissions.find((p) => p.id === action.payload);
       if (item) item.isEnabled = !item.isEnabled;
     },
+    batchOptimisticToggle(state, action: { payload: boolean }) {
+      state.permissions = state.permissions.map((p) => ({ ...p, isEnabled: action.payload }));
+    },
+    restorePermissions(state, action: { payload: { id: number; isEnabled: boolean }[] }) {
+      const map = new Map(action.payload.map((s) => [s.id, s.isEnabled]));
+      state.permissions = state.permissions.map((p) => ({
+        ...p,
+        isEnabled: map.has(p.id) ? map.get(p.id)! : p.isEnabled,
+      }));
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -98,9 +130,18 @@ const permissionSlice = createSlice({
       .addCase(fetchPermissions.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
+      })
+      .addCase(toggleAllPermissions.pending, (state) => {
+        state.togglingAll = true;
+      })
+      .addCase(toggleAllPermissions.fulfilled, (state) => {
+        state.togglingAll = false;
+      })
+      .addCase(toggleAllPermissions.rejected, (state) => {
+        state.togglingAll = false;
       });
   },
 });
 
-export const { clearPermissions, optimisticToggle } = permissionSlice.actions;
+export const { clearPermissions, optimisticToggle, batchOptimisticToggle, restorePermissions } = permissionSlice.actions;
 export default permissionSlice.reducer;
