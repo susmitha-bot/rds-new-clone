@@ -52,8 +52,8 @@ export default function ImportSheetModal({ open, onOpenChange, projectId, scopeI
         await dispatch(importSubscopeSheets({ subtaskId: scopeId, scopeType: scopeType, formData })).unwrap()
         await dispatch(fetchSubscopeSheets({ subtaskId: scopeId, scopeType: scopeType }))
       } else {
-        await dispatch(importSheets({ projectId, scopeId, scopeType, file })).unwrap()
-        await dispatch(fetchSheets({ projectId, scopeId, scopeType }))
+        await dispatch(importSheets({ projectId: projectId as string | number, scopeId, scopeType, file })).unwrap()
+        await dispatch(fetchSheets({ projectId: projectId as string | number, scopeId, scopeType }))
       }
       toast.success("Sheets imported successfully.")
       handleClose()

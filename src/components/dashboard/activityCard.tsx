@@ -1,5 +1,6 @@
 
 import { useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { IconActivity, IconEye, IconCurrencyDollar, IconTruckDelivery, IconShieldCheck, IconFileCheck } from "@tabler/icons-react";
 
@@ -50,6 +51,7 @@ function formatTime(dateStr: string): string {
 }
 
 export default function ActivityCard({ activities = [] }: ActivityCardProps) {
+  const navigate = useNavigate()
   const activityGroups = useMemo(() => {
     const map = new Map<string, { date: string; label: string; items: ActivityItem[] }>()
     for (const item of activities) {
@@ -74,7 +76,7 @@ export default function ActivityCard({ activities = [] }: ActivityCardProps) {
 
       <CardContent className="p-0 flex flex-1 flex-col min-h-0 overflow-hidden">
         <div className="flex-1 overflow-y-auto p-6 scrollbar-hide">
-          <div className="flex flex-col gap-3 max-h-52 2xl:max-h-96 overflow-y-scroll scrollbar-hide">
+          <div className="flex flex-col gap-3 flex-1 min-h-0 overflow-y-auto scrollbar-hide">
             {activityGroups.length === 0 ? (
               <p className="text-[11px] text-gray-400 text-center py-8">No recent activity</p>
             ) : activityGroups.map((group, groupIdx) => (
@@ -122,7 +124,7 @@ export default function ActivityCard({ activities = [] }: ActivityCardProps) {
         </div>
 
         <div className="px-6 pb-6 pt-2 shrink-0 bg-white">
-          <button className="group w-full flex items-center justify-center gap-2 border border-dashed border-gray-200 py-3 rounded-xl hover:border-gray-900 hover:bg-gray-50 transition-all duration-200">
+          <button onClick={() => navigate("/activity")} className="group w-full flex items-center justify-center gap-2 border border-dashed border-gray-200 py-3 rounded-xl hover:border-gray-900 hover:bg-gray-50 transition-all duration-200">
             <IconEye className="size-3.5 text-gray-400 group-hover:text-gray-900" />
             <span className="text-[10px] font-bold uppercase tracking-widest text-gray-400 group-hover:text-gray-900">
               All Activity Log

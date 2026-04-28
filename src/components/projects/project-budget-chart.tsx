@@ -27,20 +27,20 @@ const ProjectBudgetWidget = ({
   description?: string
 }) => {
   return (
-    <Card className="w-full">
-      <CardHeader className="flex flex-col items-start gap-1 pb-6">
+    <Card className="w-full h-full flex flex-col">
+      <CardHeader className="flex flex-col items-start gap-1 pb-4 shrink-0">
         <CardTitle className="text-xl font-bold">{title}</CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
 
-      <CardContent className="px-6">
-        {/* Horizontal scroll container for the chart */}
-        <div className="overflow-x-auto pb-4 scrollbar-thin scrollbar-thumb-gray-200">
+      <CardContent className="flex-1 min-h-0 px-6 pb-6 flex flex-col">
+        {/* Horizontally scrollable chart — never grows the card height */}
+        <div className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent">
           <ProjectBudgetDash data={data} />
         </div>
 
         {/* Legend */}
-        <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted-foreground">
+        <div className="mt-4 flex flex-wrap gap-4 text-xs text-muted-foreground shrink-0">
           <span className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-sm" style={{ background: "#E5E7EB", border: "1px solid #d1d5db" }} />
             Total Budget

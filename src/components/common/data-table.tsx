@@ -265,7 +265,7 @@ export function DataTable({
   }
 
   return (
-    <Card className="w-full h-full">
+    <Card className="w-full h-full flex flex-col">
       <CardHeader className="flex flex-col items-start gap-4 space-y-0 pb-6 sm:flex-row">
         <div className="grid flex-1 gap-1">
 
@@ -313,7 +313,7 @@ export function DataTable({
           </Button>
         </CardAction>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex-1 min-h-0">
 
         <Tabs
           defaultValue="outline"
@@ -352,7 +352,7 @@ export function DataTable({
             value="outline"
             className="relative flex flex-col gap-4 overflow-auto "
           >
-            <div className="overflow-hidden rounded-lg border">
+            <div className="overflow-hidden rounded-lg border max-h-75 overflow-y-auto">
               <DndContext
                 collisionDetection={closestCenter}
                 modifiers={[restrictToVerticalAxis]}

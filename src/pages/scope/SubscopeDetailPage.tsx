@@ -23,6 +23,7 @@ import {
   Upload,
   ChevronDown,
   Search,
+  BadgeCheck,
 } from "lucide-react"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
@@ -238,14 +239,13 @@ export default function SubscopeDetailPage() {
   )
 
   // ── New Assignee Data ────────────────────────────────────────────────────
-  const [newAssigneeData, setNewAssigneeData] = useState({ userId: "", role: "", hourlyRate: "" })
 
   // Claims are now handled by activityClaims from the store
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false)
   const [updateData, setUpdateData] = useState({ sheetList: "", addedPercentage: 0 })
   
   // Note: the local 'claims' state was removed in favor of Redux 'activityClaims'
-  const totalClaimed = useMemo(() => (activityClaims || []).reduce((sum, c) => sum + (c.amount || 0), 0), [activityClaims])
+  const totalClaimed = useMemo(() => (activityClaims || []).reduce((sum, c) => sum + (Number(c.amount) || 0), 0), [activityClaims])
 
   // Activity Claim Status State (optimistic like sheets)
   const [claimStatusPopoverId, setClaimStatusPopoverId] = useState<string | number | null>(null)

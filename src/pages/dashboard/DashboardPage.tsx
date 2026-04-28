@@ -58,25 +58,26 @@ export default function DashboardPage() {
             <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
               <SectionCards overview={dashboardData?.overview} />
 
-              <div className="px-4 lg:px-6 grid grid-cols-1 xl:grid-cols-3 gap-6 pb-6">
-                <div className="xl:col-span-2 flex flex-col gap-6">
+              <div className="px-4 lg:px-6 grid grid-cols-1 xl:grid-cols-3 xl:grid-rows-[420px_480px] gap-6 pb-6">
+                {/* Row 1 — fixed 420px, cards fill via h-full */}
+                <div className="xl:col-span-2 h-full">
                   <ProjectBudgetWidget data={budgetData} />
-                  <div className="hidden xl:block">
-                    <DataTable data={tableData} />
-                  </div>
                 </div>
-
-                <div className="xl:col-span-1 flex flex-col gap-6">
+                <div className="xl:col-span-1 h-full">
                   <RevenuGrapgh statistic={dashboardData?.statistic} />
-                  <div className="hidden xl:block">
-                    <ActivityCard activities={dashboardData?.project_activity} />
-                  </div>
                 </div>
-
-                <div className="xl:hidden col-span-1">
+                {/* Row 2 — fixed 480px */}
+                <div className="hidden xl:block xl:col-span-2 h-full">
                   <DataTable data={tableData} />
                 </div>
-                <div className="xl:hidden col-span-1">
+                <div className="hidden xl:block xl:col-span-1 h-full">
+                  <ActivityCard activities={dashboardData?.project_activity} />
+                </div>
+                {/* Mobile fallback */}
+                <div className="xl:hidden">
+                  <DataTable data={tableData} />
+                </div>
+                <div className="xl:hidden">
                   <ActivityCard activities={dashboardData?.project_activity} />
                 </div>
               </div>

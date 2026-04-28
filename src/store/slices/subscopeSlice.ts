@@ -43,7 +43,7 @@ const initialState: SubscopeState = {
 
 export const fetchSubscopes = createAsyncThunk(
   "subscope/fetchAll",
-  async ({ scopeId, silent }: { scopeId: string | number; silent?: boolean }, { rejectWithValue }) => {
+  async ({ scopeId }: { scopeId: string | number; silent?: boolean }, { rejectWithValue }) => {
     const userId = localStorage.getItem("userId");
     try {
       const response = await api.getEvents(`/api/v1/users/${userId}/scope/${scopeId}/subscope`);
@@ -330,7 +330,7 @@ const subscopeSlice = createSlice({
       .addCase(removeSubscopeAssignees.pending, (state) => { state.loading = true; })
       .addCase(removeSubscopeAssignees.fulfilled, (state, action) => {
         state.loading = false;
-        const { subtaskId, data } = action.payload;
+        const { subtaskId } = action.payload;
         // Optional: Perform optimistic removal from the subscope's local assignees list
         const subscope = state.subscopes.find(s => String(s.id) === String(subtaskId));
         if (subscope && subscope.assignees) {
