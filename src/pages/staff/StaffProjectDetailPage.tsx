@@ -15,29 +15,6 @@ import { projectData } from "@/data/staff-dashboard-data"
 
 
 
-/* -------------------------------------------------------------------------- */
-/* THEME TOKENS (KEEP COLORS CONSISTENT WITH DASHBOARD)                        */
-/* -------------------------------------------------------------------------- */
-
-const ThemeStyle = () => (
-  <style>{`
-    :root{
-      --page-bg: #f6f8fb;
-      --card: #ffffff;
-      --card-border: #e6ebf2;
-      --card-shadow: 0 1px 2px rgba(16,24,40,.04);
-
-      --text: #0f172a;
-      --muted: #667085;
-
-      --teal: #74bdb6;
-      --teal-dark: #2f7d78;
-      --red-muted: #d69494;
-
-      --chart-grid: #edf2f7;
-    }
-  `}</style>
-)
 
 /* -------------------------------------------------------------------------- */
 /* SUB-PROJECTS (Used for counter)                                             */
@@ -304,10 +281,9 @@ const StaffProjectDetails = () => {
 
   return (
     <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
-      <ThemeStyle />
       <StaffSidebar variant="inset" />
 
-      <SidebarInset >
+      <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
         {/* HEADER */}
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <div className="flex w-full items-center gap-2">
@@ -321,21 +297,13 @@ const StaffProjectDetails = () => {
         </header>
 
         {/* CONTENT */}
-        <div className=" flex justify-center">
-
-          <main className="flex flex-1 flex-col  gap-8 p-4 lg:p-6 max-w-400">
+        <div className="h-[calc(100vh-3rem)] overflow-y-auto">
+          <div className="p-4 lg:p-6 max-w-400 mx-auto w-full flex flex-col gap-8">
             {/* OVERVIEW */}
             {/* PROJECT OVERVIEW */}
 
             {/* PROJECT OVERVIEW */}
-            <section
-              className="rounded-2xl border drop-shadow-xs overflow-hidden"
-              style={{
-                background: "var(--card)",
-                borderColor: "var(--card-border)",
-                boxShadow: "var(--card-shadow)",
-              }}
-            >
+            <section className="rounded-2xl overflow-hidden bg-white shadow-sm">
               <div className="p-6 lg:p-10">
                 <div className="flex flex-col md:flex-row justify-between gap-10">
 
@@ -549,7 +517,7 @@ const StaffProjectDetails = () => {
               <AssigneesCard initial={assigneesSeed} />
             </div>
           </section> */}
-          </main>
+          </div>
         </div>
       </SidebarInset>
       <CreateScopeModal
