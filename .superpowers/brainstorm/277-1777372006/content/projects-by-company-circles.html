@@ -1,0 +1,274 @@
+<h2>Projects by Company — Circle / Round Designs</h2>
+<p class="subtitle">Three circular approaches, all sized for the real narrow card.</p>
+
+<style>
+  .preview-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 24px;
+  }
+  .card-shell {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 16px;
+    height: 300px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin-top: 10px;
+    position: relative;
+  }
+  .card-label {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .07em; color: #94a3b8; margin: 0 0 8px; flex-shrink: 0;
+  }
+
+  /* ══ OPTION A: Bubble Cluster (circle packing) ══ */
+  .bubble-area {
+    flex: 1; position: relative; overflow: hidden;
+  }
+  .bubble {
+    position: absolute;
+    border-radius: 50%;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    transition: transform .2s;
+    cursor: default;
+  }
+  .bubble:hover { transform: scale(1.06); z-index: 10; }
+  .bubble-num  { font-weight: 800; color: #fff; line-height: 1; }
+  .bubble-name {
+    font-weight: 600; color: rgba(255,255,255,0.8);
+    text-align: center; padding: 0 4px;
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    max-width: 90%;
+  }
+
+  /* ══ OPTION B: Radial Bar (polar area) ══ */
+  .radial-wrap {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .radial-center {
+    position: absolute;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .radial-total { font-size: 20px; font-weight: 800; color: #0f172a; line-height: 1; }
+  .radial-sub   { font-size: 9px; color: #94a3b8; margin-top: 2px; }
+
+  /* ══ OPTION C: Orbital ══ */
+  .orbital-wrap {
+    flex: 1; position: relative; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .orbit-ring {
+    position: absolute; border-radius: 50%;
+    border: 1px dashed #f1f5f9;
+    pointer-events: none;
+  }
+  .orbit-center {
+    position: absolute;
+    border-radius: 50%; background: #64748b;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 5;
+    box-shadow: 0 4px 16px rgba(100,116,139,.25);
+  }
+  .orbit-center-num  { font-size: 20px; font-weight: 800; color: #fff; line-height: 1; }
+  .orbit-center-label{ font-size: 9px; color: rgba(255,255,255,.7); margin-top: 2px; }
+  .orbit-planet {
+    position: absolute; border-radius: 50%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,.12);
+    transition: transform .2s; cursor: default;
+  }
+  .orbit-planet:hover { transform: scale(1.12); z-index: 10; }
+  .orbit-planet-num  { font-weight: 800; color: #fff; line-height: 1; }
+  .orbit-planet-name {
+    font-weight: 600; color: rgba(255,255,255,.75);
+    font-size: 7px; text-align: center; padding: 0 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    max-width: 90%;
+  }
+  .option { border-radius: 14px; padding: 14px !important; }
+</style>
+
+<div class="preview-grid">
+
+  <!-- ══════════════════════════════
+       OPTION A — Bubble Cluster
+  ══════════════════════════════ -->
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Bubble Cluster</h3>
+      <p>Circle size = project count. Packed together organically. New companies appear as smaller bubbles — scales to any number.</p>
+      <div class="card-shell">
+        <p class="card-label">Projects by Company</p>
+        <div class="bubble-area">
+          <!-- Roberts x5 — large, top-left -->
+          <div class="bubble" style="width:96px;height:96px;background:#64748b;left:4px;top:2px;">
+            <span class="bubble-num" style="font-size:22px">5</span>
+            <span class="bubble-name" style="font-size:8px">Roberts</span>
+          </div>
+          <!-- cloudhouse x4 — large, top-right -->
+          <div class="bubble" style="width:84px;height:84px;background:#0d9488;left:104px;top:8px;">
+            <span class="bubble-num" style="font-size:20px">4</span>
+            <span class="bubble-name" style="font-size:8px">cloudhouse</span>
+          </div>
+          <!-- Ajul x3 -->
+          <div class="bubble" style="width:70px;height:70px;background:#b4c6d4;left:10px;top:104px;">
+            <span class="bubble-num" style="font-size:17px">3</span>
+            <span class="bubble-name" style="font-size:7px">Ajul Co.</span>
+          </div>
+          <!-- skyboat x2 -->
+          <div class="bubble" style="width:56px;height:56px;background:#f59e0b;left:84px;top:100px;">
+            <span class="bubble-num" style="font-size:14px">2</span>
+            <span class="bubble-name" style="font-size:7px">skyboat</span>
+          </div>
+          <!-- Spider x2 -->
+          <div class="bubble" style="width:56px;height:56px;background:#fcd5b0;left:144px;top:100px;">
+            <span class="bubble-num" style="font-size:14px">2</span>
+            <span class="bubble-name" style="font-size:7px">Spider</span>
+          </div>
+          <!-- Noise x1 -->
+          <div class="bubble" style="width:38px;height:38px;background:#a8b8c8;left:16px;top:182px;">
+            <span class="bubble-num" style="font-size:11px">1</span>
+            <span class="bubble-name" style="font-size:6px">Noise</span>
+          </div>
+          <!-- AMJUD x1 -->
+          <div class="bubble" style="width:38px;height:38px;background:#c4b5a0;left:60px;top:166px;">
+            <span class="bubble-num" style="font-size:11px">1</span>
+            <span class="bubble-name" style="font-size:6px">AMJUD</span>
+          </div>
+          <!-- karthika x1 -->
+          <div class="bubble" style="width:38px;height:38px;background:#d4d4d8;left:104px;top:164px;">
+            <span class="bubble-num" style="font-size:11px">1</span>
+            <span class="bubble-name" style="font-size:6px">karthika</span>
+          </div>
+          <!-- Aaaaaaaaa x1 -->
+          <div class="bubble" style="width:38px;height:38px;background:#e2e8f0;left:148px;top:164px;">
+            <span class="bubble-num" style="font-size:11px;color:#94a3b8">1</span>
+            <span class="bubble-name" style="font-size:6px;color:rgba(148,163,184,.8)">Aaaa</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       OPTION B — Radial / Polar Bar
+  ══════════════════════════════ -->
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Radial Bar Chart</h3>
+      <p>Each company = one arc bar radiating from the center. Bar length = project count. Rotates around a total in the middle.</p>
+      <div class="card-shell">
+        <p class="card-label">Projects by Company</p>
+        <div class="radial-wrap">
+          <svg width="220" height="220" viewBox="0 0 220 220">
+            <!-- 8 companies, each gets a 40° slice, bars at r=40..90 scaled to count/5 -->
+            <!-- Roberts 5/5=100% r=40->90, start=0 -->
+            <path d="M110,110 L110,20 A90,90 0 0,1 168,37 Z" fill="#64748b" opacity="0.9"/>
+            <!-- cloudhouse 4/5=80% r=40->82 -->
+            <path d="M110,110 L168,37 A90,90 0 0,1 200,85 Z" fill="#99d9cf" opacity="0.9"/>
+            <!-- Ajul 3/5=60% -->
+            <path d="M110,110 L200,85 A90,90 0 0,1 200,135 Z" fill="#b4c6d4" opacity="0.9"/>
+            <!-- skyboat 2/5=40% -->
+            <path d="M110,110 L200,135 A90,90 0 0,1 168,183 Z" fill="#f59e0b" opacity="0.85"/>
+            <!-- Spider 2/5=40% -->
+            <path d="M110,110 L168,183 A90,90 0 0,1 110,200 Z" fill="#fcd5b0" opacity="0.9"/>
+            <!-- Noise 1/5=20% -->
+            <path d="M110,110 L110,200 A90,90 0 0,1 52,183 Z" fill="#a8b8c8" opacity="0.9"/>
+            <!-- AMJUD 1/5=20% -->
+            <path d="M110,110 L52,183 A90,90 0 0,1 20,135 Z" fill="#c4b5a0" opacity="0.9"/>
+            <!-- karthika+rest -->
+            <path d="M110,110 L20,135 A90,90 0 0,1 110,20 Z" fill="#d4d4d8" opacity="0.9"/>
+            <!-- inner hole -->
+            <circle cx="110" cy="110" r="46" fill="white"/>
+            <!-- ring border -->
+            <circle cx="110" cy="110" r="90" fill="none" stroke="#f1f5f9" stroke-width="1"/>
+          </svg>
+          <div class="radial-center">
+            <span class="radial-total">19</span>
+            <span class="radial-sub">projects</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       OPTION C — Orbital
+  ══════════════════════════════ -->
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>Orbital</h3>
+      <p>Total projects at the center. Each company orbits around it — circle size = project count. Hover to highlight.</p>
+      <div class="card-shell">
+        <p class="card-label">Projects by Company</p>
+        <div class="orbital-wrap">
+          <!-- orbit rings -->
+          <div class="orbit-ring" style="width:230px;height:230px;"></div>
+          <div class="orbit-ring" style="width:160px;height:160px;"></div>
+
+          <!-- center -->
+          <div class="orbit-center" style="width:60px;height:60px;">
+            <span class="orbit-center-num">19</span>
+            <span class="orbit-center-label">total</span>
+          </div>
+
+          <!-- planets — placed around two orbit rings -->
+          <!-- inner ring (top 3) -->
+          <!-- Roberts 5 — top -->
+          <div class="orbit-planet" style="width:52px;height:52px;background:#64748b;left:50%;top:8px;transform:translateX(-50%);">
+            <span class="orbit-planet-num" style="font-size:15px">5</span>
+            <span class="orbit-planet-name">Roberts</span>
+          </div>
+          <!-- cloudhouse 4 — right -->
+          <div class="orbit-planet" style="width:46px;height:46px;background:#0d9488;right:10px;top:50%;transform:translateY(-50%);">
+            <span class="orbit-planet-num" style="font-size:13px">4</span>
+            <span class="orbit-planet-name">Cloud</span>
+          </div>
+          <!-- Ajul 3 — bottom-left -->
+          <div class="orbit-planet" style="width:40px;height:40px;background:#b4c6d4;left:10px;top:50%;transform:translateY(-50%);">
+            <span class="orbit-planet-num" style="font-size:12px">3</span>
+            <span class="orbit-planet-name">Ajul</span>
+          </div>
+
+          <!-- outer ring (rest) -->
+          <!-- skyboat 2 — top-right outer -->
+          <div class="orbit-planet" style="width:34px;height:34px;background:#f59e0b;right:22px;top:22px;">
+            <span class="orbit-planet-num" style="font-size:11px">2</span>
+            <span class="orbit-planet-name">sky</span>
+          </div>
+          <!-- Spider 2 — bottom-right outer -->
+          <div class="orbit-planet" style="width:34px;height:34px;background:#fcd5b0;right:22px;bottom:22px;">
+            <span class="orbit-planet-num" style="font-size:11px;color:#92400e">2</span>
+            <span class="orbit-planet-name" style="color:rgba(146,64,14,.7)">Spider</span>
+          </div>
+          <!-- Noise 1 — bottom -->
+          <div class="orbit-planet" style="width:28px;height:28px;background:#a8b8c8;left:50%;bottom:8px;transform:translateX(-50%);">
+            <span class="orbit-planet-num" style="font-size:10px">1</span>
+          </div>
+          <!-- AMJUD 1 — bottom-left outer -->
+          <div class="orbit-planet" style="width:28px;height:28px;background:#c4b5a0;left:22px;bottom:28px;">
+            <span class="orbit-planet-num" style="font-size:10px">1</span>
+          </div>
+          <!-- karthika 1 — top-left outer -->
+          <div class="orbit-planet" style="width:28px;height:28px;background:#d4d4d8;left:22px;top:28px;">
+            <span class="orbit-planet-num" style="font-size:10px">1</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<p style="font-size:11px;color:#64748b;text-align:center;margin-top:16px;">
+  All circular. All scale with dynamic data. Click your favourite and reply in the terminal.
+</p>

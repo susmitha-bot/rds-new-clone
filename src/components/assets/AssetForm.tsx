@@ -2,20 +2,23 @@ import { useState, useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
     createSpecification,
+    updateSpecification,
     getSpecifications,
     createCustomField,
-    deleteCustomField,
     updateCustomFieldOption,
     fetchAssetTypes,
     createAssetType,
     deleteAssetType
 } from "@/store/slices/specificationSlice";
+import { fetchCompanyList } from "@/store/slices/companyslice";
+import { fetchNextAssetId } from "@/store/slices/assetSlice";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { type Asset, type AssetType, AssetTypePrefixes, type SoftwareAsset, type CustomField } from "./asset-types";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { type Asset, type AssetType, type SoftwareAsset, type CustomField } from "./asset-types";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { User, Hash, Box, Plus, Trash2, Store, Settings } from "lucide-react";
+import { User, Hash, Box, Plus, Trash2, Store, Settings, ChevronsUpDown, Check, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -29,7 +32,7 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from "@/components/ui/popover"
-import { Search, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 export interface AssetFormValues {
@@ -44,7 +47,8 @@ export interface AssetFormValues {
     storage: string;
     warranty: string;
     status: string;
-    assignedTo: string;
+    assignedTo: number | null;
+    companyId: string;
     quantity: string;
     remainingQuantity: string;
     swName: string;
@@ -73,7 +77,8 @@ export const initialAssetFormValues: AssetFormValues = {
     storage: "",
     warranty: "",
     status: "Available",
-    assignedTo: "",
+    assignedTo: null,
+    companyId: "",
     quantity: "1",
     remainingQuantity: "1",
     swName: "",
@@ -91,12 +96,13 @@ export const initialAssetFormValues: AssetFormValues = {
 interface AssetFormProps {
     values: AssetFormValues;
     onChange: (values: AssetFormValues) => void;
-    existingAssets: (Asset | SoftwareAsset)[];
+    existingAssets?: (Asset | SoftwareAsset)[];
     isPO?: boolean;
 }
 
-export function AssetForm({ values, onChange, existingAssets, isPO = false }: AssetFormProps) {
-    const [generatedId, setGeneratedId] = useState("");
+export function AssetForm({ values, onChange, isPO = false }: AssetFormProps) {
+    const [nextAssetId, setNextAssetId] = useState<string | null>(null);
+    const [nextAssetIdLoading, setNextAssetIdLoading] = useState(false);
     const [isAddFieldDialogOpen, setIsAddFieldDialogOpen] = useState(false);
     const [newField, setNewField] = useState<{ name: string; fieldType: "text" | "number" | "date" | "boolean" | "select"; options: { name: string; options: string }[] }>({
         name: "",
@@ -107,10 +113,15 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
     const [newOptionValue, setNewOptionValue] = useState("");
     const [deleteConfirmFieldId, setDeleteConfirmFieldId] = useState<string | null>(null);
 
+    const [assignedToOpen, setAssignedToOpen] = useState(false);
+    const [vendorOpen, setVendorOpen] = useState(false);
+    const [companyOpen, setCompanyOpen] = useState(false);
+
     const dispatch = useAppDispatch();
     const { specifications, assetTypes } = useAppSelector((state) => state.specification) || { specifications: [], assetTypes: [] };
     const { vendor: backendVendors } = useAppSelector((state) => state.vendor) || { vendor: [] };
     const { employees: backendEmployees } = useAppSelector((state) => state.employee) || { employees: [] };
+    const { companies: backendCompanies } = useAppSelector((state) => state.company) || { companies: [] };
 
     
     // Dynamic Specification Types
@@ -121,13 +132,15 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
     const [isEditOptionsDialogOpen, setIsEditOptionsDialogOpen] = useState(false);
     const [editingField, setEditingField] = useState<any>(null);
     const [tempOptions, setTempOptions] = useState<any[]>([]);
+    const [isSavingOptions, setIsSavingOptions] = useState(false);
     const [newTempOptionName, setNewTempOptionName] = useState("");
     const [newTempOptionValue, setNewTempOptionValue] = useState("");
 
-    // Load Specifications and Asset Types from Redux
+    // Load Specifications, Asset Types, and Companies from Redux
     useEffect(() => {
         dispatch(getSpecifications());
         dispatch(fetchAssetTypes());
+        dispatch(fetchCompanyList({ limit: 100 }));
     }, [dispatch]);
 
     const handleAddAssetType = async (typeName: string, shortKey: string) => {
@@ -195,22 +208,16 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
     };
 
     useEffect(() => {
-        let activeType: AssetType | "Software" = "Workstation Desktop";
-        if (values.purchaseType === "software") activeType = "Software";
-        else if (values.purchaseType === "hr") activeType = "HR";
-        else if (customTypes.includes(values.purchaseType)) activeType = values.purchaseType;
-        else activeType = values.type;
-
-        let prefix = AssetTypePrefixes[activeType as string];
-        if (!prefix) {
-            // Generate prefix for new custom types
-            prefix = (activeType as string).substring(0, 3).toUpperCase();
-        }
-
-        const count = existingAssets.filter(a => (a as any).type === activeType).length;
-        const nextId = `RDS/${prefix}/${String(count + 1).padStart(4, '0')}`;
-        setGeneratedId(nextId);
-    }, [values.type, existingAssets, values.purchaseType, customTypes]);
+        if (isPO || !values.type) { setNextAssetId(null); return; }
+        const assetTypeDef = assetTypes.find((t: any) => t.name === values.type);
+        if (!assetTypeDef) { setNextAssetId(null); return; }
+        setNextAssetIdLoading(true);
+        dispatch(fetchNextAssetId(assetTypeDef.id))
+            .unwrap()
+            .then(id => setNextAssetId(id))
+            .catch(() => setNextAssetId(null))
+            .finally(() => setNextAssetIdLoading(false));
+    }, [values.type, assetTypes, isPO]);
 
     // Load custom fields schema when purchaseType changes using Redux specs
     useEffect(() => {
@@ -220,10 +227,10 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
         const specDef = specifications.find((s: any) => s.specification === values.purchaseType);
         if (specDef && specDef.custom_properties) {
             // Identify fields in the specification that aren't already in the asset values
-            const existingFieldNames = new Set((values.customFields || []).map((f: any) => f.name.toLowerCase()));
+            const existingFieldNames = new Set((values.customFields || []).map((f: any) => (f.name || "").toLowerCase()));
             
             const missingFields = specDef.custom_properties
-                .filter((fieldDef: any) => !existingFieldNames.has(fieldDef.field_title.toLowerCase()))
+                .filter((fieldDef: any) => fieldDef.field_title && !existingFieldNames.has(fieldDef.field_title.toLowerCase()))
                 .map((fieldDef: any) => ({
                     id: fieldDef.id?.toString() || crypto.randomUUID(),
                     name: fieldDef.field_title,
@@ -342,19 +349,28 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
     const removeCustomField = async (id: string) => {
         const specDef = specifications.find((s: any) => s.specification === values.purchaseType);
         if (specDef) {
-            const field = values.customFields.find(f => f.id === id);
-            if (field) {
-                const backendField = specDef.custom_properties?.find((p: any) => p.field_title === field.name);
-                if (backendField) {
-                    try {
-                        await dispatch(deleteCustomField({ specId: specDef.id, fieldId: backendField.id })).unwrap();
-                    } catch (error) {
-                        console.error("Failed to delete custom field:", error);
-                        toast.error("Failed to delete custom field");
-                        return;
-                    }
-                }
+            const fieldToRemove = values.customFields.find(f => f.id === id);
+            const remainingBackendFields = (specDef.custom_properties || [])
+                .filter((p: any) => p.field_title !== fieldToRemove?.name)
+                .map((p: any) => ({
+                    field_title: p.field_title,
+                    field_type: p.field_type,
+                    is_mandatory: p.is_mandatory ?? false,
+                    ...(p.field_type === "select" && p.field_select
+                        ? { field_select: p.field_select.map((o: any) => ({ options: o.options, name: o.name })) }
+                        : {})
+                }));
+            try {
+                await dispatch(updateSpecification({
+                    id: specDef.id,
+                    payload: { specification: specDef.specification, custom_properties: remainingBackendFields }
+                })).unwrap();
+            } catch (error) {
+                console.error("Failed to remove custom field:", error);
+                toast.error("Failed to remove custom field");
+                return;
             }
+            await dispatch(getSpecifications());
         }
         onChange({ ...values, customFields: values.customFields.filter(f => f.id !== id) });
         setDeleteConfirmFieldId(null);
@@ -375,48 +391,49 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
 
     const handleUpdateOptions = async () => {
         if (!editingField) return;
+        setIsSavingOptions(true);
         const specDef = specifications.find((s: any) => s.specification === values.purchaseType);
         if (!specDef) return;
 
-        // Find the backend field ID. Since 'id' in our local state might be a crypto UUID, 
-        // we need to find the matching property in the backend spec definition.
         const backendField = specDef.custom_properties.find((p: any) => p.field_title === editingField.name);
         if (!backendField) {
-            console.error("Could not find backend field for", editingField.name);
+            toast.error("Could not find field in specification");
             return;
         }
 
         const payload = tempOptions.map(opt => {
             const optPayload: any = {
-                options: opt.options
+                name: opt.name,
+                options: opt.options,
             };
-            // Only include id if it's a valid number from the backend
-            if (opt.id && !isNaN(Number(opt.id)) && typeof opt.id !== 'string' || (typeof opt.id === 'string' && !opt.id.includes('-'))) {
+            // Include id only if it came from the backend (numeric string without UUID dashes)
+            if (opt.id && typeof opt.id === 'string' && !opt.id.includes('-')) {
                 optPayload.id = Number(opt.id);
             }
             return optPayload;
         });
 
         try {
-            await dispatch(updateCustomFieldOption({ 
-                specId: specDef.id, 
-                fieldId: backendField.id, 
-                payload 
+            await dispatch(updateCustomFieldOption({
+                specId: specDef.id,
+                fieldId: backendField.id,
+                payload
             })).unwrap();
-            
-            // Update local state immediately for UX
-            const updatedFields = values.customFields.map(f => {
-                if (f.name === editingField.name) {
-                    return { ...f, options: tempOptions };
-                }
-                return f;
-            });
+
+            // Re-fetch specs so custom_properties stays in sync for subsequent edits
+            await dispatch(getSpecifications());
+
+            const updatedFields = values.customFields.map(f =>
+                f.name === editingField.name ? { ...f, options: tempOptions } : f
+            );
             onChange({ ...values, customFields: updatedFields });
-            
+            toast.success("Options saved successfully");
             setIsEditOptionsDialogOpen(false);
             setEditingField(null);
-        } catch (error) {
-            console.error("Failed to update options:", error);
+        } catch (error: any) {
+            toast.error(error || "Failed to save options");
+        } finally {
+            setIsSavingOptions(false);
         }
     };
 
@@ -432,6 +449,7 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
     };
 
     const isCustomType = customTypes.includes(values.purchaseType) && !["system", "software", "hr"].includes(values.purchaseType);
+    const isHrAssets = values.purchaseType?.toLowerCase() === "hr assets";
 
     return (
         <div className="space-y-8">
@@ -483,7 +501,19 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                             <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Asset ID</Label>
                             <div className="relative">
                                 <Hash className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground/50" />
-                                <Input value={generatedId} disabled className="pl-9 bg-muted/50 font-mono text-sm" />
+                                {nextAssetIdLoading ? (
+                                    <div className="flex items-center gap-2 pl-9 h-9 border rounded-md bg-muted/50 text-sm text-muted-foreground">
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                        <span className="text-xs">Generating ID...</span>
+                                    </div>
+                                ) : (
+                                    <Input
+                                        value={nextAssetId || ""}
+                                        disabled
+                                        placeholder="Select asset type to generate ID"
+                                        className="pl-9 bg-muted/50 font-mono text-sm placeholder:font-sans placeholder:text-muted-foreground/50 placeholder:italic placeholder:text-xs"
+                                    />
+                                )}
                             </div>
                         </div>
                     )}
@@ -491,67 +521,146 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                     {values.purchaseType !== "hr" && !isPO && !isCustomType && (
                         <>
                             <div className="space-y-2">
-                                <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Status</Label>
-                                <Select value={values.status} onValueChange={(val: any) => handleChange("status", val)}>
-                                    <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Select status" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {values.purchaseType === "system" ? (
-                                            <>
-                                                <SelectItem value="Available">Available</SelectItem>
-                                                <SelectItem value="In Use">In Use</SelectItem>
-                                                <SelectItem value="Maintenance">Maintenance</SelectItem>
-                                                <SelectItem value="Retired">Retired</SelectItem>
-                                            </>
-                                        ) : (
-                                            <>
-                                                <SelectItem value="Active">Active</SelectItem>
-                                                <SelectItem value="Expired">Expired</SelectItem>
-                                            </>
-                                        )}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            <div className=" space-y-2">
                                 <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Assign to Employee</Label>
-                                <Select value={values.assignedTo} onValueChange={(val) => handleChange("assignedTo", val)}>
-                                    <SelectTrigger className="w-full">
-                                        <div className="flex items-center gap-2">
-                                            <User className="h-4 w-4 text-muted-foreground" />
-                                            <SelectValue placeholder="Unassigned" />
-                                        </div>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="unassigned">Unassigned</SelectItem>
-                                        {backendEmployees.map((emp) => (
-                                            <SelectItem key={emp.id} value={emp.name}>
-                                                {emp.name} <span className="text-muted-foreground text-xs ml-2">({emp.role})</span>
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <Popover open={assignedToOpen} onOpenChange={setAssignedToOpen}>
+                                    <PopoverTrigger asChild>
+                                        <Button variant="outline" role="combobox" className="w-full justify-between h-9 font-normal text-sm">
+                                            <span className="flex items-center gap-2 truncate">
+                                                <User className="h-4 w-4 text-muted-foreground shrink-0" />
+                                                {values.assignedTo
+                                                    ? (backendEmployees.find(e => e.id === values.assignedTo)?.name || "Unassigned")
+                                                    : "Unassigned"}
+                                            </span>
+                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-64 p-0 shadow-xl" align="start">
+                                        <Command>
+                                            <CommandInput placeholder="Search employee..." className="h-9" />
+                                            <CommandList className="max-h-[220px]">
+                                                <CommandEmpty className="py-4 text-xs text-center text-slate-400">No employee found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    <CommandItem 
+                                                        value="unassigned" 
+                                                        onSelect={() => { handleChange("assignedTo", null); setAssignedToOpen(false); }}
+                                                        disabled={false}
+                                                        onPointerDown={(e) => {
+                                                            e.preventDefault();
+                                                            e.stopPropagation();
+                                                        }}
+                                                        className="cursor-pointer !opacity-100 !pointer-events-auto data-[disabled]:opacity-100 data-[disabled]:pointer-events-auto"
+                                                    >
+                                                        <Check className={`mr-2 h-3.5 w-3.5 ${values.assignedTo === null ? "opacity-100" : "opacity-0"}`} />
+                                                        Unassigned
+                                                    </CommandItem>
+                                                    {backendEmployees.map((emp) => (
+                                                        <CommandItem 
+                                                            key={emp.id} 
+                                                            value={`${emp.name} ${emp.id}`} 
+                                                            onSelect={() => { handleChange("assignedTo", emp.id); setAssignedToOpen(false); }}
+                                                            disabled={false}
+                                                            onPointerDown={(e) => {
+                                                                e.preventDefault();
+                                                                e.stopPropagation();
+                                                            }}
+                                                            className="cursor-pointer !opacity-100 !pointer-events-auto data-[disabled]:opacity-100 data-[disabled]:pointer-events-auto"
+                                                        >
+                                                            <Check className={`mr-2 h-3.5 w-3.5 ${values.assignedTo === emp.id ? "opacity-100" : "opacity-0"}`} />
+                                                            <span>{emp.name}</span>
+                                                            {emp.role && <span className="ml-1.5 text-[10px] text-slate-400">({emp.role})</span>}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
                             </div>
 
                             <div className="space-y-2">
-                                <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Vendor</Label>
-                                <Select value={values.vendorId || "none"} onValueChange={(val) => handleChange("vendorId", val === "none" ? "" : val)}>
-                                    <SelectTrigger className="w-full">
-                                        <div className="flex items-center gap-2">
-                                            <Store className="h-4 w-4 text-muted-foreground" />
-                                            <SelectValue placeholder="Select Vendor" />
-                                        </div>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="none">No Vendor</SelectItem>
-                                        {backendVendors.map((vendor) => (
-                                            <SelectItem key={vendor.id} value={vendor.id}>
-                                                {vendor.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Vendor <span className="text-red-500">*</span></Label>
+                                <Popover open={vendorOpen} onOpenChange={setVendorOpen}>
+                                    <PopoverTrigger asChild>
+                                        <Button variant="outline" role="combobox" className="w-full justify-between h-9 font-normal text-sm">
+                                            <span className="flex items-center gap-2 truncate">
+                                                <Store className="h-4 w-4 text-muted-foreground shrink-0" />
+                                                {values.vendorId
+                                                    ? (backendVendors.find(v => v.id === values.vendorId)?.name || "Select vendor")
+                                                    : "Select vendor"}
+                                            </span>
+                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-64 p-0 shadow-xl" align="start">
+                                        <Command>
+                                            <CommandInput placeholder="Search vendor..." className="h-9" />
+                                            <CommandList className="max-h-[220px]">
+                                                <CommandEmpty className="py-4 text-xs text-center text-slate-400">No vendor found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {backendVendors.map((vendor) => (
+                                                        <CommandItem 
+                                                            key={vendor.id} 
+                                                            value={`${vendor.name} ${vendor.id}`} 
+                                                            onSelect={() => { handleChange("vendorId", vendor.id); setVendorOpen(false); }}
+                                                            disabled={false}
+                                                            onPointerDown={(e) => {
+                                                                e.preventDefault();
+                                                                e.stopPropagation();
+                                                            }}
+                                                            className="cursor-pointer !opacity-100 !pointer-events-auto data-[disabled]:opacity-100 data-[disabled]:pointer-events-auto"
+                                                        >
+                                                            <Check className={`mr-2 h-3.5 w-3.5 ${values.vendorId === vendor.id ? "opacity-100" : "opacity-0"}`} />
+                                                            {vendor.name}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Company <span className="text-red-500">*</span></Label>
+                                <Popover open={companyOpen} onOpenChange={setCompanyOpen}>
+                                    <PopoverTrigger asChild>
+                                        <Button variant="outline" role="combobox" className="w-full justify-between h-9 font-normal text-sm">
+                                            <span className="flex items-center gap-2 truncate">
+                                                <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                                                {values.companyId
+                                                    ? (backendCompanies.find(c => c.id === values.companyId)?.name || "Select company")
+                                                    : "Select company"}
+                                            </span>
+                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-64 p-0 shadow-xl" align="start">
+                                        <Command>
+                                            <CommandInput placeholder="Search company..." className="h-9" />
+                                            <CommandList className="max-h-[220px]">
+                                                <CommandEmpty className="py-4 text-xs text-center text-slate-400">No company found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {backendCompanies.map((company) => (
+                                                        <CommandItem 
+                                                            key={company.id} 
+                                                            value={`${company.name} ${company.id}`} 
+                                                            onSelect={() => { handleChange("companyId", company.id); setCompanyOpen(false); }}
+                                                            disabled={false}
+                                                            onPointerDown={(e) => {
+                                                                e.preventDefault();
+                                                                e.stopPropagation();
+                                                            }}
+                                                            className="cursor-pointer !opacity-100 !pointer-events-auto data-[disabled]:opacity-100 data-[disabled]:pointer-events-auto"
+                                                        >
+                                                            <Check className={`mr-2 h-3.5 w-3.5 ${values.companyId === company.id ? "opacity-100" : "opacity-0"}`} />
+                                                            {company.name}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
                             </div>
                         </>
                     )}
@@ -575,6 +684,7 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                                     min="1"
                                 />
                             </div>
+                            {!isHrAssets && (
                             <div className="space-y-2">
                                 <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Price (INR)</Label>
                                 <Input
@@ -585,24 +695,148 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                                     min="0"
                                 />
                             </div>
+                            )}
+                            {!isHrAssets && (
                             <div className="space-y-2">
-                                <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Vendor</Label>
-                                <Select value={values.vendorId || "none"} onValueChange={(val) => handleChange("vendorId", val === "none" ? "" : val)}>
-                                    <SelectTrigger className="w-full">
-                                        <div className="flex items-center gap-2">
-                                            <Store className="h-4 w-4 text-muted-foreground" />
-                                            <SelectValue placeholder="Select Vendor" />
-                                        </div>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="none">No Vendor</SelectItem>
-                                        {backendVendors.map((vendor) => (
-                                            <SelectItem key={vendor.id} value={vendor.id}>
-                                                {vendor.name}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Assign to Employee</Label>
+                                <Popover open={assignedToOpen} onOpenChange={setAssignedToOpen}>
+                                    <PopoverTrigger asChild>
+                                        <Button variant="outline" role="combobox" className="w-full justify-between h-9 font-normal text-sm">
+                                            <span className="flex items-center gap-2 truncate">
+                                                <User className="h-4 w-4 text-muted-foreground shrink-0" />
+                                                {values.assignedTo
+                                                    ? (backendEmployees.find(e => e.id === values.assignedTo)?.name || "Unassigned")
+                                                    : "Unassigned"}
+                                            </span>
+                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-64 p-0 shadow-xl" align="start">
+                                        <Command>
+                                            <CommandInput placeholder="Search employee..." className="h-9" />
+                                            <CommandList className="max-h-[220px]">
+                                                <CommandEmpty className="py-4 text-xs text-center text-slate-400">No employee found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    <CommandItem 
+                                                        value="unassigned" 
+                                                        onSelect={() => { handleChange("assignedTo", null); setAssignedToOpen(false); }}
+                                                        disabled={false}
+                                                        onPointerDown={(e) => {
+                                                            e.preventDefault();
+                                                            e.stopPropagation();
+                                                        }}
+                                                        className="cursor-pointer !opacity-100 !pointer-events-auto data-[disabled]:opacity-100 data-[disabled]:pointer-events-auto"
+                                                    >
+                                                        <Check className={`mr-2 h-3.5 w-3.5 ${values.assignedTo === null ? "opacity-100" : "opacity-0"}`} />
+                                                        Unassigned
+                                                    </CommandItem>
+                                                    {backendEmployees.map((emp) => (
+                                                        <CommandItem 
+                                                            key={emp.id} 
+                                                            value={`${emp.name} ${emp.id}`} 
+                                                            onSelect={() => { handleChange("assignedTo", emp.id); setAssignedToOpen(false); }}
+                                                            disabled={false}
+                                                            onPointerDown={(e) => {
+                                                                e.preventDefault();
+                                                                e.stopPropagation();
+                                                            }}
+                                                            className="cursor-pointer !opacity-100 !pointer-events-auto data-[disabled]:opacity-100 data-[disabled]:pointer-events-auto"
+                                                        >
+                                                            <Check className={`mr-2 h-3.5 w-3.5 ${values.assignedTo === emp.id ? "opacity-100" : "opacity-0"}`} />
+                                                            <span>{emp.name}</span>
+                                                            {emp.role && <span className="ml-1.5 text-[10px] text-slate-400">({emp.role})</span>}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                            </div>
+                            )}
+                            <div className="space-y-2">
+                                <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Vendor <span className="text-red-500">*</span></Label>
+                                <Popover open={vendorOpen} onOpenChange={setVendorOpen}>
+                                    <PopoverTrigger asChild>
+                                        <Button variant="outline" role="combobox" className="w-full justify-between h-9 font-normal text-sm">
+                                            <span className="flex items-center gap-2 truncate">
+                                                <Store className="h-4 w-4 text-muted-foreground shrink-0" />
+                                                {values.vendorId
+                                                    ? (backendVendors.find(v => v.id === values.vendorId)?.name || "Select vendor")
+                                                    : "Select vendor"}
+                                            </span>
+                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-64 p-0 shadow-xl" align="start">
+                                        <Command>
+                                            <CommandInput placeholder="Search vendor..." className="h-9" />
+                                            <CommandList className="max-h-[220px]">
+                                                <CommandEmpty className="py-4 text-xs text-center text-slate-400">No vendor found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {backendVendors.map((vendor) => (
+                                                        <CommandItem 
+                                                            key={vendor.id} 
+                                                            value={`${vendor.name} ${vendor.id}`} 
+                                                            onSelect={() => { handleChange("vendorId", vendor.id); setVendorOpen(false); }}
+                                                            disabled={false}
+                                                            onPointerDown={(e) => {
+                                                                e.preventDefault();
+                                                                e.stopPropagation();
+                                                            }}
+                                                            className="cursor-pointer !opacity-100 !pointer-events-auto data-[disabled]:opacity-100 data-[disabled]:pointer-events-auto"
+                                                        >
+                                                            <Check className={`mr-2 h-3.5 w-3.5 ${values.vendorId === vendor.id ? "opacity-100" : "opacity-0"}`} />
+                                                            {vendor.name}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Company <span className="text-red-500">*</span></Label>
+                                <Popover open={companyOpen} onOpenChange={setCompanyOpen}>
+                                    <PopoverTrigger asChild>
+                                        <Button variant="outline" role="combobox" className="w-full justify-between h-9 font-normal text-sm">
+                                            <span className="flex items-center gap-2 truncate">
+                                                <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                                                {values.companyId
+                                                    ? (backendCompanies.find(c => c.id === values.companyId)?.name || "Select company")
+                                                    : "Select company"}
+                                            </span>
+                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                        </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-64 p-0 shadow-xl" align="start">
+                                        <Command>
+                                            <CommandInput placeholder="Search company..." className="h-9" />
+                                            <CommandList className="max-h-[220px]">
+                                                <CommandEmpty className="py-4 text-xs text-center text-slate-400">No company found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {backendCompanies.map((company) => (
+                                                        <CommandItem 
+                                                            key={company.id} 
+                                                            value={`${company.name} ${company.id}`} 
+                                                            onSelect={() => { handleChange("companyId", company.id); setCompanyOpen(false); }}
+                                                            disabled={false}
+                                                            onPointerDown={(e) => {
+                                                                e.preventDefault();
+                                                                e.stopPropagation();
+                                                            }}
+                                                            className="cursor-pointer !opacity-100 !pointer-events-auto data-[disabled]:opacity-100 data-[disabled]:pointer-events-auto"
+                                                        >
+                                                            <Check className={`mr-2 h-3.5 w-3.5 ${values.companyId === company.id ? "opacity-100" : "opacity-0"}`} />
+                                                            {company.name}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
                             </div>
                         </>
                     )}
@@ -888,15 +1122,25 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                         <div className="space-y-2 max-h-[200px] overflow-y-auto border rounded-md p-2 bg-slate-50/50">
                             {tempOptions.length === 0 && <p className="text-[10px] text-center py-4 text-muted-foreground">No options added yet.</p>}
                             {tempOptions.map((opt, idx) => (
-                                <div key={idx} className="flex items-center justify-between p-2 bg-background rounded border group">
-                                    <div className="flex flex-col">
-                                        <span className="text-[10px] font-bold">{opt.name}</span>
-                                        <span className="text-[9px] text-muted-foreground font-mono">{opt.options}</span>
+                                <div key={idx} className="flex items-center gap-2 p-2 bg-background rounded border group">
+                                    <div className="flex flex-1 gap-2 min-w-0">
+                                        <Input
+                                            value={opt.name}
+                                            onChange={(e) => setTempOptions(prev => prev.map((o, i) => i === idx ? { ...o, name: e.target.value } : o))}
+                                            className="h-7 text-[10px] font-bold flex-1"
+                                            placeholder="Label"
+                                        />
+                                        <Input
+                                            value={opt.options}
+                                            onChange={(e) => setTempOptions(prev => prev.map((o, i) => i === idx ? { ...o, options: e.target.value } : o))}
+                                            className="h-7 text-[10px] font-mono flex-1"
+                                            placeholder="Value"
+                                        />
                                     </div>
-                                    <button 
-                                        type="button" 
+                                    <button
+                                        type="button"
                                         onClick={() => removeTempOption(opt.name)}
-                                        className="text-slate-300 hover:text-red-500 transition-colors"
+                                        className="text-slate-300 hover:text-red-500 transition-colors shrink-0"
                                     >
                                         <Trash2 className="h-3 w-3" />
                                     </button>
@@ -905,8 +1149,10 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => setIsEditOptionsDialogOpen(false)}>Cancel</Button>
-                        <Button onClick={handleUpdateOptions}>Save Changes</Button>
+                        <Button variant="outline" onClick={() => setIsEditOptionsDialogOpen(false)} disabled={isSavingOptions}>Cancel</Button>
+                        <Button onClick={handleUpdateOptions} disabled={isSavingOptions}>
+                            {isSavingOptions ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Saving...</> : "Save Changes"}
+                        </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -954,10 +1200,6 @@ export function AssetTypeSelect({ value, onChange, options, onAdd, onDelete }: {
     const [isDeleting, setIsDeleting] = useState<number | string | null>(null);
     const [deletePopoverId, setDeletePopoverId] = useState<number | string | null>(null);
 
-    const filteredOptions = options.filter(opt => 
-        opt.name.toLowerCase().includes(searchValue.toLowerCase())
-    );
-
     const isDuplicate = options.some(opt => opt.name.toLowerCase() === searchValue.trim().toLowerCase());
     const isAddDisabled = !searchValue.trim() || !shortKey.trim() || isDuplicate;
 
@@ -971,137 +1213,169 @@ export function AssetTypeSelect({ value, onChange, options, onAdd, onDelete }: {
     }, [open]);
 
     return (
-        <Select open={open} onOpenChange={setOpen} value={value} onValueChange={onChange}>
-            <SelectTrigger className="w-full h-9 bg-white border-slate-200">
-                {value ? <span className="text-sm">{value}</span> : <span className="text-sm text-muted-foreground">Select asset type</span>}
-            </SelectTrigger>
-            <SelectContent className="max-h-[350px]">
-                <div className="p-2 border-b sticky top-0 bg-white z-10" onClick={(e) => e.stopPropagation()}>
-                    <div className="relative">
-                        <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                        <Input 
-                            placeholder="Search asset type..."
-                            className="h-8 pl-8 pr-12 text-xs focus-visible:ring-1"
-                            value={searchValue}
-                            onChange={(e) => setSearchValue(e.target.value)}
-                        />
-                        <div className="absolute right-1 top-1">
-                            <Popover open={isCreating} onOpenChange={setIsCreating}>
-                                <PopoverTrigger asChild>
-                                    <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-primary">
-                                        <Plus className="h-3.5 w-3.5" />
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-56 p-3 shadow-xl border-slate-200" side="bottom" align="end" sideOffset={10}>
-                                    <div className="space-y-3">
-                                        <div className="space-y-1">
-                                            <Label className="text-[10px] font-bold text-slate-500 uppercase">Asset Type Name</Label>
-                                            <Input 
-                                                placeholder="e.g. Workstation Laptop"
-                                                className="h-8 text-xs"
-                                                value={searchValue}
-                                                onChange={(e) => setSearchValue(e.target.value)}
-                                                autoFocus
-                                            />
-                                        </div>
-                                        <div className="space-y-1">
-                                            <Label className="text-[10px] font-bold text-slate-500 uppercase">Short Key</Label>
-                                            <Input 
-                                                placeholder="e.g. LTP"
-                                                className="h-8 text-xs uppercase"
-                                                value={shortKey}
-                                                onChange={(e) => setShortKey(e.target.value.toUpperCase())}
-                                            />
-                                        </div>
-                                        <div className="pt-1">
-                                                <Button 
-                                                    size="sm" 
-                                                    className="h-8 w-full text-xs font-bold"
-                                                    disabled={isAddDisabled || submitting}
-                                                    onClick={async () => {
-                                                        setSubmitting(true);
-                                                        try {
-                                                            await onAdd(searchValue, shortKey);
-                                                            setOpen(false);
-                                                            setIsCreating(false);
-                                                        } catch (err) {
-                                                            // Error handled by parent onAdd
-                                                        } finally {
-                                                            setSubmitting(false);
-                                                        }
-                                                    }}
-                                                >
-                                                    {submitting ? (
-                                                        <div className="flex items-center gap-2">
-                                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                                            <span>Creating...</span>
-                                                        </div>
-                                                    ) : "Create Asset Type"}
-                                                </Button>
-                                        </div>
-                                        {isDuplicate && <p className="text-[9px] text-red-500 font-medium">This type already exists</p>}
-                                    </div>
-                                </PopoverContent>
-                            </Popover>
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+                <Button 
+                    variant="outline" 
+                    role="combobox" 
+                    aria-expanded={open}
+                    className="w-full h-9 justify-between bg-white border-slate-200 font-normal text-sm"
+                >
+                    {value ? <span className="truncate">{value}</span> : <span className="text-muted-foreground">Select asset type</span>}
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 shadow-xl border-slate-200" align="start">
+                <Command className="rounded-lg" shouldFilter={true}>
+                    <div className="flex items-center border-b pr-1">
+                        <div className="flex-1 min-w-0">
+                            <CommandInput
+                                placeholder="Search asset type..."
+                                value={searchValue}
+                                onValueChange={setSearchValue}
+                            />
                         </div>
-                    </div>
-                </div>
-                <div className="py-1">
-                    {filteredOptions.length > 0 ? (
-                        filteredOptions.map((opt) => (
-                            <div key={opt.id} className="relative flex items-center justify-between px-2 py-1.5 hover:bg-slate-50 group cursor-pointer" onClick={() => { onChange(opt.name); setOpen(false); }}>
-                                <div className="flex flex-col">
-                                    <span className={`text-sm ${value === opt.name ? 'font-bold text-primary' : ''}`}>{opt.name}</span>
-                                    <span className="text-[10px] text-slate-400 font-mono">{opt.shortKey}</span>
-                                </div>
-                                
-                                <div onClick={(e) => e.stopPropagation()}>
-                                    <Popover 
-                                        open={deletePopoverId === opt.id} 
-                                        onOpenChange={(isOpen) => setDeletePopoverId(isOpen ? opt.id : null)}
-                                    >
-                                        <PopoverTrigger asChild>
-                                            <button className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-red-500 transition-all">
-                                                <Trash2 className="h-3.5 w-3.5" />
-                                            </button>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-48 p-3" side="right" align="start">
-                                            <div className="space-y-2">
-                                                <p className="text-[11px] font-medium leading-none">Delete this type?</p>
-                                                <p className="text-[10px] text-muted-foreground">This cannot be undone.</p>
-                                                <div className="flex justify-end gap-2 pt-1">
-                                                    <Button variant="ghost" size="sm" className="h-7 text-[10px]" onClick={() => setDeletePopoverId(null)}>Cancel</Button>
-                                                    <Button 
-                                                        variant="destructive" 
-                                                        size="sm" 
-                                                        className="h-7 text-[10px]"
-                                                        onClick={async () => {
-                                                            setIsDeleting(opt.id);
-                                                            await onDelete(opt.id);
-                                                            setIsDeleting(null);
-                                                            setDeletePopoverId(null);
-                                                        }}
-                                                    >
-                                                        {isDeleting === opt.id ? <Loader2 className="h-3 w-3 animate-spin" /> : "Delete"}
-                                                    </Button>
+                        <Popover open={isCreating} onOpenChange={setIsCreating}>
+                            <PopoverTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-primary shrink-0">
+                                    <Plus className="h-3.5 w-3.5" />
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-56 p-3 shadow-xl border-slate-200 z-[60]" side="bottom" align="end" sideOffset={10}>
+                                <div className="space-y-3">
+                                    <div className="space-y-1">
+                                        <Label className="text-[10px] font-bold text-slate-500 uppercase">Asset Type Name</Label>
+                                        <Input 
+                                            placeholder="e.g. Workstation Laptop"
+                                            className="h-8 text-xs"
+                                            value={searchValue}
+                                            onChange={(e) => setSearchValue(e.target.value)}
+                                            autoFocus
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label className="text-[10px] font-bold text-slate-500 uppercase">Short Key</Label>
+                                        <Input 
+                                            placeholder="e.g. LTP"
+                                            className="h-8 text-xs uppercase"
+                                            value={shortKey}
+                                            onChange={(e) => setShortKey(e.target.value.toUpperCase())}
+                                        />
+                                    </div>
+                                    <div className="pt-1">
+                                        <Button 
+                                            size="sm" 
+                                            className="h-8 w-full text-xs font-bold"
+                                            disabled={isAddDisabled || submitting}
+                                            onClick={async (e) => {
+                                                e.stopPropagation();
+                                                setSubmitting(true);
+                                                try {
+                                                    await onAdd(searchValue, shortKey);
+                                                    setOpen(false);
+                                                    setIsCreating(false);
+                                                } catch (err) {
+                                                    // Error handled by parent onAdd
+                                                } finally {
+                                                    setSubmitting(false);
+                                                }
+                                            }}
+                                        >
+                                            {submitting ? (
+                                                <div className="flex items-center gap-2">
+                                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                                    <span>Creating...</span>
                                                 </div>
-                                            </div>
-                                        </PopoverContent>
-                                    </Popover>
+                                            ) : "Create Asset Type"}
+                                        </Button>
+                                    </div>
+                                    {isDuplicate && <p className="text-[9px] text-red-500 font-medium">This type already exists</p>}
                                 </div>
-                            </div>
-                        ))
-                    ) : (
-                        <div className="px-2 py-4 text-center text-[11px] text-slate-400 italic">
+                            </PopoverContent>
+                        </Popover>
+                    </div>
+                    <CommandList className="max-h-[300px] overflow-y-auto">
+                        <CommandEmpty className="py-6 text-center text-sm text-slate-500">
                             {searchValue ? (
-                                <button onClick={() => setIsCreating(true)} className="text-primary hover:underline font-medium">
+                                <button 
+                                    onClick={() => setIsCreating(true)} 
+                                    className="text-primary hover:underline font-medium"
+                                >
                                     Click + to add "{searchValue}"
                                 </button>
                             ) : "No types available"}
-                        </div>
-                    )}
-                </div>
-            </SelectContent>
-        </Select>
+                        </CommandEmpty>
+                        <CommandGroup>
+                            {options.map((opt) => (
+                                <CommandItem 
+                                    key={opt.id} 
+                                    value={opt.name} 
+                                    onSelect={() => {
+                                        onChange(opt.name);
+                                        setOpen(false);
+                                    }}
+                                    disabled={false}
+                                    onPointerDown={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                    }}
+                                    className="flex items-center justify-between px-3 py-2 cursor-pointer !opacity-100 !pointer-events-auto aria-selected:bg-slate-100 data-[disabled]:opacity-100 data-[disabled]:pointer-events-auto"
+                                >
+                                    <div className="flex items-center flex-1 min-w-0">
+                                        <Check 
+                                            className={`mr-2 h-4 w-4 text-primary shrink-0 ${value === opt.name ? "opacity-100" : "opacity-0"}`} 
+                                        />
+                                        <div className="flex flex-col truncate">
+                                            <span className={`text-sm ${value === opt.name ? 'font-bold text-primary' : ''} truncate`}>
+                                                {opt.name}
+                                            </span>
+                                            <span className="text-[10px] text-slate-400 font-mono">
+                                                {opt.shortKey}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="ml-2" onClick={(e) => e.stopPropagation()}>
+                                        <Popover 
+                                            open={deletePopoverId === opt.id} 
+                                            onOpenChange={(isOpen) => setDeletePopoverId(isOpen ? opt.id : null)}
+                                        >
+                                            <PopoverTrigger asChild>
+                                                <button className="opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-red-500 transition-all">
+                                                    <Trash2 className="h-3.5 w-3.5" />
+                                                </button>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-48 p-3" side="right" align="start">
+                                                <div className="space-y-2">
+                                                    <p className="text-[11px] font-medium leading-none">Delete this type?</p>
+                                                    <p className="text-[10px] text-muted-foreground">This cannot be undone.</p>
+                                                    <div className="flex justify-end gap-2 pt-1">
+                                                        <Button variant="ghost" size="sm" className="h-7 text-[10px]" onClick={() => setDeletePopoverId(null)}>Cancel</Button>
+                                                        <Button 
+                                                            variant="destructive" 
+                                                            size="sm" 
+                                                            className="h-7 text-[10px]"
+                                                            onClick={async (e) => {
+                                                                e.stopPropagation();
+                                                                setIsDeleting(opt.id);
+                                                                await onDelete(opt.id);
+                                                                setIsDeleting(null);
+                                                                setDeletePopoverId(null);
+                                                            }}
+                                                        >
+                                                            {isDeleting === opt.id ? <Loader2 className="h-3 w-3 animate-spin" /> : "Delete"}
+                                                        </Button>
+                                                    </div>
+                                                </div>
+                                            </PopoverContent>
+                                        </Popover>
+                                    </div>
+                                </CommandItem>
+                            ))}
+                        </CommandGroup>
+                    </CommandList>
+                </Command>
+            </PopoverContent>
+        </Popover>
     );
 }
