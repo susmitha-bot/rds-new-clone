@@ -1,144 +1,248 @@
 "use client"
 
-import  { useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { Search, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import {
-    IconSearch,
-    IconFilter,
-    IconDownload,
-} from "@tabler/icons-react"
+import { Link } from "react-router-dom"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchActivityLogs } from "@/store/slices/activitySlice"
 
-// Mock Activity Data
-const activities = [
-    { id: 1, name: "Prasad M G", action: "Generated Invoice #INV-2025-042", module: "Invoice", company: "RDS India", time: "2h ago", avatar: "PM", color: "bg-slate-100 text-slate-600" },
-    { id: 2, name: "Ahmed Al Maktoum", action: "Approved PO RDS LPO 169_01", module: "Purchase Order", company: "RDS UAE", time: "4h ago", avatar: "AA", color: "bg-teal-50 text-teal-600" },
-    { id: 3, name: "Arjun K V", action: "Submitted Asset audit report", module: "Assets", company: "RDS India", time: "6h ago", avatar: "AK", color: "bg-orange-50 text-orange-500" },
-    { id: 4, name: "James Mitchell", action: "Processed Vendor payment", module: "Vendor", company: "RDS Australia", time: "1d ago", avatar: "JM", color: "bg-purple-50 text-[#9982ad]" },
-    { id: 5, name: "Rajesh Kumar", action: "Onboarded new vendor 'Tech Mahindra'", module: "Vendor", company: "Tech Mahindra", time: "1d ago", avatar: "RK", color: "bg-gray-100 text-gray-500" },
-    { id: 6, name: "John Doe", action: "Finalized Project scope", module: "Project", company: "Acme Global", time: "2d ago", avatar: "JD", color: "bg-rose-50 text-rose-400" },
-    { id: 7, name: "Sarah Connor", action: "Updated roles and permissions for 'Finance Team'", module: "Settings", company: "RDS Global", time: "2d ago", avatar: "SC", color: "bg-blue-50 text-blue-500" },
-    { id: 8, name: "Michael Chen", action: "Created new project 'Cloud Migration V2'", module: "Project", company: "RDS UAE", time: "3d ago", avatar: "MC", color: "bg-indigo-50 text-indigo-500" },
-    { id: 9, name: "Prasad M G", action: "Generated Invoice #INV-2025-041", module: "Invoice", company: "RDS India", time: "4d ago", avatar: "PM", color: "bg-slate-100 text-slate-600" },
-    { id: 10, name: "Ahmed Al Maktoum", action: "Rejected PO RDS LPO 168_03", module: "Purchase Order", company: "RDS UAE", time: "5d ago", avatar: "AA", color: "bg-teal-50 text-teal-600" },
+const AVATAR_COLORS = [
+    "bg-slate-100 text-slate-600",
+    "bg-teal-50 text-teal-600",
+    "bg-orange-50 text-orange-500",
+    "bg-purple-50 text-purple-500",
+    "bg-rose-50 text-rose-400",
+    "bg-blue-50 text-blue-500",
+    "bg-indigo-50 text-indigo-500",
+    "bg-emerald-50 text-emerald-600",
 ]
 
-export default function ActivityPage() {
-    const [searchQuery, setSearchQuery] = useState("")
-    const [moduleFilter, setModuleFilter] = useState("all")
+const ACTION_VERB: Record<string, string> = {
+    CREATE: "Created",
+    UPDATE: "Updated",
+    DELETE: "Deleted",
+}
 
-    // Filter logic
-    const filteredActivities = activities.filter((activity) => {
-        const matchesSearch = activity.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            activity.action.toLowerCase().includes(searchQuery.toLowerCase())
-        const matchesModule = moduleFilter === "all" || activity.module === moduleFilter
-        return matchesSearch && matchesModule
-    })
+function getInitials(name: string) {
+    const parts = name.trim().split(" ")
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+}
+
+function getRelativeTime(iso: string) {
+    const diff = Date.now() - new Date(iso).getTime()
+    const minutes = Math.floor(diff / 60000)
+    if (minutes < 60) return `${minutes}m ago`
+    const hours = Math.floor(minutes / 60)
+    if (hours < 24) return `${hours}h ago`
+    return `${Math.floor(hours / 24)}d ago`
+}
+
+export default function ActivityPage() {
+    const dispatch = useAppDispatch()
+    const { logs, totalPages, totalCount, isInitialLoading, error } = useAppSelector((state) => state.activity)
+
+    const [searchQuery, setSearchQuery] = useState("")
+    const [pageSize, setPageSize] = useState(20)
+    const [currentPage, setCurrentPage] = useState(1)
+    const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+    const fetch = (page: number, limit: number, search: string) => {
+        dispatch(fetchActivityLogs({ page, limit, search }))
+    }
+
+    // Debounce search; immediate on page/limit change
+    useEffect(() => {
+        if (debounceRef.current) clearTimeout(debounceRef.current)
+        debounceRef.current = setTimeout(() => {
+            fetch(currentPage, pageSize, searchQuery)
+        }, 400)
+        return () => { if (debounceRef.current) clearTimeout(debounceRef.current) }
+    }, [searchQuery])
+
+    useEffect(() => {
+        fetch(currentPage, pageSize, searchQuery)
+    }, [currentPage, pageSize])
+
+    const handleSearchChange = (value: string) => {
+        setSearchQuery(value)
+        setCurrentPage(1)
+    }
 
     return (
-        <SidebarInset className="bg-white">
-            {/* ── Header ── */}
+        <SidebarInset className="bg-white max-h-[95vh] overflow-hidden flex flex-col" style={{ "--header-height": "48px" } as React.CSSProperties}>
+            {/* ── Top bar ── */}
             <header className="flex h-12 shrink-0 items-center justify-between border-b px-4">
-                <div className="flex items-center gap-2">
+                <div className="flex w-full items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
                     <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
                     <h1 className="text-base font-semibold">Global Activity</h1>
                 </div>
-                <div className="flex items-center justify-center gap-2">
-                    <Button variant="outline" size="sm" className="h-8 shadow-none bg-slate-50">
-                        <IconDownload className="w-4 h-4 mr-1.5" />
-                        <span className="text-xs">Export</span>
-                    </Button>
-                </div>
             </header>
 
-            <div className="flex flex-col gap-6 p-6 lg:p-8 max-w-[1200px] mx-auto w-full">
-                <div className="mb-2">
-                    <h2 className="text-2xl font-bold tracking-tight text-slate-900">Activity Log</h2>
-                    <p className="text-sm text-slate-500 mt-1">
-                        Track user actions and system events across all modules.
-                    </p>
+            <div className="flex flex-1 flex-col overflow-hidden px-12">
+                {/* ── Page heading ── */}
+                <div className="bg-white px-6 pt-6 shrink-0">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-4">
+                        <div>
+                            <h1 className="text-2xl font-bold tracking-tight text-primary">Activity Log</h1>
+                            <p className="text-muted-foreground text-sm hidden sm:block">Track user actions and system events across all modules.</p>
+                        </div>
+                    </div>
                 </div>
 
-                <Card className="border-slate-200 shadow-xs">
-                    <CardHeader className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <CardTitle className="text-sm font-semibold text-slate-800">Recent Activity</CardTitle>
-
-                        {/* ── Filters ── */}
-                        <div className="flex items-center gap-3">
-                            <div className="relative">
-                                <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                                <Input
-                                    type="text"
-                                    placeholder="Search user or action..."
-                                    className="pl-9 h-8 w-[200px] text-xs bg-slate-50 border-slate-200"
-                                    value={searchQuery}
-                                    onChange={(e) => setSearchQuery(e.target.value)}
-                                />
-                            </div>
-                            <Select value={moduleFilter} onValueChange={setModuleFilter}>
-                                <SelectTrigger className="h-8 w-[140px] text-xs bg-slate-50 border-slate-200">
-                                    <SelectValue placeholder="All Modules" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">All Modules</SelectItem>
-                                    <SelectItem value="Invoice">Invoices</SelectItem>
-                                    <SelectItem value="Purchase Order">Purchase Orders</SelectItem>
-                                    <SelectItem value="Project">Projects</SelectItem>
-                                    <SelectItem value="Vendor">Vendors</SelectItem>
-                                    <SelectItem value="Assets">Assets</SelectItem>
-                                    <SelectItem value="Settings">Settings</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <Button variant="outline" size="icon" className="h-8 w-8 shadow-none bg-slate-50 border-slate-200">
-                                <IconFilter className="h-4 w-4 text-slate-500" />
-                            </Button>
+                {/* ── Filters ── */}
+                <div className="bg-white px-6 pt-6 pb-1 shrink-0">
+                    <div className="mx-auto flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="relative flex-1 max-w-md">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-400" />
+                            <Input
+                                placeholder="Search by user, module, resource or action..."
+                                className="pl-9 h-9 text-sm border-gray-200"
+                                value={searchQuery}
+                                onChange={(e) => handleSearchChange(e.target.value)}
+                            />
                         </div>
-                    </CardHeader>
-                    <CardContent className="p-0">
-                        {filteredActivities.length === 0 ? (
-                            <div className="py-12 text-center">
-                                <p className="text-slate-500 text-sm">No activity found matching your criteria.</p>
+                    </div>
+                </div>
+
+                {/* ── Scrollable list ── */}
+                <div className="px-4 lg:px-6 flex-1 overflow-y-auto min-h-0">
+                    <div className="mx-auto flex flex-col py-4">
+                        {isInitialLoading ? (
+                            <div className="flex justify-center py-20">
+                                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-600" />
+                            </div>
+                        ) : error ? (
+                            <div className="flex flex-col items-center justify-center py-20 rounded-xl border border-dashed border-gray-200">
+                                <p className="text-sm text-red-500 font-medium">{error}</p>
+                            </div>
+                        ) : logs.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center py-20 rounded-xl border border-dashed border-gray-200">
+                                <p className="text-sm text-gray-500 font-medium">No activity found matching your criteria.</p>
                             </div>
                         ) : (
-                            <div className="divide-y divide-slate-100">
-                                {filteredActivities.map((item) => (
-                                    <div key={item.id} className="p-4 flex items-start gap-4 hover:bg-slate-50/50 transition-colors">
-                                        <div className={`h-10 w-10 mt-1 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${item.color}`}>
-                                            {item.avatar}
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <div className="flex items-center justify-between">
-                                                <p className="text-sm font-semibold text-slate-900 truncate">
-                                                    {item.name}
-                                                </p>
-                                                <span className="text-xs text-slate-400 shrink-0 ml-2">
-                                                    {item.time}
-                                                </span>
+                            <div className="divide-y divide-slate-100 rounded-xl">
+                                {logs.map((item) => {
+                                    const actionText = `${ACTION_VERB[item.action] ?? item.action} ${item.module} '${item.resource_name}'`
+                                    const avatarColor = AVATAR_COLORS[item.employee.id % AVATAR_COLORS.length]
+                                    return (
+                                        <div key={item.id} className="p-4 flex items-start gap-4 hover:bg-slate-50/50 transition-colors">
+                                            <Link to={`/employees/${item.employee.id}`} className="shrink-0 mt-1">
+                                                {item.employee.profile_pic ? (
+                                                    <img
+                                                        src={item.employee.profile_pic}
+                                                        alt={item.employee.name}
+                                                        className="h-10 w-10 rounded-full object-cover"
+                                                    />
+                                                ) : (
+                                                    <div className={`h-10 w-10 rounded-full flex items-center justify-center text-xs font-bold ${avatarColor}`}>
+                                                        {getInitials(item.employee.name)}
+                                                    </div>
+                                                )}
+                                            </Link>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex items-center justify-between">
+                                                    <Link
+                                                        to={`/employees/${item.employee.id}`}
+                                                        className="text-sm font-semibold text-slate-900 truncate hover:underline hover:text-slate-700"
+                                                    >
+                                                        {item.employee.name}
+                                                    </Link>
+                                                    <span className="text-xs text-slate-400 shrink-0 ml-2">
+                                                        {getRelativeTime(item.created_at)}
+                                                    </span>
+                                                </div>
+                                                <p className="text-sm text-slate-600 mt-0.5">{actionText}</p>
+                                                <div className="flex items-center gap-3 mt-2">
+                                                    <span className="inline-flex items-center rounded-sm bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                                                        {item.module}
+                                                    </span>
+                                                    <span className="text-xs text-slate-400 flex items-center gap-1">
+                                                        <span className="w-1 h-1 rounded-full bg-slate-300" />
+                                                        {item.employee.role}
+                                                    </span>
+                                                </div>
                                             </div>
-                                            <p className="text-sm text-slate-600 mt-0.5">
-                                                {item.action}
-                                            </p>
-                                            <div className="flex items-center gap-3 mt-2">
-                                                <span className="inline-flex items-center rounded-sm bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
-                                                    {item.module}
-                                                </span>
-                                                <span className="text-xs text-slate-400 flex items-center gap-1">
-                                                    <span className="w-1 h-1 rounded-full bg-slate-300"></span>
-                                                    {item.company}
-                                                </span>
-                                            </div>
                                         </div>
-                                    </div>
-                                ))}
+                                    )
+                                })}
                             </div>
                         )}
-                    </CardContent>
-                </Card>
+                    </div>
+                </div>
+
+                {/* ── Pagination ── */}
+                {totalCount > 0 && (
+                    <div className="px-6 py-4 shrink-0">
+                        <div className="mx-auto flex items-center justify-between">
+                            <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
+                                Displaying {logs.length} of {totalCount} activities
+                            </div>
+                            <div className="flex items-center gap-6">
+                                <div className="items-center gap-3 lg:flex hidden">
+                                    <Label htmlFor="rows-per-page" className="text-[11px] font-bold text-muted-foreground/70 uppercase">Per page</Label>
+                                    <Select
+                                        value={pageSize.toString()}
+                                        onValueChange={(val) => { setPageSize(Number(val)); setCurrentPage(1) }}
+                                    >
+                                        <SelectTrigger size="sm" className="h-8 w-16 text-[11px] font-semibold border-muted-foreground/10 shadow-none" id="rows-per-page">
+                                            <SelectValue placeholder={pageSize} />
+                                        </SelectTrigger>
+                                        <SelectContent side="top">
+                                            {[10, 20, 30, 40, 50].map((size) => (
+                                                <SelectItem key={size} value={size.toString()} className="text-xs">{size}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                    <Button
+                                        variant="outline"
+                                        className="h-8 w-8 p-0 border-gray-200 hover:border-gray-300 hover:text-slate-900 transition-all"
+                                        onClick={() => setCurrentPage(1)}
+                                        disabled={currentPage === 1}
+                                    >
+                                        <ChevronsLeft className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        className="h-8 w-8 p-0 border-gray-200 hover:border-gray-300 hover:text-slate-900 transition-all"
+                                        onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                                        disabled={currentPage === 1}
+                                    >
+                                        <ChevronLeft className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <div className="px-3 text-[11px] font-bold text-slate-500">
+                                        {currentPage} / {totalPages}
+                                    </div>
+                                    <Button
+                                        variant="outline"
+                                        className="h-8 w-8 p-0 border-gray-200 hover:border-gray-300 hover:text-slate-900 transition-all"
+                                        onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                                        disabled={currentPage === totalPages}
+                                    >
+                                        <ChevronRight className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        className="h-8 w-8 p-0 border-gray-200 hover:border-gray-300 hover:text-slate-900 transition-all"
+                                        onClick={() => setCurrentPage(totalPages)}
+                                        disabled={currentPage === totalPages}
+                                    >
+                                        <ChevronsRight className="h-3.5 w-3.5" />
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
         </SidebarInset>
     )

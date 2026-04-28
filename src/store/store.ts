@@ -18,6 +18,7 @@ import specificationReducer from "./slices/specificationSlice";
 import authReducer from "./slices/authSlice";
 import dashboardReducer from "./slices/dashboardSlice";
 import permissionReducer from "./slices/permissionSlice";
+import activityReducer from "./slices/activitySlice";
 
 const authPersistConfig = {
   key: "auth",
@@ -42,6 +43,7 @@ const rootReducer = combineReducers({
   specification: specificationReducer,
   dashboard: dashboardReducer,
   permission: permissionReducer,
+  activity: activityReducer,
 });
 
 export const store = configureStore({
