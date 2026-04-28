@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useEffect, useLayoutEffect, useState } from "react"
-import { Trash2, Check, ChevronsUpDown, Phone as IconPhone, User as IconUser, Plus } from "lucide-react"
+import { Trash2, Check, ChevronsUpDown, Phone as IconPhone, User as IconUser, Plus, Info } from "lucide-react"
 import Logo from "@/assets/images/RDSLogo.png"
 import { cn } from "@/lib/utils"
 import {
@@ -13,6 +13,7 @@ import { numberToWords } from "@/lib/numberToWords"
 import { VendorCreateDialog } from "@/components/vendors/VendorCreateDialog"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { getVendors } from "@/store/slices/vendorslice"
+import { fetchCompanyList } from "@/store/slices/companyslice"
 import { getSpecifications, fetchAssetTypes } from "@/store/slices/specificationSlice"
 import { AssetForm, type AssetFormValues, initialAssetFormValues } from "@/components/assets/AssetForm"
 import { generateDescriptionFromAssetDetails } from "@/components/purchase-orders/purchaseOrderUtils"
@@ -151,23 +152,26 @@ interface PurchaseOrderFormProps {
     po: PurchaseOrder
     onPoChange?: (po: PurchaseOrder) => void
     readOnly?: boolean
+    isEditing?: boolean
 }
 
-const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, readOnly = false }) => {
+const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, readOnly = false, isEditing = false }) => {
     const [open, setOpen] = useState(false)
+    const [companyOpen, setCompanyOpen] = useState(false)
+    const [companySearchQuery, setCompanySearchQuery] = useState("")
     const [isNewVendorDialogOpen, setIsNewVendorDialogOpen] = useState(false)
     const [vendorSearchQuery, setVendorSearchQuery] = useState("")
-    console.log("po", po);
-
 
     const dispatch = useAppDispatch()
     const backendVendors = useAppSelector((state) => state.vendor?.vendor) || []
+    const companies = useAppSelector((state) => state.company?.companies) || []
     const specifications = useAppSelector((state) => state.specification?.specifications) || []
     const assetTypes = useAppSelector((state) => state.specification?.assetTypes) || []
 
-    // Fetch vendors, specifications, and asset types from backend on mount
+    // Fetch vendors, companies, specifications, and asset types from backend on mount
     useEffect(() => {
         dispatch(getVendors({ page: 1, limit: 100 }))
+        dispatch(fetchCompanyList({ limit: 100 }))
         dispatch(getSpecifications())
         dispatch(fetchAssetTypes())
     }, [dispatch])
@@ -177,6 +181,11 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
     const filteredVendors = backendVendors.filter((vendor: any) =>
         vendor.name?.toLowerCase().includes(vendorSearchQuery.toLowerCase()) ||
         String(vendor.id).toLowerCase().includes(vendorSearchQuery.toLowerCase())
+    )
+
+    const filteredCompanies = companies.filter((c: any) =>
+        c.name?.toLowerCase().includes(companySearchQuery.toLowerCase()) ||
+        String(c.id).toLowerCase().includes(companySearchQuery.toLowerCase())
     )
 
     // Persistence for vendor details removed per user request
@@ -369,14 +378,112 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
         <div className="flex justify-between items-start mb-8">
 
             <div className="w-2/3">
-                <h2 className="text-base font-bold text-primary mb-1">Roberts Design Services Pvt. Ltd.</h2>
+                {/* Company: selector in create, locked display in edit/readOnly */}
+                {!readOnly && !isEditing ? (
+                    <div className="mb-1">
+                        <Popover open={companyOpen} onOpenChange={setCompanyOpen}>
+                            <PopoverTrigger asChild>
+                                <button
+                                    type="button"
+                                    className="flex items-center justify-between w-full font-bold text-base text-primary bg-transparent outline-none cursor-pointer hover:bg-slate-50 transition-colors py-1 text-left rounded"
+                                >
+                                    <span className={po.company_details?.name ? "text-primary" : "text-slate-400"}>
+                                        {po.company_details?.name || "Select Company..."}
+                                    </span>
+                                    <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+                                </button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[380px] p-0" align="start">
+                                <div className="p-2 flex flex-col gap-2">
+                                    <div className="px-2 pb-2 border-b border-slate-100">
+                                        <input
+                                            className="flex h-9 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-muted-foreground"
+                                            placeholder="Search company..."
+                                            value={companySearchQuery}
+                                            onChange={(e) => setCompanySearchQuery(e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="max-h-[300px] overflow-y-auto flex flex-col">
+                                        {filteredCompanies.length === 0 ? (
+                                            <div className="py-6 text-center text-sm text-slate-500">No company found.</div>
+                                        ) : (
+                                            filteredCompanies.map((company: any) => (
+                                                <div
+                                                    key={company.id}
+                                                    className="relative flex select-none items-center rounded-sm px-2 py-2 text-sm hover:bg-slate-100 transition-colors cursor-pointer"
+                                                    onClick={() => {
+                                                        onPoChange?.({
+                                                            ...po,
+                                                            company_id: company.id,
+                                                            company_details: {
+                                                                name: company.name,
+                                                                addressline1: company.addressline1 || company.address?.addressline1,
+                                                                addressline2: company.addressline2 || company.address?.addressline2,
+                                                                city: company.city || company.address?.city,
+                                                                state: company.state || company.address?.state,
+                                                                pincode: company.pincode || company.address?.pincode,
+                                                                taxType: company.taxType,
+                                                                taxNumber: company.taxNumber,
+                                                                registrationNumber: company.registrationNumber,
+                                                                email: company.email || company.address?.email,
+                                                                phone: company.phone || company.address?.phone,
+                                                            }
+                                                        })
+                                                        setCompanyOpen(false)
+                                                        setCompanySearchQuery("")
+                                                    }}
+                                                >
+                                                    <div className="flex items-center gap-3 w-full">
+                                                        <div className="flex-1 flex flex-col gap-0.5">
+                                                            <div className="flex items-center justify-between">
+                                                                <span className="font-bold text-xs">{company.name}</span>
+                                                                <span className="text-[9px] text-slate-400 font-medium">{company.id}</span>
+                                                            </div>
+                                                            {company.taxNumber && (
+                                                                <span className="text-[10px] text-slate-500 truncate">Tax: {company.taxNumber}</span>
+                                                            )}
+                                                        </div>
+                                                        <Check
+                                                            className={cn(
+                                                                "h-4 w-4 text-primary shrink-0",
+                                                                po.company_id === company.id ? "opacity-100" : "opacity-0"
+                                                            )}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            ))
+                                        )}
+                                    </div>
+                                </div>
+                            </PopoverContent>
+                        </Popover>
+                        <div className="flex items-center gap-1 mt-1 no-print rounded py-1 w-fit">
+                            <Info className="h-3 w-3 text-amber-500/50 shrink-0" />
+                            <p className="text-[9px] text-amber-600/50 font-semibold">Company cannot be changed after saving.</p>
+                        </div>
+                    </div>
+                ) : (
+                    <h2 className="text-base font-bold text-primary mb-1">
+                        {po.company_details?.name || "—"}
+                    </h2>
+                )}
                 <div className="text-[11px] leading-relaxed text-slate-600 font-medium">
-                    <p>Office No 12, Level 4, Wing B, Indeevaram</p>
-                    <p>KSITIL IT/ITES SEZ</p>
-                    <p>Koratty , Thrissur</p>
-                    <p>GSTIN: 32AAJCR9465Q1ZH   CIN: U72900KL2019PTC060624</p>
-                    <p>State Name : Kerala, Code : 680308</p>
-                    <p>E-Mail : contact@rdsind.co</p>
+                    {po.company_details?.addressline1 && <p>{po.company_details.addressline1}</p>}
+                    {po.company_details?.addressline2 && <p>{po.company_details.addressline2}</p>}
+                    {(po.company_details?.city || po.company_details?.state) && (
+                        <p>{[po.company_details.city, po.company_details.state].filter(Boolean).join(" , ")}</p>
+                    )}
+                    {(po.company_details?.taxNumber || po.company_details?.registrationNumber) && (
+                        <p>
+                            {po.company_details.taxNumber && <>{po.company_details.taxType || "GSTIN"}: {po.company_details.taxNumber}</>}
+                            {po.company_details.taxNumber && po.company_details.registrationNumber && "   "}
+                            {po.company_details.registrationNumber && <>CIN: {po.company_details.registrationNumber}</>}
+                        </p>
+                    )}
+                    {(po.company_details?.state || po.company_details?.pincode) && (
+                        <p>State Name : {po.company_details.state}{po.company_details.pincode && `, Code : ${po.company_details.pincode}`}</p>
+                    )}
+                    {po.company_details?.email && <p>E-Mail : {po.company_details.email}</p>}
                     <div className="mt-4 space-y-0.5">
                         <div className="flex gap-2 font-bold uppercase text-black">
                             <span>P.O. NUMBER:</span>

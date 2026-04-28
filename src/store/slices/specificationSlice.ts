@@ -98,6 +98,19 @@ export const updateCustomFieldOption = createAsyncThunk(
     }
 );
 
+export const deleteCustomField = createAsyncThunk(
+    "specification/deleteCustomField",
+    async ({ specId, fieldId }: { specId: string | number, fieldId: string | number }, { rejectWithValue }) => {
+        try {
+            const userId = getUserId();
+            await api.deleteEvents(`/api/v1/users/${userId}/purchase/spec/${specId}/customs/${fieldId}`);
+            return { specId, fieldId };
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || err.message || "Failed to delete custom field");
+        }
+    }
+);
+
 export const deleteSpecification = createAsyncThunk(
     "specification/delete",
     async (id: number | string, { rejectWithValue }) => {
@@ -200,6 +213,13 @@ const specificationSlice = createSlice({
                             spec.custom_properties[fieldIndex] = updatedField;
                         }
                     }
+                }
+            })
+            .addCase(deleteCustomField.fulfilled, (state, action) => {
+                const { specId, fieldId } = action.payload;
+                const spec = state.specifications.find((s: any) => s.id == specId);
+                if (spec && spec.custom_properties) {
+                    spec.custom_properties = spec.custom_properties.filter((f: any) => f.id != fieldId);
                 }
             })
             .addCase(deleteSpecification.fulfilled, (state, action) => {

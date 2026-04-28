@@ -34,8 +34,21 @@ export interface PurchaseOrder {
     };
     items: PurchaseOrderItem[];
     total_amount?: number;
-    company_id?: string; 
-    description?: string; 
+    company_id?: string;
+    company_details?: {
+        name: string;
+        addressline1?: string;
+        addressline2?: string;
+        city?: string;
+        state?: string;
+        pincode?: string;
+        taxType?: string;
+        taxNumber?: string;
+        registrationNumber?: string;
+        email?: string;
+        phone?: string;
+    };
+    description?: string;
     payment_terms: string;
     gst: string;
     notes: string;

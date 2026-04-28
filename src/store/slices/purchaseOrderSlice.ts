@@ -71,6 +71,24 @@ const mapBackendToFrontendPO = (backendPo: any) => {
         ...backendPo,
         issue_date: backendPo.issue_date?.split('T')[0] || new Date().toISOString().split('T')[0],
         vendor_id: backendPo.vendor_id,
+        company_id: backendPo.company_id || null,
+        company_details: (() => {
+            const c = backendPo.company || backendPo.company_details;
+            if (!c) return null;
+            return {
+                name: c.name,
+                addressline1: c.addressline1 || c.address?.addressline1,
+                addressline2: c.addressline2 || c.address?.addressline2,
+                city: c.city || c.address?.city,
+                state: c.state || c.address?.state,
+                pincode: c.pincode || c.address?.pincode,
+                taxType: c.taxType,
+                taxNumber: c.taxNumber,
+                registrationNumber: c.registrationNumber,
+                email: c.email || c.address?.email,
+                phone: c.phone || c.address?.phone,
+            };
+        })(),
         total_amount: backendPo.total_amount,
         payment_terms: backendPo.payment_terms || "",
         gst: backendPo.gst || "",
@@ -115,7 +133,8 @@ export const fetchNextPOId = createAsyncThunk(
     "purchaseOrder/fetchNextId",
     async (_, { rejectWithValue }) => {
         try {
-            const response = await api.getEvents("/api/v1/purchase-orders/next-id");
+            const userId = getUserId();
+            const response = await api.getEvents(`/api/v1/users/${userId}/purchase-orders/next-id`);
             return response.data.response.next_id as string;
         } catch (err: any) {
             return rejectWithValue(err.response?.data?.error || err.message || "Failed to fetch next PO ID");
