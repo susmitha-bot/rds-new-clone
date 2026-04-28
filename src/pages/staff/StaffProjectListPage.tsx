@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useNavigate } from "react-router-dom"
 import { Search, MessageSquare } from "lucide-react"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
@@ -141,6 +142,7 @@ const dummyProjects: any = [
 ];
 
 const StaffProjectList = () => {
+  const navigate = useNavigate()
   const [sorting, setSorting] = useState<SortingState>([])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [globalFilter, setGlobalFilter] = useState("")
@@ -288,20 +290,19 @@ const StaffProjectList = () => {
   ]
 
   return (
-    <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
+    <SidebarProvider style={{ "--header-height": "calc(var(--spacing) * 12)" } as React.CSSProperties}>
       <StaffSidebar variant="inset" />
-      <SidebarInset>
+      <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <div className="flex w-full items-center gap-2">
             <SidebarTrigger className="-ml-1" />
-            <Separator orientation="vertical" className="mx-2 h-4" />
+            <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
             <h1 className="text-base font-semibold">Projects</h1>
           </div>
         </header>
 
-        <main className="flex-1 overflow-auto">
-          {/* Refined Filter Bar */}
-          <div className="px-6 py-6 mx-auto w-full">
+        <div className="h-[calc(100vh-3rem)] overflow-y-auto">
+          <div className="px-6 py-6 max-w-400 mx-auto w-full">
             <div className="flex flex-col md:flex-row gap-4 items-center justify-between mb-8">
 
               <div className="flex items-center gap-3">
@@ -357,13 +358,13 @@ const StaffProjectList = () => {
             </div>
 
             {/* Project Table */}
-            <div className="overflow-hidden bg-white mt-4">
+            <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden mt-4">
               <Table>
-                <TableHeader className="bg-slate-300/30">
+                <TableHeader className="bg-slate-50 sticky top-0 z-20 shadow-sm">
                   {table.getHeaderGroups().map((headerGroup) => (
-                    <TableRow key={headerGroup.id} className="hover:bg-transparent border-b-2 border-slate-400/20">
+                    <TableRow key={headerGroup.id} className="hover:bg-transparent border-b border-slate-100">
                       {headerGroup.headers.map((header) => (
-                        <TableHead key={header.id} className="py-3 text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest leading-tight border-none">
+                        <TableHead key={header.id} className="py-3 px-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest leading-tight border-none">
                           {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                         </TableHead>
                       ))}
@@ -375,11 +376,11 @@ const StaffProjectList = () => {
                     table.getRowModel().rows.map((row) => (
                       <TableRow
                         key={row.id}
-                        className="group transition-colors hover:bg-muted/5 border-b-muted-foreground/10 last:border-0 cursor-pointer"
-                        onClick={() => window.location.href = `/staff/project/${row.original.id}`}
+                        className="group transition-colors hover:bg-slate-50 border-b border-slate-100 last:border-0 cursor-pointer"
+                        onClick={() => navigate(`/staff/project/${row.original.id}`)}
                       >
                         {row.getVisibleCells().map((cell) => (
-                          <TableCell key={cell.id} className="py-2.5 border-none">
+                          <TableCell key={cell.id} className="py-3 px-4 border-none">
                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                           </TableCell>
                         ))}
@@ -451,7 +452,7 @@ const StaffProjectList = () => {
               </div>
             </div>
           </div>
-        </main>
+        </div>
       </SidebarInset>
     </SidebarProvider>
   )

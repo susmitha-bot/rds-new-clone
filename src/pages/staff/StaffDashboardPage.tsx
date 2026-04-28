@@ -21,9 +21,29 @@ interface Session {
   status: string;
 }
 
-interface ActivityGroup {
-  date: string;
-  sessions: Session[];
+interface TransformedSheet {
+  id: string;
+  name: string;
+  status: string;
+}
+
+interface TransformedScope {
+  id: string;
+  name: string;
+  totalHours: number;
+  assignedHours: number;
+  status: string;
+  priority: string;
+  type: string;
+  assignedSheets: TransformedSheet[];
+}
+
+interface TransformedProject {
+  id: number;
+  projectName: string;
+  dueDate: string;
+  members: { name: string; avatar: string | undefined }[];
+  scopes: TransformedScope[];
 }
 
 export default function StaffDashboard() {
@@ -81,7 +101,7 @@ export default function StaffDashboard() {
     return { hours, minutes, punchIn, percentage }
   }, [employeeData])
 
-  const transformedProjects = useMemo(() => {
+  const transformedProjects = useMemo((): TransformedProject[] => {
     if (!employeeData?.projects) return []
     
     return employeeData.projects.map((p: any) => ({
