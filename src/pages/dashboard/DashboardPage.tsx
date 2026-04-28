@@ -1,77 +1,84 @@
 // DashboardPage.tsx
+import { useEffect, useMemo } from "react"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { DataTable } from "@/components/common/data-table"
 import { SectionCards } from "@/components/dashboard/section-cards"
 import { SiteHeader } from "@/components/layout/site-header"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchAdminDashboard } from "@/store/slices/dashboardSlice"
 
-import data from "./data.json"
 import RevenuGrapgh from "@/components/dashboard/RevenuGrapgh"
 import ActivityCard from "@/components/dashboard/activityCard"
 import ProjectBudgetWidget from "@/components/projects/project-budget-chart"
 
-const projectsWithBudgets = data.map((p: any) => {
-  // Generate some realistic mock financial data for each project
-  const baseBudget = Math.floor(Math.random() * 5000000) + 1000000
-  // Random utilized budget to show different states (<70% or >70%)
-  const stateRandom = Math.random()
-  let usedBudget
-  if (stateRandom < 0.6) {
-    usedBudget = Math.floor(baseBudget * (0.3 + Math.random() * 0.35)) // Safe (<65%)
-  } else {
-    usedBudget = Math.floor(baseBudget * (0.75 + Math.random() * 0.3)) // At Risk (>75%)
-  }
-
-  return {
-    ...p,
-    name: p.projectName.split(' ')[0], // Short name for chart
-    fullname: p.projectName,
-    baseBudget,
-    usedBudget,
-  }
-})
-
 export default function DashboardPage() {
+  const dispatch = useAppDispatch()
+  const selectedCompanyId = useAppSelector((state) => state.dashboard.selectedCompanyId)
+  const dashboardData = useAppSelector((state) => state.dashboard.data)
+
+  useEffect(() => {
+    const userId = localStorage.getItem("userId")
+    if (!userId || !selectedCompanyId) return
+    dispatch(fetchAdminDashboard({ userId: Number(userId), companyId: selectedCompanyId }))
+  }, [selectedCompanyId, dispatch])
+
+  const budgetData = useMemo(() =>
+    (dashboardData?.budget_utilization ?? []).map((p: any) => ({
+      name: (p.project_name as string).split(" ")[0],
+      fullname: p.project_name,
+      baseBudget: p.total_budget,
+      usedBudget: p.used_amount,
+    })),
+    [dashboardData]
+  )
+
+  const tableData = useMemo(() =>
+    (dashboardData?.project_time_metrics ?? []).map((p: any) => ({
+      id: String(p.project_id),
+      projectName: p.project_name,
+      estimatedHours: p.est_hours ?? 0,
+      progress: p.progress ?? 0,
+      primaryTasks: p.primary_scope ?? "",
+      subtasks: "",
+      projectManager: p.project_manager ?? "",
+    })),
+    [dashboardData]
+  )
+
   return (
     <SidebarProvider
       style={{ "--header-height": "calc(var(--spacing) * 12)" } as React.CSSProperties}
     >
       <AppSidebar variant="inset" />
-      <SidebarInset>
+      <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
         <SiteHeader />
-        <div className="flex flex-1 flex-col">
+        <div className="flex flex-1 flex-col h-[calc(100vh-3rem)] overflow-y-auto">
           <div className="@container/main flex flex-1 flex-col gap-2">
             <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
-              <SectionCards />
+              <SectionCards overview={dashboardData?.overview} />
 
-              {/* grid items-stretch ensures the right column matches the total height of the left column */}
-              <div className="px-4 lg:px-6 grid grid-cols-1 xl:grid-cols-3 gap-6 items-stretch">
-
-                {/* Left Side: Defines the height of the row */}
-                <div className="xl:col-span-2 flex flex-col gap-6">
-                  {/* <ChartAreaInteractive /> */}
-                  <ProjectBudgetWidget data={projectsWithBudgets} />
-                  <div className=" hidden xl:block h-full">
-
-                    <DataTable data={data} />
-                  </div>
+              <div className="px-4 lg:px-6 grid grid-cols-1 xl:grid-cols-3 xl:grid-rows-[420px_480px] gap-6 pb-6">
+                {/* Row 1 — fixed 420px, cards fill via h-full */}
+                <div className="xl:col-span-2 h-full">
+                  <ProjectBudgetWidget data={budgetData} />
                 </div>
-
-                {/* Right Side: Must fit into the height defined by the left side */}
-                <div className="xl:col-span-1 flex flex-col gap-6 min-h-0">
-                  <RevenuGrapgh />
-                  {/* flex-1 + min-h-0 is the secret to making the child scroll instead of expand */}
-                  <div className=" hidden xl:flex flex-1 min-h-0">
-                    <ActivityCard />
-                  </div>
+                <div className="xl:col-span-1 h-full">
+                  <RevenuGrapgh statistic={dashboardData?.statistic} />
                 </div>
-
-                <div className="xl:hidden col-span-1">
-                  <DataTable data={data} />
-
+                {/* Row 2 — fixed 480px */}
+                <div className="hidden xl:block xl:col-span-2 h-full">
+                  <DataTable data={tableData} />
                 </div>
-                <div className="xl:hidden col-span-1">
-                  <ActivityCard />
+                <div className="hidden xl:block xl:col-span-1 h-full">
+                  <ActivityCard activities={dashboardData?.project_activity} />
+                </div>
+                {/* Mobile fallback */}
+                <div className="xl:hidden">
+                  <DataTable data={tableData} />
+                </div>
+                <div className="xl:hidden">
+                  <ActivityCard activities={dashboardData?.project_activity} />
                 </div>
               </div>
             </div>

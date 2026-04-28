@@ -1,82 +1,100 @@
 import { useState, useMemo } from "react";
-import { 
-  PieChart, 
-  Pie, 
-  Cell, 
-  Tooltip, 
-  ResponsiveContainer, 
-  BarChart, 
-  Bar, 
-  XAxis, 
+import {
+  PieChart,
+  Pie,
+  Cell,
+  Tooltip,
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
   YAxis,
-  Label, 
+  Label,
 } from "recharts";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
 } from "@/components/ui/select";
 
-// 1. DEFINE THE TYPE to solve the "isOther" error
 interface ProjectData {
   project: string;
   revenue: number;
-  isOther?: boolean; // The '?' makes it optional
+  isOther?: boolean;
+  isDummy?: boolean;
 }
 
-const rawData: ProjectData[] = [
-  { project: "High Street Preston", revenue: 2999990000 },
-  { project: "Next DC M3S2", revenue: 1350000000 },
-  { project: "Next DC M3S4", revenue: 1299000000 },
-  { project: "511 SRC", revenue: 999000000 },
-  { project: "LINDRUM", revenue: 98000000 },
-  { project: "MLCSPR", revenue: 90000000 },
-  { project: "Hanwha", revenue: 83000000 },
-  { project: "Next DC D1S2", revenue: 78000000 },
-  { project: "Spark NEL MCC", revenue: 74000000 },
-  { project: "Chappel Street", revenue: 69000000 },
-  { project: "GreyStar", revenue: 68500000 },
-  { project: "District Living", revenue: 61000000 },
-  { project: "Wynn Rak", revenue: 56000000 },
-  { project: "RUH062", revenue: 54000000 },
-  { project: "SIAEP | Phase 3 | Phase 2", revenue: 52000000 },
-  { project: "DIFC Square | ID As-built", revenue: 49000000 }
-];
+interface StatisticProject {
+  project_id: number;
+  project_name: string;
+  revenue: number;
+  percentage: number;
+}
 
-const GRAY_COLORS = ["#79bdb8", "#588a86", "#8fb8b5", "#a3a3a3", "#d4d4d4", "#e6eae5"];
+interface StatisticData {
+  period?: string;
+  projects: StatisticProject[];
+  total_revenue: number;
+}
 
-export default function RevenueDashboard() {
+const PROJECT_COLORS = ["#3d9e97", "#5bb8b1", "#8fd2cc", "#a8ddd9", "#c5e8e5", "#dff2f0"];
+
+interface RevenueDashboardProps {
+  statistic?: StatisticData | null;
+}
+
+const TimeRangeSelect = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+  <Select value={value} onValueChange={onChange}>
+    <SelectTrigger>
+      <SelectValue placeholder="Select Month" />
+    </SelectTrigger>
+    <SelectContent>
+      <SelectItem value="this-month">This Month</SelectItem>
+      <SelectItem value="past-3">Past 3 Months</SelectItem>
+      <SelectItem value="past-6">Past 6 Months</SelectItem>
+      <SelectItem value="past-year">Past Year</SelectItem>
+    </SelectContent>
+  </Select>
+);
+
+export default function RevenueDashboard({ statistic }: RevenueDashboardProps) {
   const [timeRange, setTimeRange] = useState("this-month");
 
-  const { donutData, othersData, totalRevenue } = useMemo(() => {
+  const rawData: ProjectData[] = useMemo(() =>
+    (statistic?.projects ?? []).map((p) => ({ project: p.project_name, revenue: p.revenue })),
+    [statistic]
+  );
+
+  const { donutData, othersData, totalRevenue, isZeroRevenue } = useMemo(() => {
     const sorted = [...rawData].sort((a, b) => b.revenue - a.revenue);
     const topFive = sorted.slice(0, 5);
     const others = sorted.slice(5);
     const othersSum = others.reduce((sum, item) => sum + item.revenue, 0);
-    
-    // Explicitly typing this array as ProjectData[]
-    const finalDonutData: ProjectData[] = [
-      ...topFive, 
-      { project: "Other Projects", revenue: othersSum, isOther: true }
-    ];
+    const total = sorted.reduce((sum, item) => sum + item.revenue, 0);
+
+    const finalDonutData: ProjectData[] = others.length > 0
+      ? [...topFive, { project: "Other Projects", revenue: othersSum, isOther: true }]
+      : topFive;
 
     return {
       donutData: finalDonutData,
       othersData: others,
-      totalRevenue: sorted.reduce((sum, item) => sum + item.revenue, 0)
+      totalRevenue: total,
+      isZeroRevenue: total === 0 && sorted.length > 0,
     };
-  }, []);
+  }, [rawData]);
 
   const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
       const data: ProjectData = payload[0].payload;
+      if (data.isDummy) return null;
       if (data.isOther) {
         return (
           <div className="bg-white p-4 border rounded-xl shadow-2xl w-72">
-            <p className="text-[10px] font-bold mb-2 uppercase text-gray-400">22 Other Projects</p>
+            <p className="text-[10px] font-bold mb-2 uppercase text-gray-400">Other Projects</p>
             <div className="h-64 w-full">
               <ResponsiveContainer>
                 <BarChart data={othersData} layout="vertical">
@@ -99,92 +117,110 @@ export default function RevenueDashboard() {
     return null;
   };
 
-  return (
-    <Card className="w-full mx-auto bg-white  ">
-      <CardHeader className="flex flex-row items-center justify-between pb-6">
+  // Shared empty-state card — fills grid cell height
+  const EmptyCard = ({ showSelector }: { showSelector: boolean }) => (
+    <Card className="w-full h-full flex flex-col bg-white">
+      <CardHeader className="flex flex-row items-center justify-between pb-4 shrink-0">
         <h2 className="text-xl font-bold text-gray-900">Statistic</h2>
-        <Select value={timeRange} onValueChange={setTimeRange}>
-          <SelectTrigger >
-            <SelectValue placeholder="Select Month" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="this-month">This Month</SelectItem>
-            <SelectItem value="past-3">Past 3 Months</SelectItem>
-            <SelectItem value="past-6">Past 6 Months</SelectItem>
-            <SelectItem value="past-year">Past Year</SelectItem>
-          </SelectContent>
-        </Select>
+        {showSelector && <TimeRangeSelect value={timeRange} onChange={setTimeRange} />}
+      </CardHeader>
+      <CardContent className="flex-1 flex flex-col items-center justify-center gap-3 text-gray-400">
+        <svg className="h-10 w-10 text-gray-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+        </svg>
+        <p className="text-sm font-medium text-gray-400">
+          {showSelector ? "No projects in this period" : "No statistic data"}
+        </p>
+        {showSelector && <p className="text-xs text-gray-300">Try selecting a different time range</p>}
+      </CardContent>
+    </Card>
+  );
+
+  // State 1: API hasn't returned yet
+  if (!statistic) return <EmptyCard showSelector={false} />;
+
+  // State 2: API responded but no projects
+  if (donutData.length === 0) return <EmptyCard showSelector={true} />;
+
+  // State 3: Projects exist — inject dummy ring only when all revenue is 0
+  const chartData: ProjectData[] = isZeroRevenue
+    ? [{ project: "__dummy__", revenue: 1, isDummy: true }]
+    : donutData;
+
+  return (
+    <Card className="w-full h-full flex flex-col bg-white">
+      <CardHeader className="flex flex-row items-center justify-between pb-4 shrink-0">
+        <h2 className="text-xl font-bold text-gray-900">Statistic</h2>
+        <TimeRangeSelect value={timeRange} onChange={setTimeRange} />
       </CardHeader>
 
-      <CardContent className="px-6">
-        {/* Toggle Style Tabs */}
-        {/* <div className="flex gap-10 mb-8 border-b border-gray-100 relative">
-          <button className="pb-3 text-sm font-bold border-b-2 border-gray-500 text-gray-900">
-            Revenue <span className="text-gray-400 font-normal ml-1">(${(totalRevenue/1000000000).toFixed(1)}B)</span>
-          </button>
-          <button className="pb-3 text-sm font-medium text-gray-400">
-            Expense <span className="ml-1">($0.8B)</span>
-          </button>
-        </div> */}
+      <CardContent className="flex-1 min-h-0 px-6 pb-6 flex flex-col gap-4">
+        {/* Donut Chart — fixed height, never grows */}
+        <div className="h-44 w-full shrink-0">
+          <ResponsiveContainer width="100%" height="100%">
+            <PieChart>
+              <Pie
+                data={chartData}
+                innerRadius={55}
+                outerRadius={85}
+                paddingAngle={isZeroRevenue ? 0 : 3}
+                dataKey="revenue"
+                stroke="none"
+                isAnimationActive={!isZeroRevenue}
+              >
+                {chartData.map((_, index) => (
+                  <Cell
+                    key={index}
+                    fill={isZeroRevenue ? "#e5e7eb" : PROJECT_COLORS[index % PROJECT_COLORS.length]}
+                  />
+                ))}
+                <Label
+                  position="center"
+                  content={({ viewBox }: any) => (
+                    <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
+                      <tspan x={viewBox.cx} dy="-0.5em" fill="#9ca3af" fontSize={10} fontWeight={500}>
+                        Total Revenue
+                      </tspan>
+                      <tspan x={viewBox.cx} dy="1.2em" fill="#111827" fontSize={18} fontWeight={700}>
+                        {isZeroRevenue ? "$0" : `$${(totalRevenue / 1000000000).toFixed(1)}B`}
+                      </tspan>
+                    </text>
+                  )}
+                />
+              </Pie>
+              {!isZeroRevenue && <Tooltip content={<CustomTooltip />} />}
+            </PieChart>
+          </ResponsiveContainer>
+        </div>
 
-        <div className="flex flex-col lg:flex-row xl:flex-col  justify-center items-center gap-12">
-          {/* Donut Chart Section */}
-       <div className="h-[240px] w-[240px] lg:h-[300px] lg:w-[300px] xl:h-[200px] xl:w-[200px] flex-shrink-0 flex justify-center items-center">
-    <ResponsiveContainer width="100%" height="100%">
-      <PieChart>
-        <Pie
-          data={donutData}
-          innerRadius={65}   // Slightly reduced radius for smaller size
-          outerRadius={100}  // Slightly reduced radius for smaller size
-          paddingAngle={3}
-          dataKey="revenue"
-          stroke="none"
-        >
-          {donutData.map((_, index) => (
-            <Cell key={index} fill={GRAY_COLORS[index % GRAY_COLORS.length]} />
-          ))}
-          <Label
-            position="center"
-            content={({ viewBox }: any) => (
-              <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
-                <tspan x={viewBox.cx} dy="-0.5em" className="fill-gray-400 text-[10px] font-medium uppercase tracking-wider">Total Revenue</tspan>
-                <tspan x={viewBox.cx} dy="1.2em" className="fill-gray-900 text-xl font-bold">
-                  ${(totalRevenue / 1000000000).toFixed(1)}B
-                </tspan>
-              </text>
-            )}
-          />
-        </Pie>
-        <Tooltip content={<CustomTooltip />} />
-      </PieChart>
-    </ResponsiveContainer>
-  </div>
-          {/* Legend Grid - Side by Side using Flex Wrap */}
-          <div className="flex flex-wrap gap-x-4 gap-y-4 w-full">
+        {/* Legend — scrollable so more projects never break the card height */}
+        <div className="flex-1 min-h-0 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-200 scrollbar-track-transparent">
+          <div className="flex flex-col gap-2">
             {donutData.map((entry, index) => {
-              const percentage = ((entry.revenue / totalRevenue) * 100).toFixed(0);
+              const color = PROJECT_COLORS[index % PROJECT_COLORS.length];
+              const percentage = totalRevenue > 0
+                ? ((entry.revenue / totalRevenue) * 100).toFixed(0)
+                : "0";
+              // Darker shades (0,1) get white text; lighter shades get dark text
+              const textColor = index < 2 ? "white" : "#111827";
               return (
-                <div 
-                  key={index} 
-                  className="flex items-center justify-between min-w-55 flex-1 bg-gray-50/50 p-3 rounded-2xl"
+                <div
+                  key={index}
+                  className="flex items-center justify-between bg-gray-50/50 px-3 py-2 rounded-xl"
                 >
-                  <div className="flex items-center gap-3">
-                    <div 
-                      className="w-10 h-8 rounded-lg flex items-center justify-center text-[10px] font-bold"
-                      style={{ 
-                        backgroundColor: GRAY_COLORS[index % GRAY_COLORS.length], 
-                        color: index < 3 ? 'white' : 'black' 
-                      }}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className="w-10 h-7 rounded-lg shrink-0 flex items-center justify-center text-[10px] font-bold"
+                      style={{ backgroundColor: color, color: textColor }}
                     >
                       {percentage}%
                     </div>
-                    <div className="flex flex-col overflow-hidden">
-                      <span className="text-sm font-semibold text-gray-800 truncate max-w-32.5">
-                        {entry.project}
-                      </span>
-                    </div>
+                    <span className="text-sm font-semibold text-gray-800 truncate">
+                      {entry.project}
+                    </span>
                   </div>
-                  <span className="text-sm font-bold text-gray-900">
+                  <span className="text-sm font-bold text-gray-900 shrink-0 ml-2">
                     ${(entry.revenue / 1000000).toFixed(0)}M
                   </span>
                 </div>

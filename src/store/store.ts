@@ -12,9 +12,12 @@ import vendorReducer from "./slices/vendorslice";
 import projectReducer from "./slices/projectSlice";
 import microsoftTeamReducer from "./slices/microsoftTeamSlice";
 import scopeReducer from "./slices/scopeSlice";
+import subscopeReducer from "./slices/subscopeSlice";
 import purchaseOrderReducer from "./slices/purchaseOrderSlice";
 import specificationReducer from "./slices/specificationSlice";
 import authReducer from "./slices/authSlice";
+import dashboardReducer from "./slices/dashboardSlice";
+import permissionReducer from "./slices/permissionSlice";
 
 const authPersistConfig = {
   key: "auth",
@@ -34,8 +37,11 @@ const rootReducer = combineReducers({
   microsoftTeam: microsoftTeamReducer,
   employee: employeeReducer,
   scope: scopeReducer,
+  subscope: subscopeReducer,
   purchaseOrder: purchaseOrderReducer,
   specification: specificationReducer,
+  dashboard: dashboardReducer,
+  permission: permissionReducer,
 });
 
 export const store = configureStore({

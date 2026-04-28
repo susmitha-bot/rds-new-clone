@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { useNavigate } from "react-router-dom"
 import { createCustomer } from "@/store/slices/customerSlice"
 import { useAppDispatch } from "@/store/hooks"
+import { PhoneInput } from "@/components/common/PhoneInput"
 import { toast } from "sonner"
 
 const CustomerCreationForm = ({
@@ -306,7 +307,7 @@ const CustomerCreationForm = ({
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-bold text-slate-500">Phone</Label>
-                    <Input value={contact.phone} onChange={(e) => handleContactChange(contact.id, "phone", e.target.value)} placeholder="+1 (555) 000-0000" className="h-11 rounded-xl" />
+                    <PhoneInput value={contact.phone} onChange={(val) => handleContactChange(contact.id, "phone", val)} className="w-full" />
                   </div>
                 </div>
               </CardContent>

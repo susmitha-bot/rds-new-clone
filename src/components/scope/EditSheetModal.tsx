@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react"
 import { useAppDispatch } from "@/store/hooks"
 import { updateSheet, fetchSheets } from "@/store/slices/scopeSlice"
+import { updateSubscopeSheet, fetchSubscopeSheets } from "@/store/slices/subscopeSlice"
 import { toast } from "sonner"
 
 import {
@@ -21,6 +22,7 @@ interface EditSheetModalProps {
   projectId: string
   scopeId: string
   scopeType: string
+  context?: "scope" | "subscope"
 }
 
 const emptyForm = {
@@ -34,7 +36,7 @@ const emptyForm = {
   transmital_ref: "",
 }
 
-export default function EditSheetModal({ sheet, onClose, projectId, scopeId, scopeType }: EditSheetModalProps) {
+export default function EditSheetModal({ sheet, onClose, projectId, scopeId, scopeType, context = "scope" }: EditSheetModalProps) {
   const dispatch = useAppDispatch()
   const [form, setForm] = useState(emptyForm)
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -66,23 +68,42 @@ export default function EditSheetModal({ sheet, onClose, projectId, scopeId, sco
     if (!sheet) return
     setIsSubmitting(true)
     try {
-      await dispatch(updateSheet({
-        projectId,
-        scopeId,
-        sheetId: sheet.id,
-        scopeType,
-        payload: {
-          sheet_name: form.sheet_name,
-          drawing_number: form.drawing_number,
-          drawing_category: form.drawing_category,
-          drawing_description: form.drawing_description,
-          ...(form.target_submission_date && { target_submission_date: `${form.target_submission_date}T00:00:00Z` }),
-          ...(form.actual_submission_date && { actual_submission_date: `${form.actual_submission_date}T00:00:00Z` }),
-          transmital_ref: form.transmital_ref,
-          price: parseFloat(form.price) || 0,
-        },
-      })).unwrap()
-      await dispatch(fetchSheets({ projectId, scopeId, scopeType }))
+      if (context === "subscope") {
+        await dispatch(updateSubscopeSheet({
+          subtaskId: scopeId,
+          sheetId: sheet.id,
+          scopeType: scopeType,
+          payload: {
+            sheet_name: form.sheet_name,
+            drawing_number: form.drawing_number,
+            drawing_category: form.drawing_category,
+            drawing_description: form.drawing_description,
+            ...(form.target_submission_date && { target_submission_date: `${form.target_submission_date}T00:00:00Z` }),
+            ...(form.actual_submission_date && { actual_submission_date: `${form.actual_submission_date}T00:00:00Z` }),
+            transmital_ref: form.transmital_ref,
+            price: parseFloat(form.price) || 0,
+          },
+        })).unwrap()
+        await dispatch(fetchSubscopeSheets({ subtaskId: scopeId, scopeType: scopeType }))
+      } else {
+        await dispatch(updateSheet({
+          projectId,
+          scopeId,
+          sheetId: sheet.id,
+          scopeType,
+          payload: {
+            sheet_name: form.sheet_name,
+            drawing_number: form.drawing_number,
+            drawing_category: form.drawing_category,
+            drawing_description: form.drawing_description,
+            ...(form.target_submission_date && { target_submission_date: `${form.target_submission_date}T00:00:00Z` }),
+            ...(form.actual_submission_date && { actual_submission_date: `${form.actual_submission_date}T00:00:00Z` }),
+            transmital_ref: form.transmital_ref,
+            price: parseFloat(form.price) || 0,
+          },
+        })).unwrap()
+        await dispatch(fetchSheets({ projectId, scopeId, scopeType }))
+      }
       toast.success("Sheet updated successfully.")
       onClose()
     } catch (err: any) {

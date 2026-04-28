@@ -16,7 +16,7 @@ const CustomTooltip = ({ active, payload }: any) => {
   if (active && payload && payload.length) {
     const data = payload[0].payload
     const totalCap = data.baseBudget
-    const percentUsed = (data.usedBudget / totalCap) * 100
+    const percentUsed = totalCap > 0 ? (data.usedBudget / totalCap) * 100 : 0
     const isOver = percentUsed > 70
 
     return (
@@ -62,7 +62,7 @@ const ProjectBudgetDash = ({ data }: { data: any[] }) => {
           <Bar dataKey="usedBudget" barSize={15} >
             {data.map((entry, index) => {
               const totalCap = entry.baseBudget
-              const percentUsed = (entry.usedBudget / totalCap) * 100
+              const percentUsed = totalCap > 0 ? (entry.usedBudget / totalCap) * 100 : 0
 
               // Color Logic: > 70%: Red (#EF4444), Else: Teal (#14B8A6)
               const fillColor = percentUsed > 70 ? "#EF4444" : "#14B8A6"

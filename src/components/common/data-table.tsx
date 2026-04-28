@@ -152,46 +152,23 @@ const columns: ColumnDef<ProjectMetric>[] = [
   {
     accessorKey: "primaryTasks",
     header: "Primary Scopes",
+    cell: ({ row }) => row.original.primaryTasks || <span className="text-muted-foreground">N/A</span>,
   },
   {
     accessorKey: "projectManager",
     header: "Project Manager",
     cell: ({ row }) => {
-      const isAssigned = row.original.projectManager !== ""
-
-      if (isAssigned) {
-        return (
-          <div className="flex items-center gap-2">
-            <div className="h-6 w-6 rounded-full bg-muted flex items-center justify-center text-[10px] font-bold">
-              {row.original.projectManager.charAt(0)}
-            </div>
-            {row.original.projectManager}
-          </div>
-        )
-      }
+      const name = row.original.projectManager
+      if (!name) return <span className="text-muted-foreground">N/A</span>
       return (
-        <div className="flex flex-col gap-3">
-          <Label htmlFor={`${row.original.id}-projectManager`} className="sr-only">
-            Project Manager
-          </Label>
-          <Select>
-            <SelectTrigger
-              className="w-38 **:data-[slot=select-value]:block **:data-[slot=select-value]:truncate"
-              size="sm"
-              id={`${row.original.id}-projcetmanger`}
-            >
-              <SelectValue placeholder="Assign Project Manager" />
-            </SelectTrigger>
-            <SelectContent align="end">
-              <SelectItem value="Eddie Lake">Eddie Lake</SelectItem>
-              <SelectItem value="Jamik Tashpulatov">
-                Jamik Tashpulatov
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </div>)
-
-    }
+        <div className="flex items-center gap-2">
+          <div className="h-6 w-6 rounded-full bg-muted flex items-center justify-center text-[10px] font-bold">
+            {name.charAt(0)}
+          </div>
+          {name}
+        </div>
+      )
+    },
   },
 ]
 
@@ -226,6 +203,7 @@ export function DataTable({
   data: z.infer<typeof schema>[]
 }) {
   const [data, setData] = React.useState(() => initialData)
+  React.useEffect(() => { setData(initialData) }, [initialData])
   const [rowSelection, setRowSelection] = React.useState({})
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>({})
@@ -243,6 +221,7 @@ export function DataTable({
     useSensor(TouchSensor, {}),
     useSensor(KeyboardSensor, {})
   )
+  const navigate = useNavigate()
 
   const dataIds = React.useMemo<UniqueIdentifier[]>(
     () => data?.map(({ id }) => id) || [],
@@ -286,7 +265,7 @@ export function DataTable({
   }
 
   return (
-    <Card className="w-full h-full">
+    <Card className="w-full h-full flex flex-col">
       <CardHeader className="flex flex-col items-start gap-4 space-y-0 pb-6 sm:flex-row">
         <div className="grid flex-1 gap-1">
 
@@ -328,13 +307,13 @@ export function DataTable({
                 })}
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button variant="outline" size="sm" className="ml-2">
+          <Button onClick={()=> navigate("/create/newproject")} variant="outline" size="sm" className="ml-2">
             <IconPlus />
             <span className="hidden lg:inline">Add Project</span>
           </Button>
         </CardAction>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex-1 min-h-0">
 
         <Tabs
           defaultValue="outline"
@@ -373,7 +352,7 @@ export function DataTable({
             value="outline"
             className="relative flex flex-col gap-4 overflow-auto "
           >
-            <div className="overflow-hidden rounded-lg border">
+            <div className="overflow-hidden rounded-lg border max-h-75 overflow-y-auto">
               <DndContext
                 collisionDetection={closestCenter}
                 modifiers={[restrictToVerticalAxis]}
@@ -431,7 +410,7 @@ export function DataTable({
               </div>
               <div className="flex w-full items-center gap-8 lg:w-fit">
                 <div className="hidden items-center gap-2 lg:flex">
-                  <Label htmlFor="rows-per-page" className="text-sm font-medium">
+                  <Label htmlFor="rows-per-page" className="text-sm font-medium whitespace-nowrap">
                     Rows per page
                   </Label>
                   <Select

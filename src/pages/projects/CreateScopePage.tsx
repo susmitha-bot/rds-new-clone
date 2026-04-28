@@ -29,16 +29,18 @@ import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { Slider } from "@/components/ui/slider"
 import { toast } from "sonner"
-import { useAppDispatch } from "@/store/hooks"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { createScope, importSheets } from "@/store/slices/scopeSlice"
 
 export default function CreateScopePage() {
   const navigate = useNavigate()
   const { projectId = "" } = useParams<{ projectId: string }>()
-  const totalProjectBudget = 0
-  const alreadyAllocated = 0
 
   const dispatch = useAppDispatch()
+  const projectDetail = useAppSelector((state) => (state as any).project?.project)
+  const scopes = useAppSelector((state) => state.scope.scopes)
+  const totalProjectBudget: number = (projectDetail as any)?.contractAmount || 0
+  const alreadyAllocated: number = scopes.reduce((sum, s) => sum + ((s as any).initial_fund || 0), 0)
   const [loading, setLoading] = useState(false)
 
   // Identity fields
@@ -290,7 +292,7 @@ export default function CreateScopePage() {
                   >
                     <div className="flex items-center gap-3">
                       <FileText size={18} />
-                      <span className="text-sm font-medium">2D Sheets</span>
+                      <span className="text-sm font-medium">2D Model</span>
                     </div>
                     {scopeType === "Sheets" && <Check size={16} className="text-slate-900" />}
                   </button>
@@ -476,7 +478,6 @@ export default function CreateScopePage() {
                                 className="h-9 border-slate-200 text-xs"
                               />
                               <Input
-                                type="number"
                                 placeholder="Drawing No."
                                 value={sheet.drawing_number}
                                 onChange={(e) => updateSheetDetail(i, "drawing_number", e.target.value)}

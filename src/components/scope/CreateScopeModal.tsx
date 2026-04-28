@@ -82,7 +82,6 @@ export default function CreateScopeModal({
   const totalScopeValue = baseAmount + variation
   const pmVisibleAmount = totalScopeValue * (visibilityPercent / 100)
   const isOverBudget = totalScopeValue > remainingBudget
-  console.log(hourlyPrice);
 
   const fmt = (val: number) =>
     new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 }).format(val)
@@ -142,7 +141,7 @@ export default function CreateScopeModal({
                   >
                     <div className="flex items-center gap-3">
                       <FileText size={18} />
-                      <span className="text-sm font-medium">2D Sheets</span>
+                      <span className="text-sm font-medium">2D Model</span>
                     </div>
                     {scopeType === "Sheets" && <Check size={16} className="text-slate-900" />}
                   </button>
@@ -359,6 +358,7 @@ export default function CreateScopeModal({
                     <Input
                       type="number"
                       placeholder="0.00"
+                      value={hourlyPrice || ""}
                       onChange={(e) => setHourlyPrice(Number(e.target.value))}
                       className="pl-7 h-10 bg-white border-slate-200 font-medium"
                     />

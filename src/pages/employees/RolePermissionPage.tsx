@@ -68,6 +68,7 @@ import {
 import { DataTableFilterHub } from "@/components/common/data-table-filter-hub"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchRoleList, createRole, updateRole, deleteRole } from "@/store/slices/rolesSlice"
+import { fetchPermissions, clearPermissions, togglePermission } from "@/store/slices/permissionSlice"
 import { toast } from "sonner"
 import { useDebounce } from "@/hooks/use-debounce"
 
@@ -137,6 +138,17 @@ export default function RolePermissionPage() {
   const [openDropdownId, setOpenDropdownId] = useState<number | string | null>(null);
 
   const { roles: fetchedRoles, loading, totalPages, totalRoles } = useAppSelector((state) => state.roles);
+  const { permissions: apiPermissions, loading: permissionsLoading } = useAppSelector((state) => state.permission);
+
+  // Group flat permissions by moduleName — preserves insertion order from API
+  const permissionsByModule = useMemo(() => {
+    const map = new Map<string, typeof apiPermissions>();
+    for (const perm of apiPermissions) {
+      if (!map.has(perm.moduleName)) map.set(perm.moduleName, []);
+      map.get(perm.moduleName)!.push(perm);
+    }
+    return map;
+  }, [apiPermissions]);
 
   // Define Columns for Headless Table (Filters only)
   const columns = useMemo<ColumnDef<Role>[]>(() => [
@@ -178,15 +190,24 @@ export default function RolePermissionPage() {
     return vals.length === 1 ? vals[0] : "all"; // Backend supports single status for now
   }, [columnFilters]);
 
-  // Effect to fetch roles on mount and when search/filter/page changes
+  // Fetch roles list
   React.useEffect(() => {
-    dispatch(fetchRoleList({ 
-      page: pageIndex + 1, 
-      limit: pageSize, 
+    dispatch(fetchRoleList({
+      page: pageIndex + 1,
+      limit: pageSize,
       search: debouncedSearch,
       status: statusValue
     }));
   }, [dispatch, debouncedSearch, statusValue, pageIndex]);
+
+  // Fetch permissions for the selected role; clear when navigating back
+  React.useEffect(() => {
+    if (roleId) {
+      dispatch(fetchPermissions(Number(roleId)));
+    } else {
+      dispatch(clearPermissions());
+    }
+  }, [dispatch, roleId]);
 
   // Merge and Sort Roles: "Administrator" goes first, then follow backend order
   const roles = useMemo(() => {
@@ -231,22 +252,12 @@ export default function RolePermissionPage() {
     saveTimeoutRef.current = setTimeout(() => setIsSaving(false), 2000);
   };
 
-  const handleTogglePermission = (permId: string) => {
+  const handleTogglePermission = (assignmentId: number, permissionId: number, currentIsEnabled: boolean) => {
     if (!selectedRole || selectedRole.isSystem) return;
-    
-    const hasPerm = selectedRole.permissions?.includes(permId);
-    const newPerms = hasPerm 
-      ? selectedRole.permissions?.filter(p => p !== permId)
-      : [...(selectedRole.permissions || []), permId];
-    
-    dispatch(updateRole({ 
-      id: Number(selectedRole.id), 
-      payload: { permissions: newPerms } as any // Note: Assuming backend might support this later
-    })).unwrap()
-    .then(() => {
-      triggerSaveIndicator();
-    })
-    .catch(() => toast.error("Failed to update permissions"));
+    dispatch(togglePermission({ assignmentId, permissionId, currentIsEnabled }))
+      .unwrap()
+      .then(() => triggerSaveIndicator())
+      .catch(() => toast.error("Failed to update permission"));
   };
 
   const handleDashboardChange = (dashboard: DashboardType) => {
@@ -309,9 +320,6 @@ export default function RolePermissionPage() {
       .finally(() => setIsDeleting(false));
   };
 
-  const currentDashboardPerms = selectedRole 
-    ? PERMISSION_DEFS.filter(p => p.dashboard === selectedRole.dashboard)
-    : [];
 
   return (
     <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
@@ -367,7 +375,7 @@ export default function RolePermissionPage() {
 
      
 
-        <main className="flex flex-col gap-4 p-6 pb-0 max-w-350 mx-auto w-full h-[calc(100vh-48px)] overflow-hidden shadow-none">
+        <main className="flex flex-col gap-4 p-6 pb-6 max-w-350 mx-auto w-full h-[calc(100vh-48px)] overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent shadow-none">
 
               {/* VIEW 1: ROLE LIST (Shown when no permission param) */}
               {!roleId && (
@@ -441,7 +449,7 @@ export default function RolePermissionPage() {
                   </div>
                 </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 lg:max-h-[65vh] 2xl:max-h-full  overflow-y-auto gap-4 pt-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 overflow-y-auto gap-4 pt-4">
                     {roles.map((role) => {
                       const rolePermsCount = PERMISSION_DEFS.filter(p => p.dashboard === role.dashboard).length;
                       const hasFullAccess = (role.permissions?.length || 0) === rolePermsCount && rolePermsCount > 0;
@@ -778,29 +786,58 @@ export default function RolePermissionPage() {
                         Toggle specific actions allowed within the {selectedRole.dashboard}.
                       </p>
                     </div>
-                    
-                    <div className="bg-white rounded-xl border shadow-sm overflow-hidden divide-y divide-slate-100">
-                      {currentDashboardPerms.length > 0 ? (
-                        currentDashboardPerms.map((perm) => (
-                          <div key={perm.id} className="flex items-center justify-between p-5 hover:bg-slate-50/50 transition-colors">
-                            <div className="flex flex-col">
-                              <span className="text-sm font-semibold text-slate-900">{perm.label}</span>
-                              <span className="text-xs text-slate-500">{perm.description}</span>
+
+                    {permissionsLoading ? (
+                      <div className="bg-white rounded-xl border shadow-sm overflow-hidden divide-y divide-slate-100">
+                        {Array.from({ length: 6 }).map((_, i) => (
+                          <div key={i} className="flex items-center justify-between p-5">
+                            <div className="flex flex-col gap-2">
+                              <div className="h-3.5 w-40 bg-slate-100 rounded animate-pulse" />
+                              <div className="h-2.5 w-64 bg-slate-50 rounded animate-pulse" />
                             </div>
-                            <Switch 
-                              checked={selectedRole.permissions?.includes(perm.id)}
-                              onCheckedChange={() => handleTogglePermission(perm.id)}
-                              disabled={selectedRole.isSystem}
-                              className="data-[state=checked]:bg-slate-900"
-                            />
+                            <div className="h-5 w-9 bg-slate-100 rounded-full animate-pulse" />
                           </div>
-                        ))
-                      ) : (
-                        <div className="p-8 text-center text-slate-500 text-sm">
-                          No permissions available for this dashboard type.
-                        </div>
-                      )}
-                    </div>
+                        ))}
+                      </div>
+                    ) : permissionsByModule.size > 0 ? (
+                      <div className="flex flex-col gap-6">
+                        {Array.from(permissionsByModule.entries()).map(([moduleName, perms]) => (
+                          <div key={moduleName}>
+                            <div className="flex items-center gap-3 mb-3">
+                              <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                                {moduleName}
+                              </h4>
+                              <div className="flex-1 h-px bg-slate-100" />
+                              <span className="text-[10px] font-medium text-slate-300">
+                                {perms.filter(p => p.isEnabled).length}/{perms.length}
+                              </span>
+                            </div>
+                            <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden divide-y divide-slate-50">
+                              {perms.map((perm) => (
+                                <div key={perm.id} className="flex items-center justify-between px-5 py-3.5 hover:bg-slate-50/50 transition-colors">
+                                  <div className="flex flex-col">
+                                    <span className="text-sm font-semibold text-slate-900">{perm.name}</span>
+                                    {perm.description && (
+                                      <span className="text-xs text-slate-400">{perm.description}</span>
+                                    )}
+                                  </div>
+                                  <Switch
+                                    checked={perm.isEnabled}
+                                    onCheckedChange={() => handleTogglePermission(perm.id, perm.permissionId, perm.isEnabled)}
+                                    disabled={selectedRole.isSystem}
+                                    className="data-[state=checked]:bg-slate-900 cursor-pointer"
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="bg-white rounded-xl border border-slate-100 p-8 text-center text-slate-500 text-sm">
+                        No permissions available for this role.
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
