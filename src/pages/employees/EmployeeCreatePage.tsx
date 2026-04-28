@@ -11,18 +11,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { PhoneInput } from "@/components/common/PhoneInput"
 import { Upload, Loader2, Camera, Trash2 } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { useAppDispatch } from "@/store/hooks"
 import { createEmployee } from "@/store/slices/employeeslice"
 import { fetchRoleList as fetchRolesList } from "@/store/slices/rolesSlice"
 import { toast } from "sonner"
 import { LogoCropperModal } from "@/components/companies/LogoCropperModal"
 import { EmployeeSearchSelect } from "@/components/employees/EmployeeSearchSelect"
+import { RoleSearchSelect } from "@/components/employees/RoleSearchSelect"
 import { CreationSuccessDialog } from "@/components/common/CreationSuccessDialog"
 
 export default function EmployeeCreatePage() {
     const navigate = useNavigate()
     const dispatch = useAppDispatch()
-    const { roles } = useAppSelector((state) => state.roles) || { roles: [] }
 
     useEffect(() => {
         dispatch(fetchRolesList({}))
@@ -317,15 +317,11 @@ export default function EmployeeCreatePage() {
                                     </div>
                                     <div className="space-y-2">
                                         <Label className="text-xs font-semibold text-slate-600 flex gap-1">Role <span className="text-red-500">*</span></Label>
-                                        <Select value={form.roleId} onValueChange={(v) => handleChange("roleId", v)}>
-                                            <SelectTrigger className="rounded-md border-slate-200"><SelectValue placeholder="Select Role" /></SelectTrigger>
-                                            <SelectContent>
-                                                {roles?.map((r: any) => (
-                                                    <SelectItem key={r.id} value={String(r.id)}>{r.title || r.name}</SelectItem>
-                                                ))}
-                                                {roles.length === 0 && <SelectItem value="2">Default QA Lead</SelectItem>}
-                                            </SelectContent>
-                                        </Select>
+                                        <RoleSearchSelect
+                                            value={form.roleId}
+                                            onChange={(v) => handleChange("roleId", v)}
+                                            error={errors.roleId}
+                                        />
                                         {errors.roleId && <span className="text-xs text-red-500">{errors.roleId}</span>}
                                     </div>
                                     <div className="space-y-2">

@@ -1,13 +1,14 @@
 import { useState, useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { 
-    createSpecification, 
-    getSpecifications, 
-    createCustomField, 
-    updateCustomFieldOption, 
-    fetchAssetTypes, 
-    createAssetType, 
-    deleteAssetType 
+import {
+    createSpecification,
+    getSpecifications,
+    createCustomField,
+    deleteCustomField,
+    updateCustomFieldOption,
+    fetchAssetTypes,
+    createAssetType,
+    deleteAssetType
 } from "@/store/slices/specificationSlice";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -104,6 +105,7 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
     });
     const [newOptionName, setNewOptionName] = useState("");
     const [newOptionValue, setNewOptionValue] = useState("");
+    const [deleteConfirmFieldId, setDeleteConfirmFieldId] = useState<string | null>(null);
 
     const dispatch = useAppDispatch();
     const { specifications, assetTypes } = useAppSelector((state) => state.specification) || { specifications: [], assetTypes: [] };
@@ -337,11 +339,25 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
         });
     };
 
-    const removeCustomField = (id: string) => {
-        const updatedFields = values.customFields.filter(f => f.id !== id);
-        onChange({ ...values, customFields: updatedFields });
-        
-        // Deletion of custom fields on the API not specified, ignoring backend sync for removal now.
+    const removeCustomField = async (id: string) => {
+        const specDef = specifications.find((s: any) => s.specification === values.purchaseType);
+        if (specDef) {
+            const field = values.customFields.find(f => f.id === id);
+            if (field) {
+                const backendField = specDef.custom_properties?.find((p: any) => p.field_title === field.name);
+                if (backendField) {
+                    try {
+                        await dispatch(deleteCustomField({ specId: specDef.id, fieldId: backendField.id })).unwrap();
+                    } catch (error) {
+                        console.error("Failed to delete custom field:", error);
+                        toast.error("Failed to delete custom field");
+                        return;
+                    }
+                }
+            }
+        }
+        onChange({ ...values, customFields: values.customFields.filter(f => f.id !== id) });
+        setDeleteConfirmFieldId(null);
     };
 
     const updateCustomFieldValue = (id: string, val: any) => {
@@ -654,9 +670,25 @@ export function AssetForm({ values, onChange, existingAssets, isPO = false }: As
                                                     </button>
                                                 )}
                                             </div>
-                                                <button type="button" onClick={() => removeCustomField(field.id)} className="text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    <Trash2 className="h-3 w-3" />
-                                                </button>
+                                                <Popover open={deleteConfirmFieldId === field.id} onOpenChange={(open) => setDeleteConfirmFieldId(open ? field.id : null)}>
+                                                    <PopoverTrigger asChild>
+                                                        <button type="button" className="text-slate-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                            <Trash2 className="h-3 w-3" />
+                                                        </button>
+                                                    </PopoverTrigger>
+                                                    <PopoverContent className="w-56 p-4 shadow-xl" side="top" align="end" onInteractOutside={(e) => e.preventDefault()}>
+                                                        <div className="space-y-3">
+                                                            <div>
+                                                                <p className="text-[11px] font-semibold text-slate-800">Delete this field?</p>
+                                                                <p className="text-[10px] text-slate-500 mt-0.5">This action cannot be undone.</p>
+                                                            </div>
+                                                            <div className="flex items-center gap-2">
+                                                                <Button variant="ghost" size="sm" className="h-7 text-[10px] flex-1" onClick={() => setDeleteConfirmFieldId(null)}>Cancel</Button>
+                                                                <Button size="sm" className="h-7 text-[10px] flex-1 bg-[#EA9697]! hover:bg-[#e08081]! text-white border-none" onClick={() => removeCustomField(field.id)}>Delete</Button>
+                                                            </div>
+                                                        </div>
+                                                    </PopoverContent>
+                                                </Popover>
                                         </div>
                                         {field.fieldType === 'text' && (
                                             <Input

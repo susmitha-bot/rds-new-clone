@@ -2,6 +2,7 @@ import React, { Suspense } from "react"
 import { Routes, Route } from "react-router-dom";
 import SidebarLayout from "@/components/layout/SidebarLayout";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
+import ActivityPage from "./pages/activity/ActivityPage.tsx";
 
 // ---------- Lazy-loaded pages (code-split) ----------
 
@@ -133,6 +134,7 @@ export function App() {
           <Route path="/employees/:id/edit" element={<EmployeeEditPage />} />
           <Route path="/asset-registry" element={<AssetsPage />} />
           <Route path="/asset-registry/add" element={<AssetCreatePage />} />
+          <Route path="/asset-registry/:id/edit" element={<AssetCreatePage />} />
           <Route path="/assets/hr/*" element={<HrAssetDetailPage />} />
           <Route path="/vendors" element={<VendorsPage />} />
           <Route path="/vendor-create" element={<VendorCreatePage />} />
@@ -156,6 +158,7 @@ export function App() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/settings/po-approval" element={<POApprovalSettingsPage />} />
+          <Route path="/activity" element={<ActivityPage/>} />
         </Route>
 
         {/* ----------------  staff  ---------------------- */}
