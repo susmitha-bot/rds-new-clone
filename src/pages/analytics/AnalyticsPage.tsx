@@ -54,8 +54,8 @@ const getHeatColor = (value: number) => {
 }
 
 // ── Skeleton shimmer ──
-const Shimmer = ({ className }: { className?: string }) => (
-  <div className={`animate-pulse bg-slate-100 rounded ${className}`} />
+const Shimmer = ({ className, style }: { className?: string; style?: React.CSSProperties }) => (
+  <div className={`animate-pulse bg-slate-100 rounded ${className}`} style={style} />
 )
 
 const DONUT_COLORS = ["#b4c6d4", "#99d9cf", "#fcd5b0", "#c4b5a0", "#d4d4d8"]
@@ -75,8 +75,8 @@ const VENN_POPUP_COLORS = [
   "rgba(160,200,180,0.35)", "rgba(200,170,150,0.35)",
 ]
 
-function VennBubbles({ data }: { data: { company_id: number; company_name: string; count: number }[] }) {
-  const [hoveredId, setHoveredId] = React.useState<number | null>(null)
+function VennBubbles({ data }: { data: { company_id: string | number; company_name: string; count: number }[] }) {
+  const [hoveredId, setHoveredId] = React.useState<string | number | null>(null)
   const [moreOpen, setMoreOpen] = React.useState(false)
 
   const sorted = [...data].sort((a, b) => b.count - a.count)
@@ -274,9 +274,6 @@ export default function AnalyticsPage() {
   const invoiceTotal = totalInvoices?.total ?? 0
   const paidPct = invoiceTotal > 0 ? Math.round(((totalInvoices?.paid ?? 0) / invoiceTotal) * 100) : 0
   const pendingPct = invoiceTotal > 0 ? 100 - paidPct : 0
-
-  // Bubble sizing for projects by company (relative to max count)
-  const maxProjectCount = projectsByCompany.length > 0 ? Math.max(...projectsByCompany.map(p => p.count)) : 1
 
   // Vendor spend max for bar widths
   const maxVendorSpend = vendorSpend.length > 0 ? Math.max(...vendorSpend.map((v: any) => v.spend ?? 0)) : 1

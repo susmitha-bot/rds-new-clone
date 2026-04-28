@@ -7,7 +7,7 @@ import { fetchProjects } from "@/store/slices/projectSlice";
 import { fetchBankList } from "@/store/slices/bankslice";
 import { createInvoice, fetchScopeSubtaskHistory, clearHistoryEntries } from "@/store/slices/invoiceSlice";
 import { AppSidebar } from "@/components/layout/app-sidebar";
-import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
@@ -273,7 +273,7 @@ const InvoiceCreatePage = () => {
                                     <Popover open={projectOpen} onOpenChange={setProjectOpen}>
                                         <PopoverTrigger asChild>
                                             <button className="flex items-center justify-between w-full font-bold text-base text-slate-900 bg-slate-50 border border-slate-200 outline-none hover:bg-slate-100 transition-colors py-2 px-3 text-left rounded">
-                                                <span>{selectedProject?.project_name || selectedProject?.name || "Select Project..."}</span>
+                                                <span>{selectedProject?.projectTitle || "Select Project..."}</span>
                                                 <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
                                             </button>
                                         </PopoverTrigger>
@@ -301,7 +301,7 @@ const InvoiceCreatePage = () => {
                                     <Popover open={bankOpen} onOpenChange={setBankOpen}>
                                         <PopoverTrigger asChild>
                                             <button className="flex items-center justify-between w-full font-bold text-base text-slate-900 bg-slate-50 border border-slate-200 outline-none hover:bg-slate-100 transition-colors py-2 px-3 text-left rounded">
-                                                <span>{selectedBank?.bankName || "Select Bank..."}</span>
+                                                <span>{selectedBank?.name || "Select Bank..."}</span>
                                                 <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
                                             </button>
                                         </PopoverTrigger>
