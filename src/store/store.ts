@@ -16,6 +16,8 @@ import purchaseOrderReducer from "./slices/purchaseOrderSlice";
 import specificationReducer from "./slices/specificationSlice";
 import assetReducer from "./slices/assetSlice";
 import authReducer from "./slices/authSlice";
+import analyticsReducer from "./slices/analyticsSlice";
+import invoiceReducer from "./slices/invoiceSlice";
 
 const authPersistConfig = {
   key: "auth",
@@ -38,6 +40,8 @@ const rootReducer = combineReducers({
   purchaseOrder: purchaseOrderReducer,
   specification: specificationReducer,
   asset: assetReducer,
+  analytics: analyticsReducer,
+  invoice: invoiceReducer,
 });
 
 export const store = configureStore({
