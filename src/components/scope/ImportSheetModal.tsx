@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 interface ImportSheetModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  projectId?: string | number
   scopeId: string
   scopeType: string
   context?: "scope" | "subscope"

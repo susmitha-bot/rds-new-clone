@@ -1,29 +1,30 @@
 import { useState, useMemo } from "react";
-import { 
-  PieChart, 
-  Pie, 
-  Cell, 
-  Tooltip, 
-  ResponsiveContainer, 
-  BarChart, 
-  Bar, 
-  XAxis, 
+import {
+  PieChart,
+  Pie,
+  Cell,
+  Tooltip,
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
   YAxis,
-  Label, 
+  Label,
 } from "recharts";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { 
-  Select, 
-  SelectContent, 
-  SelectItem, 
-  SelectTrigger, 
-  SelectValue 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
 } from "@/components/ui/select";
 
 interface ProjectData {
   project: string;
   revenue: number;
   isOther?: boolean;
+  isDummy?: boolean;
 }
 
 interface StatisticProject {
@@ -45,6 +46,20 @@ interface RevenueDashboardProps {
   statistic?: StatisticData | null;
 }
 
+const TimeRangeSelect = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+  <Select value={value} onValueChange={onChange}>
+    <SelectTrigger>
+      <SelectValue placeholder="Select Month" />
+    </SelectTrigger>
+    <SelectContent>
+      <SelectItem value="this-month">This Month</SelectItem>
+      <SelectItem value="past-3">Past 3 Months</SelectItem>
+      <SelectItem value="past-6">Past 6 Months</SelectItem>
+      <SelectItem value="past-year">Past Year</SelectItem>
+    </SelectContent>
+  </Select>
+);
+
 export default function RevenueDashboard({ statistic }: RevenueDashboardProps) {
   const [timeRange, setTimeRange] = useState("this-month");
 
@@ -53,32 +68,33 @@ export default function RevenueDashboard({ statistic }: RevenueDashboardProps) {
     [statistic]
   );
 
-  const { donutData, othersData, totalRevenue } = useMemo(() => {
+  const { donutData, othersData, totalRevenue, isZeroRevenue } = useMemo(() => {
     const sorted = [...rawData].sort((a, b) => b.revenue - a.revenue);
     const topFive = sorted.slice(0, 5);
     const others = sorted.slice(5);
     const othersSum = others.reduce((sum, item) => sum + item.revenue, 0);
-    
-    // Explicitly typing this array as ProjectData[]
-    const finalDonutData: ProjectData[] = [
-      ...topFive, 
-      { project: "Other Projects", revenue: othersSum, isOther: true }
-    ];
+    const total = sorted.reduce((sum, item) => sum + item.revenue, 0);
+
+    const finalDonutData: ProjectData[] = others.length > 0
+      ? [...topFive, { project: "Other Projects", revenue: othersSum, isOther: true }]
+      : topFive;
 
     return {
       donutData: finalDonutData,
       othersData: others,
-      totalRevenue: sorted.reduce((sum, item) => sum + item.revenue, 0)
+      totalRevenue: total,
+      isZeroRevenue: total === 0 && sorted.length > 0,
     };
   }, [rawData]);
 
   const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {
       const data: ProjectData = payload[0].payload;
+      if (data.isDummy) return null;
       if (data.isOther) {
         return (
           <div className="bg-white p-4 border rounded-xl shadow-2xl w-72">
-            <p className="text-[10px] font-bold mb-2 uppercase text-gray-400">22 Other Projects</p>
+            <p className="text-[10px] font-bold mb-2 uppercase text-gray-400">Other Projects</p>
             <div className="h-64 w-full">
               <ResponsiveContainer>
                 <BarChart data={othersData} layout="vertical">
@@ -101,81 +117,113 @@ export default function RevenueDashboard({ statistic }: RevenueDashboardProps) {
     return null;
   };
 
+  // State 1: API hasn't returned anything yet — no selector, minimal card
+  if (!statistic) {
+    return (
+      <Card className="w-full mx-auto bg-white">
+        <CardHeader className="flex flex-row items-center justify-between pb-6">
+          <h2 className="text-xl font-bold text-gray-900">Statistic</h2>
+        </CardHeader>
+        <CardContent className="flex flex-col items-center justify-center h-48 gap-3 text-gray-400">
+          <svg className="h-10 w-10 text-gray-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z" />
+            <path strokeLinecap="round" strokeLinejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z" />
+          </svg>
+          <p className="text-sm font-medium text-gray-400">No statistic data</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // State 2: API responded but zero projects in this period — selector visible so user can switch
+  if (donutData.length === 0) {
+    return (
+      <Card className="w-full mx-auto bg-white">
+        <CardHeader className="flex flex-row items-center justify-between pb-6">
+          <h2 className="text-xl font-bold text-gray-900">Statistic</h2>
+          <TimeRangeSelect value={timeRange} onChange={setTimeRange} />
+        </CardHeader>
+        <CardContent className="flex flex-col items-center justify-center h-48 gap-3 text-gray-400">
+          <svg className="h-10 w-10 text-gray-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3v11.25A2.25 2.25 0 006 16.5h12M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5H6m12.75-12.75v4.5m0 0h-4.5" />
+          </svg>
+          <p className="text-sm font-medium text-gray-400">No projects in this period</p>
+          <p className="text-xs text-gray-300">Try selecting a different time range</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // State 3: Projects exist but all revenue is 0 — inject a dummy ring so the chart is visible
+  // Legend still renders accurately with 0% / $0M values
+  const chartData: ProjectData[] = isZeroRevenue
+    ? [{ project: "__dummy__", revenue: 1, isDummy: true }]
+    : donutData;
+
   return (
-    <Card className="w-full mx-auto bg-white  ">
+    <Card className="w-full mx-auto bg-white">
       <CardHeader className="flex flex-row items-center justify-between pb-6">
         <h2 className="text-xl font-bold text-gray-900">Statistic</h2>
-        <Select value={timeRange} onValueChange={setTimeRange}>
-          <SelectTrigger >
-            <SelectValue placeholder="Select Month" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="this-month">This Month</SelectItem>
-            <SelectItem value="past-3">Past 3 Months</SelectItem>
-            <SelectItem value="past-6">Past 6 Months</SelectItem>
-            <SelectItem value="past-year">Past Year</SelectItem>
-          </SelectContent>
-        </Select>
+        <TimeRangeSelect value={timeRange} onChange={setTimeRange} />
       </CardHeader>
 
       <CardContent className="px-6">
-        {/* Toggle Style Tabs */}
-        {/* <div className="flex gap-10 mb-8 border-b border-gray-100 relative">
-          <button className="pb-3 text-sm font-bold border-b-2 border-gray-500 text-gray-900">
-            Revenue <span className="text-gray-400 font-normal ml-1">(${(totalRevenue/1000000000).toFixed(1)}B)</span>
-          </button>
-          <button className="pb-3 text-sm font-medium text-gray-400">
-            Expense <span className="ml-1">($0.8B)</span>
-          </button>
-        </div> */}
+        <div className="flex flex-col lg:flex-row xl:flex-col justify-center items-center gap-12">
+          {/* Donut Chart */}
+          <div className="h-60 w-60 lg:h-75 lg:w-75 xl:h-50 xl:w-50 shrink-0 flex justify-center items-center">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={chartData}
+                  innerRadius={65}
+                  outerRadius={100}
+                  paddingAngle={isZeroRevenue ? 0 : 3}
+                  dataKey="revenue"
+                  stroke="none"
+                  isAnimationActive={!isZeroRevenue}
+                >
+                  {chartData.map((_, index) => (
+                    <Cell
+                      key={index}
+                      fill={isZeroRevenue ? "#e5e7eb" : GRAY_COLORS[index % GRAY_COLORS.length]}
+                    />
+                  ))}
+                  <Label
+                    position="center"
+                    content={({ viewBox }: any) => (
+                      <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
+                        <tspan x={viewBox.cx} dy="-0.5em" fill="#9ca3af" fontSize={10} fontWeight={500}>
+                          Total Revenue
+                        </tspan>
+                        <tspan x={viewBox.cx} dy="1.2em" fill="#111827" fontSize={18} fontWeight={700}>
+                          {isZeroRevenue ? "$0" : `$${(totalRevenue / 1000000000).toFixed(1)}B`}
+                        </tspan>
+                      </text>
+                    )}
+                  />
+                </Pie>
+                {!isZeroRevenue && <Tooltip content={<CustomTooltip />} />}
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
 
-        <div className="flex flex-col lg:flex-row xl:flex-col  justify-center items-center gap-12">
-          {/* Donut Chart Section */}
-       <div className="h-[240px] w-[240px] lg:h-[300px] lg:w-[300px] xl:h-[200px] xl:w-[200px] flex-shrink-0 flex justify-center items-center">
-    <ResponsiveContainer width="100%" height="100%">
-      <PieChart>
-        <Pie
-          data={donutData}
-          innerRadius={65}   // Slightly reduced radius for smaller size
-          outerRadius={100}  // Slightly reduced radius for smaller size
-          paddingAngle={3}
-          dataKey="revenue"
-          stroke="none"
-        >
-          {donutData.map((_, index) => (
-            <Cell key={index} fill={GRAY_COLORS[index % GRAY_COLORS.length]} />
-          ))}
-          <Label
-            position="center"
-            content={({ viewBox }: any) => (
-              <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
-                <tspan x={viewBox.cx} dy="-0.5em" className="fill-gray-400 text-[10px] font-medium uppercase tracking-wider">Total Revenue</tspan>
-                <tspan x={viewBox.cx} dy="1.2em" className="fill-gray-900 text-xl font-bold">
-                  ${(totalRevenue / 1000000000).toFixed(1)}B
-                </tspan>
-              </text>
-            )}
-          />
-        </Pie>
-        <Tooltip content={<CustomTooltip />} />
-      </PieChart>
-    </ResponsiveContainer>
-  </div>
-          {/* Legend Grid - Side by Side using Flex Wrap */}
+          {/* Legend — always uses real donutData, never the dummy */}
           <div className="flex flex-wrap gap-x-4 gap-y-4 w-full">
             {donutData.map((entry, index) => {
-              const percentage = ((entry.revenue / totalRevenue) * 100).toFixed(0);
+              const percentage = totalRevenue > 0
+                ? ((entry.revenue / totalRevenue) * 100).toFixed(0)
+                : "0";
               return (
-                <div 
-                  key={index} 
+                <div
+                  key={index}
                   className="flex items-center justify-between min-w-55 flex-1 bg-gray-50/50 p-3 rounded-2xl"
                 >
                   <div className="flex items-center gap-3">
-                    <div 
+                    <div
                       className="w-10 h-8 rounded-lg flex items-center justify-center text-[10px] font-bold"
-                      style={{ 
-                        backgroundColor: GRAY_COLORS[index % GRAY_COLORS.length], 
-                        color: index < 3 ? 'white' : 'black' 
+                      style={{
+                        backgroundColor: GRAY_COLORS[index % GRAY_COLORS.length],
+                        color: index < 3 ? "white" : "black",
                       }}
                     >
                       {percentage}%

@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react"
 import { useParams } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchScopeById, createTechnicalUpdate, fetchTechnicalUpdates, deleteTechnicalUpdate, updateTechnicalUpdate, type TechnicalUpdate, addScopeAssignees, removeScopeAssignees, fetchActivityClaims, createActivityClaim, deleteActivityClaim, updateActivityClaim, updateActivityClaimStatus, type ActivityClaim } from "@/store/slices/scopeSlice"
+import { fetchScopeById, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus } from "@/store/slices/scopeSlice"
 import { fetchSubscopes, addSubscopeAssignees, removeSubscopeAssignees, fetchSubscopeSheets, deleteSubscopeSheet, updateSubscopeSheetStatus, fetchSubscopeSheetStatuses } from "@/store/slices/subscopeSlice"
 import CreateSheetModal from "@/components/scope/CreateSheetModal"
 import EditSheetModal from "@/components/scope/EditSheetModal"
@@ -14,9 +14,7 @@ import {
   Target,
   Plus,
   UserPlus,
-  BadgeCheck,
   Trash2,
-  Briefcase,
   Layers,
   Clock,
   CheckCircle2,
@@ -49,7 +47,6 @@ import {
 } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
@@ -75,8 +72,6 @@ import {
   IconChevronRight,
   IconChevronsRight,
 } from "@tabler/icons-react"
-import { AlertCircle } from "lucide-react"
-
 const formatSheetDate = (date: string | null | undefined) => {
   if (!date) return "N/A"
   const d = date.split("T")[0]
@@ -84,19 +79,6 @@ const formatSheetDate = (date: string | null | undefined) => {
   return d
 }
 
-const avatarImgs: Record<string, string> = {
-  "MV": "https://i.pravatar.cc/150?u=a042581f4e29026704d",
-  "SC": "https://i.pravatar.cc/150?u=a042581f4e29026704e",
-  "AT": "https://i.pravatar.cc/150?u=a042581f4e29026704f",
-  "AN": "https://i.pravatar.cc/150?u=a042581f4e29026704g",
-  "JD": "https://i.pravatar.cc/150?u=a042581f4e29026704h",
-  "RK": "https://i.pravatar.cc/150?u=a042581f4e29026704i",
-}
-
-const availableUsers = [
-  { id: 101, name: "John Doe", code: "RDS0200", defaultRole: "BIM Coordinator", avatar: "JD" },
-  { id: 102, name: "Rahul Kumar", code: "RDS0201", defaultRole: "Junior Modeler", avatar: "RK" },
-]
 
 export default function SubscopeDetailPage() {
   const { projectId, scopeId, subscopeId } = useParams()
@@ -118,7 +100,7 @@ export default function SubscopeDetailPage() {
   // ── Dynamic Assignees ──────────────────────────────────────────────────
   const subscopeAssignees = useMemo(() => (currentSubscope?.assignees || []), [currentSubscope])
   const [empList, setEmpList] = useState<any[]>([])
-  const [empFetching, setEmpFetching] = useState(false)
+  const [empFetching] = useState(false)
   const [empSearch, setEmpSearch] = useState("")
   const [addingEmpId, setAddingEmpId] = useState<number | null>(null)
   const [removingAssigneeId, setRemovingAssigneeId] = useState<number | null>(null)

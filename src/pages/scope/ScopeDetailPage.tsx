@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react"
 import { useParams } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchScopeById, fetchSheets, deleteSheet, fetchSheetStatuses, updateSheetStatus, createTechnicalUpdate, fetchTechnicalUpdates, deleteTechnicalUpdate, updateTechnicalUpdate, fetchActivityClaims, createActivityClaim, deleteActivityClaim, updateActivityClaim, updateActivityClaimStatus, addScopeAssignees, removeScopeAssignees, type TechnicalUpdate, type ActivityClaim, type ScopeAssignee } from "@/store/slices/scopeSlice"
+import { fetchScopeById, fetchSheets, deleteSheet, fetchSheetStatuses, updateSheetStatus, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus, addScopeAssignees, removeScopeAssignees, type ScopeAssignee } from "@/store/slices/scopeSlice"
 import { fetchProjectDetail } from "@/store/slices/projectSlice"
 import { fetchSubscopes } from "@/store/slices/subscopeSlice"
 import CreateSheetModal from "@/components/scope/CreateSheetModal"
@@ -16,9 +16,6 @@ import {
   Target,
   Plus,
   UserPlus,
-  BadgeCheck,
-  Activity,
-  Briefcase,
   Layers,
   Clock,
   CheckCircle2,
@@ -39,7 +36,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -55,7 +51,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
@@ -160,10 +155,6 @@ const ScopeDetailpage = () => {
   const [updatingStatusId, setUpdatingStatusId] = useState<string | number | null>(null)
   const [optimisticStatuses, setOptimisticStatuses] = useState<Record<string | number, string>>({})
 
-  // Modal States
-  const [isAddUserModalOpen, setIsAddUserModalOpen] = useState(false)
-  const [selectedUser, setSelectedUser] = useState<any>(null)
-
   // Sheet Modal States
   const [isCreateSheetOpen, setIsCreateSheetOpen] = useState(false)
   const [isImportSheetOpen, setIsImportSheetOpen] = useState(false)
@@ -183,13 +174,12 @@ const ScopeDetailpage = () => {
     () => ((selectedScope?.assignees as ScopeAssignee[]) ?? []),
     [selectedScope]
   )
-  const [addingAssigneeId, setAddingAssigneeId] = useState<number | null>(null)
   const [removingAssigneeId, setRemovingAssigneeId] = useState<number | null>(null)
   const [selectedAssignee, setSelectedAssignee] = useState<ScopeAssignee | null>(null)
   const [isAddAssigneeOpen, setIsAddAssigneeOpen] = useState(false)
   const [empList, setEmpList] = useState<any[]>([])
   const [empSearch, setEmpSearch] = useState("")
-  const [empFetching, setEmpFetching] = useState(false)
+  const [empFetching] = useState(false)
   const [addingEmpId, setAddingEmpId] = useState<number | null>(null)
   const [confirmRemoveId, setConfirmRemoveId] = useState<number | null>(null)
 
