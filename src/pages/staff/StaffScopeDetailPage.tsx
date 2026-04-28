@@ -1,7 +1,9 @@
 "use client"
 
-import React, { useState, useMemo } from "react"
-import { useParams } from "react-router-dom"
+import React, { useState, useMemo, useEffect } from "react"
+import { useParams, useLocation } from "react-router-dom"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchStaffScopeById } from "@/store/slices/staffScopeSlice"
 import {
     flexRender,
     getCoreRowModel,
@@ -56,14 +58,45 @@ import StaffSubscopeTable from "@/components/staff/projects/SubscopeTable"
 
 export default function StaffScopeDetails() {
     const { id } = useParams<{ id: string }>()
+    const location = useLocation()
+    const dispatch = useAppDispatch()
+    const { selectedScope } = useAppSelector(s => s.staffScope)
 
-    const scope = useMemo(() => {
+    const projectId = (location.state as any)?.projectId
+
+    useEffect(() => {
+        if (id && projectId) {
+            dispatch(fetchStaffScopeById({ projectId, scopeId: id }))
+        }
+    }, [dispatch, id, projectId])
+
+    const mockScope = useMemo(() => {
         for (const project of projectData) {
             const found = project.scopes.find(s => s.id === id)
             if (found) return { ...found, projectName: project.projectName }
         }
         return null
     }, [id])
+
+    const scope = useMemo(() => {
+        if (!selectedScope) return mockScope
+        const s = selectedScope as any
+        return {
+            ...(mockScope ?? {}),
+            id: s.id,
+            name: s.scope_name ?? s.name ?? s.title ?? mockScope?.name ?? "—",
+            projectName: s.project_name ?? s.projectName ?? mockScope?.projectName ?? "—",
+            type: s.type ?? mockScope?.type ?? "—",
+            status: s.status ?? mockScope?.status ?? "—",
+            priority: s.priority ?? mockScope?.priority ?? "Medium",
+            startDate: s.start_date ?? s.startDate ?? mockScope?.startDate ?? "—",
+            totalHours: s.total_hours ?? s.totalHours ?? mockScope?.totalHours ?? "0",
+            assignedHours: s.assigned_hours ?? s.assignedHours ?? mockScope?.assignedHours ?? "1",
+            description: s.description ?? mockScope?.description ?? "",
+            links: s.links ?? mockScope?.links ?? [],
+            assignedSheets: s.assignedSheets ?? mockScope?.assignedSheets ?? [],
+        }
+    }, [selectedScope, mockScope])
 
     const [activeSheets, setActiveSheets] = useState<any[]>(scope?.assignedSheets || [])
 
@@ -368,7 +401,7 @@ export default function StaffScopeDetails() {
                                         <div className="mt-6 pt-6 border-t border-slate-50">
                                             <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-3">Related Resources</h4>
                                             <div className="flex flex-wrap gap-2 items-start">
-                                                {scope.links.map((link, index) => (
+                                                {scope.links.map((link: { label: string; url: string }, index: number) => (
                                                     <a
                                                         key={index}
                                                         href={link.url}

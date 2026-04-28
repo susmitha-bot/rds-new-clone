@@ -96,7 +96,7 @@ const AvatarStack = ({ assignees, isAdmin }: { assignees: Assignee[], isAdmin: b
     )
 }
 
-export default function StaffProjectTaskTable({ tasks, setIsOpen, admin }: { tasks: Task[], admin: boolean, setIsOpen: (open: boolean) => void }) {
+export default function StaffProjectTaskTable({ tasks, setIsOpen, admin, projectId }: { tasks: Task[], admin: boolean, setIsOpen: (open: boolean) => void, projectId?: string }) {
     const navigate = useNavigate()
 
     return (
@@ -125,7 +125,7 @@ export default function StaffProjectTaskTable({ tasks, setIsOpen, admin }: { tas
                         <div key={t.id} className="transition-all duration-200 border-l-3 border-transparent hover:bg-slate-100/60">
                             <div
                                 className="grid grid-cols-12 gap-4 px-6 py-4 items-center cursor-pointer"
-                                onClick={() => navigate(`/staff/scope/${t.id}`)}
+                                onClick={() => navigate(`/staff/scope/${t.id}`, { state: { projectId } })}
                             >
 
                                 {/* Task Details (Title) */}
