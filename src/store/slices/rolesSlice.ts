@@ -61,7 +61,7 @@ export const createRole = createAsyncThunk(
 // Update role
 export const updateRole = createAsyncThunk(
   "roles/update",
-  async ({ id, payload }: { id: number; payload: { name?: string; isActive?: boolean } }, { rejectWithValue }) => {
+  async ({ id, payload }: { id: number; payload: { name?: string; description?: string; isActive?: boolean; access_control?: string } }, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
       const response = await api.patchEvent(`/api/v1/users/${userId}/roles/${id}`, payload);
@@ -119,10 +119,8 @@ const rolesSlice = createSlice({
         state.error = action.payload as string;
       })
 
-      .addCase(updateRole.fulfilled, (state, action) => {
-        state.roles = state.roles.map((r) =>
-          r.id === action.payload.id ? action.payload : r
-        );
+      .addCase(updateRole.fulfilled, (state) => {
+        state.loading = false;
       })
       .addCase(deleteRole.fulfilled, (state, action) => {
         state.roles = state.roles.filter((r) => r.id !== action.payload);
