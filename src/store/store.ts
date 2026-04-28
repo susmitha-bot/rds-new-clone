@@ -14,6 +14,7 @@ import microsoftTeamReducer from "./slices/microsoftTeamSlice";
 import scopeReducer from "./slices/scopeSlice";
 import purchaseOrderReducer from "./slices/purchaseOrderSlice";
 import specificationReducer from "./slices/specificationSlice";
+import assetReducer from "./slices/assetSlice";
 import authReducer from "./slices/authSlice";
 
 const authPersistConfig = {
@@ -36,6 +37,7 @@ const rootReducer = combineReducers({
   scope: scopeReducer,
   purchaseOrder: purchaseOrderReducer,
   specification: specificationReducer,
+  asset: assetReducer,
 });
 
 export const store = configureStore({
