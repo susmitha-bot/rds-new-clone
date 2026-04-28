@@ -733,7 +733,7 @@ const InvoiceDashboard = () => {
                     <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create InVoice
                   </Button>
                 ) : (
-                  <Button variant="outline" className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm">
+                  <Button variant="outline" onClick={() => navigate('/invoice/create')} className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm">
                     <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create InVoice
                   </Button>
                 )}

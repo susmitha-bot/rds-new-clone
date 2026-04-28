@@ -375,7 +375,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
     const showAuthOnOverflow = splitLevel >= 1;
 
     const renderHeader = () => (
-        <div className="flex justify-between items-start mb-8">
+        <div className="flex justify-between items-start mb-8 shrink-0">
 
             <div className="w-2/3">
                 {/* Company: selector in create, locked display in edit/readOnly */}
@@ -556,7 +556,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
     );
 
     const renderItemsTable = (items: PurchaseOrderItem[], startIndex: number, showTotals: boolean) => (
-        <div className="border-[0.5px] border-black flex flex-col">
+        <div className="border-[0.5px] border-black flex flex-col shrink-0">
             <div className="flex bg-slate-50/50 border-b-[0.5px] border-black font-bold text-[11px] uppercase tracking-wider text-center">
                 <div className="w-[10%] border-r-[0.5px] border-black py-2">S. No.</div>
                 <div className="w-[50%] border-r-[0.5px] border-black py-2">Description</div>
@@ -663,7 +663,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
     );
 
     const renderPaymentTerms = () => (
-        <div className="mt-6 space-y-1">
+        <div className="mt-6 space-y-1 shrink-0">
             <h3 className="text-[11px] font-bold underline uppercase text-slate-900">Payment Terms</h3>
             <AutoResizeTextArea
                 className={cn(
@@ -678,7 +678,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
     );
 
     const renderGST = () => (
-        <div className="mt-4 space-y-1">
+        <div className="mt-4 space-y-1 shrink-0">
             <h3 className="text-[11px] font-bold underline uppercase text-slate-900">GST</h3>
             <AutoResizeTextArea
                 className={cn(
@@ -693,7 +693,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
     );
 
     const renderNotes = () => (
-        <div className="mt-4 space-y-1">
+        <div className="mt-4 space-y-1 shrink-0">
             <h3 className="text-[11px] font-bold underline uppercase text-slate-900">Notes</h3>
             <AutoResizeTextArea
                 className={cn(
@@ -735,14 +735,14 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                 ref={isSinglePageItems ? lastItemsPageRef : undefined}
                 className="bg-white w-[210mm] h-[297mm] shadow-lg p-12 text-black font-sans relative flex flex-col overflow-hidden print:shadow-none print:w-full po-print-page"
             >
-                <div className="text-center mb-8">
+                <div className="text-center mb-8 shrink-0">
                     <h1 className="text-2xl font-bold tracking-[0.2em] uppercase">Purchase Order</h1>
                 </div>
                 {renderHeader()}
 
 
 
-                <div className="mb-8 grid grid-cols-2 gap-8">
+                <div className="mb-8 grid grid-cols-2 gap-8 shrink-0">
                     <div className="space-y-1">
                         <span className="text-xs font-bold block mb-2 underline uppercase">To:</span>
                         {readOnly ? (

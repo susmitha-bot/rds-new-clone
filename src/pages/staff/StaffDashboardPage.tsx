@@ -53,6 +53,7 @@ export default function StaffDashboard() {
   const { employeeData, employeeLoading } = useAppSelector((state) => state.dashboard)
   const [activeScopeId, setActiveScopeId] = useState<string | null>(null)
   const [activeSheetId, setActiveSheetId] = useState<string | null>(null)
+  const [startingTaskId, setStartingTaskId] = useState<string | null>(null)
 
   useEffect(() => {
     const userId = localStorage.getItem("userId")
@@ -135,11 +136,13 @@ export default function StaffDashboard() {
     const groups: { [key: string]: Session[] } = {}
     
     employeeData.activity_sessions.forEach((s: any) => {
-      const date = s.start_time ? format(parseISO(s.start_time), 'yyyy-MM-dd') : 'Today'
-      let label = date
-      if (isToday(parseISO(s.start_time))) label = 'Today'
-      else if (isYesterday(parseISO(s.start_time))) label = 'Yesterday'
-      else label = format(parseISO(s.start_time), 'MMM dd, yyyy')
+      let label = 'Today'
+      if (s.start_time) {
+        const d = parseISO(s.start_time)
+        if (isToday(d)) label = 'Today'
+        else if (isYesterday(d)) label = 'Yesterday'
+        else label = format(d, 'MMM dd, yyyy')
+      }
 
       if (!groups[label]) groups[label] = []
       groups[label].push({
@@ -163,9 +166,33 @@ export default function StaffDashboard() {
   const totalAssignedScopes = employeeData?.overview?.assigned_scopes_count || 0;
   const totalOverdueScopes = employeeData?.overview?.total_overdue_scopes || 0;
 
-  const handleStartScope = (id: string) => {
-    setActiveScopeId(id)
-    setActiveSheetId(null)
+  const handleStartScope = async (scopeId: string, projectId: number) => {
+    const userId = Number(localStorage.getItem("userId"))
+    setStartingTaskId(scopeId)
+    try {
+      await fetch(`${import.meta.env.VITE_DEVURL}/api/v1/agent/task`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+        body: JSON.stringify({
+          employee_id: userId,
+          task_ref_type: "scope",
+          project_id: projectId,
+          scope_id: Number(scopeId),
+          subtask_id: null,
+          sheet_id: null,
+          date: new Date().toISOString().split("T")[0],
+        }),
+      })
+    } catch {
+      // fail silently — UI still reflects the click
+    } finally {
+      setStartingTaskId(null)
+      setActiveScopeId(scopeId)
+      setActiveSheetId(null)
+    }
   }
 
   if (employeeLoading && !employeeData) {
@@ -361,14 +388,23 @@ export default function StaffDashboard() {
                                           <Button
                                             onClick={(e) => {
                                               e.stopPropagation()
-                                              handleStartScope(scope.id)
+                                              handleStartScope(scope.id, project.id)
                                             }}
                                             size="sm"
                                             className="h-7 text-[9px] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 px-4 bg-white border border-border/50 text-primary hover:border-primary hover:bg-white hover:text-primary rounded-full shadow-sm"
                                             variant="default"
                                           >
-                                            <Play className="size-2.5 fill-current" />
-                                            START
+                                            {startingTaskId === scope.id ? (
+                                              <>
+                                                <span className="h-2 w-2 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                                                Starting...
+                                              </>
+                                            ) : (
+                                              <>
+                                                <Play className="size-2.5 fill-current" />
+                                                START
+                                              </>
+                                            )}
                                           </Button>
                                         )}
                                       </div>
@@ -403,7 +439,7 @@ export default function StaffDashboard() {
                                                 </Button>
                                               ) : (
                                                 <Button
-                                                  onClick={(e) => { e.stopPropagation(); setActiveSheetId(sheet.id); setActiveScopeId(scope.id) }}
+                                                  onClick={(e) => { e.stopPropagation(); handleStartScope(scope.id, project.id) }}
                                                   size="sm"
                                                   variant="default"
                                                   className="h-6 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 px-3 bg-white border border-border/50 text-primary hover:border-primary hover:bg-white hover:text-primary rounded-full"
