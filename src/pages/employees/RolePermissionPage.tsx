@@ -68,7 +68,7 @@ import {
 import { DataTableFilterHub } from "@/components/common/data-table-filter-hub"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchRoleList, createRole, updateRole, deleteRole } from "@/store/slices/rolesSlice"
-import { fetchPermissions, clearPermissions, togglePermission } from "@/store/slices/permissionSlice"
+import { fetchPermissions, clearPermissions, togglePermission, toggleAllPermissions } from "@/store/slices/permissionSlice"
 import { toast } from "sonner"
 import { useDebounce } from "@/hooks/use-debounce"
 
@@ -138,7 +138,8 @@ export default function RolePermissionPage() {
   const [openDropdownId, setOpenDropdownId] = useState<number | string | null>(null);
 
   const { roles: fetchedRoles, loading, totalPages, totalRoles } = useAppSelector((state) => state.roles);
-  const { permissions: apiPermissions, loading: permissionsLoading } = useAppSelector((state) => state.permission);
+  const { permissions: apiPermissions, loading: permissionsLoading, togglingAll } = useAppSelector((state) => state.permission);
+  const allEnabled = apiPermissions.length > 0 && apiPermissions.every((p) => p.isEnabled);
 
   // Group flat permissions by moduleName — preserves insertion order from API
   const permissionsByModule = useMemo(() => {
@@ -225,7 +226,7 @@ export default function RolePermissionPage() {
       return {
         ...r,
         isSystem: r.name.toLowerCase() === "administrator",
-        dashboard: r.name.toLowerCase() === "administrator" ? "Analytic Dashboard" : (role.dashboard || "Analytic Dashboard"),
+        dashboard: r.name.toLowerCase() === "administrator" ? "Analytic Dashboard" : (role.access_control === "staff" ? "Staff Dashboard" : "Analytic Dashboard"),
         usersCount: role.usersCount || 0,
         permissions: role.permissions || (r.name.toLowerCase() === "administrator" 
           ? PERMISSION_DEFS.filter(p => p.dashboard === "Analytic Dashboard").map(p => p.id)
@@ -252,25 +253,47 @@ export default function RolePermissionPage() {
     saveTimeoutRef.current = setTimeout(() => setIsSaving(false), 2000);
   };
 
+  const handleToggleAll = () => {
+    if (!selectedRole || selectedRole.isSystem) return;
+    const snapshot = apiPermissions.map((p) => ({ id: p.id, isEnabled: p.isEnabled }));
+    dispatch(toggleAllPermissions({ roleId: Number(selectedRole.id), newState: !allEnabled, snapshot }))
+      .unwrap()
+      .then((res) => {
+        toast.success(res);
+        triggerSaveIndicator();
+      })
+      .catch(() => toast.error("Failed to update permissions"));
+  };
+
   const handleTogglePermission = (assignmentId: number, permissionId: number, currentIsEnabled: boolean) => {
     if (!selectedRole || selectedRole.isSystem) return;
     dispatch(togglePermission({ assignmentId, permissionId, currentIsEnabled }))
       .unwrap()
-      .then(() => triggerSaveIndicator())
+      .then((res) => {
+        toast.success(res);
+        triggerSaveIndicator();
+      })
       .catch(() => toast.error("Failed to update permission"));
   };
 
   const handleDashboardChange = (dashboard: DashboardType) => {
     if (!selectedRole || selectedRole.isSystem) return;
-    
-    dispatch(updateRole({ 
-      id: Number(selectedRole.id), 
-      payload: { dashboard, permissions: [] } as any 
-    })).unwrap()
-    .then(() => {
-      triggerSaveIndicator();
-    })
-    .catch(() => toast.error("Failed to change dashboard"));
+    dispatch(updateRole({
+      id: Number(selectedRole.id),
+      payload: {
+        name: selectedRole.name,
+        description: selectedRole.description || "",
+        isActive: selectedRole.isActive,
+        access_control: dashboard === "Analytic Dashboard" ? "admin" : "staff",
+      },
+    }))
+      .unwrap()
+      .then((res) => {
+        if (typeof res === "string" && res) toast.success(res);
+        triggerSaveIndicator();
+        dispatch(fetchRoleList({ page: pageIndex + 1, limit: pageSize, search: debouncedSearch, status: statusValue }));
+      })
+      .catch(() => toast.error("Failed to change dashboard"));
   };
 
   const handleToggleStatus = (role: Role) => {
@@ -778,13 +801,33 @@ export default function RolePermissionPage() {
                   <Separator className="my-8" />
 
                   <div className="space-y-6 pb-24">
-                    <div>
-                      <h3 className="text-lg font-bold text-slate-900">
-                        {selectedRole.dashboard === "Analytic Dashboard" ? "Administrative" : "Operational"} Permissions
-                      </h3>
-                      <p className="text-sm text-slate-500">
-                        Toggle specific actions allowed within the {selectedRole.dashboard}.
-                      </p>
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <h3 className="text-lg font-bold text-slate-900">
+                          {selectedRole.dashboard === "Analytic Dashboard" ? "Administrative" : "Operational"} Permissions
+                        </h3>
+                        <p className="text-sm text-slate-500">
+                          Toggle specific actions allowed within the {selectedRole.dashboard}.
+                        </p>
+                      </div>
+                      {!permissionsLoading && apiPermissions.length > 0 && !selectedRole.isSystem && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleToggleAll}
+                          disabled={togglingAll}
+                          className="h-9 shrink-0 text-xs font-bold rounded-lg px-4 gap-2 border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100 cursor-pointer"
+                        >
+                          {togglingAll ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : allEnabled ? (
+                            <IconShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                          ) : (
+                            <IconShieldCheck className="h-3.5 w-3.5" />
+                          )}
+                          {allEnabled ? "Revoke All" : "Grant All"}
+                        </Button>
+                      )}
                     </div>
 
                     {permissionsLoading ? (
