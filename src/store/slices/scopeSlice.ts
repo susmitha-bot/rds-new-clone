@@ -199,6 +199,25 @@ export const updateScope = createAsyncThunk(
   }
 );
 
+export const updateScopeStatus = createAsyncThunk(
+  "scope/updateStatus",
+  async (
+    { projectId, scopeId, status }: { projectId: string | number; scopeId: string | number; status: string },
+    { rejectWithValue }
+  ) => {
+    const userId = localStorage.getItem("userId");
+    try {
+      const response = await api.patchEvent(
+        `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/update_status`,
+        { status }
+      );
+      return response.data?.response?.data ?? response.data?.data ?? response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to update scope status");
+    }
+  }
+);
+
 export const deleteScope = createAsyncThunk(
   "scope/delete",
   async ({ projectId, scopeId }: { projectId: string | number; scopeId: string | number }, { rejectWithValue }) => {
