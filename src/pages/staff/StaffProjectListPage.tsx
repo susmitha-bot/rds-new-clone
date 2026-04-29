@@ -1,7 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useMemo } from "react"
 import { useNavigate } from "react-router-dom"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchStaffProjects } from "@/store/slices/staffProjectSlice"
 import { Search, MessageSquare } from "lucide-react"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
@@ -48,101 +50,31 @@ import {
 } from "@/components/ui/table"
 
 
-// Data remains the same as your source
-const dummyProjects: any = [
-  {
-    id: "p1",
-    title: "High Street Preston",
-    category: "Construction",
-    price: 2999000,
-    credits: 100, // Matching completedSheets
-    deliveryDate: "Oct 15, 2025",
-    status: "Completed",
-    assignee: {
-      type: "user",
-      name: "Bjorn Jönsson",
-      title: "Project Manager",
-      avatarUrl: "https://i.pravatar.cc/150?u=p1"
-    }
-  },
-  {
-    id: "p2",
-    title: "Next DC M3S2",
-    category: "Data Center",
-    price: 1350000,
-    credits: 45,
-    deliveryDate: "Dec 20, 2024",
-    status: "In Progress",
-    assignee: {
-      type: "team",
-      name: "Core Team",
-      members: [
-        { name: "Sarah Jenkins", avatarUrl: "https://i.pravatar.cc/150?u=p2" },
-        { name: "Mike Chen" }
-      ]
-    }
-  },
-  {
-    id: "p3",
-    title: "Next DC M3S4",
-    category: "Data Center",
-    price: 1299000,
-    credits: 65,
-    deliveryDate: "Jan 05, 2025",
-    status: "In Progress",
-    assignee: {
-      type: "user",
-      name: "Marcus Dev",
-      title: "Lead Engineer",
-      avatarUrl: "https://i.pravatar.cc/150?u=p3"
-    }
-  },
-  {
-    id: "p12",
-    title: "District Living",
-    category: "Residential",
-    price: 670000,
-    credits: 15,
-    deliveryDate: "Aug 01, 2025",
-    status: "On Hold",
-    assignee: {
-      type: "user",
-      name: "Ben Dover",
-      title: "Planning"
-    }
-  },
-  {
-    id: "p13",
-    title: "Wynn Rak",
-    category: "Hospitality",
-    price: 2100000,
-    credits: 12,
-    deliveryDate: "Sep 22, 2025",
-    status: "In Progress",
-    assignee: {
-      type: "user",
-      name: "Oscar Wilde",
-      title: "Lead"
-    }
-  },
-  {
-    id: "p14",
-    title: "RUH062",
-    category: "Infrastructure",
-    price: 320000,
-    credits: 40,
-    deliveryDate: "Oct 10, 2025",
-    status: "In Progress",
-    assignee: {
-      type: "user",
-      name: "Ray P.",
-      title: "Engineer"
-    }
-  }
-];
-
 const StaffProjectList = () => {
   const navigate = useNavigate()
+  const dispatch = useAppDispatch()
+  const { projects, loading, total } = useAppSelector(s => s.staffProject)
+
+  useEffect(() => {
+    dispatch(fetchStaffProjects({}))
+  }, [dispatch])
+
+  const mappedProjects = useMemo(() => projects.map((p: any) => ({
+    id: p.id,
+    title: p.project_title ?? p.projectTitle ?? p.title ?? "—",
+    category: p.project_category ?? p.category ?? "—",
+    clientName: p.client_name ?? p.clientName ?? "—",
+    location: p.location ?? "—",
+    status: p.status ?? "—",
+    deliveryDate: p.end_date ?? p.endDate ?? p.due_date ?? "—",
+    assignee: {
+      type: "user",
+      name: p.project_manager?.name ?? p.projectManager ?? "—",
+      title: p.project_manager?.role ?? "Project Manager",
+      avatarUrl: p.project_manager?.profile_pic ?? p.project_manager?.profilePic ?? undefined,
+    },
+  })), [projects])
+
   const [sorting, setSorting] = useState<SortingState>([])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [globalFilter, setGlobalFilter] = useState("")
@@ -253,7 +185,7 @@ const StaffProjectList = () => {
   ]
 
   const table = useReactTable({
-    data: dummyProjects,
+    data: mappedProjects,
     columns,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
@@ -311,7 +243,7 @@ const StaffProjectList = () => {
                 </h2>
                 <div className="h-4 w-px bg-muted-foreground/10" />
                 <span className="text-[11px] text-muted-foreground/60 font-medium">
-                  {dummyProjects.length} Total
+                  {total || mappedProjects.length} Total
                 </span>
               </div>
 
@@ -372,7 +304,16 @@ const StaffProjectList = () => {
                   ))}
                 </TableHeader>
                 <TableBody>
-                  {table.getRowModel().rows?.length ? (
+                  {loading ? (
+                    <TableRow>
+                      <TableCell colSpan={columns.length} className="h-32 text-center">
+                        <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                          <div className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600" />
+                          Loading projects...
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : table.getRowModel().rows?.length ? (
                     table.getRowModel().rows.map((row) => (
                       <TableRow
                         key={row.id}
@@ -413,7 +354,7 @@ const StaffProjectList = () => {
             {/* Pagination mimicking VendorTable */}
             <div className="flex items-center justify-between px-4 mt-6">
               <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
-                Displaying {table.getFilteredRowModel().rows.length} of {dummyProjects.length} records
+                Displaying {table.getFilteredRowModel().rows.length} of {total || mappedProjects.length} records
               </div>
               <div className="flex items-center gap-6">
                 <div className="items-center gap-3 lg:flex hidden">

@@ -1,6 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchProgressInvoices } from "@/store/slices/invoiceSlice"
 import { Separator } from "@/components/ui/separator"
 import {
   Download, FileSpreadsheet, X, ZoomIn, ZoomOut, Maximize, Printer, Upload, Loader2,
@@ -50,6 +52,14 @@ const fmtCurrencyBase = (val: number, currency: string) => {
 const InvoiceDashboard = () => {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
+  const { progressInvoices, progressInvoicesLoading, progressInvoicesMeta } = useAppSelector((state) => state.invoice)
+
+  const [requestsPage, setRequestsPage] = useState(1)
+  const [requestsLimit, setRequestsLimit] = useState(10)
+
+  useEffect(() => {
+    dispatch(fetchProgressInvoices({ page: requestsPage, limit: requestsLimit }))
+  }, [dispatch, requestsPage, requestsLimit])
 
   // ── Redux selectors for dialog selects ───────────────────────────────────
   const { companies, loading: companyLoading } = useAppSelector((s) => s.company)
@@ -103,11 +113,6 @@ const InvoiceDashboard = () => {
     setZoom(Number((availableHeight / a4HeightPx).toFixed(2)));
   };
 
-  const [pendingRequests] = useState([
-    { id: "REQ-001", pm: "Michael Vance", client: "Kapitol Group", project_id: 'p25', project: "MLC Sports Precinct", amount: 655.60, currency: "AUD", branch: "AUS", date: "2024-01-23", progress: "20%" },
-    { id: "REQ-002", pm: "Sarah Chen", client: "BYD Automotive", project_id: 'p27', project: "BYD Car Showroom", amount: 18000, currency: "EUR", branch: "IND", date: "2024-01-24", progress: "15%" },
-    { id: "REQ-003", pm: "Arun Raj", client: "ALEC Engineering", project_id: 'p29', project: "Wynn Al Marjan", amount: 9555, currency: "AED", branch: "UAE", date: "2024-01-25", progress: "Progress #26" },
-  ])
 
   const [issuedInvoices, setIssuedInvoices] = useState([
     { id: "RDS-KPT-MLC-001", client: "Kapitol Group", project: "MLC Sports Precinct", claimedAmount: 12500, deductionAmount: 0, deductionPercent: 0, receivedAmount: 12500, currency: "AUD", issuedDate: "2024-01-10", dueDate: "2024-02-10", status: "Paid" },
@@ -308,39 +313,61 @@ const InvoiceDashboard = () => {
     {
       accessorKey: "date",
       header: "Request Date",
-      cell: ({ row }) => <span className="text-xs text-slate-500">{row.original.date}</span>,
+      size: 180,
+      cell: ({ row }) => {
+        const r = row.original
+        const date = r.date ?? r.created_at ?? r.request_date ?? "—"
+        return <span className="text-xs text-slate-500">{date}</span>
+      },
     },
     {
       accessorKey: "client",
       header: "Client / Project",
-      cell: ({ row }) => (
-        <div
-          className="flex flex-col cursor-pointer"
-          onClick={() => navigate(`/invoice/create/${row.original.project_id}`)}
-        >
-          <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client}</span>
-          <span className="text-[11px] text-slate-500 font-medium">{row.original.project}</span>
-        </div>
-      ),
+      size: 400,
+      cell: ({ row }) => {
+        const r = row.original
+        const client = r.client ?? r.client_name ?? r.customer_name ?? "—"
+        const project = r.project ?? r.project_name ?? r.project_title ?? "—"
+        const projectId = r.project_id ?? r.projectId ?? r.id
+        return (
+          <div
+            className="flex flex-col cursor-pointer"
+            onClick={() => navigate(`/invoice/create/${projectId}`)}
+          >
+            <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{client}</span>
+            <span className="text-[11px] text-slate-500 font-medium">{project}</span>
+          </div>
+        )
+      },
     },
     {
-      accessorKey: "branch",
-      header: "Branch",
-      cell: ({ row }) => (
-        <div className="flex justify-center">
-          <Badge className="bg-slate-100 text-slate-600 border-slate-200 text-[9px] px-2">{row.original.branch}</Badge>
-        </div>
-      ),
+      accessorKey: "company_name",
+      header: "Company",
+      size: 160,
+      cell: ({ row }) => {
+        const r = row.original
+        const company = r.company_name ?? r.branch ?? r.branch_name ?? r.region ?? "—"
+        return <Badge className="bg-slate-100 text-slate-600 border-slate-200 text-[9px] px-2">{company}</Badge>
+      },
     },
     {
       accessorKey: "amount",
+      size: 160,
       header: () => <div className="text-right">Claim Value</div>,
-      cell: ({ row }) => (
-        <div className="text-right">
-          <span className="text-sm font-black text-slate-900">{row.original.amount.toLocaleString()} {row.original.currency}</span>
-          <p className="text-[10px] text-teal-600 font-bold">{row.original.progress} progress</p>
-        </div>
-      ),
+      cell: ({ row }) => {
+        const r = row.original
+        const amount = r.total_claim_amount ?? r.amount ?? r.claim_amount ?? r.claimed_amount ?? 0
+        const currency = r.currency ?? r.currency_code ?? "AED"
+        const progress = r.total_progress_percentage ?? r.progress ?? r.progress_percentage ?? r.progress_percent ?? null
+        return (
+          <div className="text-right">
+            <span className="text-sm font-black text-slate-900">{Number(amount).toLocaleString()} {currency}</span>
+            {progress !== null && (
+              <p className="text-[10px] text-teal-600 font-bold">{progress}% progress</p>
+            )}
+          </div>
+        )
+      },
     },
   ]
 
@@ -730,7 +757,7 @@ const InvoiceDashboard = () => {
 
   return (
 
-    <SidebarProvider>
+    <SidebarProvider className="h-screen overflow-hidden">
       <AppSidebar variant="inset" />
       <SidebarInset>
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
@@ -745,7 +772,7 @@ const InvoiceDashboard = () => {
         </header>
 
 
-        <main className="flex-1 bg-white p-6 space-y-6">
+        <main className="flex-1 flex flex-col overflow-hidden bg-white p-6 gap-6">
           <div className="flex justify-between items-end">
             <div>
               <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Finance Operations</h1>
@@ -777,26 +804,42 @@ const InvoiceDashboard = () => {
             )}
           </div>
 
-          <Tabs defaultValue="issued" value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <Tabs defaultValue="issued" value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0 w-full">
             {!isSelectingInvoices && (
-              <TabsList className="bg-slate-200/50 p-1 w-full justify-start h-auto flex flex-wrap gap-1 max-w-5xl">
+              <TabsList className="bg-slate-200/50 p-1 w-full justify-start h-auto flex flex-wrap gap-1 max-w-5xl shrink-0">
                 <TabsTrigger value="issued" className="text-xs font-bold px-6">ISSUED INVOICES ({issuedInvoices.length})</TabsTrigger>
                 <TabsTrigger value="indian-invoices" className="text-xs font-bold px-6 uppercase">Indian Invoices ({indianInvoices.length})</TabsTrigger>
-                <TabsTrigger value="requests" className="text-xs font-bold px-6">PM REQUESTS ({pendingRequests.length})</TabsTrigger>
+                <TabsTrigger value="requests" className="text-xs font-bold px-6">PM REQUESTS ({progressInvoices.length})</TabsTrigger>
                 <TabsTrigger value="rds-to-rds" className="text-xs font-bold px-6">RDS TO RDS ({rdsToRdsInvoices.length})</TabsTrigger>
                 <TabsTrigger value="received" className="text-xs font-bold px-6">RECEIVED INVOICES ({receivedInvoices.length})</TabsTrigger>
               </TabsList>
             )}
 
-            <TabsContent value="requests" className="mt-4">
-              <InvoiceDataTable
-                columns={requestColumns}
-                data={pendingRequests}
-                placeholder="No PM requests found."
-              />
+            <TabsContent value="requests" className="mt-4 flex-1 flex flex-col min-h-0">
+              {progressInvoicesLoading ? (
+                <div className="flex items-center justify-center py-16">
+                  <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+                </div>
+              ) : (
+                <InvoiceDataTable
+                  columns={requestColumns}
+                  data={progressInvoices}
+                  placeholder="No PM requests found."
+                  tableFixed={true}
+                  serverSide={true}
+                  serverPage={progressInvoicesMeta.page}
+                  serverPageSize={progressInvoicesMeta.limit}
+                  serverPageCount={progressInvoicesMeta.total_pages}
+                  serverTotalCount={progressInvoicesMeta.total_count}
+                  onServerPageChange={(page, limit) => {
+                    setRequestsPage(page)
+                    setRequestsLimit(limit)
+                  }}
+                />
+              )}
             </TabsContent>
 
-            <TabsContent value="issued" className="mt-4">
+            <TabsContent value="issued" className="mt-4 flex-1 flex flex-col min-h-0">
               <InvoiceDataTable
                 columns={issuedColumns}
                 data={issuedInvoices}
@@ -807,7 +850,7 @@ const InvoiceDashboard = () => {
               />
             </TabsContent>
 
-            <TabsContent value="indian-invoices" className="mt-4">
+            <TabsContent value="indian-invoices" className="mt-4 flex-1 flex flex-col min-h-0">
               {isSelectingInvoices && (
                 <div className="mb-4 flex items-center justify-between p-3 bg-teal-50 border border-teal-100 rounded-lg animate-in fade-in slide-in-from-top-2">
                   <div className="flex items-center gap-3">
@@ -847,7 +890,7 @@ const InvoiceDashboard = () => {
               />
             </TabsContent>
 
-            <TabsContent value="rds-to-rds" className="mt-4">
+            <TabsContent value="rds-to-rds" className="mt-4 flex-1 flex flex-col min-h-0">
               <InvoiceDataTable
                 columns={rdsToRdsColumns}
                 data={rdsToRdsInvoices}
@@ -858,7 +901,7 @@ const InvoiceDashboard = () => {
               />
             </TabsContent>
 
-            <TabsContent value="received" className="mt-4">
+            <TabsContent value="received" className="mt-4 flex-1 flex flex-col min-h-0">
               <InvoiceDataTable
                 columns={receivedColumns}
                 data={receivedInvoices}

@@ -4,7 +4,7 @@ import React, { useState, useMemo, useEffect } from "react"
 import { useParams } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchScopeById, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus, submitProgressUpdate, fetchSubtaskProgressUpdates } from "@/store/slices/scopeSlice"
-import { fetchSubscopes, addSubscopeAssignees, removeSubscopeAssignees, fetchSubscopeSheets, deleteSubscopeSheet, updateSubscopeSheetStatus, fetchSubscopeSheetStatuses } from "@/store/slices/subscopeSlice"
+import { fetchSubscopeById, addSubscopeAssignees, removeSubscopeAssignees, fetchSubscopeSheets, deleteSubscopeSheet, updateSubscopeSheetStatus, fetchSubscopeSheetStatuses, addSubscopeSheetAssignees, removeSubscopeSheetAssignees } from "@/store/slices/subscopeSlice"
 import CreateSheetModal from "@/components/scope/CreateSheetModal"
 import EditSheetModal from "@/components/scope/EditSheetModal"
 import ImportSheetModal from "@/components/scope/ImportSheetModal"
@@ -90,11 +90,12 @@ export default function SubscopeDetailPage() {
 
   const subscopes = useAppSelector((state) => state.subscope.subscopes)
   const { sheets, sheetsLoading, subscopeSheetStatuses } = useAppSelector((state) => state.subscope)
-  const { selectedScope, technicalUpdates, technicalUpdatesLoading, activityClaims, activityClaimsLoading, progressUpdates, progressUpdatesLoading } = useAppSelector(
+  const { selectedScope, technicalUpdates, technicalUpdatesLoading, activityClaims, activityClaimsLoading, progressUpdates, progressUpdatesLoading, progressUpdatesMeta } = useAppSelector(
     (state) => state.scope
   )
+  const [progressPage, setProgressPage] = useState(1)
+  const [progressLimit, setProgressLimit] = useState(10)
 
-  const currentSubscope = subscopes.find((s) => String(s.id) === String(subscopeId))
   const subscopeType = (currentSubscope?.subtask_type as string) ?? ""
   const is2D = subscopeType === "2d_model"
   const isCustom = subscopeType === "custom"
@@ -102,22 +103,21 @@ export default function SubscopeDetailPage() {
   // ── Dynamic Assignees ──────────────────────────────────────────────────
   const subscopeAssignees = useMemo(() => (currentSubscope?.assignees || []), [currentSubscope])
   const [empList, setEmpList] = useState<any[]>([])
-  const [empFetching] = useState(false)
   const [empSearch, setEmpSearch] = useState("")
   const [addingEmpId, setAddingEmpId] = useState<number | null>(null)
   const [removingAssigneeId, setRemovingAssigneeId] = useState<number | null>(null)
   const [confirmRemoveId, setConfirmRemoveId] = useState<number | null>(null)
-  const [selectedAssignee, setSelectedAssignee] = useState<any>(null)
-  const [isAddAssigneeOpen, setIsAddAssigneeOpen] = useState(false)
+  const [addMemberOpen, setAddMemberOpen] = useState(false)
+  const [selectedSheet, setSelectedSheet] = useState<any>(null)
 
   // ── On mount fetches ─────────────────────────────────────────────────────
   useEffect(() => {
-    if (projectId && scopeId) dispatch(fetchScopeById({ projectId, scopeId }))
-  }, [projectId, scopeId, dispatch])
+    if (scopeId && subscopeId) dispatch(fetchSubscopeById({ scopeId, subscopeId }))
+  }, [scopeId, subscopeId, dispatch])
 
   useEffect(() => {
-    if (scopeId) dispatch(fetchSubscopes({ scopeId }))
-  }, [scopeId, dispatch])
+    if (projectId && scopeId) dispatch(fetchScopeById({ projectId, scopeId }))
+  }, [projectId, scopeId, dispatch])
 
   useEffect(() => {
     if (subscopeId && subscopeType && (is2D || isCustom)) {
@@ -145,10 +145,10 @@ export default function SubscopeDetailPage() {
   }, [dispatch, activeTab, subscopeId])
 
   useEffect(() => {
-    if (projectId && subscopeId) {
-      dispatch(fetchSubtaskProgressUpdates({ scopeId: scopeId!, subtaskId: subscopeId }))
+    if (subscopeId) {
+      dispatch(fetchSubtaskProgressUpdates({ scopeId: scopeId!, subtaskId: subscopeId, page: progressPage, limit: progressLimit }))
     }
-  }, [projectId, subscopeId, dispatch])
+  }, [subscopeId, scopeId, dispatch, progressPage, progressLimit])
 
   useEffect(() => {
     if (selectedScope?.assignees) {
@@ -185,9 +185,7 @@ export default function SubscopeDetailPage() {
   }
 
   // ── Sheets state ─────────────────────────────────────────────────────────
-  const sheetDetails = sheetsLoading 
-    ? [] 
-    : sheets.length > 0
+  const sheetDetails = sheets.length > 0
     ? sheets
     : (currentSubscope as any)?.model_2d?.sheet_details?.length > 0
     ? (currentSubscope as any).model_2d.sheet_details
@@ -201,6 +199,9 @@ export default function SubscopeDetailPage() {
   const [statusPopoverId, setStatusPopoverId] = useState<string | number | null>(null)
   const [updatingStatusId, setUpdatingStatusId] = useState<string | number | null>(null)
   const [optimisticStatuses, setOptimisticStatuses] = useState<Record<string | number, string>>({})
+  const [optimisticAssignees, setOptimisticAssignees] = useState<Record<string | number, string>>({})
+  const [updatingAssigneeId, setUpdatingAssigneeId] = useState<string | number | null>(null)
+  const [sheetRemoveAssigneeId, setSheetRemoveAssigneeId] = useState<string | number | null>(null)
   const [isCreateSheetOpen, setIsCreateSheetOpen] = useState(false)
   const [isImportSheetOpen, setIsImportSheetOpen] = useState(false)
   const [editingSheet, setEditingSheet] = useState<any>(null)
@@ -268,8 +269,8 @@ export default function SubscopeDetailPage() {
       toast.success("Progress update submitted successfully")
       setUpdateData({ sheetList: "", addedPercentage: 0 })
       setIsUpdateModalOpen(false)
-      dispatch(fetchSubscopes({ scopeId: scopeId!, silent: true }))
-      dispatch(fetchSubtaskProgressUpdates({ scopeId: scopeId!, subtaskId: subscopeId! }))
+      dispatch(fetchSubscopeById({ scopeId: scopeId!, subscopeId: subscopeId! }))
+      dispatch(fetchSubtaskProgressUpdates({ scopeId: scopeId!, subtaskId: subscopeId!, page: progressPage, limit: progressLimit }))
     } catch (err: any) {
       toast.error(err || "Failed to submit progress update")
     } finally {
@@ -278,6 +279,40 @@ export default function SubscopeDetailPage() {
   }
 
   // ── Sheet handlers ────────────────────────────────────────────────────────
+  const handleAssigneeChange = async (
+    sheetId: string | number,
+    prevAssigneeId: string,
+    newAssigneeId: string
+  ) => {
+    if (prevAssigneeId === newAssigneeId) return;
+    setOptimisticAssignees((prev) => ({ ...prev, [sheetId]: newAssigneeId }));
+    setUpdatingAssigneeId(sheetId);
+    try {
+      if (prevAssigneeId && prevAssigneeId !== "unassigned") {
+        await dispatch(removeSubscopeSheetAssignees({
+          subtaskId: subscopeId!,
+          sheetId,
+          scopeType: subscopeType,
+          employee_ids: [Number(prevAssigneeId)],
+        })).unwrap();
+      }
+      if (newAssigneeId !== "unassigned") {
+        await dispatch(addSubscopeSheetAssignees({
+          subtaskId: subscopeId!,
+          sheetId,
+          scopeType: subscopeType,
+          employee_ids: [Number(newAssigneeId)],
+        })).unwrap();
+      }
+      await dispatch(fetchSubscopeSheets({ subtaskId: subscopeId!, scopeType: subscopeType }));
+    } catch (err: any) {
+      setOptimisticAssignees((prev) => ({ ...prev, [sheetId]: prevAssigneeId }));
+      toast.error(err || "Failed to update assignee");
+    } finally {
+      setUpdatingAssigneeId(null);
+    }
+  };
+
   const handleStatusChange = async (
     sheetId: string | number,
     prevStatus: string | undefined,
@@ -315,7 +350,7 @@ export default function SubscopeDetailPage() {
         removeSubscopeAssignees({ scopeId: scopeId!, subtaskId: subscopeId!, employee_ids: [sa.employee_id] })
       ).unwrap()
       toast.success("Assignee removed successfully")
-      await dispatch(fetchSubscopes({ scopeId: scopeId!, silent: true }))
+      await dispatch(fetchSubscopeById({ scopeId: scopeId!, subscopeId: subscopeId! }))
     } catch (err: any) {
       toast.error(err || "Failed to remove assignee")
     } finally {
@@ -424,62 +459,124 @@ export default function SubscopeDetailPage() {
             </section>
 
             {/* ── ASSIGNEES ───────────────────────────────────────────────────── */}
-            <section className="px-4 space-y-6">
+            <section className="px-4 space-y-4">
               <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">Subscope Assignees</h3>
-                  <p className="text-xs text-slate-500">Team members active on this specific subscope</p>
+                <div className="flex items-center gap-2.5">
+                  <h3 className="text-base font-bold text-slate-900">Assignees</h3>
+                  {subscopeAssignees.length > 0 && (
+                    <span className="inline-flex items-center justify-center h-5 min-w-5 px-1.5 rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">
+                      {subscopeAssignees.length}
+                    </span>
+                  )}
                 </div>
-                <Button
-                  onClick={() => {
-                    setIsAddAssigneeOpen(true)
-                    // Only show employees assigned to the parent scope
+                <Popover open={addMemberOpen} onOpenChange={(open) => {
+                  setAddMemberOpen(open)
+                  if (open) {
                     const scopeMembers = selectedScope?.assignees?.map((sa: any) => sa.employee) || []
                     setEmpList(scopeMembers)
-                  }}
-                  variant="outline"
-                  className="border-slate-300 text-slate-700 font-bold text-xs uppercase tracking-wider h-9"
-                >
-                  <UserPlus className="h-3.5 w-3.5 mr-2" /> Assign Member
-                </Button>
+                    setEmpSearch("")
+                  }
+                }}>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-8 text-xs font-bold border-slate-200 text-slate-600 gap-1.5 hover:bg-slate-50">
+                      <Plus className="h-3.5 w-3.5" /> Add Member
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent side="bottom" align="end" className="w-72 p-0 shadow-2xl border-slate-100 rounded-xl overflow-hidden">
+                    <div className="px-3 py-2.5 border-b border-slate-100 bg-slate-50/60">
+                      <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">Add from scope team</p>
+                    </div>
+                    <div className="p-2 border-b border-slate-100">
+                      <div className="relative">
+                        <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-slate-400" />
+                        <Input
+                          className="pl-8 h-8 text-xs border-slate-200 focus-visible:ring-1 focus-visible:ring-primary/20"
+                          placeholder="Search by name or ID..."
+                          value={empSearch}
+                          onChange={(e) => setEmpSearch(e.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="max-h-56 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent py-1">
+                      {empList.filter((e) =>
+                        !subscopeAssignees.some((sa: any) => sa.employee_id === e.id) &&
+                        (empSearch.trim() === "" || e.name?.toLowerCase().includes(empSearch.toLowerCase()) || e.employeeNo?.toLowerCase().includes(empSearch.toLowerCase()))
+                      ).length === 0 ? (
+                        <p className="text-[11px] text-slate-400 text-center py-6">
+                          {empList.length === 0 ? "No scope members available" : "All scope members assigned"}
+                        </p>
+                      ) : (
+                        empList
+                          .filter((e) =>
+                            !subscopeAssignees.some((sa: any) => sa.employee_id === e.id) &&
+                            (empSearch.trim() === "" || e.name?.toLowerCase().includes(empSearch.toLowerCase()) || e.employeeNo?.toLowerCase().includes(empSearch.toLowerCase()))
+                          )
+                          .map((emp) => (
+                            <button
+                              key={emp.id}
+                              disabled={addingEmpId === emp.id}
+                              onClick={async () => {
+                                setAddingEmpId(emp.id)
+                                try {
+                                  await dispatch(addSubscopeAssignees({ scopeId: scopeId!, subtaskId: subscopeId!, employee_ids: [emp.id] })).unwrap()
+                                  toast.success(`${emp.name} added`)
+                                  await dispatch(fetchSubscopeById({ scopeId: scopeId!, subscopeId: subscopeId! }))
+                                } catch (err: any) {
+                                  toast.error(err || "Failed to add")
+                                } finally {
+                                  setAddingEmpId(null)
+                                }
+                              }}
+                              className="w-full flex items-center gap-2.5 px-3 py-2 hover:bg-slate-50 transition-colors text-left disabled:opacity-50"
+                            >
+                              <Avatar className="h-7 w-7 border shrink-0">
+                                <AvatarImage src={emp.profilePic || undefined} />
+                                <AvatarFallback className="bg-primary/5 text-primary text-[8px] font-bold">
+                                  {emp.name?.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2)}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-[11px] font-bold text-slate-800 truncate">{emp.name}</p>
+                                <p className="text-[9px] font-mono text-slate-400 uppercase tracking-tight">{emp.employeeNo || `EMP-${emp.id}`}</p>
+                              </div>
+                              {addingEmpId === emp.id
+                                ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700 shrink-0" />
+                                : <Plus className="h-3.5 w-3.5 text-slate-300 shrink-0" />}
+                            </button>
+                          ))
+                      )}
+                    </div>
+                  </PopoverContent>
+                </Popover>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {subscopeAssignees.map((sa: any) => {
-                  const isRemoving = removingAssigneeId === sa.employee_id
-                  const initials = sa.employee.name
-                    .split(" ")
-                    .map((n: string) => n[0])
-                    .join("")
-                    .toUpperCase()
-                    .slice(0, 2)
-                  return (
-                    <div
-                      key={sa.employee_id}
-                      onClick={() => setSelectedAssignee(sa)}
-                      className="group relative p-5 rounded-2xl border border-slate-200 bg-white hover:border-teal-500 hover:shadow-md transition-all cursor-pointer"
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-4">
-                          <div className="relative">
-                            <Avatar className="h-14 w-14 border-2 border-white shadow-sm">
-                              <AvatarImage src={sa.employee.profilePic || undefined} />
-                              <AvatarFallback className="bg-primary/5 text-primary text-[10px] font-bold">
-                                {initials}
-                              </AvatarFallback>
-                            </Avatar>
+              {subscopeAssignees.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-10 rounded-xl border border-dashed border-slate-200 bg-slate-50/30">
+                  <UserPlus className="h-7 w-7 text-slate-300 mb-2" />
+                  <p className="text-sm font-semibold text-slate-400">No assignees yet</p>
+                  <p className="text-xs text-slate-400 mt-1">Click "Add Member" to assign team members from this scope.</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden bg-white shadow-sm">
+                  {subscopeAssignees.map((sa: any) => {
+                    const isRemoving = removingAssigneeId === sa.employee_id
+                    const initials = sa.employee.name.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2)
+                    return (
+                      <div key={sa.employee_id} className="flex items-center gap-4 px-4 py-3 hover:bg-slate-50/60 transition-colors group">
+                        <Avatar className="h-8 w-8 border shadow-sm shrink-0">
+                          <AvatarImage src={sa.employee.profilePic || undefined} />
+                          <AvatarFallback className="bg-primary/5 text-primary text-[9px] font-bold">{initials}</AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-sm font-bold text-slate-900 truncate">{sa.employee.name}</p>
+                            {sa.employee.roleId === 2 && <BadgeCheck className="h-3.5 w-3.5 text-teal-600 shrink-0" />}
                           </div>
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <p className="text-sm font-bold text-slate-900 leading-none">{sa.employee.name}</p>
-                              {sa.employee.roleId === 2 && <BadgeCheck className="h-4 w-4 text-teal-600" />}
-                            </div>
-                            <p className="text-[11px] font-medium text-slate-400 uppercase tracking-wider mt-1.5">
-                              {sa.employee.role || "Team Member"}
-                            </p>
-                          </div>
+                          <p className="text-[10px] text-slate-400 font-medium uppercase tracking-wider mt-0.5">{sa.employee.role || "Team Member"}</p>
                         </div>
-                        
+                        <span className="font-mono text-[10px] text-slate-400 bg-slate-100/60 px-2 py-0.5 rounded hidden sm:block shrink-0">
+                          {sa.employee.employeeNo || "—"}
+                        </span>
                         <Popover
                           open={confirmRemoveId === sa.employee_id}
                           onOpenChange={(open) => setConfirmRemoveId(open ? sa.employee_id : null)}
@@ -487,70 +584,35 @@ export default function SubscopeDetailPage() {
                           <PopoverTrigger asChild>
                             <Button
                               variant="ghost"
-                              size="sm"
+                              size="icon"
                               disabled={isRemoving}
-                              className="text-slate-300 hover:text-red-600 hover:bg-red-50 rounded-full p-1 h-8 w-8"
+                              className="h-7 w-7 text-slate-300 hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all shrink-0"
                               onClick={(e) => { e.stopPropagation(); setConfirmRemoveId(sa.employee_id) }}
                             >
-                              {isRemoving ? <Clock className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+                              {isRemoving
+                                ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600 inline-block" />
+                                : <Trash2 className="h-3.5 w-3.5" />}
                             </Button>
                           </PopoverTrigger>
-                          <PopoverContent className="w-56 p-4 shadow-xl relative z-50" align="end" onClick={(e) => e.stopPropagation()}>
+                          <PopoverContent side="left" align="center" className="w-52 p-4 shadow-xl border-slate-100" onClick={(e) => e.stopPropagation()}>
                             <div className="space-y-3">
-                              <div className="space-y-1">
-                                <h4 className="text-[12px] font-bold text-slate-900">Remove Assignee</h4>
-                                <p className="text-[11px] text-slate-500 font-medium leading-relaxed">
-                                  Are you sure you want to remove <b>{sa.employee.name}</b> from this subscope?
-                                </p>
+                              <div>
+                                <p className="text-[11px] font-bold text-slate-900">Remove {sa.employee.name}?</p>
+                                <p className="text-[10px] text-slate-400 mt-0.5 leading-relaxed">They will lose access to this subscope.</p>
                               </div>
-                              <div className="flex items-center gap-2 pt-1 justify-end">
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-7 text-[10px] text-slate-600 font-bold px-3 border-slate-200"
-                                  onClick={() => setConfirmRemoveId(null)}
-                                >
-                                  Cancel
-                                </Button>
-                                <Button
-                                  variant="destructive"
-                                  size="sm"
-                                  className="h-7 text-[10px] bg-[#ea9697]! font-bold px-3 shadow-sm"
-                                  onClick={(e) => { handleRemoveAssignee(sa, e); setConfirmRemoveId(null) }}
-                                >
-                                  Remove
-                                </Button>
+                              <div className="flex items-center gap-2 justify-end">
+                                <Button variant="outline" size="sm" className="h-7 text-[10px] font-bold px-3 border-slate-200" onClick={() => setConfirmRemoveId(null)}>Cancel</Button>
+                                <Button variant="destructive" size="sm" className="h-7 text-[10px] font-bold px-3 bg-[#ea9697]! shadow-sm text-white"
+                                  onClick={(e) => { handleRemoveAssignee(sa, e); setConfirmRemoveId(null) }}>Remove</Button>
                               </div>
                             </div>
                           </PopoverContent>
                         </Popover>
                       </div>
-                      <div className="mt-3 pt-4 border-t border-slate-50 grid grid-cols-2 gap-4">
-                        <div className="space-y-1">
-                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Employee No</p>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs font-bold text-slate-700">{sa.employee.employeeNo || "—"}</span>
-                          </div>
-                        </div>
-                        <div className="space-y-1">
-                          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Role</p>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-700">{sa.employee.role || "—"}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
-
-                {subscopeAssignees.length === 0 && (
-                  <div className="col-span-3 flex flex-col items-center justify-center py-10 rounded-2xl border border-dashed border-slate-200 bg-slate-50/50">
-                    <UserPlus className="h-8 w-8 text-slate-300 mb-2" />
-                    <p className="text-sm font-semibold text-slate-400">No assignees yet</p>
-                    <p className="text-xs text-slate-400 mt-1">Click "Assign Member" to add team members.</p>
-                  </div>
-                )}
-              </div>
+                    )
+                  })}
+                </div>
+              )}
             </section>
 
             {/* ── SHEETS BREAKDOWN ─────────────────────────────────────────────── */}
@@ -598,13 +660,14 @@ export default function SubscopeDetailPage() {
                         <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Target Sub. Date</TableHead>
                         <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Actual Sub. Date</TableHead>
                         <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Transmital Ref</TableHead>
+                        <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Assigned To</TableHead>
                         <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap text-right sticky right-0 bg-slate-50">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {allSheets.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={11} className="h-24 text-center text-muted-foreground text-sm">
+                          <TableCell colSpan={12} className="h-24 text-center text-muted-foreground text-sm">
                             No sheets found.
                           </TableCell>
                         </TableRow>
@@ -617,7 +680,7 @@ export default function SubscopeDetailPage() {
                           <TableRow
                             key={rowKey}
                             className="hover:bg-slate-50/50 cursor-pointer"
-                            onClick={() => {}}
+                            onClick={() => setSelectedSheet(sheet)}
                           >
                             <TableCell className="text-xs text-slate-500 font-mono whitespace-nowrap">{sheet.id ?? "N/A"}</TableCell>
                             <TableCell className="text-xs font-semibold text-slate-800 whitespace-nowrap max-w-[140px]">
@@ -639,7 +702,8 @@ export default function SubscopeDetailPage() {
                                 <PopoverTrigger asChild>
                                   <button
                                     disabled={isUpdating}
-                                    className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border-none shadow-none whitespace-nowrap transition-colors bg-slate-50 text-slate-500 ${isUpdating ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:bg-slate-100"}`}
+                                    className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border-none shadow-none whitespace-nowrap transition-colors bg-slate-50 text-slate-500
+                                        ${isUpdating ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:bg-slate-100"}`}
                                   >
                                     <span className="h-1.5 w-1.5 rounded-full shrink-0 bg-slate-400" />
                                     {displayStatus ?? "N/A"}
@@ -657,7 +721,8 @@ export default function SubscopeDetailPage() {
                                           <button
                                             key={opt}
                                             onClick={() => handleStatusChange(sheet.id ?? idx, displayStatus, opt)}
-                                            className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium transition-colors w-full text-left ${isCurrent ? "bg-slate-50 text-slate-900" : "text-slate-600 hover:bg-slate-50"}`}
+                                            className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium transition-colors w-full text-left
+                                                ${isCurrent ? "bg-slate-50 text-slate-900" : "text-slate-600 hover:bg-slate-50"}`}
                                           >
                                             <span className={`h-2 w-2 rounded-full shrink-0 ${isCurrent ? "bg-slate-800" : "border border-slate-300 bg-transparent"}`} />
                                             {opt}
@@ -674,6 +739,102 @@ export default function SubscopeDetailPage() {
                             <TableCell className="text-xs text-slate-600 whitespace-nowrap">{formatSheetDate(sheet.actual_submission_date)}</TableCell>
                             <TableCell className="text-xs text-slate-600 max-w-[120px]">
                               <span className="block truncate">{sheet.transmital_ref || "N/A"}</span>
+                            </TableCell>
+                            <TableCell onClick={(e) => e.stopPropagation()}>
+                              {(() => {
+                                const displayAssignee = optimisticAssignees[sheet.id ?? idx] !== undefined 
+                                  ? optimisticAssignees[sheet.id ?? idx] 
+                                  : (sheet.assignee_id ? String(sheet.assignee_id) : "unassigned")
+                                const isUpdatingAssignee = updatingAssigneeId === (sheet.id ?? idx)
+                                
+                                if (displayAssignee !== "unassigned" && displayAssignee !== null) {
+                                  const assignedUser = subscopeAssignees.find((sa: any) => String(sa.employee_id) === String(displayAssignee))
+                                  
+                                  return (
+                                    <div className="flex items-center justify-between gap-2 max-w-[150px] bg-slate-50 border border-slate-200 rounded-md px-2 py-1 h-8">
+                                      {isUpdatingAssignee ? (
+                                        <div className="flex items-center gap-2 w-full justify-center text-slate-500">
+                                          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600 inline-block" />
+                                        </div>
+                                      ) : (
+                                        <>
+                                          {assignedUser ? (
+                                            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                                              <Avatar className="h-5 w-5 border shadow-sm shrink-0">
+                                                <AvatarImage src={assignedUser.employee.profilePic || undefined} />
+                                                <AvatarFallback className="bg-primary/5 text-primary text-[8px] font-bold">
+                                                  {assignedUser.employee.name.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2)}
+                                                </AvatarFallback>
+                                              </Avatar>
+                                              <span className="text-[11px] font-bold text-slate-700 truncate">
+                                                {assignedUser.employee.name}
+                                              </span>
+                                            </div>
+                                          ) : (
+                                            <span className="text-[11px] font-bold text-slate-700 truncate flex-1">Unknown</span>
+                                          )}
+
+                                          <Popover
+                                            open={sheetRemoveAssigneeId === (sheet.id ?? idx)}
+                                            onOpenChange={(open) => setSheetRemoveAssigneeId(open ? (sheet.id ?? idx) : null)}
+                                          >
+                                            <PopoverTrigger asChild>
+                                              <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="text-slate-300 hover:text-red-600 hover:bg-red-50 rounded-full p-1 h-6 w-6 shrink-0 ml-auto"
+                                                onClick={(e) => { e.stopPropagation(); setSheetRemoveAssigneeId(sheet.id ?? idx); }}
+                                              >
+                                                <IconTrash className="h-3.5 w-3.5" />
+                                              </Button>
+                                            </PopoverTrigger>
+                                            <PopoverContent side="left" align="center" className="w-56 p-4 shadow-xl border-slate-200 relative z-50 bg-white" onClick={(e) => e.stopPropagation()}>
+                                              <div className="space-y-3">
+                                                <div className="space-y-1">
+                                                  <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Remove Assignee</h4>
+                                                  <p className="text-[11px] text-muted-foreground leading-normal font-medium">Remove member from this sheet?</p>
+                                                </div>
+                                                <div className="flex items-center gap-2 pt-1 justify-end">
+                                                  <Button variant="outline" size="sm" className="h-7 text-[10px] uppercase font-bold" onClick={() => setSheetRemoveAssigneeId(null)}>Cancel</Button>
+                                                  <Button variant="destructive" size="sm" className="h-7 text-[10px] uppercase font-bold bg-[#ea9697]! px-3 shadow-sm" onClick={() => { setSheetRemoveAssigneeId(null); handleAssigneeChange(sheet.id ?? idx, displayAssignee, "unassigned"); }}>Remove</Button>
+                                                </div>
+                                              </div>
+                                            </PopoverContent>
+                                          </Popover>
+                                        </>
+                                      )}
+                                    </div>
+                                  )
+                                }
+
+                                return (
+                                  <Select
+                                    disabled={isUpdatingAssignee || !(sheet.id)}
+                                    value="unassigned"
+                                    onValueChange={(val) => sheet.id && handleAssigneeChange(sheet.id, "unassigned", val)}
+                                  >
+                                    <SelectTrigger className="h-8 w-[140px] text-[11px] font-medium border-slate-200 bg-white shadow-sm hover:bg-slate-50 focus:ring-0">
+                                      {isUpdatingAssignee ? (
+                                        <div className="flex items-center gap-2 text-slate-500 w-full justify-center">
+                                          <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600 inline-block" />
+                                        </div>
+                                      ) : (
+                                        <div className="flex items-center gap-1.5 text-slate-400 font-semibold w-full">
+                                          <UserPlus className="h-3 w-3 shrink-0" />
+                                          <span className="truncate">Unassigned</span>
+                                        </div>
+                                      )}
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {subscopeAssignees.map((sa: any) => (
+                                        <SelectItem key={sa.employee_id} value={String(sa.employee_id)} className="text-[11px] font-medium">
+                                          {sa.employee.name}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                )
+                              })()}
                             </TableCell>
                             <TableCell className="text-right sticky right-0 bg-white z-10" onClick={(e) => e.stopPropagation()}>
                               <DropdownMenu
@@ -841,7 +1002,8 @@ export default function SubscopeDetailPage() {
                 </Button>
               </div>
 
-              <div className="border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm">
+              <div className="border border-slate-200 rounded-lg bg-white shadow-sm flex flex-col h-[380px]">
+                <div className="flex-1 overflow-y-auto">
                 <Table>
                   <TableHeader className="bg-slate-50/50">
                     <TableRow>
@@ -928,6 +1090,38 @@ export default function SubscopeDetailPage() {
                     })}
                   </TableBody>
                 </Table>
+                </div>
+                {/* Pagination */}
+                <div className="flex items-center justify-between px-2 py-3 border-t border-slate-100 shrink-0">
+                  <span className="text-[11px] text-slate-400 font-medium">
+                    {progressUpdatesMeta.total_count} total record{progressUpdatesMeta.total_count !== 1 ? "s" : ""}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button onClick={() => setProgressPage(1)} disabled={progressPage <= 1} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30">
+                      <IconChevronsLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <button onClick={() => setProgressPage(p => p - 1)} disabled={progressPage <= 1} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30">
+                      <IconChevronLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="text-[11px] font-bold text-slate-600 px-2">
+                      {progressPage} / {progressUpdatesMeta.total_pages}
+                    </span>
+                    <button onClick={() => setProgressPage(p => p + 1)} disabled={progressPage >= progressUpdatesMeta.total_pages} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30">
+                      <IconChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                    <button onClick={() => setProgressPage(progressUpdatesMeta.total_pages)} disabled={progressPage >= progressUpdatesMeta.total_pages} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30">
+                      <IconChevronsRight className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="ml-3 text-[10px] font-bold uppercase text-slate-400 tracking-wider">Per page</span>
+                    <select
+                      value={progressLimit}
+                      onChange={e => { setProgressLimit(Number(e.target.value)); setProgressPage(1); }}
+                      className="h-7 text-[11px] font-semibold border border-slate-200 rounded px-1 text-slate-600 bg-white"
+                    >
+                      {[5, 10, 20, 50].map(n => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </div>
+                </div>
               </div>
             </section>
 
@@ -1135,125 +1329,73 @@ export default function SubscopeDetailPage() {
 
             {/* ── MODALS ───────────────────────────────────────────────────────── */}
 
-            {/* 1. ASSIGNEE SEARCH MODAL */}
-            <Dialog open={isAddAssigneeOpen} onOpenChange={setIsAddAssigneeOpen}>
-              <DialogContent className="sm:max-w-md p-0 overflow-hidden bg-white border-none shadow-2xl rounded-2xl">
-                <DialogHeader className="px-6 pt-6 pb-4 bg-slate-50/50 border-b border-slate-100 space-y-0">
-                  <DialogTitle className="text-xl font-bold text-slate-800">Assign Member</DialogTitle>
-                  <DialogDescription className="text-[11px] text-slate-400 font-medium uppercase tracking-widest mt-1">
-                    Add team members to this subscope
-                  </DialogDescription>
-
-                  <div className="relative mt-5 group">
-                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 group-focus-within:text-slate-600 transition-colors" />
-                    <Input
-                      placeholder="Search by name or employee ID..."
-                      className="pl-10 h-11 bg-white border-slate-200 focus:ring-slate-400 focus:border-slate-400 rounded-xl text-sm transition-all shadow-sm"
-                      value={empSearch}
-                      onChange={(e) => setEmpSearch(e.target.value)}
-                    />
+            {/* SHEET DETAIL DIALOG */}
+            <Dialog open={!!selectedSheet} onOpenChange={() => setSelectedSheet(null)}>
+              <DialogContent className="sm:max-w-200 gap-0 p-0 overflow-hidden">
+                <DialogHeader className="bg-slate-50 px-6 py-4 border-b border-slate-100">
+                  <div className="flex items-center gap-3">
+                    <DialogTitle className="text-lg font-bold text-slate-800">{selectedSheet?.sheet_name ?? selectedSheet?.name ?? "Sheet Details"}</DialogTitle>
+                    <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase border-none shadow-none bg-slate-50 text-slate-500">
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-400 inline-block shrink-0" />
+                      {selectedSheet?.current_status ?? "N/A"}
+                    </span>
                   </div>
                 </DialogHeader>
-
-                <div className="px-3 py-2 max-h-80 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
-                  {empFetching ? (
-                    <div className="flex items-center justify-center py-10">
-                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-slate-700 inline-block" />
-                    </div>
-                  ) : empList
-                    .filter((e) =>
-                      !subscopeAssignees.some((sa: any) => sa.employee_id === e.id) &&
-                      (empSearch.trim() === "" ||
-                        e.name?.toLowerCase().includes(empSearch.toLowerCase()) ||
-                        e.employeeNo?.toLowerCase().includes(empSearch.toLowerCase()))
-                    )
-                    .length === 0 ? (
-                    <p className="text-xs text-slate-400 text-center py-8">No available members</p>
-                  ) : (
-                    empList
-                      .filter((e) =>
-                        !subscopeAssignees.some((sa: any) => sa.employee_id === e.id) &&
-                        (empSearch.trim() === "" ||
-                          e.name?.toLowerCase().includes(empSearch.toLowerCase()) ||
-                          e.employeeNo?.toLowerCase().includes(empSearch.toLowerCase()))
-                      )
-                      .map((emp) => (
-                        <button
-                          key={emp.id}
-                          disabled={addingEmpId === emp.id}
-                          onClick={async () => {
-                            setAddingEmpId(emp.id)
-                            try {
-                              await dispatch(addSubscopeAssignees({ scopeId: scopeId!, subtaskId: subscopeId!, employee_ids: [emp.id] })).unwrap()
-                              toast.success(`${emp.name} added successfully`)
-                              await dispatch(fetchSubscopes({ scopeId: scopeId!, silent: true }))
-                            } catch (err: any) {
-                              toast.error(err || "Failed to add assignee")
-                            } finally {
-                              setAddingEmpId(null)
-                            }
-                          }}
-                          className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-100 hover:border-slate-200 hover:bg-slate-50/50 transition-all mb-1.5 text-left disabled:opacity-60"
-                        >
-                          <Avatar className="h-9 w-9 border-2 border-white shadow-sm shrink-0">
-                            <AvatarImage src={emp.profilePic || undefined} />
-                            <AvatarFallback className="bg-primary/5 text-primary text-[10px] font-bold">
-                              {emp.name?.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2)}
-                            </AvatarFallback>
+                <div className="px-6 py-5 grid grid-cols-3 gap-x-8 gap-y-6 max-h-[60vh] overflow-y-auto">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Price</p>
+                    <p className="text-sm font-medium text-slate-900">${(selectedSheet?.price ?? 0).toLocaleString()}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Transmital Ref</p>
+                    <p className="text-sm font-medium text-slate-900">{selectedSheet?.transmital_ref || "N/A"}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Drawing Number</p>
+                    <p className="text-sm font-medium text-slate-900">{selectedSheet?.drawing_number ?? "N/A"}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Drawing Category</p>
+                    <p className="text-sm font-medium text-slate-900">{selectedSheet?.drawing_category ?? "N/A"}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Target Submission</p>
+                    <p className="text-sm font-medium text-slate-900">{formatSheetDate(selectedSheet?.target_submission_date)}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Actual Submission</p>
+                    <p className="text-sm font-medium text-slate-900">{formatSheetDate(selectedSheet?.actual_submission_date)}</p>
+                  </div>
+                  <div className="space-y-2 col-span-3">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Assigned To</p>
+                    {(() => {
+                      const sid = selectedSheet?.id
+                      const currentAssigneeId = sid && optimisticAssignees[sid] !== undefined
+                        ? optimisticAssignees[sid]
+                        : (selectedSheet?.assignee_id ? String(selectedSheet.assignee_id) : "unassigned")
+                      const assignedUser = currentAssigneeId !== "unassigned" && currentAssigneeId !== null
+                        ? subscopeAssignees.find((sa: any) => String(sa.employee_id) === String(currentAssigneeId))
+                        : null
+                      if (!assignedUser) return <p className="text-sm font-medium text-slate-500">Unassigned</p>
+                      const initials = (assignedUser as any).employee.name.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2)
+                      return (
+                        <div className="flex items-center gap-3 mt-1">
+                          <Avatar className="h-8 w-8 border shadow-sm">
+                            <AvatarImage src={(assignedUser as any).employee.profilePic || undefined} />
+                            <AvatarFallback className="bg-primary/5 text-primary text-[10px] font-bold">{initials}</AvatarFallback>
                           </Avatar>
-                          <div className="min-w-0 flex-1">
-                            <div className="text-sm font-bold text-slate-900 truncate">{emp.name}</div>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span className="text-[10px] font-mono bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded">{emp.employeeNo || `EMP-${emp.id}`}</span>
-                              <span className="text-[10px] font-medium text-slate-400 uppercase tracking-widest truncate">{emp.role}</span>
-                            </div>
+                          <div>
+                            <p className="text-sm font-bold text-slate-900 leading-none">{(assignedUser as any).employee.name}</p>
+                            <p className="text-[10px] font-medium text-slate-400 uppercase tracking-wider mt-1">{(assignedUser as any).employee.role || "Team Member"}</p>
                           </div>
-                          {addingEmpId === emp.id
-                            ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700 shrink-0" />
-                            : <Plus className="h-4 w-4 text-slate-300 shrink-0" />}
-                        </button>
-                      ))
-                  )}
-                </div>
-
-                <div className="px-5 py-3 bg-slate-50/50 border-t border-slate-100 flex justify-end">
-                  <Button variant="ghost" className="h-8 text-xs font-bold text-slate-600" onClick={() => setIsAddAssigneeOpen(false)}>Close</Button>
-                </div>
-              </DialogContent>
-            </Dialog>
-
-            {/* 2. ASSIGNEE DETAIL MODAL */}
-            <Dialog open={!!selectedAssignee} onOpenChange={() => setSelectedAssignee(null)}>
-              <DialogContent className="sm:max-w-md p-0 overflow-hidden bg-white rounded-2xl shadow-2xl border-none">
-                <DialogHeader className="p-8 pb-6 border-b bg-slate-50/50 flex-row gap-5 items-start space-y-0">
-                  <Avatar className="h-20 w-20 border-4 border-white shadow-md shrink-0">
-                    <AvatarImage
-                      src={selectedAssignee?.employee.profilePic || undefined}
-                    />
-                    <AvatarFallback className="bg-primary/5 text-primary text-[10px] font-bold">
-                      {selectedAssignee?.employee.name.split(" ").map((n: any) => n[0]).join("").toUpperCase().slice(0, 2)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="mt-1">
-                    <DialogTitle className="text-2xl font-bold text-slate-900 leading-tight">
-                      {selectedAssignee?.employee.name}
-                    </DialogTitle>
-                    <DialogDescription className="flex items-center gap-3 mt-2 text-sm text-slate-500 flex-wrap">
-                      {selectedAssignee?.employee.employeeNo && (
-                        <span className="font-mono bg-slate-200 px-1.5 py-0.5 rounded text-xs text-slate-600">
-                          {selectedAssignee.employee.employeeNo}
-                        </span>
-                      )}
-                      <span className="font-medium text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full text-xs uppercase tracking-wide">
-                        {selectedAssignee?.employee.role || "Team Member"}
-                      </span>
-                    </DialogDescription>
+                        </div>
+                      )
+                    })()}
                   </div>
-                </DialogHeader>
-                <div className="px-8 py-6">
-                  <p className="text-xs text-slate-400 text-center">
-                    Detailed work stats are available in the activity claims section below.
-                  </p>
+                  <div className="col-span-3 space-y-1">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Drawing Description</p>
+                    <p className="text-sm font-medium text-slate-900 leading-relaxed">{selectedSheet?.drawing_description || "N/A"}</p>
+                  </div>
                 </div>
               </DialogContent>
             </Dialog>

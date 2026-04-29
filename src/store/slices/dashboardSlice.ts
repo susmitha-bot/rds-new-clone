@@ -12,7 +12,7 @@ interface DashboardState {
 }
 
 const initialState: DashboardState = {
-  selectedCompanyId: null,
+  selectedCompanyId: localStorage.getItem("selectedCompanyId") ?? null,
   data: null,
   loading: false,
   error: null,
@@ -54,6 +54,11 @@ const dashboardSlice = createSlice({
   reducers: {
     setSelectedCompanyId(state, action) {
       state.selectedCompanyId = action.payload;
+      if (action.payload) {
+        localStorage.setItem("selectedCompanyId", action.payload);
+      } else {
+        localStorage.removeItem("selectedCompanyId");
+      }
     },
   },
   extraReducers: (builder) => {

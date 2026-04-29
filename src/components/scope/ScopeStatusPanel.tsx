@@ -11,8 +11,9 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Search, Loader2, X,  } from "lucide-react"
-import { type Subscope, deleteSubscope, fetchSubscopes, addSubscopeAssignees, removeSubscopeAssignees } from "@/store/slices/subscopeSlice"
+import { type Subscope, deleteSubscope, fetchSubscopes, updateSubscopeStatus, fetchSubscopeStatuses, addSubscopeAssignees, removeSubscopeAssignees } from "@/store/slices/subscopeSlice"
 import { type ScopeAssignee } from "@/store/slices/scopeSlice"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -49,9 +50,30 @@ export default function ScopeStatusPanel({
   const parentScope = useAppSelector(state => state.scope.selectedScope)
   const parentAssignees = (parentScope?.assignees || []) as ScopeAssignee[]
 
+  const subscopeStatuses = useAppSelector((state) => state.subscope.subscopeStatuses)
+
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null)
   const [deletePopoverId, setDeletePopoverId] = useState<string | null>(null)
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 })
+  const [statusPopoverId, setStatusPopoverId] = useState<string | null>(null)
+  const [statusInput, setStatusInput] = useState("")
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null)
+
+  const handleStatusUpdate = async (subscopeId: string | number, status: string) => {
+    if (!status.trim()) return
+    setUpdatingStatusId(String(subscopeId))
+    try {
+      await dispatch(updateSubscopeStatus({ scopeId, subscopeId, status: status.trim() })).unwrap()
+      toast.success("Status updated")
+      setStatusPopoverId(null)
+      setStatusInput("")
+      await dispatch(fetchSubscopes({ scopeId, silent: true }))
+    } catch (err: any) {
+      toast.error(err || "Failed to update status")
+    } finally {
+      setUpdatingStatusId(null)
+    }
+  }
 
   const pageCount = Math.max(1, Math.ceil(subscopes.length / pagination.pageSize))
   const paginatedSubscopes = subscopes.slice(
@@ -115,13 +137,80 @@ export default function ScopeStatusPanel({
             </div>
 
             <div className="col-span-2 flex justify-center">
-              <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[9px] font-bold uppercase border whitespace-nowrap ${
-                t.status === 'completed'
-                  ? 'bg-teal-50 text-teal-700 border-teal-100'
-                  : 'bg-slate-50 text-slate-600 border-slate-200'
-              }`}>
-                {t.status || "Pending"}
-              </span>
+              <Popover
+                open={statusPopoverId === String(t.id)}
+                onOpenChange={(open) => {
+                  if (open) {
+                    setStatusPopoverId(String(t.id))
+                    dispatch(fetchSubscopeStatuses({ scopeId }))
+                  } else {
+                    setStatusPopoverId(null)
+                  }
+                }}
+              >
+                <PopoverTrigger asChild>
+                  <button
+                    disabled={updatingStatusId === String(t.id)}
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[9px] font-bold uppercase border whitespace-nowrap transition-colors ${
+                      t.status === 'completed'
+                        ? 'bg-teal-50 text-teal-700 border-teal-100 hover:bg-teal-100'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    } ${updatingStatusId === String(t.id) ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                  >
+                    {updatingStatusId === String(t.id)
+                      ? <Loader2 size={10} className="animate-spin mr-1" />
+                      : null}
+                    {t.status || "Pending"}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent side="bottom" align="center" className="w-52 p-0 shadow-2xl border-slate-100 overflow-hidden rounded-xl">
+                  <div className="px-3 py-2 border-b border-slate-100 bg-slate-50/50">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">Set Status</p>
+                  </div>
+                  {subscopeStatuses.length > 0 && (
+                    <div className="py-1 max-h-40 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent border-b border-slate-100">
+                      {subscopeStatuses.map((s) => {
+                        const isActive = t.status === s
+                        const isUpdating = updatingStatusId === String(t.id)
+                        return (
+                          <button
+                            key={s}
+                            disabled={isUpdating}
+                            onClick={() => handleStatusUpdate(t.id, s)}
+                            className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors disabled:opacity-40 ${isActive ? "bg-slate-50" : "hover:bg-slate-50"}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isActive ? "bg-teal-500" : "bg-slate-200"}`} />
+                            <span className={`text-[11px] font-medium truncate ${isActive ? "text-teal-700 font-semibold" : "text-slate-600"}`}>{s}</span>
+                            {isActive && <Check size={10} className="text-teal-500 ml-auto shrink-0" />}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                  <div className="p-3">
+                    <Input
+                      className="h-8 text-xs rounded-lg border-slate-200 focus-visible:ring-1 focus-visible:ring-primary/20"
+                      placeholder="Custom status..."
+                      value={statusInput}
+                      onChange={(e) => setStatusInput(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") handleStatusUpdate(t.id, statusInput) }}
+                      autoFocus
+                    />
+                    <div className="flex items-center justify-end gap-2 mt-2">
+                      <Button variant="ghost" className="h-7 text-xs font-bold text-slate-500 px-2" onClick={() => { setStatusPopoverId(null); setStatusInput("") }}>
+                        Cancel
+                      </Button>
+                      <Button
+                        className="h-7 text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 px-3"
+                        disabled={!statusInput.trim() || updatingStatusId === String(t.id)}
+                        onClick={() => handleStatusUpdate(t.id, statusInput)}
+                      >
+                        {updatingStatusId === String(t.id) ? <Loader2 size={10} className="animate-spin" /> : "Save"}
+                      </Button>
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
 
             <div className="col-span-2 justify-center">

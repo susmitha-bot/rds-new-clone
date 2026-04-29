@@ -4,6 +4,9 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 interface InvoiceState {
   historyEntries: any[];
   historyLoading: boolean;
+  progressInvoices: any[];
+  progressInvoicesLoading: boolean;
+  progressInvoicesMeta: { page: number; limit: number; total_count: number; total_pages: number };
   submitting: boolean;
   error: string | null;
   success: boolean;
@@ -12,6 +15,9 @@ interface InvoiceState {
 const initialState: InvoiceState = {
   historyEntries: [],
   historyLoading: false,
+  progressInvoices: [],
+  progressInvoicesLoading: false,
+  progressInvoicesMeta: { page: 1, limit: 10, total_count: 0, total_pages: 1 },
   submitting: false,
   error: null,
   success: false,
@@ -28,6 +34,27 @@ export const fetchScopeSubtaskHistory = createAsyncThunk(
       return response.data.data || response.data.response || response.data || [];
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch scope subtask history");
+    }
+  }
+);
+
+// GET /api/v1/users/{userId}/progress-invoice?page=X&limit=Y
+export const fetchProgressInvoices = createAsyncThunk(
+  "invoice/fetchProgressInvoices",
+  async ({ page = 1, limit = 10 }: { page?: number; limit?: number } = {}, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/progress-invoice?page=${page}&limit=${limit}`);
+      const res = response.data?.response;
+      return {
+        data: res?.data ?? response.data?.data ?? [],
+        page: res?.page ?? page,
+        limit: res?.limit ?? limit,
+        total_count: res?.total_count ?? 0,
+        total_pages: res?.total_pages ?? 1,
+      };
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch progress invoices");
     }
   }
 );
@@ -85,6 +112,25 @@ const invoiceSlice = createSlice({
       })
       .addCase(fetchScopeSubtaskHistory.rejected, (state, action) => {
         state.historyLoading = false;
+        state.error = action.payload as string;
+      })
+      // fetchProgressInvoices
+      .addCase(fetchProgressInvoices.pending, (state) => {
+        state.progressInvoicesLoading = true;
+        state.error = null;
+      })
+      .addCase(fetchProgressInvoices.fulfilled, (state, action) => {
+        state.progressInvoicesLoading = false;
+        state.progressInvoices = action.payload.data;
+        state.progressInvoicesMeta = {
+          page: action.payload.page,
+          limit: action.payload.limit,
+          total_count: action.payload.total_count,
+          total_pages: action.payload.total_pages,
+        };
+      })
+      .addCase(fetchProgressInvoices.rejected, (state, action) => {
+        state.progressInvoicesLoading = false;
         state.error = action.payload as string;
       })
       // createInvoice

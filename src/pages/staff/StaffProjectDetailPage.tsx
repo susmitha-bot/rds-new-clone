@@ -1,7 +1,10 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useState, useEffect, useMemo } from "react"
 import { useParams, useSearchParams } from "react-router-dom"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchStaffProjectById } from "@/store/slices/staffProjectSlice"
+import { fetchStaffScopes } from "@/store/slices/staffScopeSlice"
 import { Calendar, Target, } from "lucide-react"
 
 
@@ -251,33 +254,64 @@ const subProjects = [
 
 const StaffProjectDetails = () => {
   const { id } = useParams()
+  const dispatch = useAppDispatch()
+  const { selectedProject } = useAppSelector(s => s.staffProject)
+  const { scopes } = useAppSelector(s => s.staffScope)
 
-  // Use numeric ID for finding project in projectData (since data.ts uses number for project ID)
-  // But our URL might have 'p1', etc. High Street Preston in data.ts is ID 2.
-  // The user clicks on scope, which has 's1', 's2'.
-  // Let's find the project that contains this ID OR use the ID from URL if it's a project ID.
-  const project = projectData.find((p) => p.id.toString() === id) || projectData.find(p => p.projectName === "High Street Preston") || projectData[0]
+  useEffect(() => {
+    if (id) {
+      dispatch(fetchStaffProjectById({ id }))
+      dispatch(fetchStaffScopes({ projectId: id }))
+    }
+  }, [dispatch, id])
+
+  const mockProject = useMemo(
+    () => projectData.find((p) => p.id.toString() === id) || projectData.find(p => p.projectName === "High Street Preston") || projectData[0],
+    [id]
+  )
+
+  const project = useMemo(() => {
+    if (!selectedProject) return mockProject
+    const p = selectedProject as any
+    return {
+      ...mockProject,
+      id: p.id,
+      projectName: p.project_title ?? p.projectTitle ?? p.title ?? mockProject.projectName,
+      category: p.project_category ?? p.category ?? mockProject.category,
+      startDate: p.start_date ?? p.startDate ?? mockProject.startDate,
+      dueDate: p.end_date ?? p.endDate ?? p.due_date ?? mockProject.dueDate,
+      location: p.location ?? (mockProject as any).location,
+      description: p.description ?? mockProject.description,
+      projectManager: p.project_manager?.name ?? p.projectManager ?? mockProject.projectManager,
+      clientName: p.client_name ?? p.clientName ?? (mockProject as any).clientName,
+      assigneeStrength: p.assignee_count ?? p.assigneeStrength ?? 0,
+    }
+  }, [selectedProject, mockProject])
 
   const [showFullDesc, setShowFullDesc] = React.useState(false)
   const [searchParams] = useSearchParams();
   const admin = searchParams.get("admin") === "true";
   const [isModalOpen, setIsModalOpen] = useState(false)
 
-  // Map project scopes to the Task type expected by ProjectTaskTable
-  const projectTasks = project.scopes.map(s => ({
-    id: s.id,
-    title: s.name,
-    description: s.description,
-    status: s.status,
-    assignees: [], // We can mock this or add it to projectData later
-    baseBudget: 0,
-    variationAmount: 0,
-    dueDate: "Dec 31, 2026", // Mocked for now
-    startDate: s.startDate,
-    priority: s.priority,
-    progress: Math.round((parseFloat(s.totalHours) / parseFloat(s.assignedHours)) * 100) || 0,
-    type: s.type
-  }))
+  const projectTasks = useMemo(() => {
+    const scopeList = scopes.length > 0 ? scopes : mockProject.scopes
+    return scopeList.map((s: any) => ({
+      id: s.id,
+      title: s.name ?? s.scope_name ?? s.title ?? "—",
+      description: s.description ?? "",
+      status: s.status ?? "—",
+      assignees: [],
+      baseBudget: 0,
+      variationAmount: 0,
+      dueDate: s.end_date ?? s.endDate ?? s.due_date ?? "Dec 31, 2026",
+      startDate: s.startDate ?? s.start_date,
+      priority: s.priority ?? "Medium",
+      progress: s.totalHours && s.assignedHours
+        ? Math.round((parseFloat(s.totalHours) / parseFloat(s.assignedHours)) * 100) || 0
+        : s.progress ?? 0,
+      type: s.type ?? "—"
+    }))
+  }, [scopes, mockProject.scopes])
 
   return (
     <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
@@ -508,7 +542,7 @@ const StaffProjectDetails = () => {
               <InvoiceTable />
             }
 
-            <StaffProjectTaskTable setIsOpen={setIsModalOpen} tasks={projectTasks as any} admin={admin} />
+            <StaffProjectTaskTable setIsOpen={setIsModalOpen} tasks={projectTasks as any} admin={admin} projectId={id} />
             {/* <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2">
             </div>
