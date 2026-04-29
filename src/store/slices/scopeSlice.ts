@@ -96,6 +96,7 @@ interface ScopeState {
   activityClaimsLoading: boolean;
   progressUpdates: any[];
   progressUpdatesLoading: boolean;
+  progressUpdatesMeta: { page: number; limit: number; total_count: number; total_pages: number };
 }
 
 const initialState: ScopeState = {
@@ -118,6 +119,7 @@ const initialState: ScopeState = {
   activityClaimsLoading: false,
   progressUpdates: [],
   progressUpdatesLoading: false,
+  progressUpdatesMeta: { page: 1, limit: 10, total_count: 0, total_pages: 1 },
 };
 
 // ── Thunks ───────────────────────────────────────────────────────────────────
@@ -511,16 +513,22 @@ export const createActivityClaim = createAsyncThunk(
 export const fetchScopeProgressUpdates = createAsyncThunk(
   "scope/fetchScopeProgressUpdates",
   async (
-    { projectId, scopeId }: { projectId: string | number; scopeId: string | number },
+    { projectId, scopeId, page = 1, limit = 10 }: { projectId: string | number; scopeId: string | number; page?: number; limit?: number },
     { rejectWithValue }
   ) => {
     const userId = localStorage.getItem("userId");
     try {
       const response = await api.getEvents(
-        `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/progress`
+        `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/progress?page=${page}&limit=${limit}`
       );
-      const data = response.data?.response?.data ?? response.data?.data ?? response.data;
-      return (Array.isArray(data) ? data : []) as any[];
+      const res = response.data?.response;
+      return {
+        data: (res?.data ?? response.data?.data ?? []) as any[],
+        page: res?.page ?? page,
+        limit: res?.limit ?? limit,
+        total_count: res?.total_count ?? 0,
+        total_pages: res?.total_pages ?? 1,
+      };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch progress updates");
     }
@@ -530,16 +538,22 @@ export const fetchScopeProgressUpdates = createAsyncThunk(
 export const fetchSubtaskProgressUpdates = createAsyncThunk(
   "scope/fetchSubtaskProgressUpdates",
   async (
-    { scopeId, subtaskId }: { scopeId: string | number; subtaskId: string | number },
+    { scopeId, subtaskId, page = 1, limit = 10 }: { scopeId: string | number; subtaskId: string | number; page?: number; limit?: number },
     { rejectWithValue }
   ) => {
     const userId = localStorage.getItem("userId");
     try {
       const response = await api.getEvents(
-        `/api/v1/users/${userId}/scope/${scopeId}/subscope/${subtaskId}/progress`
+        `/api/v1/users/${userId}/scope/${scopeId}/subscope/${subtaskId}/progress?page=${page}&limit=${limit}`
       );
-      const data = response.data?.response?.data ?? response.data?.data ?? response.data;
-      return (Array.isArray(data) ? data : []) as any[];
+      const res = response.data?.response;
+      return {
+        data: (res?.data ?? response.data?.data ?? []) as any[],
+        page: res?.page ?? page,
+        limit: res?.limit ?? limit,
+        total_count: res?.total_count ?? 0,
+        total_pages: res?.total_pages ?? 1,
+      };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch subtask progress updates");
     }
@@ -786,11 +800,19 @@ const scopeSlice = createSlice({
       .addCase(submitProgressUpdate.rejected, (state, action) => { state.loading = false; state.error = action.payload as string; })
 
       .addCase(fetchScopeProgressUpdates.pending, (state) => { state.progressUpdatesLoading = true; state.error = null; })
-      .addCase(fetchScopeProgressUpdates.fulfilled, (state, action) => { state.progressUpdatesLoading = false; state.progressUpdates = action.payload; })
+      .addCase(fetchScopeProgressUpdates.fulfilled, (state, action) => {
+        state.progressUpdatesLoading = false;
+        state.progressUpdates = action.payload.data;
+        state.progressUpdatesMeta = { page: action.payload.page, limit: action.payload.limit, total_count: action.payload.total_count, total_pages: action.payload.total_pages };
+      })
       .addCase(fetchScopeProgressUpdates.rejected, (state, action) => { state.progressUpdatesLoading = false; state.error = action.payload as string; })
 
       .addCase(fetchSubtaskProgressUpdates.pending, (state) => { state.progressUpdatesLoading = true; state.error = null; })
-      .addCase(fetchSubtaskProgressUpdates.fulfilled, (state, action) => { state.progressUpdatesLoading = false; state.progressUpdates = action.payload; })
+      .addCase(fetchSubtaskProgressUpdates.fulfilled, (state, action) => {
+        state.progressUpdatesLoading = false;
+        state.progressUpdates = action.payload.data;
+        state.progressUpdatesMeta = { page: action.payload.page, limit: action.payload.limit, total_count: action.payload.total_count, total_pages: action.payload.total_pages };
+      })
       .addCase(fetchSubtaskProgressUpdates.rejected, (state, action) => { state.progressUpdatesLoading = false; state.error = action.payload as string; })
 
       .addCase(deleteActivityClaim.pending, (state) => { state.loading = true; state.error = null; })
