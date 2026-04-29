@@ -6,8 +6,12 @@ import { fetchProgressInvoices } from "@/store/slices/invoiceSlice"
 import { Separator } from "@/components/ui/separator"
 import {
   Download, FileSpreadsheet, X, ZoomIn, ZoomOut, Maximize, Printer, Upload, Loader2,
-  MoreVertical, XCircle, AlertCircle
+  MoreVertical, XCircle, AlertCircle, Building2, Users, FolderOpen
 } from "lucide-react"
+import { fetchCompanyList } from "@/store/slices/companyslice"
+import { fetchCustomerList } from "@/store/slices/customerSlice"
+import { fetchProjects } from "@/store/slices/projectSlice"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Document, Page, pdfjs } from 'react-pdf'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
@@ -55,6 +59,36 @@ const InvoiceDashboard = () => {
   useEffect(() => {
     dispatch(fetchProgressInvoices({ page: requestsPage, limit: requestsLimit }))
   }, [dispatch, requestsPage, requestsLimit])
+
+  // ── Redux selectors for dialog selects ───────────────────────────────────
+  const { companies, loading: companyLoading } = useAppSelector((s) => s.company)
+  const { customers, loading: customerLoading } = useAppSelector((s) => s.customer)
+  const { projects, loading: projectLoading } = useAppSelector((s) => s.project)
+
+  // ── Create Invoice Dialog ─────────────────────────────────────────────────
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
+  const [createForm, setCreateForm] = useState({ companyId: "", customerId: "", projectId: "" })
+
+  const canProceed = createForm.companyId && createForm.customerId && createForm.projectId
+
+  const openCreateDialog = () => {
+    setCreateForm({ companyId: "", customerId: "", projectId: "" })
+    setIsCreateDialogOpen(true)
+    dispatch(fetchCompanyList({ page: 1, limit: 100 }))
+    dispatch(fetchCustomerList({ page: 1, limit: 100 }))
+    dispatch(fetchProjects({ page: 1, limit: 100 }))
+  }
+
+  const handleProceed = () => {
+    setIsCreateDialogOpen(false)
+    navigate("/invoice/direct-create", {
+      state: {
+        companyId: createForm.companyId,
+        customerId: Number(createForm.customerId),
+        projectId: Number(createForm.projectId),
+      },
+    })
+  }
 
   /*
     State for Active Tab
@@ -761,8 +795,8 @@ const InvoiceDashboard = () => {
                     <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create InVoice
                   </Button>
                 ) : (
-                  <Button variant="outline" onClick={() => navigate('/invoice/create')} className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm">
-                    <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create InVoice
+                  <Button variant="outline" onClick={openCreateDialog} className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm">
+                    <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create Invoice
                   </Button>
                 )}
               </div>
@@ -1287,6 +1321,93 @@ const InvoiceDashboard = () => {
           </div>
         )
       }
+      {/* ── CREATE INVOICE DIALOG ─────────────────────────────────────────── */}
+      <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+        <DialogContent className="sm:max-w-md bg-white" onClick={(e) => e.stopPropagation()}>
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-slate-900">Create Invoice</DialogTitle>
+            <p className="text-xs text-slate-500 mt-0.5">Select the company, customer, and project to continue.</p>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Company */}
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
+                <Building2 className="h-3 w-3" /> Company
+              </label>
+              <select
+                className="w-full text-sm font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 outline-none focus:border-slate-400 focus:bg-white transition-colors disabled:opacity-50"
+                value={createForm.companyId}
+                onChange={(e) => setCreateForm({ ...createForm, companyId: e.target.value })}
+                disabled={companyLoading}
+              >
+                <option value="">
+                  {companyLoading ? "Loading companies…" : "Select a company"}
+                </option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Customer */}
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
+                <Users className="h-3 w-3" /> Customer
+              </label>
+              <select
+                className="w-full text-sm font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 outline-none focus:border-slate-400 focus:bg-white transition-colors disabled:opacity-50"
+                value={createForm.customerId}
+                onChange={(e) => setCreateForm({ ...createForm, customerId: e.target.value })}
+                disabled={customerLoading}
+              >
+                <option value="">
+                  {customerLoading ? "Loading customers…" : "Select a customer"}
+                </option>
+                {customers.map((c) => (
+                  <option key={c.id} value={String(c.id)}>{c.orgName}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Project */}
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
+                <FolderOpen className="h-3 w-3" /> Project
+              </label>
+              <select
+                className="w-full text-sm font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 outline-none focus:border-slate-400 focus:bg-white transition-colors disabled:opacity-50"
+                value={createForm.projectId}
+                onChange={(e) => setCreateForm({ ...createForm, projectId: e.target.value })}
+                disabled={projectLoading.list}
+              >
+                <option value="">
+                  {projectLoading.list ? "Loading projects…" : "Select a project"}
+                </option>
+                {projects.map((p) => (
+                  <option key={p.id} value={String(p.id)}>{p.projectTitle}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <button
+              onClick={() => setIsCreateDialogOpen(false)}
+              className="px-5 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleProceed}
+              disabled={!canProceed}
+              className="px-5 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Proceed
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </SidebarProvider>
   )
 }

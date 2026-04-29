@@ -1,4 +1,4 @@
-import * as React from "react"
+﻿import * as React from "react"
 import { cn } from "@/lib/utils"
 import {
     flexRender,
@@ -279,7 +279,7 @@ export function EmployeeTable({ data, onEdit, onDelete, pageCount, rowCount, pag
                             <Input
                                 placeholder="Search ..."
                                 value={search ?? ""}
-                                onChange={(event) => onSearchChange(event.target.value)}
+                                onChange={(event) => { onSearchChange(event.target.value); table.setPageIndex(0) }}
                                 className="h-9 w-40 md:w-64 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
                             />
                         </div>
@@ -319,7 +319,7 @@ export function EmployeeTable({ data, onEdit, onDelete, pageCount, rowCount, pag
                     <Input
                         placeholder="Search ..."
                         value={search ?? ""}
-                        onChange={(event) => onSearchChange(event.target.value)}
+                        onChange={(event) => { onSearchChange(event.target.value); table.setPageIndex(0) }}
                         className="h-10 w-full pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
                     />
                 </div>

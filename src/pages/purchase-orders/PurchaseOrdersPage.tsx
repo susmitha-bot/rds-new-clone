@@ -135,7 +135,7 @@ const PurchaseOrderPage = () => {
         pageSize: 10,
     })
     const [columnFilters, setColumnFilters] = useState<any[]>([])
-    const debouncedSearch = useDebounce(search, 500)
+    const debouncedSearch = useDebounce(search, 800)
 
     useEffect(() => {
         dispatch(getPurchaseOrders({

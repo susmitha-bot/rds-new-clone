@@ -604,7 +604,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                                 </button>
                             )}
                         </div>
-                        <div className="w-[10%] border-r-[0.5px] border-black py-4 px-1">
+                        <div className="w-[10%] border-r-[0.5px] flex items-center justify-center border-black py-4 px-1">
                             {readOnly ? (
                                 <div className="text-center font-bold py-2">{item.id === -1 ? "" : item.no_of_items}</div>
                             ) : (
@@ -629,7 +629,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                                 />
                             )}
                         </div>
-                        <div className="w-[15%] py-4 px-1 text-center font-bold relative">
+                        <div className="w-[15%] py-4 px-1 text-center flex items-center justify-center font-bold relative">
                             {item.id === -1 ? "" : `₹${item.total.toLocaleString()}`}
 
                         </div>
