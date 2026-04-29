@@ -176,7 +176,7 @@ export default function StaffDashboard() {
     const userId = Number(localStorage.getItem("userId"))
     setStartingTaskId(scopeId)
     try {
-      await fetch(`${import.meta.env.VITE_DEVURL}/api/v1/agent/task`, {
+      await fetch(`${import.meta.env.VITE_DEVURL}/api/v1/users/${userId}/agent/task`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
