@@ -45,6 +45,14 @@ interface InvoiceDataTableProps<TData, TValue> {
     enableRowSelection?: boolean
     onPrint?: (selectedRows: TData[]) => void
     customActionLabel?: string
+    tableFixed?: boolean
+    // Server-side pagination
+    serverSide?: boolean
+    serverPageCount?: number
+    serverTotalCount?: number
+    serverPage?: number
+    serverPageSize?: number
+    onServerPageChange?: (page: number, limit: number) => void
 }
 
 export function InvoiceDataTable<TData, TValue>({
@@ -55,6 +63,13 @@ export function InvoiceDataTable<TData, TValue>({
     enableRowSelection = false,
     onPrint,
     customActionLabel = "Print Selected",
+    tableFixed = false,
+    serverSide = false,
+    serverPageCount = 1,
+    serverTotalCount,
+    serverPage = 1,
+    serverPageSize = 10,
+    onServerPageChange,
 }: InvoiceDataTableProps<TData, TValue>) {
     const [rowSelection, setRowSelection] = React.useState({})
     const [sorting, setSorting] = React.useState<SortingState>([])
@@ -80,6 +95,7 @@ export function InvoiceDataTable<TData, TValue>({
         onPaginationChange: setPagination,
         getFacetedRowModel: getFacetedRowModel(),
         getFacetedUniqueValues: getFacetedUniqueValues(),
+        ...(serverSide && { manualPagination: true, pageCount: serverPageCount }),
         state: {
             sorting,
             columnFilters,
@@ -99,9 +115,8 @@ export function InvoiceDataTable<TData, TValue>({
     })
 
     return (
-        <div className="space-y-4 w-full">
-            <div className="w-full">
-                <div className="flex items-center justify-between w-full px-2 mb-4">
+        <div className="flex flex-col flex-1 min-h-0 w-full">
+                <div className="flex items-center justify-between w-full px-2 mb-4 shrink-0">
                     <div className="grid h-10 items-center overflow-hidden">
                         <div
                             className={`col-start-1 row-start-1 flex items-center gap-3 transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] ${(enableRowSelection && Object.keys(rowSelection).length > 0)
@@ -186,13 +201,19 @@ export function InvoiceDataTable<TData, TValue>({
                     </div>
                 </div>
 
-                <div className="overflow-hidden">
-                    <Table>
+                <div className="overflow-auto flex-1">
+                    <Table className={tableFixed ? "table-fixed w-full" : ""}>
                         <TableHeader className="bg-slate-300/30">
                             {table.getHeaderGroups().map((headerGroup) => (
                                 <TableRow key={headerGroup.id} className="hover:bg-transparent border-b-2 border-slate-400/20">
                                     {headerGroup.headers.map((header) => (
-                                        <TableHead key={header.id} className="py-3 text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest leading-tight border-none">
+                                        <TableHead
+                                            key={header.id}
+                                            className="py-3 text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest leading-tight border-none"
+                                            style={tableFixed
+                                                ? { width: `${(header.column.columnDef.size ?? 150) / table.getAllLeafColumns().reduce((sum, col) => sum + (col.columnDef.size ?? 150), 0) * 100}%` }
+                                                : header.column.columnDef.size !== 150 ? { width: header.column.columnDef.size, minWidth: header.column.columnDef.size } : undefined}
+                                        >
                                             {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                                         </TableHead>
                                     ))}
@@ -221,47 +242,59 @@ export function InvoiceDataTable<TData, TValue>({
                     </Table>
                 </div>
 
-                <div className="flex items-center justify-between px-4 mt-6">
+                <div className="flex items-center justify-between px-4 py-4 border-t border-muted-foreground/10 shrink-0">
                     <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
-                        Displaying {table.getFilteredRowModel().rows.length} of {data.length} records
+                        {serverSide
+                            ? `Displaying ${data.length} of ${serverTotalCount ?? 0} records`
+                            : `Displaying ${table.getFilteredRowModel().rows.length} of ${data.length} records`}
                     </div>
                     <div className="flex items-center gap-6">
                         <div className="items-center gap-3 lg:flex hidden">
                             <Label htmlFor="rows-per-page" className="text-[11px] font-bold text-muted-foreground/70 uppercase">Per page</Label>
                             <Select
-                                value={`${table.getState().pagination.pageSize}`}
-                                onValueChange={(value) => table.setPageSize(Number(value))}
+                                value={serverSide ? `${serverPageSize}` : `${table.getState().pagination.pageSize}`}
+                                onValueChange={(value) => {
+                                    if (serverSide) onServerPageChange?.(1, Number(value))
+                                    else table.setPageSize(Number(value))
+                                }}
                             >
                                 <SelectTrigger size="sm" className="h-8 w-16 text-[11px] font-semibold border-muted-foreground/10 shadow-none" id="rows-per-page">
-                                    <SelectValue placeholder={table.getState().pagination.pageSize} />
+                                    <SelectValue placeholder={serverSide ? serverPageSize : table.getState().pagination.pageSize} />
                                 </SelectTrigger>
                                 <SelectContent side="top">
-                                    {[10, 20, 30, 40, 50].map((pageSize) => (
-                                        <SelectItem key={pageSize} value={`${pageSize}`} className="text-xs">{pageSize}</SelectItem>
+                                    {[10, 20, 30, 40, 50].map((ps) => (
+                                        <SelectItem key={ps} value={`${ps}`} className="text-xs">{ps}</SelectItem>
                                     ))}
                                 </SelectContent>
                             </Select>
                         </div>
                         <div className="flex items-center gap-1.5">
-                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
+                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all"
+                                onClick={() => serverSide ? onServerPageChange?.(1, serverPageSize) : table.setPageIndex(0)}
+                                disabled={serverSide ? serverPage <= 1 : !table.getCanPreviousPage()}>
                                 <IconChevronsLeft className="h-3.5 w-3.5" />
                             </Button>
-                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
+                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all"
+                                onClick={() => serverSide ? onServerPageChange?.(serverPage - 1, serverPageSize) : table.previousPage()}
+                                disabled={serverSide ? serverPage <= 1 : !table.getCanPreviousPage()}>
                                 <IconChevronLeft className="h-3.5 w-3.5" />
                             </Button>
                             <div className="px-3 text-[11px] font-bold text-muted-foreground">
-                                {table.getState().pagination.pageIndex + 1} / {table.getPageCount()}
+                                {serverSide ? `${serverPage} / ${serverPageCount}` : `${table.getState().pagination.pageIndex + 1} / ${table.getPageCount()}`}
                             </div>
-                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
+                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all"
+                                onClick={() => serverSide ? onServerPageChange?.(serverPage + 1, serverPageSize) : table.nextPage()}
+                                disabled={serverSide ? serverPage >= serverPageCount : !table.getCanNextPage()}>
                                 <IconChevronRight className="h-3.5 w-3.5" />
                             </Button>
-                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all" onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()}>
+                            <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all"
+                                onClick={() => serverSide ? onServerPageChange?.(serverPageCount, serverPageSize) : table.setPageIndex(table.getPageCount() - 1)}
+                                disabled={serverSide ? serverPage >= serverPageCount : !table.getCanNextPage()}>
                                 <IconChevronsRight className="h-3.5 w-3.5" />
                             </Button>
                         </div>
                     </div>
                 </div>
-            </div>
         </div>
     )
 }

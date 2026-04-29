@@ -88,10 +88,13 @@ export default function SubscopeDetailPage() {
 
   const [activeTab, setActiveTab] = useState("Pending")
 
-  const { sheets, subscopeSheetStatuses, selectedSubscope: currentSubscope } = useAppSelector((state) => state.subscope)
-  const { selectedScope, technicalUpdates, technicalUpdatesLoading, activityClaims, activityClaimsLoading, progressUpdates, progressUpdatesLoading } = useAppSelector(
+  const subscopes = useAppSelector((state) => state.subscope.subscopes)
+  const { sheets, sheetsLoading, subscopeSheetStatuses } = useAppSelector((state) => state.subscope)
+  const { selectedScope, technicalUpdates, technicalUpdatesLoading, activityClaims, activityClaimsLoading, progressUpdates, progressUpdatesLoading, progressUpdatesMeta } = useAppSelector(
     (state) => state.scope
   )
+  const [progressPage, setProgressPage] = useState(1)
+  const [progressLimit, setProgressLimit] = useState(10)
 
   const subscopeType = (currentSubscope?.subtask_type as string) ?? ""
   const is2D = subscopeType === "2d_model"
@@ -142,10 +145,10 @@ export default function SubscopeDetailPage() {
   }, [dispatch, activeTab, subscopeId])
 
   useEffect(() => {
-    if (projectId && subscopeId) {
-      dispatch(fetchSubtaskProgressUpdates({ scopeId: scopeId!, subtaskId: subscopeId }))
+    if (subscopeId) {
+      dispatch(fetchSubtaskProgressUpdates({ scopeId: scopeId!, subtaskId: subscopeId, page: progressPage, limit: progressLimit }))
     }
-  }, [projectId, subscopeId, dispatch])
+  }, [subscopeId, scopeId, dispatch, progressPage, progressLimit])
 
   useEffect(() => {
     if (selectedScope?.assignees) {
@@ -267,7 +270,7 @@ export default function SubscopeDetailPage() {
       setUpdateData({ sheetList: "", addedPercentage: 0 })
       setIsUpdateModalOpen(false)
       dispatch(fetchSubscopeById({ scopeId: scopeId!, subscopeId: subscopeId! }))
-      dispatch(fetchSubtaskProgressUpdates({ scopeId: scopeId!, subtaskId: subscopeId! }))
+      dispatch(fetchSubtaskProgressUpdates({ scopeId: scopeId!, subtaskId: subscopeId!, page: progressPage, limit: progressLimit }))
     } catch (err: any) {
       toast.error(err || "Failed to submit progress update")
     } finally {
@@ -999,7 +1002,8 @@ export default function SubscopeDetailPage() {
                 </Button>
               </div>
 
-              <div className="border border-slate-200 rounded-lg overflow-hidden bg-white shadow-sm">
+              <div className="border border-slate-200 rounded-lg bg-white shadow-sm flex flex-col h-[380px]">
+                <div className="flex-1 overflow-y-auto">
                 <Table>
                   <TableHeader className="bg-slate-50/50">
                     <TableRow>
@@ -1086,6 +1090,38 @@ export default function SubscopeDetailPage() {
                     })}
                   </TableBody>
                 </Table>
+                </div>
+                {/* Pagination */}
+                <div className="flex items-center justify-between px-2 py-3 border-t border-slate-100 shrink-0">
+                  <span className="text-[11px] text-slate-400 font-medium">
+                    {progressUpdatesMeta.total_count} total record{progressUpdatesMeta.total_count !== 1 ? "s" : ""}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button onClick={() => setProgressPage(1)} disabled={progressPage <= 1} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30">
+                      <IconChevronsLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <button onClick={() => setProgressPage(p => p - 1)} disabled={progressPage <= 1} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30">
+                      <IconChevronLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="text-[11px] font-bold text-slate-600 px-2">
+                      {progressPage} / {progressUpdatesMeta.total_pages}
+                    </span>
+                    <button onClick={() => setProgressPage(p => p + 1)} disabled={progressPage >= progressUpdatesMeta.total_pages} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30">
+                      <IconChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                    <button onClick={() => setProgressPage(progressUpdatesMeta.total_pages)} disabled={progressPage >= progressUpdatesMeta.total_pages} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30">
+                      <IconChevronsRight className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="ml-3 text-[10px] font-bold uppercase text-slate-400 tracking-wider">Per page</span>
+                    <select
+                      value={progressLimit}
+                      onChange={e => { setProgressLimit(Number(e.target.value)); setProgressPage(1); }}
+                      className="h-7 text-[11px] font-semibold border border-slate-200 rounded px-1 text-slate-600 bg-white"
+                    >
+                      {[5, 10, 20, 50].map(n => <option key={n} value={n}>{n}</option>)}
+                    </select>
+                  </div>
+                </div>
               </div>
             </section>
 
