@@ -8,7 +8,6 @@ import {
   Download, FileSpreadsheet, X, ZoomIn, ZoomOut, Maximize, Printer, Upload, Loader2,
   MoreVertical, XCircle, AlertCircle, Building2, Users, FolderOpen
 } from "lucide-react"
-import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchCompanyList } from "@/store/slices/companyslice"
 import { fetchCustomerList } from "@/store/slices/customerSlice"
 import { fetchProjects } from "@/store/slices/projectSlice"
