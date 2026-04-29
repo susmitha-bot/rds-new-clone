@@ -23,7 +23,7 @@ const Login = () => {
         const result = await dispatch(loginUser({ email: data.email, password: data.password }))
         if (loginUser.fulfilled.match(result)) {
             toast.success(`Welcome back!`)
-            navigate('/')
+            navigate(result.payload.access_control === "staff" ? '/staff/dashboard' : '/')
         } else {
             toast.error(result.payload as string)
         }

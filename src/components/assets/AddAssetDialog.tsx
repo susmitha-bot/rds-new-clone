@@ -37,7 +37,7 @@ export function AddAssetDialog({ onAdd, existingAssets }: AddAssetDialogProps) {
                 manufacturer: formValues.swManufacturer,
                 expiryDate: formValues.swExpiryDate,
                 status: formValues.status as any,
-                assignedTo: formValues.assignedTo === "unassigned" ? undefined : formValues.assignedTo,
+                assignedTo: formValues.assignedTo === null ? undefined : String(formValues.assignedTo),
                 vendorId: formValues.vendorId || undefined
             };
             onAdd(newSoftware);
@@ -59,7 +59,7 @@ export function AddAssetDialog({ onAdd, existingAssets }: AddAssetDialogProps) {
                 storage: (formValues.purchaseType === "hr" || isCustom) ? undefined : formValues.storage,
                 warranty: formValues.warranty,
                 status: formValues.status as any,
-                assignedTo: formValues.assignedTo === "unassigned" ? undefined : formValues.assignedTo,
+                assignedTo: formValues.assignedTo === null ? undefined : String(formValues.assignedTo),
                 quantity: (formValues.purchaseType === "hr" || isCustom) ? (parseInt(formValues.quantity) || 1) : undefined,
                 remainingQuantity: (formValues.purchaseType === "hr" || isCustom) ? (parseInt(formValues.quantity) || 0) : undefined,
                 cost: isCustom ? (Number(formValues.cost) || 0) : undefined,
@@ -94,7 +94,7 @@ export function AddAssetDialog({ onAdd, existingAssets }: AddAssetDialogProps) {
                         <AssetForm
                             values={formValues}
                             onChange={setFormValues}
-                            existingAssets={existingAssets}
+
                         />
                     </div>
 

@@ -30,6 +30,7 @@ export interface CustomField {
     fieldType: "text" | "number" | "date" | "boolean" | "select";
     value: string | number | boolean;
     options?: { id?: string; name?: string; options?: string }[];
+    svId?: number; // specification_value record ID from backend
 }
 
 export interface Asset {

@@ -1,0 +1,242 @@
+<h2>Analytics Page — Proposed Changes</h2>
+<p class="subtitle">Two sections are being updated. Review each mockup and let me know your thoughts.</p>
+
+<style>
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #94a3b8;
+    margin: 0 0 6px 0;
+  }
+  .change-label {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 99px;
+    margin-bottom: 10px;
+  }
+  .change-update { background: #dbeafe; color: #1d4ed8; }
+  .change-replace { background: #fce7f3; color: #be185d; }
+
+  /* ── Card Shell ── */
+  .rds-card {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+  .rds-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .rds-card-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: #94a3b8; }
+  .rds-card-value { font-size: 26px; font-weight: 800; color: #0f172a; }
+  .rds-card-yoy  { font-size: 12px; font-weight: 600; color: #0d9488; display: flex; align-items: center; gap: 3px; }
+  .rds-fy-badge  {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10px; font-weight: 700; padding: 2px 8px;
+    background: #f1f5f9; border-radius: 6px; color: #475569;
+  }
+  .rds-legend-row { display: flex; align-items: center; gap: 16px; font-size: 11px; color: #94a3b8; }
+  .rds-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+  /* ── Bar Chart ── */
+  .bar-chart-wrap { height: 200px; display: flex; align-items: flex-end; gap: 6px; padding: 12px 0 0 0; position: relative; }
+  .bar-group { flex: 1; display: flex; align-items: flex-end; gap: 2px; }
+  .bar-rev { border-radius: 4px 4px 0 0; background: #64748b; transition: height .3s; }
+  .bar-exp { border-radius: 4px 4px 0 0; background: #cbd5e1; transition: height .3s; }
+  .bar-axis { display: flex; justify-content: space-around; padding-top: 6px; }
+  .bar-axis span { font-size: 9px; color: #94a3b8; flex: 1; text-align: center; }
+  .chart-grid {
+    position: absolute; left: 0; right: 0; top: 0; bottom: 28px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    pointer-events: none;
+  }
+  .chart-grid-line { border-top: 1px dashed #f1f5f9; width: 100%; }
+  .bar-outer { display: flex; flex-direction: column; height: 200px; position: relative; }
+
+  /* ── Bank Balance Section ── */
+  .bank-summary-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;
+  }
+  .bank-stat-card {
+    background: #f8fafc; border-radius: 10px; padding: 16px;
+    border: 1px solid #f1f5f9;
+  }
+  .bank-stat-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; margin-bottom: 6px; }
+  .bank-stat-value { font-size: 22px; font-weight: 800; color: #0f172a; }
+  .bank-stat-sub   { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+
+  .bank-list { display: flex; flex-direction: column; gap: 10px; }
+  .bank-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px; border-radius: 10px; border: 1px solid #f1f5f9; background: #fff;
+  }
+  .bank-logo {
+    width: 36px; height: 36px; border-radius: 8px; background: #f1f5f9;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: #64748b; flex-shrink: 0;
+  }
+  .bank-info { flex: 1; min-width: 0; }
+  .bank-name { font-size: 13px; font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bank-branch { font-size: 11px; color: #94a3b8; margin-top: 1px; }
+  .bank-right { text-align: right; flex-shrink: 0; }
+  .bank-acct { font-size: 11px; font-weight: 600; color: #475569; }
+  .bank-company-tag { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+  .bank-ifsc { font-size: 10px; color: #cbd5e1; }
+
+  .divider { height: 1px; background: #f1f5f9; margin: 28px 0; }
+</style>
+
+<!-- ══════════════════════════════════════════
+     CHANGE 1 — FY Revenue: Area → Bar Chart
+══════════════════════════════════════════ -->
+<div style="margin-bottom: 8px;">
+  <span class="change-label change-update">UPDATE</span>
+  <p class="section-title" style="margin:0">Financial Year Revenue — AreaChart → BarChart</p>
+  <p style="font-size:12px; color:#64748b; margin: 6px 0 16px 0;">
+    Client prefers grouped bar chart. FY selector + real API data. No other structural changes.
+  </p>
+</div>
+
+<div class="rds-card">
+  <!-- Header row -->
+  <div class="rds-card-header">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="rds-card-title">Financial Year Revenue</span>
+      <span class="rds-fy-badge">FY 2026-27 ▾</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:24px;">
+      <div style="display:flex;align-items:baseline;gap:8px;">
+        <span class="rds-card-value">₹0L</span>
+        <span class="rds-card-yoy">↑ 0% YoY</span>
+      </div>
+      <div class="rds-legend-row">
+        <span><span class="rds-dot" style="background:#64748b"></span>&nbsp;Revenue</span>
+        <span><span class="rds-dot" style="background:#cbd5e1"></span>&nbsp;Expenses</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bar Chart Mockup -->
+  <div class="bar-outer">
+    <div class="chart-grid">
+      <div class="chart-grid-line"></div>
+      <div class="chart-grid-line"></div>
+      <div class="chart-grid-line"></div>
+      <div class="chart-grid-line"></div>
+    </div>
+    <div class="bar-chart-wrap">
+      <!-- 12 months of grouped bars (Apr–Mar) with sample heights -->
+      <div class="bar-group"><div class="bar-rev" style="height:55%"></div><div class="bar-exp" style="height:42%"></div></div>
+      <div class="bar-group"><div class="bar-rev" style="height:62%"></div><div class="bar-exp" style="height:47%"></div></div>
+      <div class="bar-group"><div class="bar-rev" style="height:50%"></div><div class="bar-exp" style="height:70%"></div></div>
+      <div class="bar-group"><div class="bar-rev" style="height:78%"></div><div class="bar-exp" style="height:90%"></div></div>
+      <div class="bar-group"><div class="bar-rev" style="height:72%"></div><div class="bar-exp" style="height:52%"></div></div>
+      <div class="bar-group"><div class="bar-rev" style="height:86%"></div><div class="bar-exp" style="height:53%"></div></div>
+      <div class="bar-group"><div class="bar-rev" style="height:80%"></div><div class="bar-exp" style="height:58%"></div></div>
+      <div class="bar-group"><div class="bar-rev" style="height:43%"></div><div class="bar-exp" style="height:56%"></div></div>
+      <div class="bar-group"><div class="bar-rev" style="height:75%"></div><div class="bar-exp" style="height:33%"></div></div>
+      <div class="bar-group"><div class="bar-rev" style="height:85%"></div><div class="bar-exp" style="height:55%"></div></div>
+      <div class="bar-group"><div class="bar-rev" style="height:100%"></div><div class="bar-exp" style="height:62%"></div></div>
+      <div class="bar-group"><div class="bar-rev" style="height:50%"></div><div class="bar-exp" style="height:64%"></div></div>
+    </div>
+    <div class="bar-axis">
+      <span>Apr</span><span>May</span><span>Jun</span><span>Jul</span>
+      <span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span>
+      <span>Dec</span><span>Jan</span><span>Feb</span><span>Mar</span>
+    </div>
+  </div>
+  <p style="font-size:10px; color:#94a3b8; margin-top:12px; text-align:right;">
+    Live data from <code style="background:#f8fafc;padding:2px 5px;border-radius:4px;">/api/v1/users/37/analytics-dashboard</code>
+  </p>
+</div>
+
+<div class="divider"></div>
+
+<!-- ══════════════════════════════════════════
+     CHANGE 2 — Heatmap → Bank Balance & Details
+══════════════════════════════════════════ -->
+<div style="margin-bottom: 8px;">
+  <span class="change-label change-replace">REPLACE</span>
+  <p class="section-title" style="margin:0">Invoice Generation Heatmap → Bank Balance & Details</p>
+  <p style="font-size:12px; color:#64748b; margin: 6px 0 16px 0;">
+    Full-width bottom card replaced. Shows total receivable, FY expenses, and a list of linked bank accounts with company info.
+  </p>
+</div>
+
+<div class="rds-card">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+    <div>
+      <p class="rds-card-title" style="margin:0">Bank Balance & Details</p>
+      <p style="font-size:11px;color:#94a3b8;margin:3px 0 0 0;">Financial year overview · Linked bank accounts</p>
+    </div>
+  </div>
+
+  <!-- Summary stats -->
+  <div class="bank-summary-grid">
+    <div class="bank-stat-card">
+      <div class="bank-stat-label">Total Receivable</div>
+      <div class="bank-stat-value">₹0</div>
+      <div class="bank-stat-sub">Outstanding from clients this FY</div>
+    </div>
+    <div class="bank-stat-card">
+      <div class="bank-stat-label">Total Expenses (FY)</div>
+      <div class="bank-stat-value">₹0</div>
+      <div class="bank-stat-sub">All expenses recorded this FY</div>
+    </div>
+  </div>
+
+  <!-- Bank accounts list -->
+  <p style="font-size:11px; font-weight:600; color:#475569; margin-bottom:10px;">Linked Bank Accounts</p>
+  <div class="bank-list">
+
+    <div class="bank-row">
+      <div class="bank-logo">KA</div>
+      <div class="bank-info">
+        <div class="bank-name">KARTHIKA BANK</div>
+        <div class="bank-branch">New York Main · A/C 88273394410</div>
+      </div>
+      <div class="bank-right">
+        <div class="bank-acct">RDS India</div>
+        <div class="bank-company-tag">IFSC: KRTK000251</div>
+        <div class="bank-ifsc">SWIFT: 888</div>
+      </div>
+    </div>
+
+    <div class="bank-row">
+      <div class="bank-logo">HD</div>
+      <div class="bank-info">
+        <div class="bank-name">HDFC Bank</div>
+        <div class="bank-branch">Kochi MG Road · A/C 987654321098</div>
+      </div>
+      <div class="bank-right">
+        <div class="bank-acct">vibin</div>
+        <div class="bank-company-tag">IFSC: HDFC0005678</div>
+        <div class="bank-ifsc">SWIFT: HDFCINBB002</div>
+      </div>
+    </div>
+
+    <div class="bank-row" style="border:1px dashed #e2e8f0; opacity:0.5;">
+      <div class="bank-logo" style="background:#f8fafc; color:#cbd5e1;">+</div>
+      <div class="bank-info">
+        <div class="bank-name" style="color:#94a3b8;">More accounts from API...</div>
+        <div class="bank-branch">Dynamically loaded from bank_details.banks</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<p style="font-size:12px;color:#64748b;text-align:center;">
+  Let me know if you'd like to adjust the layout, add/remove any data fields, or see an alternative arrangement for the bank section.
+</p>

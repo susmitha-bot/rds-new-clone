@@ -15,9 +15,13 @@ import scopeReducer from "./slices/scopeSlice";
 import subscopeReducer from "./slices/subscopeSlice";
 import purchaseOrderReducer from "./slices/purchaseOrderSlice";
 import specificationReducer from "./slices/specificationSlice";
+import assetReducer from "./slices/assetSlice";
 import authReducer from "./slices/authSlice";
+import analyticsReducer from "./slices/analyticsSlice";
+import invoiceReducer from "./slices/invoiceSlice";
 import dashboardReducer from "./slices/dashboardSlice";
 import permissionReducer from "./slices/permissionSlice";
+import activityReducer from "./slices/activitySlice";
 
 const authPersistConfig = {
   key: "auth",
@@ -40,8 +44,12 @@ const rootReducer = combineReducers({
   subscope: subscopeReducer,
   purchaseOrder: purchaseOrderReducer,
   specification: specificationReducer,
+  asset: assetReducer,
+  analytics: analyticsReducer,
+  invoice: invoiceReducer,
   dashboard: dashboardReducer,
   permission: permissionReducer,
+  activity: activityReducer,
 });
 
 export const store = configureStore({

@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { Check, Filter, Search, X } from "lucide-react"
+import { Check, Filter, Loader2, Search, X } from "lucide-react"
 import { type Table } from "@tanstack/react-table"
 
 import { cn } from "@/lib/utils"
@@ -46,12 +46,16 @@ interface DataTableFilterHubProps<TData> {
     table: Table<TData>
     categories: FilterCategory[]
     hideLabel?: boolean
+    onCategoryOpen?: (categoryId: string) => void
+    optionsLoading?: boolean
 }
 
 export function DataTableFilterHub<TData>({
     table,
     categories,
     hideLabel = false,
+    onCategoryOpen,
+    optionsLoading = false,
 }: DataTableFilterHubProps<TData>) {
     const [selectedCategoryId, setSelectedCategoryId] = React.useState<string>(
         categories[0]?.id || ""
@@ -76,9 +80,10 @@ export function DataTableFilterHub<TData>({
         )
     }, [activeCategory, searchTerm])
 
-    // Reset search when category changes
+    // Reset search when category changes and notify parent
     React.useEffect(() => {
         setSearchTerm("")
+        if (selectedCategoryId) onCategoryOpen?.(selectedCategoryId)
     }, [selectedCategoryId])
 
     const renderDateFilter = (_category: FilterCategory, column: any) => {
@@ -299,7 +304,12 @@ export function DataTableFilterHub<TData>({
                                     </div>
 
                                     <div className="flex-1 overflow-y-auto p-2">
-                                        {filteredOptions.length === 0 ? (
+                                        {optionsLoading && filteredOptions.length === 0 ? (
+                                            <div className="flex flex-col items-center justify-center py-12 gap-3">
+                                                <Loader2 className="h-5 w-5 animate-spin text-primary/60" />
+                                                <span className="text-xs text-muted-foreground font-medium">Loading options...</span>
+                                            </div>
+                                        ) : filteredOptions.length === 0 ? (
                                             <div className="p-8 text-center text-xs text-muted-foreground">
                                                 No options found matching "{searchTerm}"
                                             </div>

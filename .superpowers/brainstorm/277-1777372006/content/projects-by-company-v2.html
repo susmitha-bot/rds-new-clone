@@ -1,0 +1,278 @@
+<h2>Projects by Company — Narrow Card Options</h2>
+<p class="subtitle">Designed to fit the actual 1/3-width card. All scroll when companies exceed the visible area.</p>
+
+<style>
+  .preview-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 8px;
+  }
+
+  /* Simulates the actual narrow card */
+  .card-shell {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 18px;
+    height: 300px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .card-title {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .07em; color: #94a3b8; margin: 0 0 14px;
+    flex-shrink: 0;
+  }
+
+  /* ── Option A: Compact row list ── */
+  .compact-list {
+    display: flex; flex-direction: column; gap: 6px;
+    overflow-y: auto; flex: 1;
+  }
+  .compact-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 10px; border-radius: 8px;
+    background: #f8fafc; border: 1px solid #f1f5f9;
+  }
+  .compact-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .compact-name {
+    font-size: 12px; font-weight: 500; color: #334155;
+    flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .compact-badge {
+    font-size: 12px; font-weight: 700; color: #475569;
+    background: #e2e8f0; border-radius: 6px;
+    padding: 1px 7px; flex-shrink: 0;
+  }
+
+  /* ── Option B: Donut + list ── */
+  .donut-wrap {
+    display: flex; justify-content: center; margin-bottom: 12px; flex-shrink: 0;
+    position: relative;
+  }
+  .donut-svg { transform: rotate(-90deg); }
+  .donut-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .donut-total { font-size: 18px; font-weight: 800; color: #0f172a; line-height: 1; }
+  .donut-sub   { font-size: 9px; color: #94a3b8; margin-top: 2px; }
+
+  .donut-legend { display: flex; flex-direction: column; gap: 5px; overflow-y: auto; flex: 1; }
+  .donut-legend-row {
+    display: flex; align-items: center; gap: 7px;
+  }
+  .donut-legend-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .donut-legend-name { font-size: 11px; color: #475569; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .donut-legend-count { font-size: 11px; font-weight: 700; color: #334155; flex-shrink: 0; }
+
+  /* ── Option C: Ranked list with inline bar ── */
+  .ranked-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; flex: 1; }
+  .ranked-row  { display: flex; flex-direction: column; gap: 3px; }
+  .ranked-top  { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .ranked-num  { font-size: 10px; font-weight: 700; color: #cbd5e1; flex-shrink: 0; width: 14px; }
+  .ranked-name { font-size: 12px; font-weight: 500; color: #334155; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ranked-count{ font-size: 12px; font-weight: 700; color: #475569; flex-shrink: 0; }
+  .ranked-bar  { height: 3px; background: #f1f5f9; border-radius: 99px; overflow: hidden; margin-left: 20px; }
+  .ranked-fill { height: 100%; border-radius: 99px; }
+
+  .option-letter {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 6px;
+    background: #f1f5f9; color: #64748b;
+    font-size: 11px; font-weight: 700; margin-bottom: 6px;
+  }
+  .opt-title { font-size: 13px; font-weight: 700; color: #1e293b; margin: 0 0 3px; }
+  .opt-desc  { font-size: 11px; color: #64748b; margin: 0 0 10px; }
+
+  /* selection highlight */
+  .option { border: 2px solid transparent !important; border-radius: 14px; padding: 14px !important; }
+  .option.selected { border-color: #94a3b8 !important; background: #f8fafc; }
+</style>
+
+<div class="preview-grid">
+
+  <!-- ══ OPTION A ══ -->
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Compact Row List</h3>
+      <p>Name + count badge per row. Scrolls when > 5 companies. Cleanest for a narrow card.</p>
+      <div class="card-shell" style="margin-top:10px;">
+        <p class="card-title">Projects by Company</p>
+        <div class="compact-list">
+          <div class="compact-row">
+            <span class="compact-dot" style="background:#64748b"></span>
+            <span class="compact-name">Roberts Design Services</span>
+            <span class="compact-badge">5</span>
+          </div>
+          <div class="compact-row">
+            <span class="compact-dot" style="background:#99d9cf"></span>
+            <span class="compact-name">cloudhouse</span>
+            <span class="compact-badge">4</span>
+          </div>
+          <div class="compact-row">
+            <span class="compact-dot" style="background:#fcd5b0"></span>
+            <span class="compact-name">Ajul Company</span>
+            <span class="compact-badge">3</span>
+          </div>
+          <div class="compact-row">
+            <span class="compact-dot" style="background:#b4c6d4"></span>
+            <span class="compact-name">skyboat</span>
+            <span class="compact-badge">2</span>
+          </div>
+          <div class="compact-row">
+            <span class="compact-dot" style="background:#c4b5a0"></span>
+            <span class="compact-name">Spider</span>
+            <span class="compact-badge">2</span>
+          </div>
+          <div class="compact-row">
+            <span class="compact-dot" style="background:#a5b4c4"></span>
+            <span class="compact-name">Noise</span>
+            <span class="compact-badge">1</span>
+          </div>
+          <div class="compact-row">
+            <span class="compact-dot" style="background:#d4d4d8"></span>
+            <span class="compact-name">AMJUDFDXXC</span>
+            <span class="compact-badge">1</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ OPTION B ══ -->
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Mini Donut + Legend</h3>
+      <p>Donut shows proportion at a glance. Scrollable legend below for all companies.</p>
+      <div class="card-shell" style="margin-top:10px;">
+        <p class="card-title">Projects by Company</p>
+        <div class="donut-wrap">
+          <svg class="donut-svg" width="80" height="80" viewBox="0 0 36 36">
+            <!-- total = 19 -->
+            <circle cx="18" cy="18" r="13" fill="none" stroke="#f1f5f9" stroke-width="5"/>
+            <!-- Roberts 5/19 = 98.6deg → dasharray 81.68, offset 0 -->
+            <circle cx="18" cy="18" r="13" fill="none" stroke="#64748b" stroke-width="5" stroke-dasharray="26.3 55.4" stroke-dashoffset="0" />
+            <!-- cloudhouse 4/19 -->
+            <circle cx="18" cy="18" r="13" fill="none" stroke="#99d9cf" stroke-width="5" stroke-dasharray="21 60.7" stroke-dashoffset="-26.3" />
+            <!-- Ajul 3/19 -->
+            <circle cx="18" cy="18" r="13" fill="none" stroke="#fcd5b0" stroke-width="5" stroke-dasharray="15.7 66" stroke-dashoffset="-47.3" />
+            <!-- rest -->
+            <circle cx="18" cy="18" r="13" fill="none" stroke="#b4c6d4" stroke-width="5" stroke-dasharray="10.5 71.2" stroke-dashoffset="-63" />
+            <circle cx="18" cy="18" r="13" fill="none" stroke="#d4d4d8" stroke-width="5" stroke-dasharray="8.4 73.3" stroke-dashoffset="-73.5" />
+          </svg>
+          <div class="donut-center">
+            <span class="donut-total">19</span>
+            <span class="donut-sub">projects</span>
+          </div>
+        </div>
+        <div class="donut-legend">
+          <div class="donut-legend-row">
+            <span class="donut-legend-dot" style="background:#64748b"></span>
+            <span class="donut-legend-name">Roberts Design Services</span>
+            <span class="donut-legend-count">5</span>
+          </div>
+          <div class="donut-legend-row">
+            <span class="donut-legend-dot" style="background:#99d9cf"></span>
+            <span class="donut-legend-name">cloudhouse</span>
+            <span class="donut-legend-count">4</span>
+          </div>
+          <div class="donut-legend-row">
+            <span class="donut-legend-dot" style="background:#fcd5b0"></span>
+            <span class="donut-legend-name">Ajul Company</span>
+            <span class="donut-legend-count">3</span>
+          </div>
+          <div class="donut-legend-row">
+            <span class="donut-legend-dot" style="background:#b4c6d4"></span>
+            <span class="donut-legend-name">skyboat</span>
+            <span class="donut-legend-count">2</span>
+          </div>
+          <div class="donut-legend-row">
+            <span class="donut-legend-dot" style="background:#d4d4d8"></span>
+            <span class="donut-legend-name">Spider · Noise · others</span>
+            <span class="donut-legend-count">5</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ OPTION C ══ -->
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>Ranked + Thin Bar</h3>
+      <p>Rank number, truncated name, count, and a 3px bar — all on two lines. Very space-efficient.</p>
+      <div class="card-shell" style="margin-top:10px;">
+        <p class="card-title">Projects by Company</p>
+        <div class="ranked-list">
+          <div class="ranked-row">
+            <div class="ranked-top">
+              <span class="ranked-num">1</span>
+              <span class="ranked-name">Roberts Design Services</span>
+              <span class="ranked-count">5</span>
+            </div>
+            <div class="ranked-bar"><div class="ranked-fill" style="width:100%;background:#64748b"></div></div>
+          </div>
+          <div class="ranked-row">
+            <div class="ranked-top">
+              <span class="ranked-num">2</span>
+              <span class="ranked-name">cloudhouse</span>
+              <span class="ranked-count">4</span>
+            </div>
+            <div class="ranked-bar"><div class="ranked-fill" style="width:80%;background:#99d9cf"></div></div>
+          </div>
+          <div class="ranked-row">
+            <div class="ranked-top">
+              <span class="ranked-num">3</span>
+              <span class="ranked-name">Ajul Company</span>
+              <span class="ranked-count">3</span>
+            </div>
+            <div class="ranked-bar"><div class="ranked-fill" style="width:60%;background:#fcd5b0"></div></div>
+          </div>
+          <div class="ranked-row">
+            <div class="ranked-top">
+              <span class="ranked-num">4</span>
+              <span class="ranked-name">skyboat</span>
+              <span class="ranked-count">2</span>
+            </div>
+            <div class="ranked-bar"><div class="ranked-fill" style="width:40%;background:#b4c6d4"></div></div>
+          </div>
+          <div class="ranked-row">
+            <div class="ranked-top">
+              <span class="ranked-num">5</span>
+              <span class="ranked-name">Spider</span>
+              <span class="ranked-count">2</span>
+            </div>
+            <div class="ranked-bar"><div class="ranked-fill" style="width:40%;background:#c4b5a0"></div></div>
+          </div>
+          <div class="ranked-row">
+            <div class="ranked-top">
+              <span class="ranked-num">6</span>
+              <span class="ranked-name">Noise</span>
+              <span class="ranked-count">1</span>
+            </div>
+            <div class="ranked-bar"><div class="ranked-fill" style="width:20%;background:#a5b4c4"></div></div>
+          </div>
+          <div class="ranked-row">
+            <div class="ranked-top">
+              <span class="ranked-num">7</span>
+              <span class="ranked-name">AMJUDFDXXC</span>
+              <span class="ranked-count">1</span>
+            </div>
+            <div class="ranked-bar"><div class="ranked-fill" style="width:20%;background:#d4d4d8"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<p style="font-size:11px;color:#64748b;text-align:center;margin-top:4px;">
+  Each preview matches the actual card size. All scroll when there are more companies. Click to select, then reply in terminal.
+</p>

@@ -242,6 +242,19 @@ export const cancelPurchaseOrder = createAsyncThunk(
     }
 );
 
+export const deletePurchaseOrder = createAsyncThunk(
+    "purchaseOrder/delete",
+    async (poId: string, { rejectWithValue }) => {
+        try {
+            const userId = getUserId();
+            await api.deleteEvents(`/api/v1/users/${userId}/purchase-order/${poId}/delete`);
+            return poId;
+        } catch (err: any) {
+            return rejectWithValue(err.response?.data?.error || err.message || "Failed to delete purchase order");
+        }
+    }
+);
+
 export const approvePurchaseOrder = createAsyncThunk(
     "purchaseOrder/approve",
     async ({ poId, payload }: { poId: string; payload: { status: 'approved' | 'rejected'; description: string } }, { rejectWithValue }) => {
@@ -334,6 +347,19 @@ const purchaseOrderSlice = createSlice({
                 }
             })
             .addCase(cancelPurchaseOrder.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string;
+            })
+            // DELETE
+            .addCase(deletePurchaseOrder.pending, (state) => {
+                state.loading = true;
+                state.error = null;
+            })
+            .addCase(deletePurchaseOrder.fulfilled, (state, action) => {
+                state.loading = false;
+                state.purchaseOrders = state.purchaseOrders.filter(p => p.id !== action.payload);
+            })
+            .addCase(deletePurchaseOrder.rejected, (state, action) => {
                 state.loading = false;
                 state.error = action.payload as string;
             })

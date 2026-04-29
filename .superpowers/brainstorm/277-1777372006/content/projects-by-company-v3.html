@@ -1,0 +1,296 @@
+<h2>Projects by Company — Fresh Designs</h2>
+<p class="subtitle">Three completely new directions. Each preview is sized to match the actual card.</p>
+
+<style>
+  .preview-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 20px;
+  }
+
+  .card-shell {
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 18px 16px;
+    height: 310px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    margin-top: 10px;
+  }
+  .card-label {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .07em; color: #94a3b8; margin: 0 0 12px; flex-shrink: 0;
+  }
+
+  /* ══ OPTION A: Treemap fill ══ */
+  .treemap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    overflow: hidden;
+  }
+  .treemap-row { display: flex; gap: 3px; }
+  .treemap-block {
+    border-radius: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 6px 8px;
+    overflow: hidden;
+    position: relative;
+    min-width: 0;
+  }
+  .treemap-num  { font-size: 20px; font-weight: 800; color: #fff; line-height: 1; }
+  .treemap-name {
+    font-size: 9px; font-weight: 600; color: rgba(255,255,255,0.75);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    width: 100%; margin-top: 2px;
+  }
+
+  /* ══ OPTION B: Big-number stack ══ */
+  .bignum-list {
+    flex: 1; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 0;
+  }
+  .bignum-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid #f8fafc;
+  }
+  .bignum-row:last-child { border-bottom: none; }
+  .bignum-count {
+    font-size: 22px; font-weight: 800; line-height: 1;
+    width: 32px; text-align: right; flex-shrink: 0;
+  }
+  .bignum-divider {
+    width: 1px; height: 28px; background: #e2e8f0; flex-shrink: 0;
+  }
+  .bignum-info { flex: 1; min-width: 0; }
+  .bignum-name {
+    font-size: 12px; font-weight: 600; color: #334155;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .bignum-id { font-size: 10px; color: #94a3b8; margin-top: 1px; }
+
+  /* ══ OPTION C: Horizontal scroll chips ══ */
+  .hscroll-wrap {
+    overflow-x: auto; overflow-y: hidden;
+    display: flex; gap: 8px; padding-bottom: 6px;
+    flex-shrink: 0; margin-bottom: 10px;
+    scrollbar-width: thin;
+  }
+  .hscroll-chip {
+    flex-shrink: 0;
+    border-radius: 10px;
+    padding: 10px 14px;
+    display: flex; flex-direction: column; align-items: center;
+    width: 76px;
+    border: 1.5px solid #f1f5f9;
+  }
+  .hscroll-num  { font-size: 22px; font-weight: 800; line-height: 1; }
+  .hscroll-name {
+    font-size: 9px; font-weight: 600; color: #64748b;
+    margin-top: 4px; text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    width: 100%;
+  }
+  .hscroll-label { font-size: 9px; color: #94a3b8; margin-top: 2px; }
+
+  .c-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .c-list-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 0; border-bottom: 1px solid #f8fafc;
+  }
+  .c-list-row:last-child { border-bottom: none; }
+  .c-list-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .c-list-name { font-size: 11px; color: #475569; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .c-list-count { font-size: 11px; font-weight: 700; color: #334155; flex-shrink: 0; }
+
+  /* option wrapper */
+  .option { border-radius: 14px; padding: 14px !important; }
+</style>
+
+<div class="preview-grid">
+
+  <!-- ══════════════════════
+       OPTION A — Treemap
+  ══════════════════════ -->
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Treemap Blocks</h3>
+      <p>Proportional colored blocks fill the card. Each block shows the count + company name. No list needed — the visual says it all.</p>
+      <div class="card-shell">
+        <p class="card-label">Projects by Company</p>
+        <div class="treemap">
+          <!-- Row 1: Roberts (5) = big block -->
+          <div class="treemap-row" style="flex:5">
+            <div class="treemap-block" style="flex:5;background:#64748b;">
+              <div class="treemap-num">5</div>
+              <div class="treemap-name">Roberts Design Services</div>
+            </div>
+            <div class="treemap-block" style="flex:4;background:#99d9cf;">
+              <div class="treemap-num">4</div>
+              <div class="treemap-name">cloudhouse</div>
+            </div>
+          </div>
+          <!-- Row 2 -->
+          <div class="treemap-row" style="flex:3">
+            <div class="treemap-block" style="flex:3;background:#b4c6d4;">
+              <div class="treemap-num">3</div>
+              <div class="treemap-name">Ajul Company</div>
+            </div>
+            <div class="treemap-block" style="flex:2;background:#fcd5b0;">
+              <div class="treemap-num">2</div>
+              <div class="treemap-name">skyboat</div>
+            </div>
+            <div class="treemap-block" style="flex:2;background:#c4b5a0;">
+              <div class="treemap-num">2</div>
+              <div class="treemap-name">Spider</div>
+            </div>
+          </div>
+          <!-- Row 3 -->
+          <div class="treemap-row" style="flex:2">
+            <div class="treemap-block" style="flex:1;background:#a8b8c8;">
+              <div class="treemap-num" style="font-size:14px">1</div>
+              <div class="treemap-name">Noise</div>
+            </div>
+            <div class="treemap-block" style="flex:1;background:#d4d4d8;">
+              <div class="treemap-num" style="font-size:14px">1</div>
+              <div class="treemap-name">AMJUD</div>
+            </div>
+            <div class="treemap-block" style="flex:1;background:#e2e8f0;">
+              <div class="treemap-num" style="font-size:14px;color:#94a3b8">1</div>
+              <div class="treemap-name" style="color:rgba(100,116,139,0.7)">karthika</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════
+       OPTION B — Big number stack
+  ══════════════════════ -->
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Big-Number List</h3>
+      <p>Large count on the left, company name on the right. Instantly readable. Scrolls cleanly for any number of companies.</p>
+      <div class="card-shell">
+        <p class="card-label">Projects by Company</p>
+        <div class="bignum-list">
+          <div class="bignum-row">
+            <span class="bignum-count" style="color:#64748b">5</span>
+            <div class="bignum-divider"></div>
+            <div class="bignum-info">
+              <div class="bignum-name">Roberts Design Services</div>
+              <div class="bignum-id">C-0033</div>
+            </div>
+          </div>
+          <div class="bignum-row">
+            <span class="bignum-count" style="color:#0d9488">4</span>
+            <div class="bignum-divider"></div>
+            <div class="bignum-info">
+              <div class="bignum-name">cloudhouse</div>
+              <div class="bignum-id">C-0019</div>
+            </div>
+          </div>
+          <div class="bignum-row">
+            <span class="bignum-count" style="color:#b4c6d4">3</span>
+            <div class="bignum-divider"></div>
+            <div class="bignum-info">
+              <div class="bignum-name">Ajul Company</div>
+              <div class="bignum-id">C-0007</div>
+            </div>
+          </div>
+          <div class="bignum-row">
+            <span class="bignum-count" style="color:#f59e0b">2</span>
+            <div class="bignum-divider"></div>
+            <div class="bignum-info">
+              <div class="bignum-name">skyboat</div>
+              <div class="bignum-id">C-0012</div>
+            </div>
+          </div>
+          <div class="bignum-row">
+            <span class="bignum-count" style="color:#94a3b8">2</span>
+            <div class="bignum-divider"></div>
+            <div class="bignum-info">
+              <div class="bignum-name">Spider</div>
+              <div class="bignum-id">C-0021</div>
+            </div>
+          </div>
+          <div class="bignum-row">
+            <span class="bignum-count" style="color:#cbd5e1">1</span>
+            <div class="bignum-divider"></div>
+            <div class="bignum-info">
+              <div class="bignum-name">Noise</div>
+              <div class="bignum-id">C-0008</div>
+            </div>
+          </div>
+          <div class="bignum-row">
+            <span class="bignum-count" style="color:#cbd5e1">1</span>
+            <div class="bignum-divider"></div>
+            <div class="bignum-info">
+              <div class="bignum-name">AMJUDFDXXC</div>
+              <div class="bignum-id">C-0014</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════
+       OPTION C — Scroll chips + list
+  ══════════════════════ -->
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>Top-3 Chips + Full List</h3>
+      <p>Top 3 companies shown as highlighted chips. All companies listed below with a dot + count. Two layers of info in one card.</p>
+      <div class="card-shell">
+        <p class="card-label">Projects by Company</p>
+
+        <!-- top 3 horizontal chips -->
+        <div class="hscroll-wrap">
+          <div class="hscroll-chip" style="background:#f8fafc; border-color:#e2e8f0;">
+            <span class="hscroll-num" style="color:#64748b">5</span>
+            <span class="hscroll-name">Roberts</span>
+            <span class="hscroll-label">projects</span>
+          </div>
+          <div class="hscroll-chip" style="background:#f0fdf9; border-color:#99d9cf;">
+            <span class="hscroll-num" style="color:#0d9488">4</span>
+            <span class="hscroll-name">cloudhouse</span>
+            <span class="hscroll-label">projects</span>
+          </div>
+          <div class="hscroll-chip" style="background:#fefce8; border-color:#fcd5b0;">
+            <span class="hscroll-num" style="color:#d97706">3</span>
+            <span class="hscroll-name">Ajul Co.</span>
+            <span class="hscroll-label">projects</span>
+          </div>
+        </div>
+
+        <!-- full list -->
+        <div class="c-list">
+          <div class="c-list-row"><span class="c-list-dot" style="background:#64748b"></span><span class="c-list-name">Roberts Design Services</span><span class="c-list-count">5</span></div>
+          <div class="c-list-row"><span class="c-list-dot" style="background:#99d9cf"></span><span class="c-list-name">cloudhouse</span><span class="c-list-count">4</span></div>
+          <div class="c-list-row"><span class="c-list-dot" style="background:#fcd5b0"></span><span class="c-list-name">Ajul Company</span><span class="c-list-count">3</span></div>
+          <div class="c-list-row"><span class="c-list-dot" style="background:#b4c6d4"></span><span class="c-list-name">skyboat</span><span class="c-list-count">2</span></div>
+          <div class="c-list-row"><span class="c-list-dot" style="background:#c4b5a0"></span><span class="c-list-name">Spider</span><span class="c-list-count">2</span></div>
+          <div class="c-list-row"><span class="c-list-dot" style="background:#a8b8c8"></span><span class="c-list-name">Noise</span><span class="c-list-count">1</span></div>
+          <div class="c-list-row"><span class="c-list-dot" style="background:#d4d4d8"></span><span class="c-list-name">AMJUDFDXXC</span><span class="c-list-count">1</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<p style="font-size:11px;color:#64748b;text-align:center;margin-top:16px;">
+  Previews are sized to the real card. Click to select, then reply in the terminal.
+</p>

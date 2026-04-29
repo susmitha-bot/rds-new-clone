@@ -51,24 +51,8 @@ import {
 } from "@/components/ui/table"
 import { projectData } from "@/data/staff-dashboard-data"
 import { Separator } from "@/components/ui/separator"
+import StaffSubscopeTable from "@/components/staff/projects/SubscopeTable"
 
-const ThemeStyle = () => (
-    <style>{`
-      :root{
-        --page-bg: #f6f8fb;
-        --card: #ffffff;
-        --card-border: #e6ebf2;
-        --card-shadow: 0 1px 2px rgba(16,24,40,.04);
-  
-        --text: #0f172a;
-        --muted: #667085;
-  
-        --teal: #74bdb6;
-        --teal-dark: #2f7d78;
-        --red-muted: #d69494;
-      }
-    `}</style>
-)
 
 export default function StaffScopeDetails() {
     const { id } = useParams<{ id: string }>()
@@ -267,9 +251,8 @@ export default function StaffScopeDetails() {
 
     return (
         <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
-            <ThemeStyle />
             <StaffSidebar variant="inset" />
-            <SidebarInset>
+            <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
                   {/* HEADER */}
         <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
           <div className="flex w-full items-center gap-2">
@@ -281,7 +264,7 @@ export default function StaffScopeDetails() {
             <h1 className="text-base font-semibold"> Scope Detail</h1>
           </div>
         </header>
-                <div className="flex flex-1 flex-col bg-white">
+                <div className="h-[calc(100vh-3rem)] overflow-y-auto">
                     <div className="p-4 md:p-10 max-w-400 mx-auto w-full">
 
                         {/* Header Section Sync with ScopeDetailpage */}
@@ -415,14 +398,7 @@ export default function StaffScopeDetails() {
                         <div className="pt-10 flex gap-10 w-full justify-between">
 
                             {/* Status Card */}
-                            <div
-                                className="rounded-2xl border w-full p-8 shadow-sm"
-                                style={{
-                                    background: "var(--card)",
-                                    borderColor: "var(--card-border)",
-                                    boxShadow: "var(--card-shadow)",
-                                }}
-                            >
+                            <div className="rounded-2xl border border-slate-200 w-full p-8 shadow-sm bg-white">
                                 <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] mb-6 text-slate-400">Current Progress</h3>
                                 <div className="flex items-baseline gap-2 mb-2">
                                     <span className="text-5xl font-black text-slate-900">{scope.totalHours}</span>
@@ -432,11 +408,8 @@ export default function StaffScopeDetails() {
 
                                 <div className="h-2 bg-slate-100 rounded-full overflow-hidden mb-4">
                                     <div
-                                        className="h-full rounded-full transition-all duration-1000"
-                                        style={{
-                                            background: "var(--teal)",
-                                            width: `${(parseFloat(scope.totalHours) / parseFloat(scope.assignedHours)) * 100}%`,
-                                        }}
+                                        className="h-full bg-[#74bdb6] rounded-full transition-all duration-1000"
+                                        style={{ width: `${(parseFloat(scope.totalHours) / parseFloat(scope.assignedHours)) * 100}%` }}
                                     />
                                 </div>
                                 <div className="flex justify-between text-[10px] font-bold uppercase text-slate-400">
@@ -446,14 +419,7 @@ export default function StaffScopeDetails() {
                             </div>
 
                             {/* Team Card stub */}
-                            <div
-                                className="rounded-2xl border p-6 w-full"
-                                style={{
-                                    background: "var(--card)",
-                                    borderColor: "var(--card-border)",
-                                    boxShadow: "var(--card-shadow)",
-                                }}
-                            >
+                            <div className="rounded-2xl border border-slate-200 p-6 w-full bg-white shadow-sm">
                                 <h3 className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-4">Collaboration</h3>
                                 <div className="flex -space-x-2">
                                     {[1, 2, 3].map(i => (
@@ -461,10 +427,7 @@ export default function StaffScopeDetails() {
                                             {['JD', 'AS', 'MK'][i - 1]}
                                         </div>
                                     ))}
-                                    <div
-                                        className="h-10 w-10 rounded-full border-2 border-white flex items-center justify-center text-[10px] font-bold text-white"
-                                        style={{ background: "var(--teal-dark)" }}
-                                    >
+                                    <div className="h-10 w-10 rounded-full border-2 border-white bg-[#2f7d78] flex items-center justify-center text-[10px] font-bold text-white">
                                         +2
                                     </div>
                                 </div>
@@ -490,13 +453,13 @@ export default function StaffScopeDetails() {
                                 </Button>
                             </div>
 
-                            <div className="overflow-hidden bg-white ">
+                            <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
                                 <Table>
-                                    <TableHeader className="bg-slate-300/30">
+                                    <TableHeader className="bg-slate-50 sticky top-0 z-20 shadow-sm">
                                         {claimTable.getHeaderGroups().map((headerGroup) => (
-                                            <TableRow key={headerGroup.id} className="hover:bg-transparent border-b-2 border-slate-400/20">
+                                            <TableRow key={headerGroup.id} className="hover:bg-transparent border-b border-slate-100">
                                                 {headerGroup.headers.map((header) => (
-                                                    <TableHead key={header.id} className="py-3 text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest leading-tight border-none">
+                                                    <TableHead key={header.id} className="py-3 px-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest leading-tight border-none">
                                                         {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                                                     </TableHead>
                                                 ))}
@@ -506,9 +469,9 @@ export default function StaffScopeDetails() {
                                     <TableBody>
                                         {claimTable.getRowModel().rows?.length ? (
                                             claimTable.getRowModel().rows.map((row) => (
-                                                <TableRow key={row.id} className="group transition-colors hover:bg-muted/5 border-b-muted-foreground/10 last:border-0">
+                                                <TableRow key={row.id} className="group transition-colors hover:bg-slate-50 border-b border-slate-100 last:border-0">
                                                     {row.getVisibleCells().map((cell) => (
-                                                        <TableCell key={cell.id} className="py-3 border-none">
+                                                        <TableCell key={cell.id} className="py-3 px-4 border-none">
                                                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                                         </TableCell>
                                                     ))}
@@ -570,16 +533,16 @@ export default function StaffScopeDetails() {
                                 </Button>
                             </div>
 
-                            <div className=" overflow-hidden bg-white ">
+                            <div className="bg-white rounded-xl shadow-sm border border-slate-100 overflow-hidden">
                                 <Table>
-                                    <TableHeader className="bg-slate-300/30">
+                                    <TableHeader className="bg-slate-50 sticky top-0 z-20 shadow-sm">
                                         {updateTable.getHeaderGroups().map((headerGroup) => (
-                                            <TableRow key={headerGroup.id} className="hover:bg-transparent border-b-2 border-slate-400/20">
+                                            <TableRow key={headerGroup.id} className="hover:bg-transparent border-b border-slate-100">
                                                 {headerGroup.headers.map((header) => (
                                                     <TableHead
                                                         key={header.id}
-                                                        className={`py-3 text-[10px] font-bold text-muted-foreground/80 uppercase tracking-widest leading-tight border-none ${header.id === 'date' ? 'w-[140px]' :
-                                                            header.id === 'author' ? 'w-[160px] ' : ''
+                                                        className={`py-3 px-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest leading-tight border-none ${header.id === 'date' ? 'w-35' :
+                                                            header.id === 'author' ? 'w-40' : ''
                                                             }`}
                                                     >
                                                         {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
@@ -591,12 +554,12 @@ export default function StaffScopeDetails() {
                                     <TableBody>
                                         {updateTable.getRowModel().rows?.length ? (
                                             updateTable.getRowModel().rows.map((row) => (
-                                                <TableRow key={row.id} className="group transition-colors hover:bg-muted/5 border-b-muted-foreground/10 last:border-0">
+                                                <TableRow key={row.id} className="group transition-colors hover:bg-slate-50 border-b border-slate-100 last:border-0">
                                                     {row.getVisibleCells().map((cell) => (
                                                         <TableCell
                                                             key={cell.id}
-                                                            className={`py-3 border-none ${cell.column.id === 'date' ? 'w-[140px]' :
-                                                                cell.column.id === 'author' ? 'w-[160px]' : ''
+                                                            className={`py-3 px-4 border-none ${cell.column.id === 'date' ? 'w-35' :
+                                                                cell.column.id === 'author' ? 'w-40' : ''
                                                                 }`}
                                                         >
                                                             {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -640,6 +603,11 @@ export default function StaffScopeDetails() {
                                     </div>
                                 </div>
                             </div>
+                        </section>
+
+                        {/* Subscope Table */}
+                        <section className="mt-12 border-t border-slate-100 pt-10">
+                            <StaffSubscopeTable />
                         </section>
 
                         {/* Modals */}

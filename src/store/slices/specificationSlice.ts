@@ -48,11 +48,22 @@ export const createSpecification = createAsyncThunk(
 
 export const updateSpecification = createAsyncThunk(
     "specification/update",
-    async ({ id, payload }: { id: string | number, payload: { specification: string } }, { rejectWithValue }) => {
+    async ({ id, payload }: {
+        id: string | number;
+        payload: {
+            specification: string;
+            custom_properties?: {
+                field_title: string;
+                field_type: string;
+                is_mandatory: boolean;
+                field_select?: { options: string; name: string }[];
+            }[];
+        }
+    }, { rejectWithValue }) => {
         try {
             const userId = getUserId();
             const response = await api.patchEvent(`/api/v1/users/${userId}/purchase/spec/${id}/update`, payload);
-            return response.data;
+            return { id, data: response.data };
         } catch (err: any) {
             return rejectWithValue(err.response?.data?.error || err.message || "Failed to update specification");
         }
@@ -184,6 +195,13 @@ const specificationSlice = createSlice({
                 state.loading = false;
                 state.error = action.payload as string;
             })
+            .addCase(updateSpecification.fulfilled, (state, action) => {
+                const { id, data } = action.payload;
+                const index = state.specifications.findIndex((s: any) => s.id == id);
+                if (index !== -1 && data?.data?.custom_properties) {
+                    state.specifications[index].custom_properties = data.data.custom_properties;
+                }
+            })
             .addCase(createSpecification.fulfilled, (state, action) => {
                 const newSpec = action.payload?.data;
                 if (newSpec) {
@@ -203,14 +221,15 @@ const specificationSlice = createSlice({
                 }
             })
             .addCase(updateCustomFieldOption.fulfilled, (state, action) => {
-                const updatedField = action.payload?.data;
+                const updatedOptions = action.payload?.data;
                 const { specId, fieldId } = action.meta.arg;
-                if (updatedField && specId) {
+                if (specId) {
                     const spec = state.specifications.find((s: any) => s.id == specId);
                     if (spec && spec.custom_properties) {
-                        const fieldIndex = spec.custom_properties.findIndex((f: any) => f.id == fieldId);
-                        if (fieldIndex !== -1) {
-                            spec.custom_properties[fieldIndex] = updatedField;
+                        const field = spec.custom_properties.find((f: any) => f.id == fieldId);
+                        // Only update field_select (options); preserve field_title and other metadata
+                        if (field && updatedOptions) {
+                            field.field_select = Array.isArray(updatedOptions) ? updatedOptions : updatedOptions.field_select;
                         }
                     }
                 }

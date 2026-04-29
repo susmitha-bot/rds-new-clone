@@ -54,6 +54,7 @@ import {
     IconX,
     IconPaperclip,
     IconClipboardList,
+    IconTrash,
 } from "@tabler/icons-react"
 import { Loader2 } from "lucide-react"
 import { type PurchaseOrder } from "./purchase-order-types"
@@ -70,6 +71,7 @@ import { ApproveRejectDialog } from "./ApproveRejectDialog"
 interface PurchaseOrderTableProps {
     data: PurchaseOrder[]
     onDelete: (id: string) => void
+    onDeletePO: (id: string) => Promise<void>
     onView: (po: PurchaseOrder) => void
     onStatusChange: (id: string, status: PurchaseOrder['status']) => void
     onApproveReject: (id: string, action: 'approved' | 'rejected', description: string) => Promise<void>
@@ -87,6 +89,7 @@ interface PurchaseOrderTableProps {
 export function PurchaseOrderTable({
     data,
     onDelete,
+    onDeletePO,
     onView,
     onStatusChange,
     onApproveReject,
@@ -103,8 +106,10 @@ export function PurchaseOrderTable({
     const [sorting, setSorting] = React.useState<SortingState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
     const [cancelPopoverOpenId, setCancelPopoverOpenId] = React.useState<string | null>(null)
+    const [deletePopoverOpenId, setDeletePopoverOpenId] = React.useState<string | null>(null)
     const [openDropdownId, setOpenDropdownId] = React.useState<string | null>(null)
     const [isCancelling, setIsCancelling] = React.useState(false)
+    const [isDeleting, setIsDeleting] = React.useState(false)
     const [approveRejectTarget, setApproveRejectTarget] = React.useState<{ poId: string; action: 'approved' | 'rejected' } | null>(null)
     const [isApproving, setIsApproving] = React.useState(false)
 
@@ -234,9 +239,9 @@ export function PurchaseOrderTable({
                         <DropdownMenu
                             open={openDropdownId === poId}
                             onOpenChange={(open) => {
-                                if (!open && cancelPopoverOpenId === poId) return
+                                if (!open && (cancelPopoverOpenId === poId || deletePopoverOpenId === poId)) return
                                 setOpenDropdownId(open ? poId : null)
-                                if (!open) setCancelPopoverOpenId(null)
+                                if (!open) { setCancelPopoverOpenId(null); setDeletePopoverOpenId(null) }
                             }}
                         >
                             <DropdownMenuTrigger asChild>
@@ -278,7 +283,7 @@ export function PurchaseOrderTable({
                                                     setCancelPopoverOpenId(poId)
                                                 }}
                                             >
-                                                <IconBan className="h-3.5 w-3.5" /> Cancel PO
+                                                <IconBan className="h-3.5 w-3.5 text-red-400/70" /> Cancel PO
                                             </DropdownMenuItem>
                                         </PopoverTrigger>
                                         <PopoverContent
@@ -319,6 +324,69 @@ export function PurchaseOrderTable({
                                                     >
                                                         {isCancelling && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}
                                                         Confirm
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        </PopoverContent>
+                                    </Popover>
+                                )}
+                                {isCreator && (
+                                    <Popover
+                                        open={deletePopoverOpenId === poId}
+                                        onOpenChange={(open) => {
+                                            setDeletePopoverOpenId(open ? poId : null)
+                                            if (!open) setOpenDropdownId(null)
+                                        }}
+                                    >
+                                        <PopoverTrigger asChild>
+                                            <DropdownMenuItem
+                                                className="gap-2 text-xs font-medium cursor-pointer text-red-400/70 focus:text-red-400"
+                                                onSelect={(e) => {
+                                                    e.preventDefault()
+                                                    setDeletePopoverOpenId(poId)
+                                                }}
+                                            >
+                                                <IconTrash className="h-3.5 w-3.5 text-red-400/70" /> Delete PO
+                                            </DropdownMenuItem>
+                                        </PopoverTrigger>
+                                        <PopoverContent
+                                            side="left"
+                                            align="start"
+                                            className="w-56 p-4 shadow-xl border-muted-foreground/10"
+                                            onInteractOutside={(e) => e.preventDefault()}
+                                        >
+                                            <div className="space-y-3">
+                                                <div className="space-y-1">
+                                                    <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Purchase Order</h4>
+                                                    <p className="text-[11px] text-muted-foreground leading-normal font-medium">
+                                                        Permanently delete <strong>{poId}</strong>? This cannot be undone.
+                                                    </p>
+                                                </div>
+                                                <div className="flex items-center gap-2 pt-1 justify-end">
+                                                    <Button
+                                                        variant="outline"
+                                                        size="sm"
+                                                        className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                                        onClick={() => { setDeletePopoverOpenId(null); setOpenDropdownId(null) }}
+                                                        disabled={isDeleting}
+                                                    >
+                                                        Cancel
+                                                    </Button>
+                                                    <Button
+                                                        variant="destructive"
+                                                        size="sm"
+                                                        className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
+                                                        onClick={async () => {
+                                                            setIsDeleting(true)
+                                                            await onDeletePO(poId)
+                                                            setIsDeleting(false)
+                                                            setDeletePopoverOpenId(null)
+                                                            setOpenDropdownId(null)
+                                                        }}
+                                                        disabled={isDeleting}
+                                                    >
+                                                        {isDeleting && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}
+                                                        Delete
                                                     </Button>
                                                 </div>
                                             </div>
