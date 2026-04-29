@@ -1,7 +1,9 @@
 "use client"
 
-import React, { useState, useMemo } from "react"
+import React, { useState, useMemo, useEffect } from "react"
 import { useParams } from "react-router-dom"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchStaffSubscopeById } from "@/store/slices/staffSubscopeSlice"
 import {
     flexRender,
     getCoreRowModel,
@@ -91,12 +93,41 @@ const mockSubscopes = [
 ]
 
 export default function StaffSubscopeDetails() {
-    const { id } = useParams<{ scopeId: string; id: string }>()
+    const { scopeId, id } = useParams<{ scopeId: string; id: string }>()
+    const dispatch = useAppDispatch()
+    const { selectedSubscope } = useAppSelector(s => s.staffSubscope)
 
-    const subscope = useMemo(
+    useEffect(() => {
+        if (scopeId && id) {
+            dispatch(fetchStaffSubscopeById({ scopeId, subscopeId: id }))
+        }
+    }, [dispatch, scopeId, id])
+
+    const mockSubscope = useMemo(
         () => mockSubscopes.find(s => s.id === id) ?? mockSubscopes[0],
         [id]
     )
+
+    const subscope = useMemo(() => {
+        if (!selectedSubscope) return mockSubscope
+        const s = selectedSubscope as any
+        return {
+            ...mockSubscope,
+            id: s.id,
+            name: s.subscope_name ?? s.name ?? s.title ?? mockSubscope.name,
+            parentScope: s.parent_scope ?? s.parentScope ?? s.scope_name ?? mockSubscope.parentScope,
+            projectName: s.project_name ?? s.projectName ?? mockSubscope.projectName,
+            type: s.type ?? mockSubscope.type,
+            status: s.status ?? mockSubscope.status,
+            priority: s.priority ?? mockSubscope.priority,
+            startDate: s.start_date ?? s.startDate ?? mockSubscope.startDate,
+            totalHours: s.total_hours ?? s.totalHours ?? mockSubscope.totalHours,
+            assignedHours: s.assigned_hours ?? s.assignedHours ?? mockSubscope.assignedHours,
+            description: s.description ?? mockSubscope.description,
+            links: s.links ?? mockSubscope.links,
+            assignedSheets: s.assignedSheets ?? mockSubscope.assignedSheets,
+        }
+    }, [selectedSubscope, mockSubscope])
 
     const [activeSheets, setActiveSheets] = useState<any[]>(subscope?.assignedSheets ?? [])
     const [showFullDesc, setShowFullDesc] = useState(false)
@@ -345,7 +376,7 @@ export default function StaffSubscopeDetails() {
                                     <div className="mt-6 pt-6 border-t border-slate-50">
                                         <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-3">Related Resources</h4>
                                         <div className="flex flex-wrap gap-2 items-start">
-                                            {subscope.links.map((link, index) => (
+                                            {subscope.links.map((link: { label: string; url: string }, index: number) => (
                                                 <a
                                                     key={index}
                                                     href={link.url}

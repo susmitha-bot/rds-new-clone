@@ -4,7 +4,7 @@ import React, { useState, useMemo, useEffect } from "react"
 import { useParams } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchScopeById, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus, submitProgressUpdate, fetchSubtaskProgressUpdates } from "@/store/slices/scopeSlice"
-import { fetchSubscopes, addSubscopeAssignees, removeSubscopeAssignees, fetchSubscopeSheets, deleteSubscopeSheet, updateSubscopeSheetStatus, fetchSubscopeSheetStatuses } from "@/store/slices/subscopeSlice"
+import { fetchSubscopeById, addSubscopeAssignees, removeSubscopeAssignees, fetchSubscopeSheets, deleteSubscopeSheet, updateSubscopeSheetStatus, fetchSubscopeSheetStatuses } from "@/store/slices/subscopeSlice"
 import CreateSheetModal from "@/components/scope/CreateSheetModal"
 import EditSheetModal from "@/components/scope/EditSheetModal"
 import ImportSheetModal from "@/components/scope/ImportSheetModal"
@@ -88,13 +88,11 @@ export default function SubscopeDetailPage() {
 
   const [activeTab, setActiveTab] = useState("Pending")
 
-  const subscopes = useAppSelector((state) => state.subscope.subscopes)
-  const { sheets, sheetsLoading, subscopeSheetStatuses } = useAppSelector((state) => state.subscope)
+  const { sheets, sheetsLoading, subscopeSheetStatuses, selectedSubscope: currentSubscope } = useAppSelector((state) => state.subscope)
   const { selectedScope, technicalUpdates, technicalUpdatesLoading, activityClaims, activityClaimsLoading, progressUpdates, progressUpdatesLoading } = useAppSelector(
     (state) => state.scope
   )
 
-  const currentSubscope = subscopes.find((s) => String(s.id) === String(subscopeId))
   const subscopeType = (currentSubscope?.subtask_type as string) ?? ""
   const is2D = subscopeType === "2d_model"
   const isCustom = subscopeType === "custom"
@@ -112,12 +110,12 @@ export default function SubscopeDetailPage() {
 
   // ── On mount fetches ─────────────────────────────────────────────────────
   useEffect(() => {
-    if (projectId && scopeId) dispatch(fetchScopeById({ projectId, scopeId }))
-  }, [projectId, scopeId, dispatch])
+    if (scopeId && subscopeId) dispatch(fetchSubscopeById({ scopeId, subscopeId }))
+  }, [scopeId, subscopeId, dispatch])
 
   useEffect(() => {
-    if (scopeId) dispatch(fetchSubscopes({ scopeId }))
-  }, [scopeId, dispatch])
+    if (projectId && scopeId) dispatch(fetchScopeById({ projectId, scopeId }))
+  }, [projectId, scopeId, dispatch])
 
   useEffect(() => {
     if (subscopeId && subscopeType && (is2D || isCustom)) {
@@ -268,7 +266,7 @@ export default function SubscopeDetailPage() {
       toast.success("Progress update submitted successfully")
       setUpdateData({ sheetList: "", addedPercentage: 0 })
       setIsUpdateModalOpen(false)
-      dispatch(fetchSubscopes({ scopeId: scopeId!, silent: true }))
+      dispatch(fetchSubscopeById({ scopeId: scopeId!, subscopeId: subscopeId! }))
       dispatch(fetchSubtaskProgressUpdates({ scopeId: scopeId!, subtaskId: subscopeId! }))
     } catch (err: any) {
       toast.error(err || "Failed to submit progress update")
@@ -315,7 +313,7 @@ export default function SubscopeDetailPage() {
         removeSubscopeAssignees({ scopeId: scopeId!, subtaskId: subscopeId!, employee_ids: [sa.employee_id] })
       ).unwrap()
       toast.success("Assignee removed successfully")
-      await dispatch(fetchSubscopes({ scopeId: scopeId!, silent: true }))
+      await dispatch(fetchSubscopeById({ scopeId: scopeId!, subscopeId: subscopeId! }))
     } catch (err: any) {
       toast.error(err || "Failed to remove assignee")
     } finally {
@@ -1186,7 +1184,7 @@ export default function SubscopeDetailPage() {
                             try {
                               await dispatch(addSubscopeAssignees({ scopeId: scopeId!, subtaskId: subscopeId!, employee_ids: [emp.id] })).unwrap()
                               toast.success(`${emp.name} added successfully`)
-                              await dispatch(fetchSubscopes({ scopeId: scopeId!, silent: true }))
+                              await dispatch(fetchSubscopeById({ scopeId: scopeId!, subscopeId: subscopeId! }))
                             } catch (err: any) {
                               toast.error(err || "Failed to add assignee")
                             } finally {
