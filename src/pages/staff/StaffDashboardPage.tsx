@@ -12,6 +12,24 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchEmployeeDashboard } from "@/store/slices/dashboardSlice"
 import { format, isToday, isYesterday, parseISO } from "date-fns"
 
+const formatTime12 = (timeStr: string) => {
+  if (!timeStr) return ""
+  const [h, m] = timeStr.split(":").map(Number)
+  const ampm = h >= 12 ? "PM" : "AM"
+  const h12 = h % 12 || 12
+  return `${String(h12).padStart(2, "0")}:${String(m).padStart(2, "0")} ${ampm}`
+}
+
+const parseTotalLogged = (str: string) => {
+  if (!str) return { days: 0, hours: 0, minutes: 0, seconds: 0 }
+  return {
+    days:    parseInt(str.match(/(\d+)d/)?.[1]   ?? "0"),
+    hours:   parseInt(str.match(/(\d+)hr/)?.[1]  ?? "0"),
+    minutes: parseInt(str.match(/(\d+)min/)?.[1] ?? "0"),
+    seconds: parseInt(str.match(/(\d+)sec/)?.[1] ?? "0"),
+  }
+}
+
 interface Session {
   id: number;
   scopeName: string;
@@ -70,34 +88,23 @@ export default function StaffDashboard() {
   }, [employeeData])
 
   const workedTodayData = useMemo(() => {
-    if (!employeeData?.activity_sessions || employeeData.activity_sessions.length === 0) {
-      return { hours: 0, minutes: 0, punchIn: '--:-- --', percentage: 0 }
-    }
-    
-    const todaySessions = employeeData.activity_sessions.filter((s: any) => 
-      s.start_time && isToday(parseISO(s.start_time))
-    )
-
-    if (todaySessions.length === 0) {
-      return { hours: 0, minutes: 0, punchIn: '--:-- --', percentage: 0 }
-    }
-
-    const sorted = [...todaySessions].sort((a, b) => 
-      new Date(a.start_time).getTime() - new Date(b.start_time).getTime()
-    )
-    const firstSession = sorted[0]
-    const punchIn = format(parseISO(firstSession.start_time), 'hh:mm a')
-
-    let totalMinutes = 0
-    todaySessions.forEach((s: any) => {
-       const start = new Date(s.start_time).getTime()
-       const end = s.end_time ? new Date(s.end_time).getTime() : Date.now()
-       totalMinutes += (end - start) / (1000 * 60)
-    })
-
-    const hours = Math.floor(totalMinutes / 60)
-    const minutes = Math.floor(totalMinutes % 60)
+    const tracker = employeeData?.ongoing_tracker
+    const workedStr: string = tracker?.worked_today || "0h 0m"
+    const hoursMatch = workedStr.match(/(\d+)h/)
+    const minsMatch = workedStr.match(/(\d+)m/)
+    const hours = hoursMatch ? parseInt(hoursMatch[1]) : 0
+    const minutes = minsMatch ? parseInt(minsMatch[1]) : 0
+    const totalMinutes = hours * 60 + minutes
     const percentage = Math.min(Math.round((totalMinutes / 480) * 100), 100)
+
+    // Punch-in = earliest start_time in today's session group (times are "HH:mm:ss")
+    let punchIn = "--:-- --"
+    const todayGroup = employeeData?.activity_sessions?.[0]
+    if (todayGroup?.sessions?.length > 0) {
+      const earliest = [...todayGroup.sessions]
+        .sort((a: any, b: any) => a.start_time.localeCompare(b.start_time))[0]
+      punchIn = formatTime12(earliest.start_time)
+    }
 
     return { hours, minutes, punchIn, percentage }
   }, [employeeData])
@@ -132,30 +139,29 @@ export default function StaffDashboard() {
 
   const activityGroups = useMemo(() => {
     if (!employeeData?.activity_sessions || employeeData.activity_sessions.length === 0) return []
-    
-    const groups: { [key: string]: Session[] } = {}
-    
-    employeeData.activity_sessions.forEach((s: any) => {
-      let label = 'Today'
-      if (s.start_time) {
-        const d = parseISO(s.start_time)
-        if (isToday(d)) label = 'Today'
-        else if (isYesterday(d)) label = 'Yesterday'
-        else label = format(d, 'MMM dd, yyyy')
-      }
 
-      if (!groups[label]) groups[label] = []
-      groups[label].push({
-        id: s.id,
+    return employeeData.activity_sessions.map((group: any) => {
+      let label = group.date
+      try {
+        const d = parseISO(group.date)
+        if (isToday(d)) label = "Today"
+        else if (isYesterday(d)) label = "Yesterday"
+        else label = format(d, "MMM dd, yyyy")
+      } catch {}
+
+      const sessions: Session[] = (group.sessions || []).map((s: any) => ({
+        id: s.task_id,
         scopeName: s.scope_title || "Unknown Task",
         projectName: s.project_title || "Project",
         duration: s.duration || "0h 0m",
-        time: s.start_time ? `${format(parseISO(s.start_time), 'hh:mm a')} - ${s.end_time ? format(parseISO(s.end_time), 'hh:mm a') : 'Now'}` : '',
-        status: s.end_time ? "Completed" : "Active"
-      })
-    })
+        time: s.start_time
+          ? `${formatTime12(s.start_time)}${s.end_time ? ` - ${formatTime12(s.end_time)}` : " - Now"}`
+          : "",
+        status: s.is_active ? "Active" : "Completed",
+      }))
 
-    return Object.entries(groups).map(([date, sessions]) => ({ date, sessions }))
+      return { date: label, sessions }
+    })
   }, [employeeData])
 
   const allScopes = useMemo(() => transformedProjects.flatMap(p =>
@@ -170,7 +176,7 @@ export default function StaffDashboard() {
     const userId = Number(localStorage.getItem("userId"))
     setStartingTaskId(scopeId)
     try {
-      await fetch(`${import.meta.env.VITE_DEVURL}/api/v1/agent/task`, {
+      await fetch(`${import.meta.env.VITE_DEVURL}/api/v1/users/${userId}/agent/task`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -274,11 +280,11 @@ export default function StaffDashboard() {
           </div>
 
           {/* 2. MAIN CONTENT GRID — FIX: items-stretch so both columns match height */}
-          <div className="px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-3 gap-6 pb-6 items-stretch">
+          <div className="px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-3 gap-6 pb-6 items-stretch ">
 
             {/* Left Side: Assigned Workspaces — FIX: h-full on wrapper and Card */}
             <div className="lg:col-span-2 flex flex-col h-full">
-              <Card className="w-full flex flex-col h-full">
+              <Card className="w-full flex flex-col  ">
                 <CardHeader className="flex flex-col items-start gap-4 space-y-0 pb-8 sm:flex-row shrink-0">
                   <div className="grid flex-1 gap-1">
                     <CardTitle className="text-xl font-bold pb-2">Assigned Workspaces</CardTitle>
@@ -483,15 +489,49 @@ export default function StaffDashboard() {
                   <div className="relative">
                     <div className={`w-48 h-48 rounded-full flex flex-col items-center justify-center transition-all duration-500 ${activeScopeId ? 'bg-zinc-50 ring-4 ring-[#187c75]/20 shadow-xl border-12 border-[#187c75]/5' : 'bg-muted/30 ring-2 ring-border/50 border-12 border-zinc-100'
                       }`}>
-                      <div className="text-center">
-                        <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-[0.2em] mb-1">Total Logged</p>
-                        <div className="flex items-baseline justify-center">
-                          <span className={`text-6xl font-black tabular-nums tracking-tighter transition-colors ${activeScopeId ? 'text-zinc-900' : 'text-muted-foreground/30'}`}>
-                            {activeScopeId ? activeScope?.totalHours : '0.0'}
-                          </span>
-                          <span className="text-xs font-bold text-muted-foreground ml-1 uppercase">Hrs</span>
-                        </div>
-                      </div>
+                      {(() => {
+                        const t = parseTotalLogged(employeeData?.ongoing_tracker?.total_logged_hours ?? "")
+                        const isActive = !!employeeData?.ongoing_tracker?.is_active
+                        const numColor = isActive ? "text-zinc-900" : "text-muted-foreground/30"
+                        const unitColor = isActive ? "text-muted-foreground" : "text-muted-foreground/20"
+
+                        // Build primary display segments — always show at least h + m
+                        const primary: { v: number; u: string }[] = []
+                        if (t.days > 0) primary.push({ v: t.days, u: "d" })
+                        primary.push({ v: t.days > 0 ? t.hours : t.hours, u: "h" })
+                        if (t.days === 0) primary.push({ v: t.minutes, u: "m" })
+
+                        // Scale font down so 3 segments never overflow the circle
+                        const numSize = primary.length >= 3 ? "text-3xl" : "text-5xl"
+                        const unitSize = primary.length >= 3 ? "text-[9px]" : "text-sm"
+
+                        return (
+                          <div className="text-center px-1">
+                            <p className="text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground mb-2">Total Logged</p>
+                            <div className="flex items-end justify-center gap-1 leading-none flex-wrap">
+                              {primary.map(({ v, u }) => (
+                                <div key={u} className="flex items-end gap-0.5">
+                                  <span className={`${numSize} font-black tabular-nums tracking-tighter transition-colors ${numColor}`}>
+                                    {String(v).padStart(2, "0")}
+                                  </span>
+                                  <span className={`${unitSize} font-bold mb-1 transition-colors ${unitColor}`}>{u}</span>
+                                </div>
+                              ))}
+                            </div>
+                            {/* Secondary: minutes when days shown, always seconds */}
+                            <div className="flex items-center justify-center gap-2 mt-1.5">
+                              {t.days > 0 && (
+                                <span className="text-[10px] font-mono font-bold text-muted-foreground/50 tabular-nums">
+                                  {String(t.minutes).padStart(2, "0")}m
+                                </span>
+                              )}
+                              <span className="text-[10px] font-mono font-bold text-muted-foreground/40 tabular-nums">
+                                {String(t.seconds).padStart(2, "0")}s
+                              </span>
+                            </div>
+                          </div>
+                        )
+                      })()}
 
                       {activeScopeId && (
                         <div className="absolute -bottom-2 flex items-center gap-1.5 bg-zinc-900 text-white px-3 py-1 rounded-full shadow-lg">
@@ -521,17 +561,17 @@ export default function StaffDashboard() {
                     </button>
                   </CardHeader>
                   {/* FIX: flex-1 + overflow-y-auto replaces fixed max-h-[400px] */}
-                  <CardContent className="p-0 flex-1 flex flex-col min-h-0">
+                  <CardContent className="p-0 flex-1 flex flex-col max-h-75">
                     <div className="flex-1 overflow-y-auto min-h-0">
                       <div className="divide-y divide-border/5">
-                        {activityGroups.length > 0 ? activityGroups.map((group) => (
+                        {activityGroups.length > 0 ? activityGroups.map((group: { date: string; sessions: Session[] }) => (
                           <div key={group.date} className="p-4 space-y-3">
                             <h4 className="text-[10px] font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
                               {group.date}
                               <div className="flex-1 h-px bg-border/10" />
                             </h4>
                             <div className="space-y-3">
-                              {group.sessions.map((session) => (
+                              {group.sessions.map((session: Session) => (
                                 <div key={session.id} className="flex gap-3">
                                   <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 border border-border/10 ${session.status === 'Active' ? 'bg-zinc-100 border-zinc-200' : 'bg-muted/20'}`}>
                                     {session.status === 'Active' ? (

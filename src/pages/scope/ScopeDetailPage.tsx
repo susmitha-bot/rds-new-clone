@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react"
 import { useParams } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchScopeById, fetchSheets, deleteSheet, fetchSheetStatuses, updateSheetStatus, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus, addScopeAssignees, removeScopeAssignees, submitProgressUpdate, fetchScopeProgressUpdates, type ScopeAssignee } from "@/store/slices/scopeSlice"
+import { fetchScopeById, fetchSheets, deleteSheet, fetchSheetStatuses, updateSheetStatus, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus, addScopeAssignees, removeScopeAssignees, submitProgressUpdate, fetchScopeProgressUpdates, type ScopeAssignee, addScopeSheetAssignees, removeScopeSheetAssignees } from "@/store/slices/scopeSlice"
 import { fetchProjectDetail } from "@/store/slices/projectSlice"
 import { fetchSubscopes } from "@/store/slices/subscopeSlice"
 import CreateSheetModal from "@/components/scope/CreateSheetModal"
@@ -163,6 +163,11 @@ const ScopeDetailpage = () => {
   const [updatingStatusId, setUpdatingStatusId] = useState<string | number | null>(null)
   const [optimisticStatuses, setOptimisticStatuses] = useState<Record<string | number, string>>({})
 
+  const [updatingAssigneeId, setUpdatingAssigneeId] = useState<string | number | null>(null)
+  const [optimisticAssignees, setOptimisticAssignees] = useState<Record<string | number, string | null>>({})
+  const [sheetRemoveAssigneeId, setSheetRemoveAssigneeId] = useState<string | number | null>(null)
+
+
   // Sheet Modal States
   const [isCreateSheetOpen, setIsCreateSheetOpen] = useState(false)
   const [isImportSheetOpen, setIsImportSheetOpen] = useState(false)
@@ -303,6 +308,38 @@ const ScopeDetailpage = () => {
       toast.error(err || "Failed to update status")
     } finally {
       setUpdatingStatusId(null)
+    }
+  }
+
+  const handleAssigneeChange = async (sheetId: string | number, prevAssignee: string | null | undefined, newAssignee: string) => {
+    if (prevAssignee === newAssignee) return
+    setOptimisticAssignees(prev => ({ ...prev, [sheetId]: newAssignee }))
+    setUpdatingAssigneeId(sheetId)
+    try {
+      if (prevAssignee && prevAssignee !== "unassigned") {
+        await dispatch(removeScopeSheetAssignees({
+          projectId: projectId!,
+          scopeId: scopeId!,
+          sheetId,
+          scopeType: selectedScope?.scope_type as string,
+          employee_ids: [Number(prevAssignee)]
+        })).unwrap()
+      }
+      if (newAssignee !== "unassigned") {
+        await dispatch(addScopeSheetAssignees({
+          projectId: projectId!,
+          scopeId: scopeId!,
+          sheetId,
+          scopeType: selectedScope?.scope_type as string,
+          employee_ids: [Number(newAssignee)]
+        })).unwrap()
+      }
+      await dispatch(fetchScopeById({ projectId: projectId!, scopeId: scopeId!, silent: true }))
+    } catch (err: any) {
+      setOptimisticAssignees(prev => ({ ...prev, [sheetId]: prevAssignee ?? "unassigned" }))
+      toast.error(err || "Failed to update assignee")
+    } finally {
+      setUpdatingAssigneeId(null)
     }
   }
 
@@ -559,6 +596,7 @@ const ScopeDetailpage = () => {
                       <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Target Sub. Date</TableHead>
                       <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Actual Sub. Date</TableHead>
                       <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Transmital Ref</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap">Assigned To</TableHead>
                       <TableHead className="text-[10px] font-black uppercase text-slate-400 whitespace-nowrap text-right sticky right-0 bg-slate-50">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -637,6 +675,102 @@ const ScopeDetailpage = () => {
                           <TableCell className="text-xs text-slate-600 whitespace-nowrap">{formatSheetDate(sheet.actual_submission_date)}</TableCell>
                           <TableCell className="text-xs text-slate-600 max-w-[120px]">
                             <span className="block truncate">{sheet.transmital_ref || "N/A"}</span>
+                          </TableCell>
+                          <TableCell onClick={(e) => e.stopPropagation()}>
+                            {(() => {
+                              const displayAssignee = optimisticAssignees[sheet.id ?? idx] !== undefined 
+                                ? optimisticAssignees[sheet.id ?? idx] 
+                                : (sheet.assignee_id ? String(sheet.assignee_id) : "unassigned")
+                              const isUpdatingAssignee = updatingAssigneeId === (sheet.id ?? idx)
+                              
+                              if (displayAssignee !== "unassigned" && displayAssignee !== null) {
+                                const assignedUser = scopeAssignees.find(sa => String(sa.employee_id) === String(displayAssignee))
+                                
+                                return (
+                                  <div className="flex items-center justify-between gap-2 max-w-[150px] bg-slate-50 border border-slate-200 rounded-md px-2 py-1 h-8">
+                                    {isUpdatingAssignee ? (
+                                      <div className="flex items-center gap-2 w-full justify-center text-slate-500">
+                                        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600 inline-block" />
+                                      </div>
+                                    ) : (
+                                      <>
+                                        {assignedUser ? (
+                                          <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                                            <Avatar className="h-5 w-5 border shadow-sm shrink-0">
+                                              <AvatarImage src={assignedUser.employee.profilePic || undefined} />
+                                              <AvatarFallback className="bg-primary/5 text-primary text-[8px] font-bold">
+                                                {assignedUser.employee.name.split(" ").map((n: string) => n[0]).join("").toUpperCase().slice(0, 2)}
+                                              </AvatarFallback>
+                                            </Avatar>
+                                            <span className="text-[11px] font-bold text-slate-700 truncate">
+                                              {assignedUser.employee.name}
+                                            </span>
+                                          </div>
+                                        ) : (
+                                          <span className="text-[11px] font-bold text-slate-700 truncate flex-1">Unknown</span>
+                                        )}
+
+                                        <Popover
+                                          open={sheetRemoveAssigneeId === (sheet.id ?? idx)}
+                                          onOpenChange={(open) => setSheetRemoveAssigneeId(open ? (sheet.id ?? idx) : null)}
+                                        >
+                                          <PopoverTrigger asChild>
+                                            <Button
+                                              variant="ghost"
+                                              size="sm"
+                                              className="text-slate-300 hover:text-red-600 hover:bg-red-50 rounded-full p-1 h-6 w-6 shrink-0 ml-auto"
+                                              onClick={(e) => { e.stopPropagation(); setSheetRemoveAssigneeId(sheet.id ?? idx); }}
+                                            >
+                                              <IconTrash className="h-3.5 w-3.5" />
+                                            </Button>
+                                          </PopoverTrigger>
+                                          <PopoverContent side="left" align="center" className="w-56 p-4 shadow-xl border-slate-200 relative z-50 bg-white" onClick={(e) => e.stopPropagation()}>
+                                            <div className="space-y-3">
+                                              <div className="space-y-1">
+                                                <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Remove Assignee</h4>
+                                                <p className="text-[11px] text-muted-foreground leading-normal font-medium">Remove member from this sheet?</p>
+                                              </div>
+                                              <div className="flex items-center gap-2 pt-1 justify-end">
+                                                <Button variant="outline" size="sm" className="h-7 text-[10px] uppercase font-bold" onClick={() => setSheetRemoveAssigneeId(null)}>Cancel</Button>
+                                                <Button variant="destructive" size="sm" className="h-7 text-[10px] uppercase font-bold bg-[#ea9697]! px-3 shadow-sm" onClick={() => { setSheetRemoveAssigneeId(null); handleAssigneeChange(sheet.id ?? idx, displayAssignee, "unassigned"); }}>Remove</Button>
+                                              </div>
+                                            </div>
+                                          </PopoverContent>
+                                        </Popover>
+                                      </>
+                                    )}
+                                  </div>
+                                )
+                              }
+
+                              return (
+                                <Select
+                                  disabled={isUpdatingAssignee || !(sheet.id)}
+                                  value="unassigned"
+                                  onValueChange={(val) => sheet.id && handleAssigneeChange(sheet.id, "unassigned", val)}
+                                >
+                                  <SelectTrigger className="h-8 w-[140px] text-[11px] font-medium border-slate-200 bg-white shadow-sm hover:bg-slate-50 focus:ring-0">
+                                    {isUpdatingAssignee ? (
+                                      <div className="flex items-center gap-2 text-slate-500 w-full justify-center">
+                                        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-600 inline-block" />
+                                      </div>
+                                    ) : (
+                                      <div className="flex items-center gap-1.5 text-slate-400 font-semibold w-full">
+                                        <UserPlus className="h-3 w-3 shrink-0" />
+                                        <span className="truncate">Unassigned</span>
+                                      </div>
+                                    )}
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {scopeAssignees.map(sa => (
+                                      <SelectItem key={sa.employee_id} value={String(sa.employee_id)} className="text-[11px] font-medium">
+                                        {sa.employee.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              )
+                            })()}
                           </TableCell>
                           <TableCell className="text-right sticky right-0 bg-white z-10" onClick={(e) => e.stopPropagation()}>
                             <DropdownMenu
@@ -1299,6 +1433,47 @@ const ScopeDetailpage = () => {
                   <div className="space-y-1">
                     <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Actual Submission</p>
                     <p className="text-sm font-medium text-slate-900">{formatSheetDate(selectedSheet?.actual_submission_date)}</p>
+                  </div>
+                  <div className="space-y-2 col-span-3">
+                    <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Assigned To</p>
+                    {(() => {
+                      const sid = selectedSheet?.id;
+                      const currentAssigneeId = sid && optimisticAssignees[sid] !== undefined 
+                        ? optimisticAssignees[sid] 
+                        : (selectedSheet?.assignee_id ? String(selectedSheet.assignee_id) : "unassigned");
+                      
+                      const assignedUser = currentAssigneeId !== "unassigned" && currentAssigneeId !== null
+                        ? scopeAssignees.find(sa => String(sa.employee_id) === String(currentAssigneeId))
+                        : null;
+
+                      if (!assignedUser) {
+                        return <p className="text-sm font-medium text-slate-500">Unassigned</p>;
+                      }
+
+                      const initials = assignedUser.employee.name
+                        .split(" ")
+                        .map((n: string) => n[0])
+                        .join("")
+                        .toUpperCase()
+                        .slice(0, 2);
+
+                      return (
+                        <div className="flex items-center gap-3 mt-1">
+                          <Avatar className="h-8 w-8 border shadow-sm">
+                            <AvatarImage src={assignedUser.employee.profilePic || undefined} />
+                            <AvatarFallback className="bg-primary/5 text-primary text-[10px] font-bold">
+                              {initials}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div>
+                            <p className="text-sm font-bold text-slate-900 leading-none">{assignedUser.employee.name}</p>
+                            <p className="text-[10px] font-medium text-slate-400 uppercase tracking-wider mt-1">
+                              {assignedUser.employee.role || "Team Member"}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                   <div className="col-span-3 space-y-1">
                     <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Drawing Description</p>

@@ -8,7 +8,7 @@ import {
   IconSearch,
 } from "@tabler/icons-react"
 
-
+import { useAppSelector } from "@/store/hooks"
 import { NavSecondary } from "@/components/layout/nav-secondary"
 import { NavUser } from "@/components/layout/nav-user"
 import Logo from "@/assets/images/RDSLogo.png"
@@ -24,11 +24,6 @@ import {
 import { StaffNavMain } from "./staff-nav-main"
 
 const data = {
-  user: {
-    name: "UserName",
-    email: "User@rdsind.co",
-    avatar: "https://i.pravatar.cc/100?img=21",
-  },
   navMain: [
     // {
     //   title: "Dashboard",
@@ -103,8 +98,15 @@ const data = {
   ],
 }
 
-export function 
-StaffSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+export function StaffSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const authUser = useAppSelector((state) => state.auth.user)
+
+  const sidebarUser = {
+    name: authUser?.name || localStorage.getItem("userName") || "User",
+    email: authUser?.email || localStorage.getItem("userEmail") || "",
+    avatar: authUser?.profilePic || "",
+  }
+
   return (
     <Sidebar collapsible="offcanvas" {...props}>
       <SidebarHeader>
@@ -133,7 +135,7 @@ StaffSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={data.user} />
+        <NavUser user={sidebarUser} />
       </SidebarFooter>
     </Sidebar>
   )
