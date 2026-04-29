@@ -15,6 +15,7 @@ import {
   DropdownMenuTrigger,
 } from "./dropdown-menu"
 import { Button } from "./button"
+import { Input } from "./input"
 import { Label } from "./label"
 import {
   Select,
@@ -30,11 +31,11 @@ import {
   deleteScope,
   fetchScopes,
   updateScopeStatus,
+  fetchScopeStatuses,
   addScopeAssignees,
   removeScopeAssignees,
   type ScopeAssignee,
 } from "@/store/slices/scopeSlice"
-import { Input } from "./input"
 import { IconChevronsLeft, IconChevronLeft, IconChevronRight, IconChevronsRight } from "@tabler/icons-react"
 import type { ProjectAssignee } from "@/types/project"
 
@@ -348,18 +349,19 @@ export default function ProjectTaskTable({
   const [deleteLoader, setDeleteLoader] = useState(false)
   const [isImportOpen, setIsImportOpen] = useState(false)
   const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 })
+  const scopeStatuses = useAppSelector((state) => state.scope.scopeStatuses)
   const [statusPopoverId, setStatusPopoverId] = useState<string | null>(null)
   const [statusInput, setStatusInput] = useState("")
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null)
 
-  const handleStatusUpdate = async (scopeId: string | number) => {
-    const trimmed = statusInput.trim()
-    if (!trimmed) return
+  const handleStatusUpdate = async (scopeId: string | number, status: string) => {
+    if (!status.trim()) return
     setUpdatingStatusId(String(scopeId))
     try {
-      await dispatch(updateScopeStatus({ projectId: projectId!, scopeId, status: trimmed })).unwrap()
-      toast.success("Status updated successfully")
+      await dispatch(updateScopeStatus({ projectId: projectId!, scopeId, status: status.trim() })).unwrap()
+      toast.success("Status updated")
       setStatusPopoverId(null)
+      setStatusInput("")
       await dispatch(fetchScopes({ projectId: projectId!, silent: true }))
     } catch (err: any) {
       toast.error(err || "Failed to update status")
@@ -450,8 +452,8 @@ export default function ProjectTaskTable({
                 open={statusPopoverId === String(t.id)}
                 onOpenChange={(open) => {
                   if (open) {
-                    setStatusInput(t.status || "")
                     setStatusPopoverId(String(t.id))
+                    dispatch(fetchScopeStatuses({ projectId: projectId! }))
                   } else {
                     setStatusPopoverId(null)
                   }
@@ -466,31 +468,51 @@ export default function ProjectTaskTable({
                     {t.status || "N/A"}
                   </button>
                 </PopoverTrigger>
-                <PopoverContent side="bottom" align="center" className="w-56 p-3 shadow-2xl border-slate-100">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2">Update Status</p>
-                  <Input
-                    className="h-9 text-xs rounded-xl mb-2 border-slate-200 focus-visible:ring-1 focus-visible:ring-primary/20"
-                    placeholder="Enter status..."
-                    value={statusInput}
-                    onChange={(e) => setStatusInput(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") handleStatusUpdate(t.id) }}
-                    autoFocus
-                  />
-                  <div className="flex items-center justify-end gap-2">
-                    <Button
-                      variant="ghost"
-                      className="h-7 text-xs font-bold text-slate-500 px-2"
-                      onClick={() => setStatusPopoverId(null)}
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      className="h-7 text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 px-3"
-                      disabled={!statusInput.trim() || updatingStatusId === String(t.id)}
-                      onClick={() => handleStatusUpdate(t.id)}
-                    >
-                      Save
-                    </Button>
+                <PopoverContent side="bottom" align="center" className="w-52 p-0 shadow-2xl border-slate-100 overflow-hidden rounded-xl">
+                  <div className="px-3 py-2 border-b border-slate-100 bg-slate-50/50">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-slate-400">Set Status</p>
+                  </div>
+                  {scopeStatuses.length > 0 && (
+                    <div className="py-1 max-h-40 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent border-b border-slate-100">
+                      {scopeStatuses.map((s) => {
+                        const isActive = t.status === s
+                        const isUpdating = updatingStatusId === String(t.id)
+                        return (
+                          <button
+                            key={s}
+                            disabled={isUpdating}
+                            onClick={() => handleStatusUpdate(t.id, s)}
+                            className={`w-full flex items-center gap-2.5 px-3 py-2 text-left transition-colors disabled:opacity-40 ${isActive ? "bg-slate-50" : "hover:bg-slate-50"}`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${isActive ? "bg-indigo-500" : "bg-slate-200"}`} />
+                            <span className={`text-[11px] font-medium truncate ${isActive ? "text-indigo-700 font-semibold" : "text-slate-600"}`}>{s}</span>
+                            {isActive && <Check size={10} className="text-indigo-500 ml-auto shrink-0" />}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                  <div className="p-3">
+                    <Input
+                      className="h-8 text-xs rounded-lg border-slate-200 focus-visible:ring-1 focus-visible:ring-primary/20"
+                      placeholder="Custom status..."
+                      value={statusInput}
+                      onChange={(e) => setStatusInput(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") handleStatusUpdate(t.id, statusInput) }}
+                      autoFocus
+                    />
+                    <div className="flex items-center justify-end gap-2 mt-2">
+                      <Button variant="ghost" className="h-7 text-xs font-bold text-slate-500 px-2" onClick={() => { setStatusPopoverId(null); setStatusInput("") }}>
+                        Cancel
+                      </Button>
+                      <Button
+                        className="h-7 text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 px-3"
+                        disabled={!statusInput.trim() || updatingStatusId === String(t.id)}
+                        onClick={() => handleStatusUpdate(t.id, statusInput)}
+                      >
+                        {updatingStatusId === String(t.id) ? <Loader2 size={10} className="animate-spin" /> : "Save"}
+                      </Button>
+                    </div>
                   </div>
                 </PopoverContent>
               </Popover>

@@ -30,6 +30,7 @@ interface SubscopeState {
   sheets: any[];
   sheetsLoading: boolean;
   subscopeSheetStatuses: string[];
+  subscopeStatuses: string[];
 }
 
 const initialState: SubscopeState = {
@@ -43,6 +44,7 @@ const initialState: SubscopeState = {
   sheets: [],
   sheetsLoading: false,
   subscopeSheetStatuses: [],
+  subscopeStatuses: [],
 };
 
 export const fetchSubscopes = createAsyncThunk(
@@ -154,6 +156,20 @@ export const updateSubscopeStatus = createAsyncThunk(
   }
 );
 
+export const fetchSubscopeStatuses = createAsyncThunk(
+  "subscope/fetchStatuses",
+  async ({ scopeId }: { scopeId: string | number }, { rejectWithValue }) => {
+    const userId = localStorage.getItem("userId");
+    try {
+      const response = await api.getEvents(`/api/v1/users/${userId}/scope/${scopeId}/subscope/statuses`);
+      const data = response.data?.response?.data ?? response.data?.data ?? response.data;
+      return (Array.isArray(data) ? data : []) as string[];
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch subscope statuses");
+    }
+  }
+);
+
 export const addSubscopeAssignees = createAsyncThunk(
   "subscope/addAssignees",
   async (
@@ -234,7 +250,7 @@ export const createSubscopeSheet = createAsyncThunk(
 
 export const updateSubscopeSheet = createAsyncThunk(
   "subscope/updateSheet",
-  async ({ subtaskId, sheetId, scopeType, payload }: { subtaskId: string | number; sheetId: string | number; scopeType: string; payload: any }, { rejectWithValue }) => {
+  async ({ subtaskId, sheetId, scopeType, payload }: { subtaskId: string | number; sheetId: string | number; scopeType: string; payload: any }, _thunkAPI) => {
     const userId = localStorage.getItem("userId");
     const endpointMap: Record<string, string> = {
       "2d_model": `/api/v1/users/${userId}/subscope/${subtaskId}/sheet/${sheetId}`,
@@ -245,7 +261,42 @@ export const updateSubscopeSheet = createAsyncThunk(
       const response = await api.putEvent(url, payload);
       return response.data;
     } catch (err: any) {
-      return rejectWithValue(err.response?.data?.error || "Failed to update sheet");
+    }
+  }
+);
+
+export const addSubscopeSheetAssignees = createAsyncThunk(
+  "subscope/addSheetAssignees",
+  async ({ subtaskId, sheetId, scopeType, employee_ids }: { subtaskId: string | number; sheetId: string | number; scopeType: string; employee_ids: number[] }, { rejectWithValue }) => {
+    const userId = localStorage.getItem("userId");
+    const endpointMap: Record<string, string> = {
+      "2d_model": `/api/v1/users/${userId}/subscope/${subtaskId}/sheet/${sheetId}/assignees`,
+      "custom":   `/api/v1/users/${userId}/subscope/${subtaskId}/custom-sheet/${sheetId}/assignees`,
+    };
+    const url = endpointMap[scopeType] || `/api/v1/users/${userId}/subscope/${subtaskId}/sheet/${sheetId}/assignees`;
+    try {
+      const response = await api.postEvents(url, { employee_ids });
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to add sheet assignees");
+    }
+  }
+);
+
+export const removeSubscopeSheetAssignees = createAsyncThunk(
+  "subscope/removeSheetAssignees",
+  async ({ subtaskId, sheetId, scopeType, employee_ids }: { subtaskId: string | number; sheetId: string | number; scopeType: string; employee_ids: number[] }, { rejectWithValue }) => {
+    const userId = localStorage.getItem("userId");
+    const endpointMap: Record<string, string> = {
+      "2d_model": `/api/v1/users/${userId}/subscope/${subtaskId}/sheet/${sheetId}/assignees`,
+      "custom":   `/api/v1/users/${userId}/subscope/${subtaskId}/custom-sheet/${sheetId}/assignees`,
+    };
+    const url = endpointMap[scopeType] || `/api/v1/users/${userId}/subscope/${subtaskId}/sheet/${sheetId}/assignees`;
+    try {
+      const response = await api.deleteEvents(url, { data: { employee_ids } });
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to remove sheet assignees");
     }
   }
 );
@@ -424,6 +475,10 @@ const subscopeSlice = createSlice({
         state.subscopeSheetStatuses = action.payload;
       })
       .addCase(fetchSubscopeSheetStatuses.rejected, () => {})
+
+      .addCase(fetchSubscopeStatuses.pending, () => {})
+      .addCase(fetchSubscopeStatuses.fulfilled, (state, action) => { state.subscopeStatuses = action.payload; })
+      .addCase(fetchSubscopeStatuses.rejected, () => {})
 
       .addCase(updateSubscopeSheetStatus.pending, (state) => { state.loading = true; })
       .addCase(updateSubscopeSheetStatus.fulfilled, (state) => { state.loading = false; })

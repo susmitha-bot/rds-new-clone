@@ -88,6 +88,7 @@ interface ScopeState {
   sheetsLoading: boolean;
   sheetStatuses: string[];
   sheetStatusesLoading: boolean;
+  scopeStatuses: string[];
   addingAssignee: boolean;
   removingAssignee: boolean;
   technicalUpdates: TechnicalUpdate[];
@@ -110,6 +111,7 @@ const initialState: ScopeState = {
   sheetsLoading: false,
   sheetStatuses: [],
   sheetStatusesLoading: false,
+  scopeStatuses: [],
   addingAssignee: false,
   removingAssignee: false,
   technicalUpdates: [],
@@ -214,6 +216,20 @@ export const updateScopeStatus = createAsyncThunk(
       return response.data?.response?.data ?? response.data?.data ?? response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to update scope status");
+    }
+  }
+);
+
+export const fetchScopeStatuses = createAsyncThunk(
+  "scope/fetchScopeStatuses",
+  async ({ projectId }: { projectId: string | number }, { rejectWithValue }) => {
+    const userId = localStorage.getItem("userId");
+    try {
+      const response = await api.getEvents(`/api/v1/users/${userId}/project/${projectId}/scope/statuses`);
+      const data = response.data?.response?.data ?? response.data?.data ?? response.data;
+      return (Array.isArray(data) ? data : []) as string[];
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch scope statuses");
     }
   }
 );
@@ -399,7 +415,42 @@ export const updateSheet = createAsyncThunk(
       const response = await api.patchEvent(url, payload);
       return response.data?.response?.data ?? response.data?.data ?? response.data;
     } catch (err: any) {
-      return rejectWithValue(err.response?.data?.error || "Failed to update sheet");
+    }
+  }
+);
+
+export const addScopeSheetAssignees = createAsyncThunk(
+  "scope/addSheetAssignees",
+  async ({ projectId, scopeId, sheetId, scopeType, employee_ids }: { projectId: string | number; scopeId: string | number; sheetId: string | number; scopeType: string; employee_ids: number[] }, { rejectWithValue }) => {
+    const userId = localStorage.getItem("userId");
+    const endpointMap: Record<string, string> = {
+      "2d_model": `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/sheet/${sheetId}/assignees`,
+      "custom":   `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/custom_sheet/${sheetId}/assignees`,
+    };
+    const url = endpointMap[scopeType];
+    try {
+      const response = await api.postEvents(url, { employee_ids });
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to add sheet assignees");
+    }
+  }
+);
+
+export const removeScopeSheetAssignees = createAsyncThunk(
+  "scope/removeSheetAssignees",
+  async ({ projectId, scopeId, sheetId, scopeType, employee_ids }: { projectId: string | number; scopeId: string | number; sheetId: string | number; scopeType: string; employee_ids: number[] }, { rejectWithValue }) => {
+    const userId = localStorage.getItem("userId");
+    const endpointMap: Record<string, string> = {
+      "2d_model": `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/sheet/${sheetId}/assignees`,
+      "custom":   `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/custom_sheet/${sheetId}/assignees`,
+    };
+    const url = endpointMap[scopeType];
+    try {
+      const response = await api.deleteEvents(url, { data: { employee_ids } });
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to remove sheet assignees");
     }
   }
 );
@@ -772,6 +823,10 @@ const scopeSlice = createSlice({
       .addCase(updateSheetStatus.pending, (state) => { state.loading = true; state.error = null; })
       .addCase(updateSheetStatus.fulfilled, (state) => { state.loading = false; })
       .addCase(updateSheetStatus.rejected, (state, action) => { state.loading = false; state.error = action.payload as string; })
+
+      .addCase(fetchScopeStatuses.pending, () => {})
+      .addCase(fetchScopeStatuses.fulfilled, (state, action) => { state.scopeStatuses = action.payload; })
+      .addCase(fetchScopeStatuses.rejected, () => {})
 
       .addCase(fetchTechnicalUpdates.pending, (state) => { state.technicalUpdatesLoading = true; state.error = null; })
       .addCase(fetchTechnicalUpdates.fulfilled, (state, action) => { state.technicalUpdatesLoading = false; state.technicalUpdates = action.payload; })
