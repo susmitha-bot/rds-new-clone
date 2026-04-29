@@ -280,11 +280,11 @@ export default function StaffDashboard() {
           </div>
 
           {/* 2. MAIN CONTENT GRID — FIX: items-stretch so both columns match height */}
-          <div className="px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-3 gap-6 pb-6 items-stretch">
+          <div className="px-4 lg:px-6 grid grid-cols-1 lg:grid-cols-3 gap-6 pb-6 items-stretch ">
 
             {/* Left Side: Assigned Workspaces — FIX: h-full on wrapper and Card */}
             <div className="lg:col-span-2 flex flex-col h-full">
-              <Card className="w-full flex flex-col h-full">
+              <Card className="w-full flex flex-col  ">
                 <CardHeader className="flex flex-col items-start gap-4 space-y-0 pb-8 sm:flex-row shrink-0">
                   <div className="grid flex-1 gap-1">
                     <CardTitle className="text-xl font-bold pb-2">Assigned Workspaces</CardTitle>
@@ -561,7 +561,7 @@ export default function StaffDashboard() {
                     </button>
                   </CardHeader>
                   {/* FIX: flex-1 + overflow-y-auto replaces fixed max-h-[400px] */}
-                  <CardContent className="p-0 flex-1 flex flex-col min-h-0">
+                  <CardContent className="p-0 flex-1 flex flex-col max-h-75">
                     <div className="flex-1 overflow-y-auto min-h-0">
                       <div className="divide-y divide-border/5">
                         {activityGroups.length > 0 ? activityGroups.map((group: { date: string; sessions: Session[] }) => (
