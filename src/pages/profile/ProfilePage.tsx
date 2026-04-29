@@ -8,6 +8,9 @@ import {
     Upload,
     Loader2,
     Trash2,
+    Eye,
+    EyeOff,
+    Check,
 } from "lucide-react"
 import { UserActivity } from "@/components/common/UserActivity"
 import { LogoCropperModal } from "@/components/companies/LogoCropperModal"
@@ -25,11 +28,27 @@ import profileOther from "@/assets/placeholderProfiles/profileOther.jpg"
 import { PhoneInput } from "@/components/common/PhoneInput"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { toast } from "sonner"
+import { api } from "@/services/EventService"
+
+const passwordRules = [
+    { label: 'Minimum 6 characters', test: (v: string) => v.length >= 6 },
+    { label: 'At least one uppercase letter (A-Z)', test: (v: string) => /[A-Z]/.test(v) },
+    { label: 'At least one lowercase letter (a-z)', test: (v: string) => /[a-z]/.test(v) },
+    { label: 'At least one number (0-9)', test: (v: string) => /[0-9]/.test(v) },
+    { label: 'At least one special character (!@#...)', test: (v: string) => /[^A-Za-z0-9]/.test(v) },
+]
 
 export default function ProfilePage() {
     const dispatch = useAppDispatch()
     const { employeeDetail, loading } = useAppSelector((state) => state.employee)
-    const [activeTab, setActiveTab] = useState<"about" | "activity">("about")
+    const [activeTab, setActiveTab] = useState<"about" | "activity" | "password">("about")
+
+    // Change password states
+    const [passwordForm, setPasswordForm] = useState({ oldPassword: "", newPassword: "", confirmPassword: "" })
+    const [showOld, setShowOld] = useState(false)
+    const [showNew, setShowNew] = useState(false)
+    const [showConfirm, setShowConfirm] = useState(false)
+    const [isUpdatingPassword, setIsUpdatingPassword] = useState(false)
 
     // Profile pic states
     const [isProfileCropperOpen, setIsProfileCropperOpen] = useState(false)
@@ -147,8 +166,35 @@ export default function ProfilePage() {
         }
     }
 
+    const handleUpdatePassword = async (e: React.FormEvent) => {
+        e.preventDefault()
+        const allValid = passwordRules.every(r => r.test(passwordForm.newPassword))
+        if (!allValid) {
+            toast.error("New password does not meet the requirements")
+            return
+        }
+        if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+            toast.error("Passwords do not match")
+            return
+        }
+        setIsUpdatingPassword(true)
+        try {
+            await api.postEvents(`/api/v1/users/${userId}/update-password`, {
+                old_password: passwordForm.oldPassword,
+                new_password: passwordForm.newPassword,
+                confirm_password: passwordForm.confirmPassword,
+            })
+            toast.success("Password updated successfully")
+            setPasswordForm({ oldPassword: "", newPassword: "", confirmPassword: "" })
+        } catch (err: any) {
+            toast.error(err?.response?.data?.response?.message || "Failed to update password")
+        } finally {
+            setIsUpdatingPassword(false)
+        }
+    }
+
     const handleSaveContact = () => {
-        handleUnifiedSave({ 
+        handleUnifiedSave({
             personalMobile: contactForm.personalMobile,
             personalEmail: contactForm.personalEmail
         })
@@ -405,6 +451,15 @@ export default function ProfilePage() {
                         >
                             ACTIVITY
                         </button>
+                        <button
+                            onClick={() => setActiveTab("password")}
+                            className={`pb-2.5 text-xs font-bold tracking-wide transition-colors ${activeTab === "password"
+                                ? "text-slate-900 border-b-2 border-slate-900"
+                                : "text-slate-400 hover:text-slate-600"
+                                }`}
+                        >
+                            PASSWORD
+                        </button>
                     </div>
 
                     {activeTab === "about" && (
@@ -585,6 +640,128 @@ export default function ProfilePage() {
                     {activeTab === "activity" && (
                         <div className="py-8 w-full">
                             <UserActivity variant="plain" paginate={true} itemsPerPage={2} />
+                        </div>
+                    )}
+
+                    {activeTab === "password" && (
+                        <div className="max-w-lg">
+                            <div className="mb-6">
+                                <h3 className="text-base font-bold text-slate-900">Password</h3>
+                                <p className="text-sm text-slate-500 mt-0.5">Please enter your current password to change your password.</p>
+                            </div>
+                            <form onSubmit={handleUpdatePassword} className="space-y-5">
+                                {/* Current Password */}
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Current password</Label>
+                                    <div className="relative">
+                                        <Input
+                                            type={showOld ? "text" : "password"}
+                                            value={passwordForm.oldPassword}
+                                            onChange={(e) => setPasswordForm({ ...passwordForm, oldPassword: e.target.value })}
+                                            className="h-11 rounded-lg border-slate-200 pr-10"
+                                            placeholder="Enter current password"
+                                            required
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowOld(!showOld)}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                                        >
+                                            {showOld ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* New Password */}
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">New password</Label>
+                                    <div className="relative">
+                                        <Input
+                                            type={showNew ? "text" : "password"}
+                                            value={passwordForm.newPassword}
+                                            onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+                                            className="h-11 rounded-lg border-slate-200 pr-10"
+                                            placeholder="Enter new password"
+                                            required
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowNew(!showNew)}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                                        >
+                                            {showNew ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                                        </button>
+                                    </div>
+                                    {passwordForm.newPassword.length > 0 && (
+                                        <div className="space-y-1.5 pt-1">
+                                            <p className="text-xs font-medium text-slate-400">Password must:</p>
+                                            {passwordRules.map((rule) => {
+                                                const passed = rule.test(passwordForm.newPassword)
+                                                return (
+                                                    <div key={rule.label} className="flex items-center gap-2">
+                                                        <div className={`h-4 w-4 rounded-full flex items-center justify-center flex-shrink-0 transition-colors ${passed ? 'bg-emerald-500' : 'bg-slate-200'}`}>
+                                                            {passed && <Check className="h-2.5 w-2.5 text-white" strokeWidth={3} />}
+                                                        </div>
+                                                        <span className={`text-xs transition-colors ${passed ? 'text-emerald-600 font-medium' : 'text-slate-400'}`}>
+                                                            {rule.label}
+                                                        </span>
+                                                    </div>
+                                                )
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Confirm New Password */}
+                                <div className="space-y-1.5">
+                                    <Label className="text-xs font-bold text-slate-600 uppercase tracking-wide">Confirm new password</Label>
+                                    <div className="relative">
+                                        <Input
+                                            type={showConfirm ? "text" : "password"}
+                                            value={passwordForm.confirmPassword}
+                                            onChange={(e) => setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })}
+                                            className="h-11 rounded-lg border-slate-200 pr-10"
+                                            placeholder="Confirm new password"
+                                            required
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => setShowConfirm(!showConfirm)}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                                        >
+                                            {showConfirm ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
+                                        </button>
+                                    </div>
+                                    {passwordForm.confirmPassword.length > 0 && passwordForm.newPassword !== passwordForm.confirmPassword && (
+                                        <p className="text-xs text-red-500 mt-1">Passwords do not match</p>
+                                    )}
+                                </div>
+
+                                {/* Actions */}
+                                <div className="flex items-center justify-end gap-3 pt-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => setPasswordForm({ oldPassword: "", newPassword: "", confirmPassword: "" })}
+                                        className="rounded-lg h-10 px-6 text-sm"
+                                        disabled={isUpdatingPassword}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        type="submit"
+                                        disabled={
+                                            isUpdatingPassword ||
+                                            !passwordRules.every(r => r.test(passwordForm.newPassword)) ||
+                                            passwordForm.newPassword !== passwordForm.confirmPassword ||
+                                            !passwordForm.oldPassword
+                                        }
+                                        className="bg-slate-900 hover:bg-slate-800 text-white rounded-lg h-10 px-6 text-sm font-semibold disabled:opacity-50"
+                                    >
+                                        {isUpdatingPassword ? <Loader2 className="h-4 w-4 animate-spin" /> : "Update password"}
+                                    </Button>
+                                </div>
+                            </form>
                         </div>
                     )}
                 </div>
