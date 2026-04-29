@@ -101,7 +101,7 @@ export default function ScopeStatusPanel({
                 <div className="truncate">
                   <div
                     className="text-sm font-bold text-slate-700 cursor-pointer  transition-colors"
-                    onClick={() => navigate(`/scope/${scopeId}/subscope/${t.id}`)}
+                    onClick={() => navigate(`/project/${projectId}/scope/${scopeId}/subscope/${t.id}`)}
                   >
                     {t.subtask_title as string}
                   </div>
@@ -168,7 +168,7 @@ export default function ScopeStatusPanel({
                     className="gap-2.5 text-xs font-medium cursor-pointer"
                     onClick={() => {
                       setMenuOpenId(null)
-                      navigate(`/scope/${scopeId}/subscope/${t.id}`)
+                      navigate(`/project/${projectId}/scope/${scopeId}/subscope/${t.id}`)
                     }}
                   >
                     View Details

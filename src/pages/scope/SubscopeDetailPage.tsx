@@ -3,7 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react"
 import { useParams } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchScopeById, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus } from "@/store/slices/scopeSlice"
+import { fetchScopeById, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus, submitProgressUpdate, fetchSubtaskProgressUpdates } from "@/store/slices/scopeSlice"
 import { fetchSubscopes, addSubscopeAssignees, removeSubscopeAssignees, fetchSubscopeSheets, deleteSubscopeSheet, updateSubscopeSheetStatus, fetchSubscopeSheetStatuses } from "@/store/slices/subscopeSlice"
 import CreateSheetModal from "@/components/scope/CreateSheetModal"
 import EditSheetModal from "@/components/scope/EditSheetModal"
@@ -24,6 +24,7 @@ import {
   ChevronDown,
   Search,
   BadgeCheck,
+  AlertCircle,
 } from "lucide-react"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
@@ -34,7 +35,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
@@ -89,7 +90,7 @@ export default function SubscopeDetailPage() {
 
   const subscopes = useAppSelector((state) => state.subscope.subscopes)
   const { sheets, sheetsLoading, subscopeSheetStatuses } = useAppSelector((state) => state.subscope)
-  const { selectedScope, technicalUpdates, technicalUpdatesLoading, activityClaims, activityClaimsLoading } = useAppSelector(
+  const { selectedScope, technicalUpdates, technicalUpdatesLoading, activityClaims, activityClaimsLoading, progressUpdates, progressUpdatesLoading } = useAppSelector(
     (state) => state.scope
   )
 
@@ -108,38 +109,6 @@ export default function SubscopeDetailPage() {
   const [confirmRemoveId, setConfirmRemoveId] = useState<number | null>(null)
   const [selectedAssignee, setSelectedAssignee] = useState<any>(null)
   const [isAddAssigneeOpen, setIsAddAssigneeOpen] = useState(false)
-  const [claims, setClaims] = useState<any[]>([
-    {
-      id: 1,
-      date: "2024-03-15T10:00:00Z",
-      description: "Sheets S-001 to S-015 submission",
-      invoiceId: "INV-2024-001",
-      amount: 4500,
-      status: "Invoice Cleared",
-      addedProgress: 15,
-      totalProgressSnapshot: 15,
-    },
-    {
-      id: 2,
-      date: "2024-03-28T14:30:00Z",
-      description: "Modeling for Ground Floor partitions completed",
-      invoiceId: "INV-2024-008",
-      amount: 3000,
-      status: "Invoiced",
-      addedProgress: 10,
-      totalProgressSnapshot: 25,
-    },
-    {
-      id: 3,
-      date: "2024-04-10T09:15:00Z",
-      description: "L01 Structural coordination updates",
-      invoiceId: null,
-      amount: 1500,
-      status: "Pending Finance",
-      addedProgress: 5,
-      totalProgressSnapshot: 30,
-    }
-  ])
 
   // ── On mount fetches ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -174,6 +143,12 @@ export default function SubscopeDetailPage() {
     if (subscopeId) params.subtask_id = subscopeId
     dispatch(fetchActivityClaims(params))
   }, [dispatch, activeTab, subscopeId])
+
+  useEffect(() => {
+    if (projectId && subscopeId) {
+      dispatch(fetchSubtaskProgressUpdates({ scopeId: scopeId!, subtaskId: subscopeId }))
+    }
+  }, [projectId, subscopeId, dispatch])
 
   useEffect(() => {
     if (selectedScope?.assignees) {
@@ -242,10 +217,10 @@ export default function SubscopeDetailPage() {
 
   // Claims are now handled by activityClaims from the store
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false)
+  const [isSubmittingUpdate, setIsSubmittingUpdate] = useState(false)
   const [updateData, setUpdateData] = useState({ sheetList: "", addedPercentage: 0 })
   
-  // Note: the local 'claims' state was removed in favor of Redux 'activityClaims'
-  const totalClaimed = useMemo(() => (activityClaims || []).reduce((sum, c) => sum + (Number(c.amount) || 0), 0), [activityClaims])
+  const totalClaimed = useMemo(() => progressUpdates.reduce((sum, c) => sum + (c.claim_amount ?? c.amount ?? 0), 0), [progressUpdates])
 
   // Activity Claim Status State (optimistic like sheets)
   const [claimStatusPopoverId, setClaimStatusPopoverId] = useState<string | number | null>(null)
@@ -278,24 +253,28 @@ export default function SubscopeDetailPage() {
 
   const projectedTotalProgress = subscope.progress + (updateData.addedPercentage || 0)
 
-  const handleSubmitUpdate = () => {
+  const handleSubmitUpdate = async () => {
     if (!updateData.sheetList || updateData.addedPercentage <= 0) return
     if (projectedTotalProgress > 100) return
-    setClaims([
-      ...claims,
-      {
-        id: Date.now(),
-        date: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
-        description: updateData.sheetList,
-        invoiceId: null,
-        amount: previewCalculatedAmount,
-        status: "Pending Finance",
-        addedProgress: updateData.addedPercentage,
-        totalProgressSnapshot: projectedTotalProgress,
-      },
-    ])
-    setUpdateData({ sheetList: "", addedPercentage: 0 })
-    setIsUpdateModalOpen(false)
+
+    setIsSubmittingUpdate(true)
+    try {
+      await dispatch(submitProgressUpdate({
+        projectId: projectId!,
+        subtaskId: subscopeId!,
+        progress: updateData.addedPercentage,
+        notes: updateData.sheetList,
+      })).unwrap()
+      toast.success("Progress update submitted successfully")
+      setUpdateData({ sheetList: "", addedPercentage: 0 })
+      setIsUpdateModalOpen(false)
+      dispatch(fetchSubscopes({ scopeId: scopeId!, silent: true }))
+      dispatch(fetchSubtaskProgressUpdates({ scopeId: scopeId!, subtaskId: subscopeId! }))
+    } catch (err: any) {
+      toast.error(err || "Failed to submit progress update")
+    } finally {
+      setIsSubmittingUpdate(false)
+    }
   }
 
   // ── Sheet handlers ────────────────────────────────────────────────────────
@@ -874,57 +853,79 @@ export default function SubscopeDetailPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {claims.map((claim) => (
-                      <TableRow key={claim.id} className="hover:bg-slate-50/30">
-                        <TableCell className="text-xs text-slate-500 font-medium whitespace-nowrap">
-                          {claim.date
-                            ? new Date(claim.date).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
-                            : "N/A"}
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col justify-center">
-                            <span className="text-xs text-slate-700 font-semibold line-clamp-1">{claim.description}</span>
-                            {claim.description.toLowerCase().includes("sheet") && (
-                              <span className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
-                                <Layers className="h-3 w-3" /> Sheets Submitted
-                              </span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-100 px-2 py-1 rounded">
-                              +{claim.addedProgress}%
-                            </span>
-                            <span className="text-[10px] text-slate-400">(Total: {claim.totalProgressSnapshot}%)</span>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          {claim.invoiceId ? (
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                              <FileText className="h-3 w-3 text-slate-400" /> {claim.invoiceId}
-                            </div>
-                          ) : (
-                            <span className="text-[11px] text-slate-400 italic pl-1">--</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="flex justify-end">
-                          {claim.status === "Invoice Cleared" ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold uppercase text-teal-700 border border-teal-200">
-                              <CheckCircle2 className="h-3 w-3 text-teal-600" /> Invoice Cleared
-                            </span>
-                          ) : claim.status === "Invoiced" ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 border border-slate-200">
-                              <FileText className="h-3 w-3 text-blue-600" /> Invoiced
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 border border-amber-100">
-                              <Clock className="h-3 w-3" /> Pending Finance
-                            </span>
-                          )}
+                    {progressUpdatesLoading && (
+                      <TableRow>
+                        <TableCell colSpan={5} className="h-24 text-center">
+                          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-slate-700 inline-block" />
                         </TableCell>
                       </TableRow>
-                    ))}
+                    )}
+                    {!progressUpdatesLoading && progressUpdates.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={5} className="h-24 text-center text-sm text-muted-foreground">
+                          No progress updates yet.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {!progressUpdatesLoading && progressUpdates.map((claim, idx) => {
+                      const date = claim.created_at ?? claim.date
+                      const note = claim.note ?? claim.description ?? "—"
+                      const addedPct = claim.progress_percentage ?? claim.addedProgress ?? 0
+                      const totalPct = claim.total_progress ?? claim.totalProgressSnapshot
+                      const invoiceId = claim.invoice_id ?? claim.invoiceId
+                      const status = claim.status
+                      return (
+                        <TableRow key={claim.id ?? idx} className="hover:bg-slate-50/30">
+                          <TableCell className="text-xs text-slate-500 font-medium whitespace-nowrap">
+                            {date ? new Date(date).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" }) : "N/A"}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-col justify-center">
+                              <span className="text-xs text-slate-700 font-semibold line-clamp-1">{note}</span>
+                              {note.toLowerCase().includes("sheet") && (
+                                <span className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                                  <Layers className="h-3 w-3" /> Sheets Submitted
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-100 px-2 py-1 rounded">
+                                +{addedPct}%
+                              </span>
+                              {totalPct != null && (
+                                <span className="text-[10px] text-slate-400">(Total: {totalPct}%)</span>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {invoiceId ? (
+                              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                                <FileText className="h-3 w-3 text-slate-400" /> {invoiceId}
+                              </div>
+                            ) : (
+                              <span className="text-[11px] text-slate-400 italic pl-1">--</span>
+                            )}
+                          </TableCell>
+                          <TableCell className="flex justify-end">
+                            {status === "Invoice Cleared" ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold uppercase text-teal-700 border border-teal-200">
+                                <CheckCircle2 className="h-3 w-3 text-teal-600" /> Invoice Cleared
+                              </span>
+                            ) : status === "Invoiced" ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 border border-slate-200">
+                                <FileText className="h-3 w-3 text-blue-600" /> Invoiced
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 border border-amber-100">
+                                <Clock className="h-3 w-3" /> Pending Finance
+                              </span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
                   </TableBody>
                 </Table>
               </div>
@@ -1259,57 +1260,103 @@ export default function SubscopeDetailPage() {
 
             {/* Add Progress Update */}
             <Dialog open={isUpdateModalOpen} onOpenChange={setIsUpdateModalOpen}>
-              <DialogContent className="sm:max-w-106.25 gap-0 p-0 overflow-hidden">
-                <DialogHeader className="bg-slate-50 px-6 py-4 border-b border-slate-100">
-                  <DialogTitle className="text-lg font-bold text-slate-800">Add Progress Update</DialogTitle>
-                  <DialogDescription className="text-xs text-slate-500 font-medium">
-                    Log a progress milestone for this subscope.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="px-6 py-5 space-y-4">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Sheets / Description</Label>
-                    <Input
-                      placeholder="e.g. Sheets S-001 to S-010 submitted"
-                      value={updateData.sheetList}
-                      onChange={(e) => setUpdateData({ ...updateData, sheetList: e.target.value })}
-                      className="h-10 border-slate-200"
-                    />
+              <DialogContent className="sm:max-w-200 p-0 border-none shadow-2xl">
+                <div className="p-8">
+                  <DialogHeader className="mb-6">
+                    <DialogTitle className="text-2xl font-semibold text-slate-800">New Progress Update</DialogTitle>
+                    <DialogDescription className="text-slate-500">
+                      Update the project completion and list the deliverables for this period.
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-10">
+
+                    {/* LEFT COLUMN: Controls (5/12) */}
+                    <div className="md:col-span-5 space-y-8">
+
+                      <div className="space-y-3">
+                        <Label className="text-xs font-bold uppercase tracking-widest text-slate-400">
+                          Added Progress (%)
+                        </Label>
+                        <div className="relative">
+                          <Input
+                            type="number"
+                            min={1}
+                            max={100 - subscope.progress}
+                            className="h-14 text-2xl font-medium border-slate-200 focus:ring-teal-500 focus:border-teal-500 rounded-xl"
+                            placeholder="0"
+                            value={updateData.addedPercentage || ""}
+                            onChange={(e) => setUpdateData({ ...updateData, addedPercentage: parseFloat(e.target.value) || 0 })}
+                          />
+                          <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 text-xl">%</span>
+                        </div>
+                        <p className="text-[11px] text-slate-400">
+                          Current project status is <b>{subscope.progress}%</b>
+                        </p>
+                      </div>
+
+                      <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 space-y-4">
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm text-slate-500">New Total Progress</span>
+                          <span className="text-sm font-bold text-slate-900">{projectedTotalProgress}%</span>
+                        </div>
+                        <Separator className="bg-slate-200/60" />
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm text-slate-500">Estimated Claim</span>
+                          <span className="text-lg font-bold text-teal-600">
+                            ${previewCalculatedAmount.toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-3 p-3 text-amber-600 bg-amber-50/50 rounded-lg border border-amber-100/50">
+                        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                        <p className="text-[10px] leading-tight">
+                          The claim amount is automatically calculated as {updateData.addedPercentage || 0}% of the total budget (${subscope.allowedFund.toLocaleString()}).
+                        </p>
+                      </div>
+
+                      {projectedTotalProgress > 100 && (
+                        <p className="text-[11px] text-red-500 font-bold">Total progress cannot exceed 100%.</p>
+                      )}
+                    </div>
+
+                    {/* RIGHT COLUMN: Data Entry (7/12) */}
+                    <div className="md:col-span-7 space-y-3">
+                      <Label className="text-xs font-bold uppercase tracking-widest text-slate-400">
+                        Completed Sheets & Work Notes
+                      </Label>
+                      <Textarea
+                        placeholder={"Enter sheet numbers or work descriptions here...\nExample:\n- S-101 to S-105 submitted\n- Zone A columns finalised"}
+                        className="min-h-87.5 text-base border-slate-200 focus:ring-teal-500 rounded-xl bg-white shadow-sm resize-none p-4"
+                        value={updateData.sheetList}
+                        onChange={(e) => setUpdateData({ ...updateData, sheetList: e.target.value })}
+                      />
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">
-                      Added Progress % <span className="text-slate-300 font-medium normal-case tracking-normal">(current: {subscope.progress}%)</span>
-                    </Label>
-                    <Input
-                      type="number"
-                      min={1}
-                      max={100 - subscope.progress}
-                      value={updateData.addedPercentage || ""}
-                      onChange={(e) => setUpdateData({ ...updateData, addedPercentage: parseFloat(e.target.value) || 0 })}
-                      className="h-10 border-slate-200"
-                    />
-                    {updateData.addedPercentage > 0 && (
-                      <p className="text-[11px] text-slate-500">
-                        Calculated amount: <b className="text-slate-800">${previewCalculatedAmount.toLocaleString()}</b>
-                        {projectedTotalProgress > 100 && (
-                          <span className="ml-2 text-red-500 font-bold">Exceeds 100% total!</span>
-                        )}
-                      </p>
-                    )}
+
+                  <div className="mt-10 flex justify-end gap-3">
+                    <Button
+                      variant="ghost"
+                      onClick={() => setIsUpdateModalOpen(false)}
+                      className="text-slate-500 hover:text-slate-800"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={handleSubmitUpdate}
+                      disabled={!updateData.sheetList || updateData.addedPercentage <= 0 || projectedTotalProgress > 100 || isSubmittingUpdate}
+                      className="bg-slate-600 hover:bg-slate-700 text-white px-10 h-12 rounded-xl font-bold shadow-lg shadow-slate-100"
+                    >
+                      {isSubmittingUpdate ? (
+                        <span className="flex items-center gap-2">
+                          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white inline-block" />
+                          Submitting...
+                        </span>
+                      ) : "Submit Update"}
+                    </Button>
                   </div>
                 </div>
-                <DialogFooter className="py-4 px-6 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2">
-                  <Button variant="ghost" className="h-9 text-xs font-bold text-slate-600 hover:text-slate-900" onClick={() => setIsUpdateModalOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    onClick={handleSubmitUpdate}
-                    disabled={!updateData.sheetList || updateData.addedPercentage <= 0 || projectedTotalProgress > 100}
-                    className="h-9 text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 px-6"
-                  >
-                    Submit Update
-                  </Button>
-                </DialogFooter>
               </DialogContent>
             </Dialog>
 
