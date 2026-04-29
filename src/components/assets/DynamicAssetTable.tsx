@@ -1,15 +1,17 @@
+"use client"
+
 import * as React from "react"
 import {
     flexRender,
     getCoreRowModel,
-    getFilteredRowModel,
-    getPaginationRowModel,
     getSortedRowModel,
     useReactTable,
     type ColumnDef,
     type SortingState,
     type ColumnFiltersState,
     type VisibilityState,
+    type OnChangeFn,
+    type PaginationState,
 } from "@tanstack/react-table"
 import {
     Table,
@@ -20,397 +22,649 @@ import {
     TableRow,
 } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
-import { Pencil, Columns, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, X, Trash2 } from "lucide-react"
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
 import { DataTableFilterHub } from "../common/data-table-filter-hub"
-import type { Asset } from "./asset-types"
-import { initialVendors } from "@/pages/vendors/data"
-import { useAppSelector } from "@/store/hooks"
+import {
+    IconLayoutColumns,
+    IconChevronLeft,
+    IconChevronRight,
+    IconChevronsLeft,
+    IconChevronsRight,
+    IconSearch,
+} from "@tabler/icons-react"
+import { X, Loader2, Pencil, Trash2 } from "lucide-react"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Separator } from "@/components/ui/separator"
+import { useNavigate } from "react-router-dom"
 
-interface DynamicAssetTableProps {
-    assets: Asset[];
-    onEdit: (asset: Asset) => void;
-    onDelete: (assetId: string) => void;
-    onDeleteSpec: (specType: string) => void;
-    customType: string;
+const customVal = (row: any, fieldTitle: string, categories: FilterCategory[] = []): string => {
+    if (!row) return "";
+    const target = fieldTitle.toLowerCase();
+    
+    // 1. Check common top-level mappings first
+    const mappings: Record<string, string> = {
+        "brand": "brand",
+        "model": "model",
+        "serial number": "serial_number",
+        "processor": "processor",
+        "ram": "ram",
+        "graphics": "gfx",
+        "gfx": "gfx",
+        "storage": "storage",
+        "warranty": "warranty",
+        "warranty info": "warranty",
+        "status": "status",
+        "software name": "swName",
+        "item": "name"
+    };
+
+    const key = mappings[target] || target.replace(/ /g, '_');
+    
+    // Try underscored/mapped key
+    if (row[key] !== undefined && row[key] !== null) return String(row[key]);
+    
+    // Additional common software field 'name'
+    if (target === "software name" && (row.name !== undefined && row.name !== null)) return String(row.name);
+    
+    // Try camelCase (e.g. serialNumber)
+    const camelKey = target.replace(/[_\s]+(.)/g, (_, c) => c.toUpperCase());
+    if (row[camelKey] !== undefined && row[camelKey] !== null) return String(row[camelKey]);
+    
+    // Try exact title (sometimes backend returns exact match)
+    if (row[fieldTitle] !== undefined && row[fieldTitle] !== null) return String(row[fieldTitle]);
+
+    // 2. Finally check specification_values array
+    const values = row.specification_values || row.SpecificationValues || [];
+    
+    // A. Try finding by title directly
+    let found = values.find((sv: any) => (sv.field_title || sv.FieldTitle || "").toLowerCase() === target);
+    if (found) return found.field_value ?? found.FieldValue ?? "";
+
+    // B. If title not in sv, find ID from categories and match by ID
+    const cat = categories.find(c => c.field_title.toLowerCase() === target);
+    if (cat) {
+        found = values.find((sv: any) => (sv.custom_specification_id || sv.CustomSpecificationId) === cat.id);
+        if (found) return found.field_value ?? found.FieldValue ?? "";
+    }
+
+    return "";
+};
+
+const renderStatusBadge = (status: string) => {
+    if (!status) return <span className="text-slate-400 italic text-[11px]">—</span>;
+    const s = status.toUpperCase();
+    const configs: Record<string, { bg: string; text: string; dot: string }> = {
+        "AVAILABLE":   { bg: "bg-emerald-50", text: "text-emerald-600", dot: "bg-emerald-400" },
+        "ACTIVE":      { bg: "bg-emerald-50", text: "text-emerald-600", dot: "bg-emerald-400" },
+        "IN USE":      { bg: "bg-blue-50",    text: "text-blue-600",    dot: "bg-blue-400" },
+        "RETIRED":     { bg: "bg-rose-50",    text: "text-rose-500",    dot: "bg-rose-400" },
+        "MAINTENANCE": { bg: "bg-amber-50",   text: "text-amber-600",   dot: "bg-amber-400" },
+        "EXPIRED":     { bg: "bg-red-50",     text: "text-red-500",     dot: "bg-red-400" },
+    };
+    const cfg = configs[s] || { bg: "bg-slate-50", text: "text-slate-500", dot: "bg-slate-300" };
+    return (
+        <Badge className={`shadow-none border-none py-0.5 px-2 text-[10px] font-bold ${cfg.bg} ${cfg.text}`}>
+            <span className={`w-1.5 h-1.5 rounded-full mr-1.5 inline-block ${cfg.dot}`} />
+            {s}
+        </Badge>
+    );
+};
+
+interface FilterCategory {
+    id: number;
+    field_title: string;
+    field_type: string;
 }
 
-export function DynamicAssetTable({ assets, onEdit, onDelete, onDeleteSpec, customType }: DynamicAssetTableProps) {
+interface DynamicAssetTableProps {
+    data: any[];
+    loading: boolean;
+    customType: string;
+    filterCategories: FilterCategory[];
+    filterOptions: Record<string, string[]>;
+    filterOptionsLoading?: boolean;
+    rowCount: number;
+    pageCount: number;
+    pagination: { pageIndex: number; pageSize: number };
+    onPaginationChange: OnChangeFn<PaginationState>;
+    search: string;
+    onSearchChange: (search: string) => void;
+    columnFilters: ColumnFiltersState;
+    onColumnFiltersChange: OnChangeFn<ColumnFiltersState>;
+    onFetchFilterOptions: (category: string) => void;
+    onEdit?: (id: string) => void;
+    onDelete?: (id: string) => void;
+}
+
+export function DynamicAssetTable({
+    data,
+    loading,
+    customType,
+    filterCategories,
+    filterOptions,
+    rowCount,
+    pageCount,
+    pagination,
+    onPaginationChange,
+    search,
+    onSearchChange,
+    columnFilters,
+    onColumnFiltersChange,
+    onFetchFilterOptions,
+    filterOptionsLoading,
+    onEdit,
+    onDelete,
+}: DynamicAssetTableProps) {
+    const navigate = useNavigate()
+
     const [sorting, setSorting] = React.useState<SortingState>([])
-    const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
-    const [rowSelection, setRowSelection] = React.useState({})
-    const [pagination, setPagination] = React.useState({
-        pageIndex: 0,
-        pageSize: 10,
-    })
+    const [deleteOpenId, setDeleteOpenId] = React.useState<string | null>(null)
 
-    const { specifications } = useAppSelector((state) => state.specification) || { specifications: [] }
-    
-    // 1. Identify all unique custom field keys
-    // Load schema from Redux backend to ensure columns are shown even if no assets exist yet
-    const schemaFields = React.useMemo(() => {
-        const spec = specifications.find((s: any) => s.specification === customType);
-        if (spec && spec.custom_properties) {
-            return spec.custom_properties.map((prop: any) => prop.field_title);
-        }
-        return [];
-    }, [customType, specifications]);
+    const columns = React.useMemo<ColumnDef<any>[]>(() => {
+        const ct = customType.toLowerCase();
 
-    const allCustomFieldNames = React.useMemo(() => Array.from(new Set([
-        ...schemaFields,
-        ...assets.flatMap(asset => asset.customFields?.map(f => f.name) || [])
-    ])).sort(), [assets, schemaFields]);
-
-    // 2. Define Columns
-    const columns = React.useMemo<ColumnDef<Asset>[]>(() => {
-        const baseCols: ColumnDef<Asset>[] = [
-            {
-                accessorKey: "id",
-                header: "Asset ID",
-                cell: ({ row }) => <div className="font-medium">{row.getValue("id")}</div>,
-                enableHiding: false,
-            },
-            {
-                accessorKey: "vendorId",
-                header: "Vendor",
-                cell: ({ row }) => {
-                    const vendorId = row.original.vendorId;
-                    const vendorName = initialVendors.find(v => v.id === vendorId)?.name || "N/A";
-
-                    if (!vendorId) return <span className="text-gray-400 italic">N/A</span>;
-
-                    return (
-                        <a
-                            href={`/vendors/${vendorId}`}
-                            onClick={(e) => {
-                                e.stopPropagation();
-                            }}
-                            className="flex items-center gap-1.5 hover:text-blue-800 hover:underline  transition-colors"
-                        >
-                            {vendorName}
-                        </a>
-                    )
-                }
-            },
-        ];
-
-        const customCols: ColumnDef<Asset>[] = allCustomFieldNames.map(fieldName => ({
-            id: fieldName,
-            accessorFn: (row) => {
-                const field = row.customFields?.find(f => f.name === fieldName);
-                if (!field) return "";
-                if (field.fieldType === 'boolean') return field.value ? "Yes" : "No";
-                return String(field.value);
-            },
-            header: fieldName,
-            filterFn: (row, id, value) => {
-                return value.includes(row.getValue(id));
-            },
-        }));
-
-        const actionCol: ColumnDef<Asset>[] = [
-            {
-                id: "actions",
-                enableHiding: false,
-                cell: ({ row }) => (
-                    <div className="text-right flex items-center justify-end gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => onEdit(row.original)}>
-                            <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => onDelete(row.original.id)}>
-                            <Trash2 className="h-4 w-4" />
-                        </Button>
+        const actionsCol: ColumnDef<any> = {
+            id: "actions",
+            header: "",
+            enableHiding: false,
+            size: 72,
+            cell: ({ row }) => {
+                const rowId = row.original.id;
+                return (
+                    <div className="flex items-center gap-1 justify-end shrink-0">
+                        {onEdit && (
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-primary"
+                                onClick={() => onEdit(rowId)}>
+                                <Pencil className="h-3.5! w-3.5!" />
+                            </Button>
+                        )}
+                        {onDelete && (
+                            <Popover
+                                open={deleteOpenId === rowId}
+                                onOpenChange={(open) => setDeleteOpenId(open ? rowId : null)}
+                            >
+                                <PopoverTrigger asChild>
+                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-destructive">
+                                        <Trash2 className="h-3.5! w-3.5!" />
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent
+                                    side="left"
+                                    align="center"
+                                    className="w-56 p-4 shadow-xl border-muted-foreground/10"
+                                    onInteractOutside={(e) => e.preventDefault()}
+                                >
+                                    <div className="space-y-3">
+                                        <div className="space-y-1">
+                                            <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Asset</h4>
+                                            <p className="text-[11px] text-muted-foreground leading-normal font-medium">
+                                                Are you sure you want to delete this asset? This action cannot be undone.
+                                            </p>
+                                        </div>
+                                        <div className="flex items-center gap-2 pt-1 justify-end">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                                onClick={() => setDeleteOpenId(null)}
+                                            >
+                                                Cancel
+                                            </Button>
+                                            <Button
+                                                variant="destructive"
+                                                size="sm"
+                                                className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
+                                                onClick={() => { onDelete(rowId); setDeleteOpenId(null); }}
+                                            >
+                                                Delete
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </PopoverContent>
+                            </Popover>
+                        )}
                     </div>
-                ),
-                header: () => <div className="text-right"></div>,
-            }
-        ];
+                );
+            },
+        };
 
-        return [...baseCols, ...customCols, ...actionCol];
-    }, [allCustomFieldNames, onEdit]);
+        const idCol: ColumnDef<any> = {
+            accessorKey: "id",
+            header: "Asset ID",
+            enableHiding: false,
+            cell: ({ row }) => (
+                <span className="font-mono font-bold text-[11px] text-slate-900 tracking-tight whitespace-nowrap">
+                    {row.getValue("id")}
+                </span>
+            ),
+        };
+
+        const vendorCol: ColumnDef<any> = {
+            id: "vendor",
+            header: "Vendor",
+            size: 90,
+            cell: ({ row }) => {
+                const r = row.original;
+                const name = r.client_details?.name || r.ClientDetails?.name || r.ClientDetails?.Name || r.vendor?.name;
+                return (
+                    <span className="text-[11px] text-slate-600 break-words leading-snug">
+                        {name || <span className="text-slate-400 italic">N/A</span>}
+                    </span>
+                );
+            },
+        };
+
+        const cf = (fieldTitle: string, header?: string): ColumnDef<any> => ({
+            id: fieldTitle,
+            header: header || fieldTitle,
+            accessorFn: (row) => customVal(row, fieldTitle, filterCategories),
+            filterFn: (row, id, value) => value.includes(row.getValue(id)),
+            cell: ({ row }) => {
+                const val = customVal(row.original, fieldTitle, filterCategories);
+                return <span className="text-[11px] text-slate-600 whitespace-nowrap">{val || <span className="text-slate-400 italic">N/A</span>}</span>;
+            },
+        });
+
+        const statusCol = (fieldTitle: string): ColumnDef<any> => ({
+            id: fieldTitle,
+            header: "Status",
+            accessorFn: (row) => customVal(row, fieldTitle, filterCategories),
+            filterFn: (row, id, value) => value.includes(row.getValue(id)),
+            cell: ({ row }) => renderStatusBadge(customVal(row.original, fieldTitle, filterCategories)),
+        });
+
+        if (ct === "system") {
+            return [
+                idCol,
+                {
+                    id: "type",
+                    header: "Type",
+                    cell: ({ row }) => {
+                        const r = row.original;
+                        const name = r.AssetType?.name || r.AssetType?.Name || r.asset_type?.name;
+                        return (
+                            <span className="text-[11px] text-slate-600 whitespace-nowrap">
+                                {name || <span className="text-slate-400 italic">N/A</span>}
+                            </span>
+                        );
+                    },
+                },
+                cf("Brand"),
+                vendorCol,
+                cf("Model"),
+                {
+                    id: "Serial Number",
+                    header: "Serial No",
+                    size: 100,
+                    accessorFn: (row) => customVal(row, "Serial Number", filterCategories),
+                    filterFn: (row, id, value) => value.includes(row.getValue(id)),
+                    cell: ({ row }) => {
+                        const val = customVal(row.original, "Serial Number", filterCategories);
+                        return (
+                            <span className="text-[11px] text-slate-600 font-mono break-all leading-snug">
+                                {val || <span className="text-slate-400 italic not-italic font-sans">N/A</span>}
+                            </span>
+                        );
+                    },
+                },
+                cf("Processor"),
+                cf("RAM"),
+                cf("Graphics"),
+                cf("Storage"),
+                cf("Warranty info", "Warranty"),
+                statusCol("Status"),
+                {
+                    id: "assignee",
+                    header: "Assigned To",
+                    cell: ({ row }) => (
+                        <div className="w-[80px]">
+                        <span className="text-[11px] font-medium text-slate-700 whitespace-nowrap">
+                            {row.original.assignee_name || row.original.AssigneeName || <span className="text-slate-400 italic">Unassigned</span>}
+                        </span>
+                        </div>
+                    ),
+                },
+                actionsCol,
+            ];
+        }
+
+        if (ct === "software") {
+            return [
+                idCol,
+                cf("SOFTWARE NAME", "Software Name"),
+                vendorCol,
+                cf("VERSION", "Version"),
+                cf("MANUFACTUER", "Manufacturer"),
+                cf("LICENSE KEY", "License Key"),
+                {
+                    id: "STATUS",
+                    header: "Status",
+                    accessorFn: (row) => customVal(row, "STATUS", filterCategories),
+                    filterFn: (row, id, value) => value.includes(row.getValue(id)),
+                    cell: ({ row }) => {
+                        const val = customVal(row.original, "STATUS", filterCategories);
+                        return val
+                            ? <span className="text-[11px] text-slate-600">{val}</span>
+                            : <span className="text-slate-400 italic text-[11px]">—</span>;
+                    },
+                },
+                actionsCol,
+            ];
+        }
+
+        if (ct === "hr assets" || ct === "hr") {
+            return [
+                idCol,
+                cf("brand", "Brand"),
+                vendorCol,
+                {
+                    id: "Item",
+                    header: "Item",
+                    accessorFn: (row) => customVal(row, "Item", filterCategories),
+                    filterFn: (row, id, value) => value.includes(row.getValue(id)),
+                    cell: ({ row }) => {
+                        const val = customVal(row.original, "Item", filterCategories);
+                        return val ? (
+                            <button
+                                onClick={() => navigate(`/assets/hr/${row.original.id}`)}
+                                className="text-[11px] font-medium text-primary underline-offset-2 hover:underline cursor-pointer text-left"
+                            >
+                                {val}
+                            </button>
+                        ) : <span className="text-slate-400 italic text-[11px]">—</span>;
+                    },
+                },
+                {
+                    id: "no_of_items",
+                    accessorKey: "no_of_items",
+                    header: "Total Qty",
+                    cell: ({ row }) => (
+                        <span className="text-[11px] font-medium text-slate-700">{row.original.no_of_items ?? "—"}</span>
+                    ),
+                },
+                {
+                    id: "available_stock",
+                    header: "Remaining",
+                    accessorFn: (row) => row.available_stock ?? row.remaining_quantity ?? 0,
+                    cell: ({ row }) => {
+                        const total = row.original.no_of_items || 0;
+                        const remaining = row.original.available_stock ?? row.original.remaining_quantity ?? 0;
+                        const colorClass = remaining === 0 ? "text-red-500" : remaining < total ? "text-amber-500" : "text-emerald-600";
+                        return <span className={`text-[11px] font-bold ${colorClass}`}>{remaining}</span>;
+                    },
+                },
+                cf("WARRANTY INFO", "Warranty Info"),
+                actionsCol,
+            ];
+        }
+
+        // Default fallback
+        return [
+            idCol,
+            {
+                id: "assignee",
+                accessorKey: "assignee_name",
+                header: "Assignee",
+                filterFn: (row, _, value) => value.includes(row.original.assignee_name),
+                cell: ({ row }) => (
+                    <span className="text-[11px] font-medium text-slate-700">
+                        {row.original.assignee_name || <span className="text-slate-400 italic">Unassigned</span>}
+                    </span>
+                ),
+            },
+            vendorCol,
+            {
+                id: "no_of_items",
+                accessorKey: "no_of_items",
+                header: "Qty",
+                cell: ({ row }) => (
+                    <span className="text-[11px] font-medium text-slate-700">{row.getValue("no_of_items")}</span>
+                ),
+            },
+            ...filterCategories.map((cat): ColumnDef<any> => ({
+                id: cat.field_title,
+                header: cat.field_title,
+                accessorFn: (row) => customVal(row, cat.field_title, filterCategories),
+                filterFn: (row, id, value) => value.includes(row.getValue(id)),
+                cell: ({ row }) => {
+                    const val = customVal(row.original, cat.field_title, filterCategories);
+                    return <span className="text-[11px] text-slate-600">{val || <span className="text-slate-400 italic">—</span>}</span>;
+                },
+            })),
+            actionsCol,
+        ];
+    }, [filterCategories, customType, navigate, onEdit, onDelete, deleteOpenId, setDeleteOpenId]);
+
+    const filterCategoryItems = React.useMemo(() => [
+        {
+            id: "assignee",
+            title: "Assignee",
+            options: (filterOptions["assignee"] || []).map(v => ({ label: v, value: v })),
+        },
+        ...filterCategories.map(cat => ({
+            id: cat.field_title,
+            title: cat.field_title,
+            options: (filterOptions[cat.field_title] || []).map(v => ({ label: v, value: v })),
+        })),
+    ], [filterCategories, filterOptions]);
 
     const table = useReactTable({
-        data: assets,
+        data,
         columns,
+        pageCount,
+        rowCount,
+        manualPagination: true,
+        manualFiltering: true,
         onSortingChange: setSorting,
-        onColumnFiltersChange: setColumnFilters,
+        onColumnFiltersChange,
         getCoreRowModel: getCoreRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
-        getFilteredRowModel: getFilteredRowModel(),
         onColumnVisibilityChange: setColumnVisibility,
-        onRowSelectionChange: setRowSelection,
-        onPaginationChange: setPagination,
+        onPaginationChange,
         state: {
             sorting,
             columnFilters,
             columnVisibility,
-            rowSelection,
             pagination,
         },
     })
 
-    // 3. Dynamic Filters
-    const filterCategories = React.useMemo(() => {
-        return allCustomFieldNames.map(fieldName => ({
-            id: fieldName,
-            title: fieldName,
-            options: Array.from(new Set(assets.map(a => {
-                const field = a.customFields?.find(f => f.name === fieldName);
-                if (!field) return null;
-                return field.fieldType === 'boolean' ? (field.value ? "Yes" : "No") : String(field.value);
-            }))).filter(Boolean).map(val => ({ label: val!, value: val! }))
-        }));
-    }, [allCustomFieldNames, assets]);
-
-    const isFiltered = table.getState().columnFilters.length > 0
-    const totalColumnsCount = table.getVisibleLeafColumns().length;
-    const columnWidth = `${100 / totalColumnsCount}%`;
+    const isFiltered = columnFilters.length > 0;
 
     return (
-        <div className="space-y-4 w-full mt-4">
-            {/* Active Filters Badge Bar */}
+        <div className="space-y-4 w-full">
+            {/* Active Filter Badges */}
             {isFiltered && (
-                <div className="flex flex-wrap items-center gap-2 mb-4">
-                    <span className="text-sm text-muted-foreground mr-2 font-medium">Active Filters:</span>
-                    {table.getState().columnFilters.map((filter) => {
-                        const category = filterCategories.find(c => c.id === filter.id)
-                        const values = filter.value as string[]
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide mr-1">Filters:</span>
+                    {columnFilters.map((filter) => {
+                        const category = filterCategoryItems.find(c => c.id === filter.id);
+                        const values = filter.value as string[];
                         return values.map(val => (
                             <Badge
                                 key={`${filter.id}-${val}`}
                                 variant="secondary"
-                                className="pl-2 pr-1 py-1 gap-1 border border-primary/20 bg-primary/5 hover:bg-primary/10 transition-colors"
+                                className="pl-2 pr-1 py-1 gap-1 border border-primary/20 bg-primary/5 hover:bg-primary/10 transition-colors shadow-none"
                             >
-                                <span className="text-muted-foreground font-normal">{category?.title}:</span>
-                                <span>{val}</span>
+                                <span className="text-muted-foreground font-normal text-[10px]">{category?.title}:</span>
+                                <span className="text-[10px]">{val}</span>
                                 <Button
                                     variant="ghost"
                                     size="icon"
                                     className="h-4 w-4 rounded-full hover:bg-destructive hover:text-destructive-foreground p-0 ml-1"
                                     onClick={() => {
-                                        const column = table.getColumn(filter.id)
-                                        const currentValues = new Set(column?.getFilterValue() as string[])
-                                        currentValues.delete(val)
-                                        const newValues = Array.from(currentValues)
-                                        column?.setFilterValue(newValues.length ? newValues : undefined)
+                                        const col = table.getColumn(filter.id);
+                                        const current = new Set(col?.getFilterValue() as string[]);
+                                        current.delete(val);
+                                        col?.setFilterValue(current.size ? Array.from(current) : undefined);
                                     }}
                                 >
                                     <X className="h-3 w-3" />
                                 </Button>
                             </Badge>
-                        ))
+                        ));
                     })}
                     <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => table.resetColumnFilters()}
-                        className="h-8 px-2 text-primary hover:text-primary/80 font-semibold"
+                        className="h-7 px-2 text-[11px] font-bold text-primary hover:text-primary/80"
                     >
                         Reset All
                     </Button>
                 </div>
             )}
 
-            <div className="flex items-center justify-between w-full px-2 py-3 border-b border-muted-foreground/5 shrink-0">
-                <div className="flex items-center gap-2">
-                    <h2 className="text-[10px] font-black tracking-[0.3em] text-muted-foreground uppercase">
+            {/* Toolbar */}
+            <div className="flex items-center justify-between w-full px-1">
+                <div className="flex items-center gap-3">
+                    <h2 className="text-[11px] font-black tracking-[0.2em] text-muted-foreground uppercase">
                         {customType} Inventory
                     </h2>
-                    <span className="text-[10px] text-muted-foreground/40 font-mono tracking-tighter">
-                        ({assets.length})
-                    </span>
+                    <Separator orientation="vertical" className="h-4" />
+                    <span className="text-[11px] text-muted-foreground/60 font-medium">{rowCount} assets</span>
                 </div>
 
-                <div className="flex items-center gap-1">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-9 text-xs font-medium text-destructive hover:text-destructive hover:bg-destructive/10 mr-2"
-                        onClick={() => onDeleteSpec(customType)}
-                    >
-                        <Trash2 className="h-4 w-4 mr-2" />
-                        Delete Spec
-                    </Button>
-
+                <div className="flex items-center gap-2">
+                    <div className="relative">
+                        <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+                        <Input
+                            placeholder="Search assets..."
+                            value={search}
+                            onChange={(e) => onSearchChange(e.target.value)}
+                            className="h-9 w-56 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
+                        />
+                    </div>
                     <DataTableFilterHub
                         table={table}
-                        categories={filterCategories}
+                        categories={filterCategoryItems}
                         hideLabel={true}
+                        onCategoryOpen={onFetchFilterOptions}
+                        optionsLoading={filterOptionsLoading}
                     />
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="icon" className="h-9 w-9 text-primary transition-all">
-                                <Columns className="h-4 w-4" />
-                                <span className="sr-only">Columns</span>
+                            <Button variant="outline" size="icon" className="h-9 w-9 text-primary hover:text-primary rounded-lg border-muted-foreground/10">
+                                <IconLayoutColumns className="h-4 w-4" />
                             </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            {table
-                                .getAllColumns()
-                                .filter((column) => column.getCanHide())
-                                .map((column) => {
-                                    return (
-                                        <DropdownMenuCheckboxItem
-                                            key={column.id}
-                                            className="capitalize"
-                                            checked={column.getIsVisible()}
-                                            onCheckedChange={(value) =>
-                                                column.toggleVisibility(!!value)
-                                            }
-                                        >
-                                            {column.id}
-                                        </DropdownMenuCheckboxItem>
-                                    )
-                                })}
+                        <DropdownMenuContent align="end" className="w-44 shadow-xl border-muted-foreground/10">
+                            {table.getAllColumns().filter(c => c.getCanHide()).map(column => (
+                                <DropdownMenuCheckboxItem
+                                    key={column.id}
+                                    className="capitalize text-xs py-2 font-medium"
+                                    checked={column.getIsVisible()}
+                                    onCheckedChange={(value) => column.toggleVisibility(!!value)}
+                                >
+                                    {column.id.replace(/_/g, ' ')}
+                                </DropdownMenuCheckboxItem>
+                            ))}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
             </div>
 
-            <div className="rounded-none sm:rounded-lg border-x-0 sm:border-x border overflow-hidden">
-                <Table className="table-fixed">
-                    <TableHeader className="bg-muted/50 sticky top-0 z-10 border-b">
-                        {table.getHeaderGroups().map((headerGroup) => (
-                            <TableRow key={headerGroup.id}>
-                                {headerGroup.headers.map((header) => {
+            {/* Table */}
+            <div className="bg-white overflow-hidden border border-slate-100 rounded-xl shadow-sm relative">
+                {loading && (
+                    <div className="absolute inset-0 z-10 bg-white/70 flex items-center justify-center">
+                        <Loader2 className="h-6 w-6 animate-spin text-slate-500" />
+                    </div>
+                )}
+                <Table
+                    className="relative border-spacing-0 w-full"
+                    containerClassName="max-h-[50vh] 2xl:max-h-[63vh] overflow-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent"
+                >
+                    <TableHeader className="bg-slate-50 sticky top-0 z-20 shadow-sm">
+                        {table.getHeaderGroups().map(headerGroup => (
+                            <TableRow key={headerGroup.id} className="hover:bg-transparent border-b border-slate-200">
+                                {headerGroup.headers.map(header => {
+                                    const sz = header.column.columnDef.size;
                                     return (
                                         <TableHead
                                             key={header.id}
-                                            style={{ width: columnWidth }}
-                                            className="py-2 text-[11px] leading-tight whitespace-normal overflow-wrap-anywhere"
+                                            className="py-3 px-1 text-[10px] font-bold text-slate-500 uppercase tracking-widest leading-tight border-none whitespace-nowrap"
+                                            style={sz !== undefined ? { width: sz, maxWidth: sz } : undefined}
                                         >
-                                            {header.isPlaceholder
-                                                ? null
-                                                : flexRender(
-                                                    header.column.columnDef.header,
-                                                    header.getContext()
-                                                )}
+                                            {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                                         </TableHead>
-                                    )
+                                    );
                                 })}
                             </TableRow>
                         ))}
                     </TableHeader>
                     <TableBody>
                         {table.getRowModel().rows?.length ? (
-                            table.getRowModel().rows.map((row) => (
-                                <TableRow
-                                    key={row.id}
-                                    data-state={row.getIsSelected() && "selected"}
-                                    className="hover:bg-muted/50 data-[state=selected]:bg-muted transition-colors"
-                                >
-                                    {row.getVisibleCells().map((cell) => (
-                                        <TableCell key={cell.id} className="text-[11px] py-1.5 whitespace-normal overflow-wrap-anywhere">
-                                            {flexRender(
-                                                cell.column.columnDef.cell,
-                                                cell.getContext()
-                                            )}
-                                        </TableCell>
-                                    ))}
+                            table.getRowModel().rows.map(row => (
+                                <TableRow key={row.id} className="group transition-colors hover:bg-slate-50 border-b border-slate-100 last:border-0">
+                                    {row.getVisibleCells().map(cell => {
+                                        const sz = cell.column.columnDef.size;
+                                        return (
+                                            <TableCell key={cell.id} className="py-2 px-1 border-none" style={sz !== undefined ? { width: sz, maxWidth: sz } : undefined}>
+                                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                            </TableCell>
+                                        );
+                                    })}
                                 </TableRow>
                             ))
                         ) : (
                             <TableRow>
-                                <TableCell
-                                    colSpan={columns.length}
-                                    className="h-24 text-center text-muted-foreground text-sm"
-                                >
-                                    No results.
+                                <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground/60 italic text-xs">
+                                    {loading ? "Loading assets..." : "No assets found."}
                                 </TableCell>
                             </TableRow>
                         )}
                     </TableBody>
                 </Table>
             </div>
-            <div className="flex items-center justify-between px-4 mt-4">
-                <div className="text-muted-foreground hidden flex-1 text-sm lg:flex">
-                    {table.getFilteredSelectedRowModel().rows.length} of{" "}
-                    {table.getFilteredRowModel().rows.length} row(s) selected.
+
+            {/* Pagination */}
+            <div className="flex items-center justify-between px-2 mt-4">
+                <div className="flex-1 text-[11px] font-medium text-muted-foreground/60">
+                    {rowCount} total assets
                 </div>
-                <div className="flex w-full items-center gap-8 lg:w-fit">
-                    <div className="hidden items-center gap-2 lg:flex">
-                        <Label htmlFor="rows-per-page" className="text-sm font-medium">
-                            Rows per page
-                        </Label>
+                <div className="flex items-center gap-6">
+                    <div className="hidden lg:flex items-center gap-3">
+                        <Label className="text-[11px] font-bold text-muted-foreground/70 uppercase">Per page</Label>
                         <Select
                             value={`${table.getState().pagination.pageSize}`}
-                            onValueChange={(value) => {
-                                table.setPageSize(Number(value))
-                            }}
+                            onValueChange={(value) => table.setPageSize(Number(value))}
                         >
-                            <SelectTrigger size="sm" className="w-20" id="rows-per-page">
-                                <SelectValue
-                                    placeholder={table.getState().pagination.pageSize}
-                                />
+                            <SelectTrigger size="sm" className="h-8 w-16 text-[11px] font-semibold border-muted-foreground/10 shadow-none">
+                                <SelectValue placeholder={table.getState().pagination.pageSize} />
                             </SelectTrigger>
                             <SelectContent side="top">
-                                {[10, 20, 30, 40, 50].map((pageSize) => (
-                                    <SelectItem key={pageSize} value={`${pageSize}`}>
-                                        {pageSize}
-                                    </SelectItem>
+                                {[10, 20, 30, 50].map(size => (
+                                    <SelectItem key={size} value={`${size}`} className="text-xs">{size}</SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
                     </div>
-                    <div className="flex w-fit items-center justify-center text-sm font-medium">
-                        Page {table.getState().pagination.pageIndex + 1} of{" "}
-                        {table.getPageCount()}
-                    </div>
-                    <div className="ml-auto flex items-center gap-2 lg:ml-0">
-                        <Button
-                            variant="outline"
-                            className="hidden h-8 w-8 p-0 lg:flex"
-                            onClick={() => table.setPageIndex(0)}
-                            disabled={!table.getCanPreviousPage()}
-                        >
-                            <span className="sr-only">Go to first page</span>
-                            <ChevronsLeft className="h-4 w-4" />
+                    <div className="flex items-center gap-1.5">
+                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
+                            <IconChevronsLeft className="h-3.5 w-3.5" />
                         </Button>
-                        <Button
-                            variant="outline"
-                            className="size-8"
-                            size="icon"
-                            onClick={() => table.previousPage()}
-                            disabled={!table.getCanPreviousPage()}
-                        >
-                            <span className="sr-only">Go to previous page</span>
-                            <ChevronLeft className="h-4 w-4" />
+                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
+                            <IconChevronLeft className="h-3.5 w-3.5" />
                         </Button>
-                        <Button
-                            variant="outline"
-                            className="size-8"
-                            size="icon"
-                            onClick={() => table.nextPage()}
-                            disabled={!table.getCanNextPage()}
-                        >
-                            <span className="sr-only">Go to next page</span>
-                            <ChevronRight className="h-4 w-4" />
+                        <div className="px-3 text-[11px] font-bold text-muted-foreground">
+                            {table.getState().pagination.pageIndex + 1} / {pageCount || 1}
+                        </div>
+                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
+                            <IconChevronRight className="h-3.5 w-3.5" />
                         </Button>
-                        <Button
-                            variant="outline"
-                            className="hidden size-8 lg:flex"
-                            size="icon"
-                            onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-                            disabled={!table.getCanNextPage()}
-                        >
-                            <span className="sr-only">Go to last page</span>
-                            <ChevronsRight className="h-4 w-4" />
+                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10" onClick={() => table.setPageIndex(pageCount - 1)} disabled={!table.getCanNextPage()}>
+                            <IconChevronsRight className="h-3.5 w-3.5" />
                         </Button>
                     </div>
                 </div>

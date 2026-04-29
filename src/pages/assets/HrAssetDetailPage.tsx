@@ -14,7 +14,6 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
-import { employees } from "@/pages/employees/employees"
 import {
     Search,
     Save,
@@ -24,74 +23,88 @@ import {
     ChevronLeft,
     ChevronRight,
     ChevronsLeft,
-    ChevronsRight
+    ChevronsRight,
+    Loader2,
 } from "lucide-react"
-import { type Asset } from "@/components/assets/asset-types"
-
-const ThemeStyle = () => (
-    <style>{`
-    :root{
-      --page-bg: #f6f8fb;
-      --card: #ffffff;
-      --card-border: #e6ebf2;
-      --card-shadow: 0 1px 2px rgba(16,24,40,.04);
-
-      --text: #0f172a;
-      --muted: #667085;
-
-      --teal: #74bdb6;
-      --teal-dark: #2f7d78;
-      --red-muted: #d69494;
-    }
-  `}</style>
-)
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchAssetDistribution, saveAssetDistribution } from "@/store/slices/assetSlice"
+import { toast } from "sonner"
 
 export default function HrAssetDetail() {
     const params = useParams()
-    const id = params["*"]
+    const assetId = params["*"] || ""
+    const dispatch = useAppDispatch()
 
-    const [asset, setAsset] = useState<Asset | null>(null)
+    const { distribution, distributionLoading, distributionSaving } = useAppSelector((state) => state.asset)
+
     const [searchTerm, setSearchTerm] = useState("")
-    const [localAssignments, setLocalAssignments] = useState<Record<string, number>>({})
-    const [damagedQuantity, setDamagedQuantity] = useState<number>(0)
-    const [pagination, setPagination] = useState({
-        pageIndex: 0,
-        pageSize: 10,
-    })
+    const [localAssignments, setLocalAssignments] = useState<Record<number, number>>({})
+    const [damagedQuantity, setDamagedQuantity] = useState(0)
+    const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 10 })
 
     useEffect(() => {
-        const stored = localStorage.getItem('assets_hr')
-        if (stored) {
-            const hrAssets = JSON.parse(stored)
-            const foundAsset = hrAssets.find((a: any) => a.id === id)
-            if (foundAsset) {
-                setAsset(foundAsset)
-                setDamagedQuantity(foundAsset.damagedQuantity || 0)
-                // Initialize local assignments from asset data
-                const initialMap: Record<string, number> = {}
-                foundAsset.assignments?.forEach((asgn: any) => {
-                    initialMap[asgn.employeeId] = asgn.quantity
-                })
-                setLocalAssignments(initialMap)
-            }
-        }
-    }, [id])
+        if (assetId) dispatch(fetchAssetDistribution(assetId))
+    }, [assetId, dispatch])
 
-    const columns: ColumnDef<typeof employees[0]>[] = useMemo(() => [
+    useEffect(() => {
+        if (distribution) {
+            const initialMap: Record<number, number> = {}
+            distribution.distribution_registry.forEach((entry) => {
+                if (entry.quantity_assigned) initialMap[entry.employee_id] = entry.quantity_assigned
+            })
+            setLocalAssignments(initialMap)
+            setDamagedQuantity(distribution.damaged_stock || 0)
+        }
+    }, [distribution])
+
+    const totalInventory = distribution?.total_inventory || 0
+    const totalAssigned = useMemo(() => Object.values(localAssignments).reduce((sum, q) => sum + q, 0), [localAssignments])
+    const available = totalInventory - totalAssigned - damagedQuantity
+
+    const handleAssignmentChange = (employeeId: number, quantity: number) => {
+        setLocalAssignments(prev => ({ ...prev, [employeeId]: Math.max(0, quantity) }))
+    }
+
+    const handleSave = async () => {
+        const distributions = Object.entries(localAssignments)
+            .filter(([_, q]) => q > 0)
+            .map(([empId, q]) => ({ employee_id: Number(empId), quantity_assigned: q }))
+        try {
+            await dispatch(saveAssetDistribution({
+                assetId,
+                payload: { damaged_stock: damagedQuantity, distributions }
+            })).unwrap()
+            toast.success("Distribution saved successfully")
+            dispatch(fetchAssetDistribution(assetId))
+        } catch (error: any) {
+            toast.error(error || "Failed to save distribution")
+        }
+    }
+
+    const filteredRegistry = useMemo(() => {
+        if (!distribution) return []
+        return distribution.distribution_registry.filter(e =>
+            e.employee_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            e.employee_role.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            e.employee_number.toLowerCase().includes(searchTerm.toLowerCase())
+        )
+    }, [distribution, searchTerm])
+
+    const columns: ColumnDef<typeof filteredRegistry[0]>[] = useMemo(() => [
         {
-            accessorKey: "id",
+            accessorKey: "employee_number",
             header: "Employee ID",
-            cell: ({ row }) => <span className="font-mono text-xs uppercase text-muted-foreground">{row.original.id}</span>
+            cell: ({ row }) => <span className="font-mono text-xs uppercase text-muted-foreground">{row.original.employee_number}</span>
         },
         {
-            accessorKey: "name",
+            accessorKey: "employee_name",
             header: "Full Name",
-            cell: ({ row }) => <span className="font-medium text-xs text-slate-900">{row.original.name}</span>
+            cell: ({ row }) => <span className="font-medium text-xs text-slate-900">{row.original.employee_name}</span>
         },
         {
-            accessorKey: "role",
+            accessorKey: "employee_role",
             header: "Role / Department",
-            cell: ({ row }) => <span className="text-muted-foreground text-xs">{row.original.role}</span>
+            cell: ({ row }) => <span className="text-muted-foreground text-xs">{row.original.employee_role}</span>
         },
         {
             id: "assignment",
@@ -101,8 +114,8 @@ export default function HrAssetDetail() {
                     <Input
                         type="number"
                         className="w-20 h-8 text-right font-bold transition-all focus:ring-2 focus:ring-blue-100"
-                        value={localAssignments[row.original.id] || ""}
-                        onChange={(e) => handleAssignmentChange(row.original.id, parseInt(e.target.value) || 0)}
+                        value={localAssignments[row.original.employee_id] || ""}
+                        onChange={(e) => handleAssignmentChange(row.original.employee_id, parseInt(e.target.value) || 0)}
                         min="0"
                     />
                 </div>
@@ -110,77 +123,35 @@ export default function HrAssetDetail() {
         }
     ], [localAssignments])
 
-    const tableData = useMemo(() => {
-        return employees.filter(emp =>
-            emp.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            emp.role.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            emp.id.toLowerCase().includes(searchTerm.toLowerCase())
-        )
-    }, [searchTerm])
-
     const table = useReactTable({
-        data: tableData,
+        data: filteredRegistry,
         columns,
         getCoreRowModel: getCoreRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         onPaginationChange: setPagination,
-        state: {
-            pagination,
-        },
+        state: { pagination },
     })
 
-    const totalAssigned = useMemo(() => {
-        return Object.values(localAssignments).reduce((sum, q) => sum + q, 0)
-    }, [localAssignments])
-
-    const remaining = (asset?.quantity || 0) - totalAssigned - damagedQuantity
-
-    const handleAssignmentChange = (employeeId: string, quantity: number) => {
-        setLocalAssignments(prev => ({
-            ...prev,
-            [employeeId]: Math.max(0, quantity)
-        }))
-    }
-
-    const handleSave = () => {
-        if (!asset) return
-
-        const assignmentsList = Object.entries(localAssignments)
-            .filter(([_, q]) => q > 0)
-            .map(([empId, q]) => ({
-                employeeId: empId,
-                employeeName: employees.find(e => e.id === empId)?.name || empId,
-                quantity: q
-            }))
-
-        const updatedAsset: Asset = {
-            ...asset,
-            assignments: assignmentsList,
-            damagedQuantity,
-            remainingQuantity: remaining
-        }
-
-        const stored = localStorage.getItem('assets_hr')
-        if (stored) {
-            const hrAssets = JSON.parse(stored)
-            const updatedList = hrAssets.map((a: any) => a.id === id ? updatedAsset : a)
-            localStorage.setItem('assets_hr', JSON.stringify(updatedList))
-            setAsset(updatedAsset)
-            alert("Assignments and damaged items saved successfully!")
-        }
-    }
-
-    if (!asset) {
+    if (distributionLoading) {
         return (
-            <div className="p-8 text-center text-muted-foreground">
-                Asset not found or loading...
-            </div>
+            <SidebarInset className="bg-[#f6f8fb]">
+                <div className="flex items-center justify-center h-full">
+                    <Loader2 className="h-8 w-8 animate-spin text-slate-400" />
+                </div>
+            </SidebarInset>
+        )
+    }
+
+    if (!distribution) {
+        return (
+            <SidebarInset className="bg-[#f6f8fb]">
+                <div className="p-8 text-center text-muted-foreground">Asset not found.</div>
+            </SidebarInset>
         )
     }
 
     return (
         <SidebarInset className="bg-[#f6f8fb]">
-            <ThemeStyle />
             <header className="flex h-12 shrink-0 items-center justify-between border-b bg-white px-4">
                 <div className="flex items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
@@ -188,39 +159,33 @@ export default function HrAssetDetail() {
                     <div className="flex items-center gap-2">
                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Registry</span>
                         <span className="text-slate-200">/</span>
-                        <h1 className="text-sm font-bold text-slate-900 tracking-tight"> {asset.brand} {asset.model}</h1>
+                        <h1 className="text-sm font-bold text-slate-900 tracking-tight">{assetId}</h1>
                     </div>
                 </div>
-                <div className="flex items-center gap-2">
-                    <button
-                        onClick={handleSave}
-                        className="bg-slate-900 hover:bg-black text-white px-4 h-8 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-colors flex items-center gap-2 shadow-sm"
-                    >
-                        <Save className="h-3 w-3" /> Save Changes
-                    </button>
-
-                </div>
+                <Button
+                    onClick={handleSave}
+                    disabled={distributionSaving}
+                    className="bg-slate-900 hover:bg-black text-white px-4 h-8 rounded-lg text-[10px] font-bold uppercase tracking-widest transition-colors gap-2"
+                >
+                    {distributionSaving ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
+                    Save Changes
+                </Button>
             </header>
 
-            <div className="flex-1 flex flex-col p-6  w-full gap-8">
-                {/* Header Information (Aligned with Project Details) */}
+            <div className="flex-1 flex flex-col p-6 w-full gap-8">
                 <div>
-
-                    <h2 className="mt-4 text-3xl font-medium tracking-tight text-slate-900 ">
-                        {asset.brand} {asset.model}
-                    </h2>
+                    <h2 className="mt-4 text-3xl font-medium tracking-tight text-slate-900">{assetId}</h2>
                     <p className="mt-2 text-[11px] font-bold text-slate-400 uppercase tracking-[0.2em]">
-                        Asset ID: <span className="text-slate-900">{asset.id}</span>
+                        Asset ID: <span className="text-slate-900">{assetId}</span>
                     </p>
                 </div>
-                {/* Premium Header Stats */}
-                <div className="relative overflow-hidden rounded-2xl border bg-white p-1 shadow-sm" style={{ borderColor: "var(--card-border)" }}>
-                    <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(248,250,252,1)_0%,rgba(255,255,255,1)_50%,rgba(248,250,252,1)_100%)] opacity-50" />
+
+                {/* Stats */}
+                <div className="relative overflow-hidden rounded-2xl border bg-white p-1 shadow-sm border-slate-100">
                     <div className="relative grid grid-cols-2 md:grid-cols-4 divide-x divide-slate-100">
-                        {/* Total Stock */}
                         <div className="flex flex-col p-5 group hover:bg-slate-50/50 transition-colors">
                             <div className="flex items-baseline gap-1">
-                                <span className="text-2xl font-bold tracking-tight text-slate-900">{asset.quantity}</span>
+                                <span className="text-2xl font-bold tracking-tight text-slate-900">{totalInventory}</span>
                                 <span className="text-xs font-bold text-slate-400 uppercase tracking-tighter">Units</span>
                             </div>
                             <div className="mt-1 flex items-center justify-between">
@@ -228,8 +193,6 @@ export default function HrAssetDetail() {
                                 <Package className="h-3 w-3 text-slate-300 group-hover:text-slate-900 transition-colors" />
                             </div>
                         </div>
-
-                        {/* Assigned */}
                         <div className="flex flex-col p-5 group hover:bg-slate-50/50 transition-colors">
                             <div className="flex items-baseline gap-1">
                                 <span className="text-2xl font-bold tracking-tight text-slate-900">{totalAssigned}</span>
@@ -240,23 +203,19 @@ export default function HrAssetDetail() {
                                 <Users className="h-3 w-3 text-slate-300 group-hover:text-slate-900 transition-colors" />
                             </div>
                         </div>
-
-                        {/* Damaged */}
                         <div className="flex flex-col p-5 group hover:bg-red-50/30 transition-colors">
                             <div className="flex items-baseline gap-1">
                                 <span className="text-2xl font-bold tracking-tight text-red-400/70">{damagedQuantity}</span>
                                 <span className="text-xs font-bold text-slate-400 uppercase tracking-tighter">Broken</span>
                             </div>
                             <div className="mt-1 flex items-center justify-between">
-                                <p className="text-[10px] font-bold  text-slate-500 uppercase tracking-tight">Damaged Stock</p>
+                                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">Damaged Stock</p>
                                 <AlertTriangle className="h-3 w-3 text-slate-300 group-hover:text-slate-900 transition-colors" />
                             </div>
                         </div>
-
-                        {/* Remaining */}
                         <div className="flex flex-col p-5 group hover:bg-slate-50/50 transition-colors">
                             <div className="flex items-baseline gap-1">
-                                <span className={`text-2xl font-bold tracking-tight ${remaining < 0 ? 'text-red-600' : 'text-slate-900'}`}>{remaining}</span>
+                                <span className={`text-2xl font-bold tracking-tight ${available < 0 ? "text-red-600" : "text-slate-900"}`}>{available}</span>
                                 <span className="text-xs font-bold text-slate-400 uppercase tracking-tighter">Left</span>
                             </div>
                             <div className="mt-1 flex items-center justify-between">
@@ -267,8 +226,8 @@ export default function HrAssetDetail() {
                     </div>
                 </div>
 
-                {/* Damaged Tracking Section */}
-                <div className="bg-white p-6 rounded-2xl border shadow-sm flex items-center justify-between gap-6 overflow-hidden relative" style={{ borderColor: "var(--card-border)", boxShadow: "var(--card-shadow)" }}>
+                {/* Damaged Tracking */}
+                <div className="bg-white p-6 rounded-2xl border shadow-sm flex items-center justify-between gap-6 overflow-hidden relative border-slate-100">
                     <div className="absolute left-0 top-0 bottom-0 w-1 bg-red-400/30" />
                     <div className="flex items-center gap-4">
                         <div className="h-10 w-10 bg-red-50 rounded-xl flex items-center justify-center text-red-500/70 border border-red-100">
@@ -294,30 +253,25 @@ export default function HrAssetDetail() {
                     </div>
                 </div>
 
-                {/* Assignment Table */}
-                <div className="bg-white rounded-2xl border shadow-sm overflow-hidden flex flex-col" style={{ borderColor: "var(--card-border)", boxShadow: "var(--card-shadow)" }}>
+                {/* Distribution Table */}
+                <div className="bg-white rounded-2xl border shadow-sm overflow-hidden flex flex-col border-slate-100">
                     <div className="p-4 border-b bg-slate-50/30 flex flex-col sm:flex-row items-center justify-between gap-4">
-                        <div className="flex items-center gap-4">
-
-                            <div>
-                                <h2 className="text-[12px] font-bold text-slate-900 uppercase tracking-[0.15em]">Distribution Registry</h2>
-                                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">{(asset?.quantity || 0) - totalAssigned - damagedQuantity} PIECES READY FOR ALLOCATION</p>
-                            </div>
+                        <div>
+                            <h2 className="text-[12px] font-bold text-slate-900 uppercase tracking-[0.15em]">Distribution Registry</h2>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">{available} PIECES READY FOR ALLOCATION</p>
                         </div>
-                        <div className="flex items-center gap-2 w-full sm:w-auto">
-                            <div className="relative flex-1 sm:w-64">
-                                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                                <Input
-                                    placeholder="Search by name or ID..."
-                                    className="pl-9 h-9"
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                />
-                            </div>
+                        <div className="relative flex-1 sm:w-64 sm:flex-none">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                placeholder="Search by name or ID..."
+                                className="pl-9 h-9"
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                            />
                         </div>
                     </div>
 
-                    <div className="overflow-x-auto overflow-y-visible">
+                    <div className="overflow-x-auto">
                         <Table>
                             <TableHeader>
                                 {table.getHeaderGroups().map((headerGroup) => (
@@ -333,7 +287,7 @@ export default function HrAssetDetail() {
                             <TableBody>
                                 {table.getRowModel().rows?.length ? (
                                     table.getRowModel().rows.map((row) => (
-                                        <TableRow key={row.id} className="hover:bg-slate-50/50 transition-colors border-b last:border-0 group">
+                                        <TableRow key={row.id} className="hover:bg-slate-50/50 transition-colors border-b last:border-0">
                                             {row.getVisibleCells().map((cell) => (
                                                 <TableCell key={cell.id} className="py-3">
                                                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
@@ -344,7 +298,7 @@ export default function HrAssetDetail() {
                                 ) : (
                                     <TableRow>
                                         <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground/60 italic text-xs">
-                                            No employees identified in the current records.
+                                            No employees found.
                                         </TableCell>
                                     </TableRow>
                                 )}
@@ -352,62 +306,41 @@ export default function HrAssetDetail() {
                         </Table>
                     </div>
 
-                    {/* Pagination Controls */}
                     <div className="p-4 border-t bg-slate-50/10 flex items-center justify-between">
                         <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                            SHOWING {table.getRowModel().rows.length} OF {tableData.length} TOTAL RECORDS
+                            SHOWING {table.getRowModel().rows.length} OF {filteredRegistry.length} TOTAL RECORDS
                         </div>
                         <div className="flex items-center gap-8">
                             <div className="items-center gap-3 lg:flex hidden">
-                                <Label htmlFor="rows-per-page" className="text-[9px] font-black text-slate-400 uppercase tracking-widest">PER PAGE</Label>
+                                <Label className="text-[9px] font-black text-slate-400 uppercase tracking-widest">PER PAGE</Label>
                                 <Select
                                     value={`${table.getState().pagination.pageSize}`}
                                     onValueChange={(value) => table.setPageSize(Number(value))}
                                 >
-                                    <SelectTrigger size="sm" className="h-8 w-16 text-[10px] font-black border-slate-200 shadow-none bg-white rounded-md" id="rows-per-page">
+                                    <SelectTrigger size="sm" className="h-8 w-16 text-[10px] font-black border-slate-200 shadow-none bg-white rounded-md">
                                         <SelectValue placeholder={table.getState().pagination.pageSize} />
                                     </SelectTrigger>
                                     <SelectContent side="top" className="shadow-2xl border-slate-200">
-                                        {[5, 10, 20, 50].map((pageSize) => (
-                                            <SelectItem key={pageSize} value={`${pageSize}`} className="text-[10px] font-black">{pageSize}</SelectItem>
+                                        {[5, 10, 20, 50].map((size) => (
+                                            <SelectItem key={size} value={`${size}`} className="text-[10px] font-black">{size}</SelectItem>
                                         ))}
                                     </SelectContent>
                                 </Select>
                             </div>
                             <div className="flex items-center gap-1">
-                                <Button
-                                    variant="outline"
-                                    className="h-8 w-8 p-0 border-slate-200 hover:border-slate-200 hover:bg-slate-100  transition-all bg-white rounded-md group"
-                                    onClick={() => table.setPageIndex(0)}
-                                    disabled={!table.getCanPreviousPage()}
-                                >
+                                <Button variant="outline" className="h-8 w-8 p-0 border-slate-200 hover:bg-slate-100 bg-white rounded-md" onClick={() => table.setPageIndex(0)} disabled={!table.getCanPreviousPage()}>
                                     <ChevronsLeft className="h-3.5 w-3.5" />
                                 </Button>
-                                <Button
-                                    variant="outline"
-                                    className="h-8 w-8 p-0 border-slate-200 hover:border-slate-200 hover:bg-slate-100  transition-all bg-white rounded-md group"
-                                    onClick={() => table.previousPage()}
-                                    disabled={!table.getCanPreviousPage()}
-                                >
+                                <Button variant="outline" className="h-8 w-8 p-0 border-slate-200 hover:bg-slate-100 bg-white rounded-md" onClick={() => table.previousPage()} disabled={!table.getCanPreviousPage()}>
                                     <ChevronLeft className="h-3.5 w-3.5" />
                                 </Button>
                                 <div className="px-4 text-[11px] font-black text-slate-900 tabular-nums">
                                     {table.getState().pagination.pageIndex + 1} / {table.getPageCount()}
                                 </div>
-                                <Button
-                                    variant="outline"
-                                    className="h-8 w-8 p-0 border-slate-200 hover:border-slate-200 hover:bg-slate-100  transition-all bg-white rounded-md group"
-                                    onClick={() => table.nextPage()}
-                                    disabled={!table.getCanNextPage()}
-                                >
+                                <Button variant="outline" className="h-8 w-8 p-0 border-slate-200 hover:bg-slate-100 bg-white rounded-md" onClick={() => table.nextPage()} disabled={!table.getCanNextPage()}>
                                     <ChevronRight className="h-3.5 w-3.5" />
                                 </Button>
-                                <Button
-                                    variant="outline"
-                                    className="h-8 w-8 p-0 border-slate-200 hover:border-slate-200 hover:bg-slate-100  transition-all bg-white rounded-md group"
-                                    onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-                                    disabled={!table.getCanNextPage()}
-                                >
+                                <Button variant="outline" className="h-8 w-8 p-0 border-slate-200 hover:bg-slate-100 bg-white rounded-md" onClick={() => table.setPageIndex(table.getPageCount() - 1)} disabled={!table.getCanNextPage()}>
                                     <ChevronsRight className="h-3.5 w-3.5" />
                                 </Button>
                             </div>

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { getPurchaseOrders, updatePurchaseOrder, cancelPurchaseOrder, approvePurchaseOrder } from "@/store/slices/purchaseOrderSlice"
+import { getPurchaseOrders, updatePurchaseOrder, cancelPurchaseOrder, deletePurchaseOrder, approvePurchaseOrder } from "@/store/slices/purchaseOrderSlice"
 import { getSpecifications } from "@/store/slices/specificationSlice"
 import {
     Plus,
@@ -236,6 +236,21 @@ const PurchaseOrderPage = () => {
         }
     }
 
+    const handleDeletePOPermanent = async (id: string) => {
+        try {
+            await dispatch(deletePurchaseOrder(id)).unwrap();
+            toast.success('Purchase order deleted');
+            dispatch(getPurchaseOrders({
+                page: pagination.pageIndex + 1,
+                limit: pagination.pageSize,
+                search: debouncedSearch,
+                filters: columnFilters
+            }));
+        } catch (err: any) {
+            toast.error(err || 'Failed to delete purchase order');
+        }
+    }
+
     const handleApproveReject = async (id: string, action: 'approved' | 'rejected', description: string) => {
         try {
             await dispatch(approvePurchaseOrder({ poId: id, payload: { status: action, description } })).unwrap();
@@ -312,6 +327,7 @@ const PurchaseOrderPage = () => {
                     <PurchaseOrderTable
                         data={purchaseOrders}
                         onDelete={handleDeletePO}
+                        onDeletePO={handleDeletePOPermanent}
                         onView={handleViewPO}
                         onStatusChange={handleStatusChange}
                         onApproveReject={handleApproveReject}

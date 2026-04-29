@@ -170,6 +170,7 @@ export function App() {
         <Route path="/staff/scope/:id" element={<StaffScopeDetailPage />} />
         <Route path="/staff/scope/:scopeId/subscope/:id" element={<StaffSubscopeDetailPage />} />
         <Route path="/invoices" element={<InvoicesPage />} />
+        <Route path="/invoice/create" element={<InvoiceCreatePage />} />
         <Route path="/invoice/create/:project_id" element={<InvoiceCreatePage />} />
         <Route path="/invoice/create-rds-to-rds" element={<InvoiceRdsToRdsPage />} />
 

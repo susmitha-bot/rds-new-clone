@@ -1,18 +1,21 @@
 "use client"
 
 import React, { useState, useEffect } from "react"
+import { useNavigate } from "react-router-dom"
+import { toast } from "sonner"
 
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { Card, CardContent } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import {
   ArrowUpRight,
+  ArrowDownRight,
   ChevronRight,
 } from "lucide-react"
+import { api } from "@/services/EventService"
 import {
-  AreaChart,
-  Area,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -24,57 +27,21 @@ import {
   Pie,
   Cell,
 } from "recharts"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchAnalyticsDashboard } from "@/store/slices/analyticsSlice"
 
-// ── Financial Year Revenue Data (Apr 2024 – Mar 2025) ──
-const fyRevenueData = [
-  { month: "Apr", revenue: 285000, expenses: 195000 },
-  { month: "May", revenue: 320000, expenses: 210000 },
-  { month: "Jun", revenue: 298000, expenses: 388000 },
-  { month: "Jul", revenue: 410000, expenses: 545000 },
-  { month: "Aug", revenue: 385000, expenses: 260000 },
-  { month: "Sep", revenue: 450000, expenses: 268000 },
-  { month: "Oct", revenue: 420000, expenses: 295000 },
-  { month: "Nov", revenue: 208000, expenses: 280000 },
-  { month: "Dec", revenue: 390000, expenses: 160000 },
-  { month: "Jan", revenue: 445000, expenses: 272000 },
-  { month: "Feb", revenue: 410000, expenses: 298000 },
-  { month: "Mar", revenue: 260000, expenses: 310000 },
-]
-
-const fyMonthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-const fyCurrentMonth = fyMonthNames[new Date().getMonth()]
-const fyCurrentIdx = fyRevenueData.findIndex(d => d.month === fyCurrentMonth)
-// Rotate so current month is last: e.g. Feb → [Mar, Apr, ..., Jan, Feb]
-const fyRevenueDataFiltered = fyCurrentIdx >= 0
-  ? [...fyRevenueData.slice(fyCurrentIdx + 1), ...fyRevenueData.slice(0, fyCurrentIdx + 1)]
-  : fyRevenueData
-const totalRevenue = fyRevenueDataFiltered.reduce((s, d) => s + d.revenue, 0)
-
-// ── Vendor Spend Analysis ──
-const vendorSpend = [
-  { name: "Acme Global Solutions", spend: 1850000, pos: 14, color: "#94a3b8" },
-  { name: "Tech Mahindra", spend: 1420000, pos: 11, color: "#a1a1aa" },
-  { name: "Build-IT Corp", spend: 980000, pos: 8, color: "#b4c6d4" },
-  { name: "Cloud House Technologies", spend: 720000, pos: 6, color: "#c4b5a0" },
-  { name: "Wipro Infrastructure", spend: 540000, pos: 5, color: "#c7c7d1" },
-  { name: "Infosys BPO", spend: 380000, pos: 3, color: "#d4d4d8" },
-]
-
-const maxSpend = Math.max(...vendorSpend.map(v => v.spend))
-
-// ── Invoice Generation Heatmap ──
+// ── Invoice Generation Heatmap (static, unchanged) ──
 const heatmapPriceRanges = ["₹5L+", "₹2L–5L", "₹50K–2L", "₹10K–50K", "<₹10K"]
 const heatmapMonths = [
   "Apr '23", "May '23", "Jun '23", "Jul '23", "Aug '23", "Sep '23", "Oct '23", "Nov '23", "Dec '23", "Jan '24", "Feb '24", "Mar '24",
   "Apr '24", "May '24", "Jun '24", "Jul '24", "Aug '24", "Sep '24", "Oct '24", "Nov '24", "Dec '24", "Jan '25", "Feb '25", "Mar '25"
 ]
-// Each row = price range, each value = invoices generated that month in that range
 const heatmapData = [
-  [0, 1, 0, 0, 2, 1, 0, 1, 2, 0, 1, 0, 0, 1, 0, 2, 0, 1, 0, 0, 1, 2, 0, 1], // ₹5L+
-  [1, 0, 2, 1, 1, 0, 2, 0, 1, 1, 2, 1, 1, 0, 2, 1, 3, 0, 1, 2, 0, 1, 3, 2], // ₹2L–5L
-  [2, 3, 1, 2, 3, 4, 1, 2, 3, 2, 1, 2, 2, 3, 1, 4, 2, 5, 3, 1, 4, 3, 2, 1], // ₹50K–2L
-  [3, 4, 2, 5, 4, 3, 5, 4, 2, 3, 3, 4, 4, 2, 5, 3, 3, 4, 5, 3, 2, 4, 4, 2], // ₹10K–50K
-  [4, 5, 4, 4, 5, 5, 6, 4, 5, 6, 4, 5, 5, 5, 4, 2, 6, 4, 5, 5, 4, 4, 5, 6], // <₹10K
+  [0, 1, 0, 0, 2, 1, 0, 1, 2, 0, 1, 0, 0, 1, 0, 2, 0, 1, 0, 0, 1, 2, 0, 1],
+  [1, 0, 2, 1, 1, 0, 2, 0, 1, 1, 2, 1, 1, 0, 2, 1, 3, 0, 1, 2, 0, 1, 3, 2],
+  [2, 3, 1, 2, 3, 4, 1, 2, 3, 2, 1, 2, 2, 3, 1, 4, 2, 5, 3, 1, 4, 3, 2, 1],
+  [3, 4, 2, 5, 4, 3, 5, 4, 2, 3, 3, 4, 4, 2, 5, 3, 3, 4, 5, 3, 2, 4, 4, 2],
+  [4, 5, 4, 4, 5, 5, 6, 4, 5, 6, 4, 5, 5, 5, 4, 2, 6, 4, 5, 5, 4, 4, 5, 6],
 ]
 
 const getHeatColor = (value: number) => {
@@ -86,35 +53,195 @@ const getHeatColor = (value: number) => {
   return "bg-slate-50"
 }
 
-// ── Recent Activity ──
-const recentActivity = [
-  { name: "Prasad M G", action: "Invoice #INV-2025-042 generated", company: "RDS India", time: "2h ago", avatar: "PM", color: "bg-slate-100 text-slate-600" },
-  { name: "Ahmed Al Maktoum", action: "PO RDS LPO 169_01 approved", company: "RDS UAE", time: "4h ago", avatar: "AA", color: "bg-teal-50 text-teal-600" },
-  { name: "Arjun K V", action: "Asset audit report submitted", company: "RDS India", time: "6h ago", avatar: "AK", color: "bg-orange-50 text-orange-500" },
-  { name: "James Mitchell", action: "Vendor payment processed", company: "RDS Australia", time: "1d ago", avatar: "JM", color: "bg-purple-50 text-[#9982ad]" },
-  { name: "Rajesh Kumar", action: "New vendor onboarded", company: "Tech Mahindra", time: "1d ago", avatar: "RK", color: "bg-gray-100 text-gray-500" },
-  { name: "John Doe", action: "Project scope finalized", company: "Acme Global", time: "2d ago", avatar: "JD", color: "bg-rose-50 text-rose-400" },
+// ── Skeleton shimmer ──
+const Shimmer = ({ className, style }: { className?: string; style?: React.CSSProperties }) => (
+  <div className={`animate-pulse bg-slate-100 rounded ${className}`} style={style} />
+)
+
+const DONUT_COLORS = ["#b4c6d4", "#99d9cf", "#fcd5b0", "#c4b5a0", "#d4d4d8"]
+
+// ── Venn-Style Overlapping Circles for Projects by Company ──
+// Colors with semi-transparent fills so overlapping areas blend visually
+const VENN_COLORS = [
+  { bg: "rgba(148,163,184,0.50)", text: "text-slate-700" },   // slate/grey
+  { bg: "rgba(94,209,186,0.45)",  text: "text-teal-700" },    // teal/green
+  { bg: "rgba(251,191,136,0.45)", text: "text-amber-800" },   // warm peach
+  { bg: "rgba(176,196,212,0.40)", text: "text-slate-600" },   // light steel blue
+  { bg: "rgba(196,181,160,0.45)", text: "text-stone-700" },   // warm stone
+]
+const VENN_POPUP_COLORS = [
+  "rgba(148,163,184,0.45)", "rgba(94,209,186,0.40)", "rgba(251,191,136,0.40)",
+  "rgba(176,196,212,0.35)", "rgba(196,181,160,0.40)", "rgba(180,160,200,0.35)",
+  "rgba(160,200,180,0.35)", "rgba(200,170,150,0.35)",
 ]
 
-// ── Monthly Scope Breakdown Data ──
-const scopeBreakdown = [
-  { name: "Apr", completed: 4, active: 3, onHold: 1 },
-  { name: "May", completed: 5, active: 2, onHold: 1 },
-  { name: "Jun", completed: 3, active: 4, onHold: 2 },
-  { name: "Jul", completed: 6, active: 5, onHold: 1 },
-  { name: "Aug", completed: 5, active: 3, onHold: 0 },
-  { name: "Sep", completed: 7, active: 4, onHold: 2 },
-  { name: "Oct", completed: 8, active: 3, onHold: 1 },
-  { name: "Nov", completed: 6, active: 5, onHold: 3 },
-  { name: "Dec", completed: 4, active: 2, onHold: 1 },
-  { name: "Jan", completed: 7, active: 4, onHold: 0 },
-  { name: "Feb", completed: 9, active: 3, onHold: 2 },
-  { name: "Mar", completed: 10, active: 5, onHold: 1 },
-]
+function VennBubbles({ data }: { data: { company_id: string | number; company_name: string; count: number }[] }) {
+  const [hoveredId, setHoveredId] = React.useState<string | number | null>(null)
+  const [moreOpen, setMoreOpen] = React.useState(false)
+
+  const sorted = [...data].sort((a, b) => b.count - a.count)
+  const topCompanies = sorted.slice(0, 5)
+  const remaining = sorted.slice(5)
+  const maxCount = topCompanies[0]?.count ?? 1
+
+  // Size range: largest circle = 120px, minimum = 46px
+  const getSize = (count: number) => Math.max(46, Math.round(120 * (count / maxCount)))
+
+  // Pixel-based positions (cx, cy from top-left of the 300×210 container)
+  const clusterLayouts: Record<number, { cx: number; cy: number; z: number }[]> = {
+    1: [
+      { cx: 150, cy: 105, z: 10 },
+    ],
+    2: [
+      { cx: 120, cy: 95, z: 10 },
+      { cx: 190, cy: 100, z: 9 },
+    ],
+    3: [
+      { cx: 105, cy: 85, z: 10 },
+      { cx: 185, cy: 78, z: 9 },
+      { cx: 150, cy: 145, z: 8 },
+    ],
+    4: [
+      { cx: 95,  cy: 80,  z: 10 },
+      { cx: 175, cy: 72,  z: 9 },
+      { cx: 240, cy: 95,  z: 7 },
+      { cx: 140, cy: 148, z: 8 },
+    ],
+    5: [
+      { cx: 90,  cy: 82,  z: 10 },
+      { cx: 172, cy: 72,  z: 9 },
+      { cx: 238, cy: 88,  z: 7 },
+      { cx: 128, cy: 152, z: 8 },
+      { cx: 200, cy: 150, z: 6 },
+    ],
+  }
+
+  const layout = clusterLayouts[Math.min(topCompanies.length, 5)] || clusterLayouts[5]
+
+  return (
+    <div className="flex flex-col items-center gap-2 pt-2">
+      {/* Venn cluster area — only top 5 */}
+      <div className="relative mx-auto" style={{ width: 300, height: 210 }}>
+        {topCompanies.map((c, i) => {
+          const size = getSize(c.count)
+          const pos = layout[i]
+          const color = VENN_COLORS[i % VENN_COLORS.length]
+          const isHovered = hoveredId === c.company_id
+          return (
+            <div
+              key={c.company_id}
+              className="absolute rounded-full flex items-center justify-center cursor-default transition-all duration-300"
+              style={{
+                width: size,
+                height: size,
+                left: pos.cx - size / 2,
+                top: pos.cy - size / 2,
+                zIndex: isHovered ? 50 : pos.z,
+                background: color.bg,
+                transform: isHovered ? 'scale(1.06)' : 'scale(1)',
+              }}
+              onMouseEnter={() => setHoveredId(c.company_id)}
+              onMouseLeave={() => setHoveredId(null)}
+            >
+              <span className={`font-bold tabular-nums select-none ${size >= 70 ? 'text-xl' : 'text-sm'} ${color.text}`}>
+                {c.count}
+              </span>
+              {isHovered && (
+                <div
+                  className="absolute -top-10 left-1/2 -translate-x-1/2 px-2.5 py-1.5 rounded-lg bg-slate-800 text-white shadow-lg whitespace-nowrap pointer-events-none"
+                  style={{ zIndex: 100 }}
+                >
+                  <p className="text-[11px] font-semibold leading-none">{c.company_name}</p>
+                  <p className="text-[10px] text-slate-300 mt-0.5">{c.count} project{c.count !== 1 ? 's' : ''}</p>
+                  <div className="absolute left-1/2 -translate-x-1/2 -bottom-1 w-2 h-2 bg-slate-800 rotate-45" />
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Legend + "+X more" popover */}
+      <div className="flex items-center gap-3 flex-wrap justify-center">
+        {topCompanies.map((c, i) => (
+          <span key={c.company_id} className="flex items-center gap-1.5 text-[10px] text-slate-400">
+            <span
+              className="h-2 w-2 rounded-full inline-block shrink-0"
+              style={{ background: VENN_COLORS[i % VENN_COLORS.length].bg }}
+            />
+            {c.company_name.length > 16 ? c.company_name.slice(0, 14) + "…" : c.company_name}
+          </span>
+        ))}
+        {remaining.length > 0 && (
+          <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+            <PopoverTrigger asChild>
+              <button className="text-[10px] text-primary/60 hover:text-primary font-semibold cursor-pointer transition-colors">
+                +{remaining.length} more
+              </button>
+            </PopoverTrigger>
+            <PopoverContent
+              side="top"
+              align="center"
+              className="w-auto max-w-[260px] p-4 shadow-xl border-slate-200"
+            >
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3">Other Companies</p>
+              <div className="flex flex-wrap gap-2 justify-center">
+                {remaining.map((c, i) => (
+                  <div key={c.company_id} className="relative group">
+                    <div
+                      className="rounded-full flex items-center justify-center cursor-default transition-transform duration-200 hover:scale-110"
+                      style={{
+                        width: 36,
+                        height: 36,
+                        background: VENN_POPUP_COLORS[i % VENN_POPUP_COLORS.length],
+                      }}
+                    >
+                      <span className="text-[11px] font-bold text-slate-600 tabular-nums select-none">{c.count}</span>
+                    </div>
+                    {/* Small tooltip */}
+                    <div className="absolute -top-6 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded bg-slate-700 text-white text-[9px] font-medium whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" style={{ zIndex: 100 }}>
+                      {c.company_name}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
+    </div>
+  )
+}
 
 export default function AnalyticsPage() {
+  const dispatch = useAppDispatch()
+  const navigate = useNavigate()
+  const { data, loading } = useAppSelector((state) => state.analytics)
+  const userId = useAppSelector((state) => state.auth.user?.id)
+
   const [is2xl, setIs2xl] = useState(false)
-  const [selectedYear, setSelectedYear] = useState("2023-25")
+  const [selectedYear, setSelectedYear] = useState("")
+
+  const handleEmployeeClick = async (employeeId: number) => {
+    try {
+      await api.getEvents(`/api/v1/users/${userId}/employees/${employeeId}`)
+      navigate(`/employees/${employeeId}`)
+    } catch (err: any) {
+      if (err.response?.status === 403) {
+        toast.error("You don't have permission to view this employee.")
+      } else {
+        navigate(`/employees/${employeeId}`)
+      }
+    }
+  }
+
+  useEffect(() => {
+    dispatch(fetchAnalyticsDashboard())
+  }, [dispatch])
+
+  useEffect(() => {
+    if (data?.fy) setSelectedYear(data.fy)
+  }, [data?.fy])
 
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1536px)")
@@ -125,6 +252,49 @@ export default function AnalyticsPage() {
   }, [])
 
   const barRadius = is2xl ? [4, 4, 0, 0] as [number, number, number, number] : [2, 2, 0, 0] as [number, number, number, number]
+
+  // ── Derived values ──
+  const fyRevenue = data?.financial_year_revenue
+  const summaryCards = data?.summary_cards
+  const recentActivity = data?.recent_activity ?? []
+  const projectsByCompany = data?.projects_by_company ?? []
+  const vendorSpend = data?.vendor_spend ?? []
+  const invoiceDistribution = data?.invoice_distribution ?? []
+
+  const totalRevenue = fyRevenue?.total_revenue ?? 0
+  const yoyGrowth = fyRevenue?.yoy_growth_percentage ?? 0
+  const monthlyChart = fyRevenue?.monthly_chart ?? []
+
+  const activeProjects = summaryCards?.active_projects
+  const totalInvoices = summaryCards?.total_invoices
+  const teamMembers = summaryCards?.team_members
+  const revenueThisMonth = summaryCards?.revenue_this_month
+
+  // Stacked bar widths for invoices
+  const invoiceTotal = totalInvoices?.total ?? 0
+  const paidPct = invoiceTotal > 0 ? Math.round(((totalInvoices?.paid ?? 0) / invoiceTotal) * 100) : 0
+  const pendingPct = invoiceTotal > 0 ? 100 - paidPct : 0
+
+  // Vendor spend max for bar widths
+  const maxVendorSpend = vendorSpend.length > 0 ? Math.max(...vendorSpend.map((v: any) => v.spend ?? 0)) : 1
+
+  const formatCurrency = (val: number) => {
+    if (val >= 100000) return `₹${(val / 100000).toFixed(1)}L`
+    if (val >= 1000) return `₹${(val / 1000).toFixed(0)}K`
+    return `₹${val}`
+  }
+
+  // Generate available FY options (current + 2 prior)
+  const fyOptions = data?.fy
+    ? (() => {
+        const [startYear] = data.fy.split("-").map(Number)
+        return [
+          `${startYear}-${String(startYear + 1).slice(-2)}`,
+          `${startYear - 1}-${String(startYear).slice(-2)}`,
+          `${startYear - 2}-${String(startYear - 1).slice(-2)}`,
+        ]
+      })()
+    : []
 
   return (
     <SidebarInset className="bg-white">
@@ -138,28 +308,40 @@ export default function AnalyticsPage() {
 
       <div className="flex flex-col gap-6 p-6 lg:p-8 max-w-[1600px] mx-auto w-full">
 
-        {/* ── Row 1: Full-Width Area Chart ── */}
+        {/* ── Row 1: FY Revenue Bar Chart ── */}
         <Card className="border-slate-100 shadow-xs">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-3">
                 <p className="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Financial Year Revenue</p>
-                <Select value={selectedYear} onValueChange={setSelectedYear}>
-                  <SelectTrigger className="h-6 text-[10px] w-auto border-none bg-slate-100 shadow-none font-semibold px-2">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="2023-25">FY 2023-25</SelectItem>
-                    <SelectItem value="2022-24">FY 2022-24</SelectItem>
-                  </SelectContent>
-                </Select>
+                {fyOptions.length > 0 && (
+                  <Select value={selectedYear} onValueChange={setSelectedYear}>
+                    <SelectTrigger className="h-6 text-[10px] w-auto border-none bg-slate-100 shadow-none font-semibold px-2">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {fyOptions.map(fy => (
+                        <SelectItem key={fy} value={fy}>FY {fy}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
               <div className="flex items-center gap-4 text-[11px] text-slate-400">
                 <div className="flex items-baseline gap-3 mt-1">
-                  <span className="text-2xl font-bold text-slate-900">₹{(totalRevenue / 100000).toFixed(1)}L</span>
-                  <span className="text-xs text-teal-600 font-medium flex items-center">
-                    <ArrowUpRight className="h-3 w-3 mr-0.5" /> +18.2% YoY
-                  </span>
+                  {loading ? (
+                    <Shimmer className="h-7 w-20" />
+                  ) : (
+                    <>
+                      <span className="text-2xl font-bold text-slate-900">{formatCurrency(totalRevenue)}</span>
+                      <span className={`text-xs font-medium flex items-center ${yoyGrowth >= 0 ? "text-teal-600" : "text-rose-500"}`}>
+                        {yoyGrowth >= 0
+                          ? <ArrowUpRight className="h-3 w-3 mr-0.5" />
+                          : <ArrowDownRight className="h-3 w-3 mr-0.5" />}
+                        {yoyGrowth >= 0 ? "+" : ""}{yoyGrowth.toFixed(1)}% YoY
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-4 text-[11px] text-slate-400">
@@ -168,160 +350,186 @@ export default function AnalyticsPage() {
               </div>
             </div>
             <div className="h-[260px] w-full mt-4">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={fyRevenueDataFiltered} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#64748b" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="#64748b" stopOpacity={0.02} />
-                    </linearGradient>
-                    <linearGradient id="expGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#cbd5e1" stopOpacity={0.3} />
-                      <stop offset="95%" stopColor="#cbd5e1" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "#94a3b8", fontSize: 11 }} dy={8} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fill: "#94a3b8", fontSize: 11 }} dx={-8} tickFormatter={(v) => `₹${v / 1000}K`} />
-                  <Tooltip
-                    contentStyle={{ borderRadius: "10px", border: "1px solid #e2e8f0", boxShadow: "0 4px 12px rgb(0 0 0 / 0.08)", fontSize: "12px" }}
-                    formatter={(value: number) => [`₹${(value / 1000).toFixed(0)}K`, ""]}
-                    labelStyle={{ fontWeight: 600 }}
-                  />
-                  <Area type="linear" dataKey="revenue" stroke="#64748b" strokeWidth={1} fill="url(#revGrad)" name="Revenue" />
-                  <Area type="linear" dataKey="expenses" stroke="#cbd5e1" strokeWidth={0.8} fill="url(#expGrad)" name="Expenses" />
-                </AreaChart>
-              </ResponsiveContainer>
+              {loading ? (
+                <div className="flex items-end gap-2 h-full pb-8">
+                  {Array.from({ length: 12 }).map((_, i) => (
+                    <div key={i} className="flex-1 flex items-end gap-0.5">
+                      <Shimmer className="flex-1" style={{ height: `${40 + Math.random() * 50}%` } as React.CSSProperties} />
+                      <Shimmer className="flex-1" style={{ height: `${30 + Math.random() * 40}%` } as React.CSSProperties} />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={monthlyChart} margin={{ top: 10, right: 10, left: 0, bottom: 0 }} barGap={2} barCategoryGap="25%">
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                    <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "#94a3b8", fontSize: 11 }} dy={8} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: "#94a3b8", fontSize: 11 }} dx={-8} tickFormatter={(v) => `₹${v / 1000}K`} />
+                    <Tooltip
+                      contentStyle={{ borderRadius: "10px", border: "1px solid #e2e8f0", boxShadow: "0 4px 12px rgb(0 0 0 / 0.08)", fontSize: "12px" }}
+                      formatter={(value: number) => [`₹${(value / 1000).toFixed(0)}K`, ""]}
+                      labelStyle={{ fontWeight: 600 }}
+                    />
+                    <Bar dataKey="revenue" fill="#64748b" radius={barRadius} name="Revenue" maxBarSize={20} />
+                    <Bar dataKey="expenses" fill="#cbd5e1" radius={barRadius} name="Expenses" maxBarSize={20} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </CardContent>
         </Card>
 
-        {/* ── Row 2: KPI Strip — each card unique ── */}
+        {/* ── Row 2: KPI Strip ── */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
 
-          {/* Card 1: Active Projects — circular progress */}
+          {/* Card 1: Active Projects */}
           <Card className="border-slate-200 shadow-xs">
             <CardContent className="p-5">
               <div className="flex items-center justify-between mb-4">
                 <span className="text-[13px] font-semibold text-slate-700">Active Projects</span>
                 <ChevronRight className="h-4 w-4 text-slate-300" />
               </div>
-              <div className="flex items-center gap-4">
-                <div className="relative h-16 w-16 shrink-0">
-                  <svg className="h-16 w-16 -rotate-90" viewBox="0 0 36 36">
-                    <circle cx="18" cy="18" r="15.5" fill="none" stroke="#f1f5f9" strokeWidth="3" />
-                    <circle cx="18" cy="18" r="15.5" fill="none" stroke="#94a3b8" strokeWidth="3" strokeDasharray="97.4" strokeDashoffset="21.4" strokeLinecap="round" />
-                  </svg>
-                  <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-slate-900">78%</span>
+              {loading ? (
+                <div className="flex items-center gap-4">
+                  <Shimmer className="h-16 w-16 rounded-full" />
+                  <div className="space-y-2"><Shimmer className="h-6 w-12" /><Shimmer className="h-3 w-20" /></div>
                 </div>
-                <div>
-                  <p className="text-2xl font-bold text-slate-900">142</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
-                    <span className="text-teal-600 font-semibold">+12</span> this month
-                  </p>
+              ) : (
+                <div className="flex items-center gap-4">
+                  <div className="relative h-16 w-16 shrink-0">
+                    <svg className="h-16 w-16 -rotate-90" viewBox="0 0 36 36">
+                      <circle cx="18" cy="18" r="15.5" fill="none" stroke="#f1f5f9" strokeWidth="3" />
+                      <circle
+                        cx="18" cy="18" r="15.5" fill="none" stroke="#94a3b8" strokeWidth="3"
+                        strokeDasharray="97.4"
+                        strokeDashoffset={97.4 - (97.4 * (activeProjects?.active_percentage ?? 0)) / 100}
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                    <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-slate-900">
+                      {activeProjects?.active_percentage ?? 0}%
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold text-slate-900">{activeProjects?.total ?? 0}</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      <span className="text-teal-600 font-semibold">+{activeProjects?.new_this_month ?? 0}</span> this month
+                    </p>
+                  </div>
                 </div>
-              </div>
+              )}
             </CardContent>
           </Card>
 
-          {/* Card 2: Total Invoices — stacked bar */}
+          {/* Card 2: Total Invoices */}
           <Card className="border-slate-200 shadow-xs">
             <CardContent className="p-5">
               <div className="flex items-center justify-between mb-4">
                 <span className="text-[13px] font-semibold text-slate-700">Total Invoices</span>
                 <ChevronRight className="h-4 w-4 text-slate-300" />
               </div>
-              <div className="flex h-2 rounded-full overflow-hidden bg-slate-100 mb-4">
-                <div className="bg-[#99D9CF] h-full" style={{ width: '72%' }} />
-                <div className="bg-orange-200 h-full" style={{ width: '28%' }} />
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-[#99D9CF] inline-block" /> Paid
-                  </p>
-                  <p className="text-lg font-bold text-slate-900">112</p>
+              {loading ? (
+                <div className="space-y-3">
+                  <Shimmer className="h-2 w-full rounded-full" />
+                  <div className="flex justify-between"><Shimmer className="h-5 w-10" /><Shimmer className="h-5 w-10" /></div>
                 </div>
-                <div className="text-right">
-                  <p className="text-[11px] text-slate-400 flex items-center gap-1.5 justify-end">
-                    <span className="h-2 w-2 rounded-full bg-orange-200 inline-block" /> Pending
-                  </p>
-                  <p className="text-lg font-bold text-slate-900">44</p>
-                </div>
-              </div>
+              ) : (
+                <>
+                  <div className="flex h-2 rounded-full overflow-hidden bg-slate-100 mb-4">
+                    {invoiceTotal > 0 ? (
+                      <>
+                        <div className="bg-[#99D9CF] h-full transition-all duration-500" style={{ width: `${paidPct}%` }} />
+                        <div className="bg-orange-200 h-full transition-all duration-500" style={{ width: `${pendingPct}%` }} />
+                      </>
+                    ) : (
+                      <div className="bg-slate-100 h-full w-full" />
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-[#99D9CF] inline-block" /> Paid
+                      </p>
+                      <p className="text-lg font-bold text-slate-900">{totalInvoices?.paid ?? 0}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-[11px] text-slate-400 flex items-center gap-1.5 justify-end">
+                        <span className="h-2 w-2 rounded-full bg-orange-200 inline-block" /> Pending
+                      </p>
+                      <p className="text-lg font-bold text-slate-900">{totalInvoices?.pending ?? 0}</p>
+                    </div>
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
 
-          {/* Card 3: Team Members — entity dots */}
+          {/* Card 3: Team Members */}
           <Card className="border-slate-200 shadow-xs">
             <CardContent className="p-5">
               <div className="flex items-center justify-between mb-4">
                 <span className="text-[13px] font-semibold text-slate-700">Team Members</span>
                 <ChevronRight className="h-4 w-4 text-slate-300" />
               </div>
-              <p className="text-2xl font-bold text-slate-900 mb-3">500+</p>
-              <div className="space-y-2">
-                {[
-                  { entity: "RDS India", count: 320, color: "bg-slate-300", pct: 64 },
-                  { entity: "RDS UAE", count: 112, color: "bg-teal-200", pct: 22 },
-                  { entity: "RDS Australia", count: 68, color: "bg-orange-200", pct: 14 },
-                ].map((e) => (
-                  <div key={e.entity} className="flex items-center gap-2">
-                    <span className={`h-1.5 w-1.5 rounded-full ${e.color} shrink-0`} />
-                    <span className="text-[11px] text-slate-500 flex-1">{e.entity}</span>
-                    <span className="text-[11px] font-semibold text-slate-600 tabular-nums">{e.count}</span>
+              {loading ? (
+                <div className="space-y-2"><Shimmer className="h-6 w-16 mb-2" />{[1,2,3].map(i => <Shimmer key={i} className="h-3 w-full" />)}</div>
+              ) : (
+                <>
+                  <p className="text-2xl font-bold text-slate-900 mb-3">{teamMembers?.total ?? 0}</p>
+                  <div className="space-y-2">
+                    {(teamMembers?.by_company ?? []).slice(0, 3).map((c, i) => (
+                      <div key={c.company_id} className="flex items-center gap-2">
+                        <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${i === 0 ? "bg-slate-300" : i === 1 ? "bg-teal-200" : "bg-orange-200"}`} />
+                        <span className="text-[11px] text-slate-500 flex-1 truncate">{c.company_name}</span>
+                        <span className="text-[11px] font-semibold text-slate-600 tabular-nums">{c.count}</span>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                </>
+              )}
             </CardContent>
           </Card>
 
-          {/* Card 4: Revenue this Month — mini bar chart (dynamic) */}
-          {(() => {
-            const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-            const currentMonthName = monthNames[new Date().getMonth()]
-            const currentIdx = fyRevenueData.findIndex(d => d.month === currentMonthName)
-            const startIdx = Math.max(0, currentIdx - 3)
-            const last4 = fyRevenueData.slice(startIdx, currentIdx + 1)
-            const current = last4[last4.length - 1]
-            const prev = last4[last4.length - 2]
-            const delta = current?.revenue - prev?.revenue
-            const maxRev = Math.max(...last4.map(d => d.revenue))
-            return (
-              <Card className="border-slate-200 shadow-xs">
-                <CardContent className="p-5">
-                  <div className="flex items-center justify-between mb-4">
-                    <span className="text-[13px] font-semibold text-slate-700">Revenue this Month</span>
-                    <ChevronRight className="h-4 w-4 text-slate-300" />
-                  </div>
+          {/* Card 4: Revenue this Month */}
+          <Card className="border-slate-200 shadow-xs">
+            <CardContent className="p-5">
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-[13px] font-semibold text-slate-700">Revenue this Month</span>
+                <ChevronRight className="h-4 w-4 text-slate-300" />
+              </div>
+              {loading ? (
+                <div className="flex items-end justify-between">
+                  <div className="space-y-2"><Shimmer className="h-6 w-20" /><Shimmer className="h-3 w-28" /></div>
+                  <div className="flex items-end gap-1 h-12">{[1,2,3,4].map(i => <Shimmer key={i} className="w-3.5" style={{ height: `${30 + i * 8}px` } as React.CSSProperties} />)}</div>
+                </div>
+              ) : (
+                <>
                   <div className="flex items-end justify-between">
                     <div>
-                      <p className="text-2xl font-bold text-slate-900">₹{(current.revenue / 100000).toFixed(1)}L</p>
+                      <p className="text-2xl font-bold text-slate-900">{formatCurrency(revenueThisMonth?.amount ?? 0)}</p>
                       <p className="text-[11px] text-slate-400 mt-1">
-                        <span className={`${delta >= 0 ? 'text-[#99D9CF]' : 'text-rose-400'} font-semibold`}>
-                          {delta >= 0 ? '↑' : '↓'} ₹{(Math.abs(delta) / 100000).toFixed(1)}L
+                        <span className={`font-semibold ${(revenueThisMonth?.change_amount ?? 0) >= 0 ? "text-[#99D9CF]" : "text-rose-400"}`}>
+                          {(revenueThisMonth?.change_amount ?? 0) >= 0 ? "↑" : "↓"} {formatCurrency(Math.abs(revenueThisMonth?.change_amount ?? 0))}
                         </span> vs last month
                       </p>
                     </div>
                     <div className="flex items-end gap-1 h-12">
-                      {last4.map((d, i) => (
-                        <div
-                          key={d.month}
-                          className={`w-3.5 rounded-sm ${i === last4.length - 1 ? (delta >= 0 ? 'bg-teal-200' : 'bg-rose-200') : 'bg-slate-200'}`}
-                          style={{ height: `${(d?.revenue / maxRev) * 48}px` }}
-                        />
-                      ))}
+                      {[revenueThisMonth?.previous_month ?? 0, revenueThisMonth?.amount ?? 0].map((val, i) => {
+                        const maxVal = Math.max(revenueThisMonth?.previous_month ?? 0, revenueThisMonth?.amount ?? 0, 1)
+                        return (
+                          <div
+                            key={i}
+                            className={`w-3.5 rounded-sm ${i === 1 ? ((revenueThisMonth?.change_amount ?? 0) >= 0 ? "bg-teal-200" : "bg-rose-200") : "bg-slate-200"}`}
+                            style={{ height: `${(val / maxVal) * 48}px` }}
+                          />
+                        )
+                      })}
                     </div>
                   </div>
-                  <div className="flex justify-end gap-1 mt-1">
-                    {last4.map((d) => (
-                      <span key={d.month} className="text-[8px] text-slate-400 w-3.5 text-center">{d.month}</span>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )
-          })()}
+                </>
+              )}
+            </CardContent>
+          </Card>
 
         </div>
 
@@ -334,89 +542,95 @@ export default function AnalyticsPage() {
               <div className="flex items-center justify-between mb-5">
                 <div>
                   <p className="text-sm font-semibold text-slate-800">Vendor Spend</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Top vendors by spend — FY 2024-25</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">Top vendors by spend — FY {data?.fy ?? ""}</p>
                 </div>
               </div>
-              <div className="space-y-4">
-                {vendorSpend.map((vendor) => (
-                  <div key={vendor.name}>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div>
-                        <p className="text-[13px] font-medium text-slate-700 truncate max-w-[160px]">{vendor.name}</p>
-                        <p className="text-[10px] text-slate-400">{vendor.pos} POs</p>
+              {loading ? (
+                <div className="space-y-4">{[1,2,3,4].map(i => <div key={i} className="space-y-1.5"><Shimmer className="h-3 w-3/4" /><Shimmer className="h-2 w-full rounded-full" /></div>)}</div>
+              ) : vendorSpend.length === 0 ? (
+                <div className="flex items-center justify-center h-32 text-[12px] text-slate-400">No vendor spend data available</div>
+              ) : (
+                <div className="space-y-4">
+                  {vendorSpend.map((vendor: any) => (
+                    <div key={vendor.name ?? vendor.vendor_id}>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <div>
+                          <p className="text-[13px] font-medium text-slate-700 truncate max-w-[160px]">{vendor.name}</p>
+                          <p className="text-[10px] text-slate-400">{vendor.pos ?? vendor.po_count ?? 0} POs</p>
+                        </div>
+                        <span className="text-xs font-bold text-slate-600 tabular-nums">{formatCurrency(vendor.spend ?? 0)}</span>
                       </div>
-                      <span className="text-xs font-bold text-slate-600 tabular-nums">₹{(vendor.spend / 100000).toFixed(1)}L</span>
+                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-500 bg-slate-300"
+                          style={{ width: `${((vendor.spend ?? 0) / maxVendorSpend) * 100}%` }}
+                        />
+                      </div>
                     </div>
-                    <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{
-                          width: `${(vendor.spend / maxSpend) * 100}%`,
-                          backgroundColor: vendor.color,
-                        }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
 
-          {/* Donut Chart: Invoice Distribution by Entity */}
+          {/* Invoice Distribution Donut */}
           <Card className="border-slate-200 shadow-xs">
             <CardContent className="p-6">
               <div className="mb-4">
                 <p className="text-sm font-semibold text-slate-800">Invoice Distribution</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">By RDS entity — FY 2024-25</p>
+                <p className="text-[11px] text-slate-400 mt-0.5">By entity — FY {data?.fy ?? ""}</p>
               </div>
-              <div className="flex items-center justify-center">
-                <div className="relative">
-                  <ResponsiveContainer width={180} height={180}>
-                    <PieChart>
-                      <Pie
-                        data={[
-                          { name: "RDS India", value: 58, color: "#b4c6d4" },
-                          { name: "RDS UAE", value: 27, color: "#99d9cf" },
-                          { name: "RDS Australia", value: 15, color: "#fcd5b0" },
-                        ]}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={55}
-                        outerRadius={80}
-                        paddingAngle={3}
-                        dataKey="value"
-                        strokeWidth={0}
-                      >
-                        <Cell fill="#b4c6d4" />
-                        <Cell fill="#99d9cf" />
-                        <Cell fill="#fcd5b0" />
-                      </Pie>
-                      <Tooltip
-                        formatter={(value: number) => [`${value}%`, ""]}
-                        contentStyle={{ borderRadius: "10px", border: "1px solid #e2e8f0", boxShadow: "0 4px 12px rgb(0 0 0 / 0.08)", fontSize: "12px" }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-xl font-bold text-slate-900">156</span>
-                    <span className="text-[10px] text-slate-400">Total</span>
-                  </div>
+              {loading ? (
+                <div className="flex flex-col items-center gap-4">
+                  <Shimmer className="h-[180px] w-[180px] rounded-full" />
+                  <div className="space-y-2 w-full">{[1,2,3].map(i => <Shimmer key={i} className="h-3 w-full" />)}</div>
                 </div>
-              </div>
-              <div className="space-y-2 mt-4">
-                {[
-                  { entity: "RDS India", pct: "58%", count: 91, color: "bg-[#b4c6d4]" },
-                  { entity: "RDS UAE", pct: "27%", count: 42, color: "bg-[#99d9cf]" },
-                  { entity: "RDS Australia", pct: "15%", count: 23, color: "bg-[#fcd5b0]" },
-                ].map((item) => (
-                  <div key={item.entity} className="flex items-center gap-2">
-                    <span className={`h-2 w-2 rounded-full ${item.color} shrink-0`} />
-                    <span className="text-[11px] text-slate-500 flex-1">{item.entity}</span>
-                    <span className="text-[11px] font-semibold text-slate-600 tabular-nums">{item.count}</span>
-                    <span className="text-[10px] text-slate-400 w-8 text-right">{item.pct}</span>
+              ) : invoiceDistribution.length === 0 ? (
+                <div className="flex items-center justify-center h-32 text-[12px] text-slate-400">No invoice distribution data</div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-center">
+                    <div className="relative">
+                      <ResponsiveContainer width={180} height={180}>
+                        <PieChart>
+                          <Pie
+                            data={invoiceDistribution}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={55}
+                            outerRadius={80}
+                            paddingAngle={3}
+                            dataKey="value"
+                            strokeWidth={0}
+                          >
+                            {invoiceDistribution.map((_: any, idx: number) => (
+                              <Cell key={idx} fill={DONUT_COLORS[idx % DONUT_COLORS.length]} />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            formatter={(value: number) => [`${value}%`, ""]}
+                            contentStyle={{ borderRadius: "10px", border: "1px solid #e2e8f0", boxShadow: "0 4px 12px rgb(0 0 0 / 0.08)", fontSize: "12px" }}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                      <div className="absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-xl font-bold text-slate-900">{invoiceDistribution.reduce((s: number, d: any) => s + (d.count ?? d.value ?? 0), 0)}</span>
+                        <span className="text-[10px] text-slate-400">Total</span>
+                      </div>
+                    </div>
                   </div>
-                ))}
-              </div>
+                  <div className="space-y-2 mt-4">
+                    {invoiceDistribution.map((item: any, idx: number) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <span className="h-2 w-2 rounded-full shrink-0" style={{ background: DONUT_COLORS[idx % DONUT_COLORS.length] }} />
+                        <span className="text-[11px] text-slate-500 flex-1 truncate">{item.entity ?? item.name}</span>
+                        <span className="text-[11px] font-semibold text-slate-600 tabular-nums">{item.count ?? 0}</span>
+                        <span className="text-[10px] text-slate-400 w-8 text-right">{item.value ?? 0}%</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
 
@@ -429,29 +643,67 @@ export default function AnalyticsPage() {
                   <p className="text-[11px] text-slate-400 mt-0.5">Latest actions across RDS</p>
                 </div>
               </div>
-              <div className="space-y-4">
-                {recentActivity.map((item, i) => (
+              {loading ? (
+                <div className="space-y-4">{[1,2,3,4,5].map(i => (
                   <div key={i} className="flex items-start gap-3">
-                    <div className={`h-8 w-8 rounded-full flex items-center justify-center shrink-0 text-[10px] font-bold ${item.color}`}>
-                      {item.avatar}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between">
-                        <p className="text-[13px] font-medium text-slate-700 truncate">{item.name}</p>
-                        <span className="text-[10px] text-slate-400 shrink-0 ml-2">{item.time}</span>
-                      </div>
-                      <p className="text-[11px] text-slate-400 truncate">{item.action}</p>
-                      <p className="text-[10px] text-slate-300 mt-0.5">{item.company}</p>
-                    </div>
+                    <Shimmer className="h-8 w-8 rounded-full shrink-0" />
+                    <div className="flex-1 space-y-1.5"><Shimmer className="h-3 w-3/4" /><Shimmer className="h-3 w-full" /></div>
                   </div>
-                ))}
-              </div>
+                ))}</div>
+              ) : recentActivity.length === 0 ? (
+                <div className="flex items-center justify-center h-32 text-[12px] text-slate-400">No recent activity</div>
+              ) : (
+                <div className="overflow-y-auto max-h-[360px] space-y-4 pr-1">
+                  {recentActivity.map((item) => {
+                    const initials = item.employee.name.split(" ").map((n: string) => n[0]).join("").slice(0, 2).toUpperCase()
+                    const timeDiff = (() => {
+                      const diff = Date.now() - new Date(item.created_at).getTime()
+                      const hrs = Math.floor(diff / 3600000)
+                      if (hrs < 1) return `${Math.floor(diff / 60000)}m ago`
+                      if (hrs < 24) return `${hrs}h ago`
+                      return `${Math.floor(hrs / 24)}d ago`
+                    })()
+                    return (
+                      <div key={item.id} className="flex items-start gap-3">
+                        <button
+                          onClick={() => handleEmployeeClick(item.employee.id)}
+                          className="shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-300"
+                          title={`View ${item.employee.name}`}
+                        >
+                          {item.employee.profile_pic ? (
+                            <img src={item.employee.profile_pic} alt={item.employee.name} className="h-8 w-8 cursor-pointer rounded-full object-cover hover:opacity-80 transition-opacity" />
+                          ) : (
+                            <div className="h-8 w-8 rounded-full flex items-center justify-center text-[10px] font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">
+                              {initials}
+                            </div>
+                          )}
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between">
+                            <button
+                              onClick={() => handleEmployeeClick(item.employee.id)}
+                              className="text-[13px] font-medium text-slate-700 cursor-pointer truncate hover:text-slate-900 hover:underline focus:outline-none"
+                            >
+                              {item.employee.name}
+                            </button>
+                            <span className="text-[10px] text-slate-400 shrink-0 ml-2">{timeDiff}</span>
+                          </div>
+                          <p className="text-[11px] text-slate-400 truncate">
+                            {item.action} {item.module} · {item.resource_name}
+                          </p>
+                          <p className="text-[10px] text-slate-300 mt-0.5">{item.employee.role}</p>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </CardContent>
           </Card>
 
         </div>
 
-        {/* ── Full-Width Invoice Heatmap ── */}
+        {/* ── Full-Width Invoice Heatmap (unchanged) ── */}
         <Card className="border-slate-200 shadow-xs">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-5">
@@ -465,8 +717,9 @@ export default function AnalyticsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="2023-25">FY 2023-25</SelectItem>
-                    <SelectItem value="2022-24">FY 2022-24</SelectItem>
+                    {fyOptions.map(fy => (
+                      <SelectItem key={fy} value={fy}>FY {fy}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -479,7 +732,6 @@ export default function AnalyticsPage() {
             </div>
             <div className="w-full pb-2 overflow-x-auto">
               <div className="grid w-full min-w-[800px] pb-4 px-2" style={{ gridTemplateColumns: `50px repeat(24, minmax(28px, 1fr))`, gap: '4px 0' }}>
-                {/* Data Rows */}
                 {heatmapPriceRanges.map((range, rowIdx) => (
                   <React.Fragment key={`range-${range}`}>
                     <div className="flex items-center justify-end w-full text-[10px] font-medium text-slate-400 h-5 pr-2 whitespace-nowrap">{range}</div>
@@ -492,7 +744,6 @@ export default function AnalyticsPage() {
                     ))}
                   </React.Fragment>
                 ))}
-                {/* Bottom row — month names */}
                 <div />
                 {heatmapMonths.map((month) => (
                   <div key={`month-${month}`} className="mx-auto flex items-center text-[9px] font-semibold text-slate-400 pt-2 whitespace-nowrap">{month}</div>
@@ -502,45 +753,28 @@ export default function AnalyticsPage() {
           </CardContent>
         </Card>
 
-        {/* ── Monthly Project Breakdown + Donut Chart ── */}
+        {/* ── Monthly Project Breakdown + Projects by Company ── */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Projects by Company — Bubble Style */}
+
+          {/* Projects by Company — Venn-Style Bubbles */}
           <Card className="border-slate-200 shadow-xs">
             <CardContent className="p-6">
               <div className="mb-2">
                 <p className="text-[11px] uppercase tracking-wider font-semibold text-slate-400">Projects by Company</p>
-                <div className="flex items-center gap-4 mt-2">
-                  <span className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                    <span className="h-2 w-2 rounded-full bg-slate-200 inline-block" /> RDS India
-                  </span>
-                  <span className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                    <span className="h-2 w-2 rounded-full bg-teal-100  inline-block" /> RDS UAE
-                  </span>
-                  <span className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                    <span className="h-2 w-2 rounded-full bg-orange-100 inline-block" /> RDS Australia
-                  </span>
-                </div>
               </div>
-              <div className="flex items-center justify-center py-6">
-                <div className="relative" style={{ height: '140px', width: '280px' }}>
-                  {/* RDS UAE — left */}
-                  <div className="absolute left-0 top-1/2 -translate-y-1/2 h-[100px] w-[100px] rounded-full bg-teal-50 flex items-center justify-center z-10">
-                    <span className="text-xl font-bold text-teal-600">84</span>
-                  </div>
-                  {/* RDS India — center, largest */}
-                  <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 h-[130px] w-[130px] rounded-full  bg-slate-100/70 flex items-center justify-center z-20">
-                    <span className="text-2xl font-bold  text-slate-500">229</span>
-                  </div>
-                  {/* RDS Australia — right */}
-                  <div className="absolute right-0 top-1/2 -translate-y-1/2 h-[90px] w-[90px] rounded-full bg-orange-50 flex items-center justify-center z-10">
-                    <span className="text-lg font-bold text-orange-500">62</span>
-                  </div>
+              {loading ? (
+                <div className="flex items-center justify-center py-10 gap-[-16px]">
+                  {[110, 90, 70, 55, 40].map((s, i) => <Shimmer key={i} className="rounded-full" style={{ width: s, height: s, marginLeft: i > 0 ? -16 : 0 } as React.CSSProperties} />)}
                 </div>
-              </div>
+              ) : projectsByCompany.length === 0 ? (
+                <div className="flex items-center justify-center h-32 text-[12px] text-slate-400">No project data</div>
+              ) : (
+                <VennBubbles data={projectsByCompany} />
+              )}
             </CardContent>
           </Card>
 
-          {/* Monthly Project Breakdown (spans 2 cols) */}
+          {/* Monthly Project Breakdown — static (no API equivalent) */}
           <Card className="border-slate-200 shadow-xs lg:col-span-2">
             <CardContent className="p-6">
               <div className="flex items-center justify-between mb-1">
@@ -554,8 +788,9 @@ export default function AnalyticsPage() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="2023-25">FY 2023-25</SelectItem>
-                      <SelectItem value="2022-24">FY 2022-24</SelectItem>
+                      {fyOptions.map(fy => (
+                        <SelectItem key={fy} value={fy}>FY {fy}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -566,25 +801,36 @@ export default function AnalyticsPage() {
                 </div>
               </div>
               <div className="h-[220px] w-full mt-4">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={scopeBreakdown} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "#94a3b8", fontSize: 11 }} dy={8} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fill: "#94a3b8", fontSize: 11 }} />
-                    <Tooltip
-                      cursor={{ fill: "#edf1f4" }}
-                      contentStyle={{ borderRadius: "10px", border: "1px solid #e2e8f0", boxShadow: "0 4px 12px rgb(0 0 0 / 0.08)", fontSize: "12px" }}
-                    />
-                    <Bar dataKey="completed" fill="#99d9cf" radius={barRadius} name="Completed" maxBarSize={24} />
-                    <Bar dataKey="active" fill="#cbd5e1" radius={barRadius} name="Active" maxBarSize={24} />
-                    <Bar dataKey="onHold" fill="#fcd5b0" radius={barRadius} name="On Hold" maxBarSize={24} />
-                  </BarChart>
-                </ResponsiveContainer>
+                {loading ? (
+                  <div className="flex items-end gap-2 h-full pb-8">
+                    {Array.from({ length: 12 }).map((_, i) => (
+                      <div key={i} className="flex-1 flex items-end gap-0.5">
+                        <Shimmer className="flex-1" style={{ height: `${30 + Math.random() * 60}%` } as React.CSSProperties} />
+                        <Shimmer className="flex-1" style={{ height: `${20 + Math.random() * 40}%` } as React.CSSProperties} />
+                        <Shimmer className="flex-1" style={{ height: `${10 + Math.random() * 20}%` } as React.CSSProperties} />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={projectsByCompany.length > 0 ? projectsByCompany.map(c => ({ name: c.company_name.split(" ")[0], count: c.count })) : []}
+                      margin={{ top: 5, right: 10, left: 0, bottom: 0 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                      <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: "#94a3b8", fontSize: 11 }} dy={8} />
+                      <YAxis axisLine={false} tickLine={false} tick={{ fill: "#94a3b8", fontSize: 11 }} />
+                      <Tooltip
+                        cursor={{ fill: "#edf1f4" }}
+                        contentStyle={{ borderRadius: "10px", border: "1px solid #e2e8f0", boxShadow: "0 4px 12px rgb(0 0 0 / 0.08)", fontSize: "12px" }}
+                      />
+                      <Bar dataKey="count" fill="#99d9cf" radius={barRadius} name="Projects" maxBarSize={32} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
               </div>
             </CardContent>
           </Card>
-
-
 
         </div>
 
