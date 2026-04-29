@@ -1,4 +1,4 @@
-import * as React from "react"
+﻿import * as React from "react"
 import { flexRender,
     getCoreRowModel,
     getFilteredRowModel,
@@ -156,7 +156,7 @@ export function CompanyTable({ data, onEdit, onStatusChange, pageCount, rowCount
                 }
 
                 return (
-                    <div className="flex items-center gap-1.5 px-1 truncate max-w-[100px]">
+                    <div className="flex items-center capitalize gap-1.5 px-1 truncate max-w-[100px]">
                         <div className={`w-1.5 h-1.5 rounded-full ${color} ring-1 ring-inset ring-current/5 shrink-0`} />
                         <span className={`text-[11px] ${textColor} font-medium`}>{status}</span>
                     </div>
@@ -280,7 +280,7 @@ export function CompanyTable({ data, onEdit, onStatusChange, pageCount, rowCount
                             <Input
                                 placeholder="Search ..."
                                 value={search ?? ""}
-                                onChange={(event) => onSearchChange(event.target.value)}
+                                onChange={(event) => { onSearchChange(event.target.value); table.setPageIndex(0) }}
                                 className="h-9 w-64 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
                             />
                         </div>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+﻿import { useState, useEffect } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
@@ -290,12 +290,12 @@ export default function EmployeeEditPage() {
 
                                 <div className="md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-5">
                                     <div className="space-y-2">
-                                        <Label className="text-xs font-semibold text-slate-600 flex gap-1">Employee Name <span className="text-red-500">*</span></Label>
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex gap-1">Employee Name <span className="text-red-500">*</span></Label>
                                         <Input value={form.name} onChange={(e) => handleChange("name", e.target.value)} placeholder="Full Name" className="rounded-md border-slate-200" />
                                         {errors.name && <span className="text-xs text-red-500">{errors.name}</span>}
                                     </div>
                                     <div className="space-y-2">
-                                        <Label className="text-xs font-semibold text-slate-600 flex gap-1">Employee Type <span className="text-red-500">*</span></Label>
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex gap-1">Employee Type <span className="text-red-500">*</span></Label>
                                         <Select value={form.type} onValueChange={(v) => handleChange("type", v)}>
                                             <SelectTrigger className="rounded-md border-slate-200"><SelectValue placeholder="Select type" /></SelectTrigger>
                                             <SelectContent>
@@ -306,16 +306,16 @@ export default function EmployeeEditPage() {
                                         {errors.type && <span className="text-xs text-red-500">{errors.type}</span>}
                                     </div>
                                     <div className="space-y-2">
-                                        <Label className="text-xs font-semibold text-slate-600">Employee Number {form.type === "permanent" && <span className="text-red-500">*</span>}</Label>
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Employee Number {form.type === "permanent" && <span className="text-red-500">*</span>}</Label>
                                         <Input value={form.employeeNo} onChange={(e) => handleChange("employeeNo", e.target.value)} placeholder="EMP-001" className="rounded-md border-slate-200" />
                                         {errors.employeeNo && <span className="text-xs text-red-500">{errors.employeeNo}</span>}
                                     </div>
                                     <div className="space-y-2">
-                                        <Label className="text-xs font-semibold text-slate-600">GreatHR ID</Label>
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">GreatHR ID</Label>
                                         <Input type="number" value={form.greathrId} onChange={(e) => handleChange("greathrId", e.target.value)} placeholder="12345" className="rounded-md border-slate-200" />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label className="text-xs font-semibold text-slate-600 flex gap-1">Role <span className="text-red-500">*</span></Label>
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex gap-1">Role <span className="text-red-500">*</span></Label>
                                         <RoleSearchSelect
                                             value={form.roleId}
                                             onChange={(v) => handleChange("roleId", v)}
@@ -324,7 +324,7 @@ export default function EmployeeEditPage() {
                                         {errors.roleId && <span className="text-xs text-red-500">{errors.roleId}</span>}
                                     </div>
                                     <div className="space-y-2">
-                                        <Label className="text-xs font-semibold text-slate-600">Reporting Manager</Label>
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Reporting Manager</Label>
                                         <EmployeeSearchSelect
                                             value={form.reportingManager}
                                             excludeId={employeeDetail?.id}
@@ -334,11 +334,11 @@ export default function EmployeeEditPage() {
 
                                     </div>
                                     <div className="space-y-2">
-                                        <Label className="text-xs font-semibold text-slate-600">Pay Scale</Label>
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Pay Scale</Label>
                                         <Input value={form.payScale} onChange={(e) => handleChange("payScale", e.target.value)} placeholder="e.g. Level-5" className="rounded-md border-slate-200" />
                                     </div>
                                     <div className="space-y-2">
-                                        <Label className="text-xs font-semibold text-slate-600">Gender</Label>
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Gender</Label>
                                         <Select value={form.gender} onValueChange={(v) => handleChange("gender", v)}>
                                             <SelectTrigger className="rounded-md border-slate-200"><SelectValue placeholder="Select gender" /></SelectTrigger>
                                             <SelectContent>
@@ -349,7 +349,7 @@ export default function EmployeeEditPage() {
                                         </Select>
                                     </div>
                                     <div className="space-y-2">
-                                        <Label className="text-xs font-semibold text-slate-600">Status</Label>
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Status</Label>
                                         <Select value={form.status} onValueChange={(v) => handleChange("status", v)}>
                                             <SelectTrigger className="rounded-md border-slate-200"><SelectValue placeholder="Select status" /></SelectTrigger>
                                             <SelectContent>
@@ -360,7 +360,7 @@ export default function EmployeeEditPage() {
                                         </Select>
                                     </div>
                                      <div className="space-y-2">
-                                        <Label className="text-xs font-semibold text-slate-600">Date of Birth</Label>
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Date of Birth</Label>
                                         <Input type="date" value={form.dateOfBirth?.split("T")[0] || ""} onChange={(e) => handleChange("dateOfBirth", e.target.value)} className="rounded-md border-slate-200" />
                                         {errors.dateOfBirth && <span className="text-xs text-red-500">{errors.dateOfBirth}</span>}
                                     </div>
@@ -375,31 +375,31 @@ export default function EmployeeEditPage() {
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-semibold text-slate-600">Date of Join</Label>
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Date of Join</Label>
                                     <Input type="date" value={form.dateOfJoin?.split("T")[0] || ""} onChange={(e) => handleChange("dateOfJoin", e.target.value)} className="rounded-md border-slate-200" />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-semibold text-slate-600">Probation Period (Months)</Label>
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Probation Period (Months)</Label>
                                     <Input type="number" value={form.probationPeriod} onChange={(e) => handleChange("probationPeriod", e.target.value)} placeholder="e.g. 6" className="rounded-md border-slate-200" />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-semibold text-slate-600">Confirmation Date</Label>
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Confirmation Date</Label>
                                     <Input type="date" value={form.confirmationDate?.split("T")[0] || ""} onChange={(e) => handleChange("confirmationDate", e.target.value)} className="rounded-md border-slate-200" />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-semibold text-slate-600">Email (Work)</Label>
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Email (Work)</Label>
                                     <Input value={form.email} onChange={(e) => handleChange("email", e.target.value)} placeholder="work@company.com" className="rounded-md border-slate-200" />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-semibold text-slate-600">Mobile (Work)</Label>
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Mobile (Work)</Label>
                                     <PhoneInput value={form.mobile} onChange={(val) => handleChange("mobile", val)} className="w-full" />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-semibold text-slate-600">Email (Personal)</Label>
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Email (Personal)</Label>
                                     <Input value={form.personalEmail} onChange={(e) => handleChange("personalEmail", e.target.value)} placeholder="personal@email.com" className="rounded-md border-slate-200" />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-semibold text-slate-600">Mobile (Personal)</Label>
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Mobile (Personal)</Label>
                                     <PhoneInput value={form.personalMobile} onChange={(val) => handleChange("personalMobile", val)} className="w-full" />
                                 </div>
                             </div>
@@ -412,25 +412,25 @@ export default function EmployeeEditPage() {
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-semibold text-slate-600">Address Line 1</Label>
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Address Line 1</Label>
                                     <Input value={form.address1} onChange={(e) => handleChange("address1", e.target.value)} placeholder="House / Flat No." className="rounded-md border-slate-200" />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-semibold text-slate-600">Address Line 2</Label>
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Address Line 2</Label>
                                     <Input value={form.address2} onChange={(e) => handleChange("address2", e.target.value)} placeholder="Area / Street" className="rounded-md border-slate-200" />
                                 </div>
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-8 mt-8">
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-semibold text-slate-600">City</Label>
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">City</Label>
                                     <Input value={form.city} onChange={(e) => handleChange("city", e.target.value)} placeholder="City" className="rounded-md border-slate-200" />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-semibold text-slate-600">State / Province</Label>
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">State / Province</Label>
                                     <Input value={form.state} onChange={(e) => handleChange("state", e.target.value)} placeholder="State" className="rounded-md border-slate-200" />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label className="text-xs font-semibold text-slate-600">Country</Label>
+                                    <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Country</Label>
                                     <Input value={form.country} onChange={(e) => handleChange("country", e.target.value)} placeholder="e.g. India" className="rounded-md border-slate-200" />
                                 </div>
                             </div>

@@ -10,7 +10,7 @@ import { createAsset, fetchAssetById, updateAsset } from "@/store/slices/assetSl
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { type Asset, type SoftwareAsset } from "@/components/assets/asset-types"
 import { AssetForm, type AssetFormValues, initialAssetFormValues } from "@/components/assets/AssetForm"
 import { toast } from "sonner"
@@ -203,14 +203,7 @@ export default function AddAssetPage() {
                 <div className="max-w-7xl mx-auto">
                     {/* Page Header */}
                     <div className="flex items-center gap-4 mb-8">
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                            onClick={() => navigate(backUrl)}
-                        >
-                            <ArrowLeft className="h-4 w-4" />
-                        </Button>
+                        
                         <div>
                             <h1 className="text-xl font-bold tracking-tight text-slate-900">
                                 {isEditMode ? `Edit Asset ${editId || ""}` : "Add New Asset"}

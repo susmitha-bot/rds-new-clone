@@ -1,4 +1,4 @@
-import * as React from "react"
+﻿import * as React from "react"
 import {
     flexRender,
     getCoreRowModel,
@@ -302,7 +302,7 @@ export function BankTable({ data, companies, onEdit, onDelete, pageCount, rowCou
                             <Input
                                 placeholder="Search ..."
                                 value={search ?? ""}
-                                onChange={(event) => onSearchChange(event.target.value)}
+                                onChange={(event) => { onSearchChange(event.target.value); table.setPageIndex(0) }}
                                 className="h-9 w-64 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
                             />
                         </div>
