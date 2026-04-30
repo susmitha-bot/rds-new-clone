@@ -81,9 +81,12 @@ const formatSheetDate = (date: string | null | undefined) => {
 const ScopeDetailpage = () => {
   const { projectId, scopeId } = useParams()
   const dispatch = useAppDispatch()
-  const { selectedScope, scopeDetailLoading, sheets, sheetStatuses, technicalUpdates, technicalUpdatesLoading, activityClaims, activityClaimsLoading, progressUpdates, progressUpdatesLoading, progressUpdatesMeta } = useAppSelector((state) => state.scope)
+  const { selectedScope, scopeDetailLoading, sheets, sheetStatuses, technicalUpdates, technicalUpdatesLoading, technicalUpdatesMeta, activityClaims, activityClaimsLoading, activityClaimsMeta, progressUpdates, progressUpdatesLoading, progressUpdatesMeta } = useAppSelector((state) => state.scope)
+  const PAGE_LIMIT = 5
   const [progressPage, setProgressPage] = useState(1)
   const [progressLimit, setProgressLimit] = useState(10)
+  const [updatesPage, setUpdatesPage] = useState(1)
+  const [claimsPage, setClaimsPage] = useState(1)
   const { project } = useAppSelector((state) => state.project)
   const subscopes = useAppSelector((state) => state.subscope?.subscopes ?? [])
 
@@ -110,15 +113,21 @@ const ScopeDetailpage = () => {
 
   useEffect(() => {
     const userId = localStorage.getItem("userId")
-    if (userId) {
-      dispatch(fetchTechnicalUpdates({ userId }))
+    if (userId && scopeId) {
+      dispatch(fetchTechnicalUpdates({ userId, scopeId, page: updatesPage, limit: PAGE_LIMIT }))
     }
-  }, [dispatch])
+  }, [dispatch, scopeId, updatesPage])
 
   useEffect(() => {
-    const params = activeTab !== "All" ? { status: activeTab.toLowerCase() } : {}
+    setClaimsPage(1)
+  }, [activeTab])
+
+  useEffect(() => {
+    const params: Record<string, any> = { page: claimsPage, limit: PAGE_LIMIT }
+    if (activeTab !== "All") params.status = activeTab.toLowerCase()
+    if (scopeId) params.scope_id = scopeId
     dispatch(fetchActivityClaims(params))
-  }, [dispatch, activeTab])
+  }, [dispatch, activeTab, scopeId, claimsPage])
 
   useEffect(() => {
     if (scopeId) {
@@ -1106,6 +1115,18 @@ const ScopeDetailpage = () => {
                     ))}
                   </TableBody>
                 </Table>
+                <div className="flex items-center justify-between px-4 py-4 bg-slate-50/50 border-t border-slate-100">
+                  <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
+                    {technicalUpdatesMeta.total_count} records · page {updatesPage} of {technicalUpdatesMeta.total_pages}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setUpdatesPage(1)} disabled={updatesPage <= 1 || technicalUpdatesLoading}><IconChevronsLeft className="h-3.5 w-3.5" /></Button>
+                    <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setUpdatesPage(p => p - 1)} disabled={updatesPage <= 1 || technicalUpdatesLoading}><IconChevronLeft className="h-3.5 w-3.5" /></Button>
+                    <div className="px-3 text-[11px] font-bold text-muted-foreground">{updatesPage} / {technicalUpdatesMeta.total_pages}</div>
+                    <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setUpdatesPage(p => p + 1)} disabled={updatesPage >= technicalUpdatesMeta.total_pages || technicalUpdatesLoading}><IconChevronRight className="h-3.5 w-3.5" /></Button>
+                    <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setUpdatesPage(technicalUpdatesMeta.total_pages)} disabled={updatesPage >= technicalUpdatesMeta.total_pages || technicalUpdatesLoading}><IconChevronsRight className="h-3.5 w-3.5" /></Button>
+                  </div>
+                </div>
               </div>
             </section>
 
@@ -1254,6 +1275,18 @@ const ScopeDetailpage = () => {
                         ))}
                       </TableBody>
                     </Table>
+                    <div className="flex items-center justify-between px-4 py-4 bg-slate-50/50 border-t border-slate-100">
+                      <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
+                        {activityClaimsMeta.total_count} records · page {claimsPage} of {activityClaimsMeta.total_pages}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setClaimsPage(1)} disabled={claimsPage <= 1 || activityClaimsLoading}><IconChevronsLeft className="h-3.5 w-3.5" /></Button>
+                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setClaimsPage(p => p - 1)} disabled={claimsPage <= 1 || activityClaimsLoading}><IconChevronLeft className="h-3.5 w-3.5" /></Button>
+                        <div className="px-3 text-[11px] font-bold text-muted-foreground">{claimsPage} / {activityClaimsMeta.total_pages}</div>
+                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setClaimsPage(p => p + 1)} disabled={claimsPage >= activityClaimsMeta.total_pages || activityClaimsLoading}><IconChevronRight className="h-3.5 w-3.5" /></Button>
+                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setClaimsPage(activityClaimsMeta.total_pages)} disabled={claimsPage >= activityClaimsMeta.total_pages || activityClaimsLoading}><IconChevronsRight className="h-3.5 w-3.5" /></Button>
+                      </div>
+                    </div>
                   </div>
                 </Tabs>
               </div>

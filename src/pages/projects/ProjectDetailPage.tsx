@@ -114,29 +114,6 @@ interface AssigneesCardProps {
 // const invoiceDate = "2024-04-06" // YYYY-MM-DD
 
 /* -------------------------------------------------------------------------- */
-/* SUB-PROJECTS                                                                */
-/* -------------------------------------------------------------------------- */
-const subProjectsFinancial = [
-  { name: "Inground", fullname: "Inground Services modeling and plan", baseBudget: 400000, variationAmount: 50000, usedBudget: 350000 },
-  { name: "Construction", fullname: "Construction Tracker", baseBudget: 800000, variationAmount: 100000, usedBudget: 850000 },
-  { name: "EV", fullname: "Early validation", baseBudget: 400000, variationAmount: 0, usedBudget: 451000 },
-  { name: "Temp Works", fullname: "Temporary Works", baseBudget: 300000, variationAmount: 80000, usedBudget: 459000 },
-  { name: "BELM", fullname: "Bulk Excavation Level Modelling", baseBudget: 600000, variationAmount: 120002, usedBudget: 722222 },
-  { name: "Concrete", fullname: "Concrete profile plans & Modelling", baseBudget: 255555, variationAmount: 155555, usedBudget: 111111 },
-  { name: "Partition", fullname: "Partition plans and modelling", baseBudget: 150000, variationAmount: 20000, usedBudget: 280000 },
-  { name: "Reflected ceiling", fullname: "Reflected Ceiling plans and modelling", baseBudget: 450000, variationAmount: 0, usedBudget: 380000 },
-]
-const subProjectsHourly = [
-  { name: "Inground", fullname: "Inground Services modeling and plan", baseBudget: 500000, variationAmount: 55000, usedBudget: 350000 },
-  { name: "Construction", fullname: "Construction Tracker", baseBudget: 200000, variationAmount: 10000, usedBudget: 250000 },
-  { name: "EV", fullname: "Early validation", baseBudget: 400000, variationAmount: 0, usedBudget: 451000 },
-  { name: "Temp Works", fullname: "Temporary Works", baseBudget: 300000, variationAmount: 80000, usedBudget: 259000 },
-  { name: "BELM", fullname: "Bulk Excavation Level Modelling", baseBudget: 600000, variationAmount: 120002, usedBudget: 422222 },
-  { name: "Concrete", fullname: "Concrete profile plans & Modelling", baseBudget: 155555, variationAmount: 45555, usedBudget: 141111 },
-  { name: "Partition", fullname: "Partition plans and modelling", baseBudget: 150000, variationAmount: 20000, usedBudget: 280000 },
-  { name: "Reflected ceiling", fullname: "Reflected Ceiling plans and modelling", baseBudget: 450000, variationAmount: 0, usedBudget: 380000 },
-]
-/* -------------------------------------------------------------------------- */
 /* TASKS (STATUS PANEL)                                                        */
 /* -------------------------------------------------------------------------- */
 
@@ -409,7 +386,7 @@ const AssigneesCard = React.memo(({ onAddClick, projectId }: AssigneesCardProps)
   return (
     <div className="border border-slate-100 shadow-sm rounded-2xl p-5 h-full flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-be  tween">
         <div>
           <h3 className="text-xl font-semibold text-slate-900">Project Assignees</h3>
           <p className="mt-1 text-xs text-slate-500">Add/remove assignees</p>
@@ -598,6 +575,13 @@ const ProjectDetails = () => {
     priority: "Medium" as const,
     progress: s.pm_visibility ?? 0,
     type: s.scope_type || "N/A",
+  })), [scopes])
+
+  const subProjectsData = React.useMemo(() => scopes.map((s: any) => ({
+    name: s.scope_title ?? "—",
+    baseBudget: s.initial_fund ?? 0,
+    variationAmount: s.variation ?? 0,
+    usedBudget: s.used_budget ?? s.usedBudget ?? 0,
   })), [scopes])
 
   if (detailLoading && !projectDetail) {
@@ -796,7 +780,7 @@ const ProjectDetails = () => {
                   </div>
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Project Structure</p>
-                    <p className="text-[13px] font-bold text-slate-800 mt-1">{isFinancial ? subProjectsFinancial.length : subProjectsHourly.length} Scopes</p>
+                    <p className="text-[13px] font-bold text-slate-800 mt-1">{scopes.length} Scopes</p>
                   </div>
                   <div>
                     <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Team Strength</p>
@@ -985,7 +969,7 @@ const ProjectDetails = () => {
                     </div>
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Project Structure</p>
-                      <p className="text-[13px] font-bold text-slate-800 mt-1">{isFinancial ? subProjectsFinancial.length : subProjectsHourly.length} Scopes Included</p>
+                      <p className="text-[13px] font-bold text-slate-800 mt-1">{scopes.length} Scopes Included</p>
                     </div>
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Team Strength</p>
@@ -999,7 +983,7 @@ const ProjectDetails = () => {
                 <div className="lg:col-span-1 xl:col-span-2 flex flex-col gap-4">
                   <MemoizedProjectFinancialOverview admin={admin} />
                   <MemoizedProjectAnalyticsWidget
-                    subProjects={isFinancial ? subProjectsFinancial : subProjectsHourly as any}
+                    subProjects={subProjectsData}
                     setIsFinancial={setIsFinancial}
                   />
                 </div>

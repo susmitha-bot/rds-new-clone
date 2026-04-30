@@ -20,64 +20,7 @@ export type Subscope = {
     description?: string
 }
 
-const mockSubscopes: Subscope[] = [
-    {
-        id: "ss1",
-        scopeId: "s1",
-        title: "Ground Floor Layout — Zone A",
-        parentScope: "Inground Services",
-        status: "In Progress",
-        assignees: [{ name: "Anjana", color: "bg-slate-100" }, { name: "Anoop", color: "bg-slate-100" }],
-        dueDate: "Mar 15, 2026",
-        priority: "High",
-        progress: 45,
-        description: "Detailed layout modelling for Ground Floor Zone A",
-    },
-    {
-        id: "ss2",
-        scopeId: "s2",
-        title: "Level 1 Structural Detailing",
-        parentScope: "Construction Tracker",
-        status: "To Do",
-        assignees: [{ name: "Thinkal", color: "bg-slate-100" }],
-        dueDate: "Apr 02, 2026",
-        priority: "Medium",
-        progress: 0,
-    },
-    {
-        id: "ss3",
-        scopeId: "s3",
-        title: "Basement Substructure Modelling",
-        parentScope: "BELM",
-        status: "Completed",
-        assignees: [{ name: "Aziya", color: "bg-slate-100" }, { name: "Reshma", color: "bg-slate-100" }, { name: "Aswini", color: "bg-slate-100" }],
-        dueDate: "Feb 28, 2026",
-        priority: "High",
-        progress: 100,
-    },
-    {
-        id: "ss4",
-        scopeId: "s4",
-        title: "Temporary Propping Plan",
-        parentScope: "Temp Works",
-        status: "In Progress",
-        assignees: [{ name: "Anugrahith", color: "bg-slate-100" }],
-        dueDate: "Mar 20, 2026",
-        priority: "Low",
-        progress: 72,
-    },
-    {
-        id: "ss5",
-        scopeId: "s4",
-        title: "Shoring Layout Details",
-        parentScope: "Temp Works",
-        status: "Overdue",
-        assignees: [],
-        dueDate: "Feb 10, 2026",
-        priority: "High",
-        progress: 30,
-    },
-]
+
 
 const STATUS_STYLES: Record<string, string> = {
     "In Progress": "bg-[#79bdb8]/10 text-[#187c75] border border-[#79bdb8]/30",
@@ -168,7 +111,7 @@ interface StaffSubscopeTableProps {
 }
 
 export default function StaffSubscopeTable({
-    subscopes = mockSubscopes,
+    subscopes = [],
     admin = false,
     onAdd,
 }: StaffSubscopeTableProps) {

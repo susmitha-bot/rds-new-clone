@@ -1,13 +1,14 @@
 "use client"
 
 import React, { useState, useMemo, useEffect } from "react"
-import { useParams } from "react-router-dom"
+import { useParams, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchStaffSubscopeById } from "@/store/slices/staffSubscopeSlice"
+import { fetchStaffClaims, createStaffClaim } from "@/store/slices/staffActivityClaimSlice"
+import { fetchStaffTechnicalUpdates, createStaffTechnicalUpdate } from "@/store/slices/staffTechnicalUpdateSlice"
 import {
     flexRender,
     getCoreRowModel,
-    getPaginationRowModel,
     useReactTable,
     type ColumnDef,
 } from "@tanstack/react-table"
@@ -18,7 +19,10 @@ import {
     CheckCircle2,
     ExternalLink,
     FileText,
-    ChevronDown
+    ChevronDown,
+    Mail,
+    Phone,
+    Target
 } from "lucide-react"
 import {
     IconChevronLeft,
@@ -43,6 +47,13 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog"
 import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from "@/components/ui/popover"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+
+import {
     Table,
     TableBody,
     TableCell,
@@ -53,83 +64,72 @@ import {
 import { Separator } from "@/components/ui/separator"
 
 
-/* ---------- Mock subscope data (replace with API when ready) ---------- */
-const mockSubscopes = [
-    {
-        id: "ss1",
-        scopeId: "s1",
-        name: "Ground Floor Layout — Zone A",
-        parentScope: "Inground Services",
-        projectName: "High Street Preston",
-        type: "Model",
-        status: "In Progress",
-        priority: "High" as const,
-        totalHours: "12.5",
-        assignedHours: "20.0",
-        startDate: "Jan 20, 2026",
-        description: "Detailed layout modelling for Ground Floor Zone A. Covers all structural elements from foundation to first-floor slab.",
-        links: [{ label: "Zone A Drawings", url: "#" }],
-        assignedSheets: [],
-    },
-    {
-        id: "ss2",
-        scopeId: "s4",
-        name: "Level 1 Structural Detailing",
-        parentScope: "Construction Tracker",
-        projectName: "High Street Preston",
-        type: "Sheet",
-        status: "To Do",
-        priority: "Medium" as const,
-        totalHours: "0.0",
-        assignedHours: "15.0",
-        startDate: "Feb 01, 2026",
-        description: "Structural steel detailing for Level 1 including connection plates and splice details.",
-        links: [],
-        assignedSheets: [
-            { id: "sh_a", name: "L1 Steel Connection Plan", price: 500, status: "Not Started" },
-            { id: "sh_b", name: "L1 Splice Details", price: 400, status: "Not Started" },
-        ],
-    },
-]
 
 export default function StaffSubscopeDetails() {
     const { scopeId, id } = useParams<{ scopeId: string; id: string }>()
     const dispatch = useAppDispatch()
+    const navigate = useNavigate()
     const { selectedSubscope } = useAppSelector(s => s.staffSubscope)
+    const { selectedScope } = useAppSelector(s => s.staffScope)
+    const { selectedProject } = useAppSelector(s => s.staffProject)
+    const { claims: hourClaims, loading: claimsLoading, creating: claimCreating, meta: claimMeta } = useAppSelector(s => s.staffActivityClaim)
+    const { updates: progressUpdatesData, loading: updatesLoading, creating: updateCreating, meta: updateMeta } = useAppSelector(s => s.staffTechnicalUpdate)
+
+    const PAGE_LIMIT = 5
+    const [claimPage, setClaimPage] = useState(1)
+    const [updatePage, setUpdatePage] = useState(1)
 
     useEffect(() => {
-        if (scopeId && id) {
-            dispatch(fetchStaffSubscopeById({ scopeId, subscopeId: id }))
-        }
+        if (scopeId && id) dispatch(fetchStaffSubscopeById({ scopeId, subscopeId: id }))
     }, [dispatch, scopeId, id])
 
-    const mockSubscope = useMemo(
-        () => mockSubscopes.find(s => s.id === id) ?? mockSubscopes[0],
-        [id]
-    )
+    useEffect(() => {
+        if (id) dispatch(fetchStaffClaims({ subtaskId: id, page: claimPage, limit: PAGE_LIMIT }))
+    }, [dispatch, id, claimPage])
+
+    useEffect(() => {
+        if (id) dispatch(fetchStaffTechnicalUpdates({ subtaskId: id, page: updatePage, limit: PAGE_LIMIT }))
+    }, [dispatch, id, updatePage])
 
     const subscope = useMemo(() => {
-        if (!selectedSubscope) return mockSubscope
+        if (!selectedSubscope) return null
         const s = selectedSubscope as any
+        const formatDate = (d: string | null | undefined) =>
+            d && !d.startsWith("0001-01-01")
+                ? new Date(d).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
+                : "N/A"
         return {
-            ...mockSubscope,
             id: s.id,
-            name: s.subscope_name ?? s.name ?? s.title ?? mockSubscope.name,
-            parentScope: s.parent_scope ?? s.parentScope ?? s.scope_name ?? mockSubscope.parentScope,
-            projectName: s.project_name ?? s.projectName ?? mockSubscope.projectName,
-            type: s.type ?? mockSubscope.type,
-            status: s.status ?? mockSubscope.status,
-            priority: s.priority ?? mockSubscope.priority,
-            startDate: s.start_date ?? s.startDate ?? mockSubscope.startDate,
-            totalHours: s.total_hours ?? s.totalHours ?? mockSubscope.totalHours,
-            assignedHours: s.assigned_hours ?? s.assignedHours ?? mockSubscope.assignedHours,
-            description: s.description ?? mockSubscope.description,
-            links: s.links ?? mockSubscope.links,
-            assignedSheets: s.assignedSheets ?? mockSubscope.assignedSheets,
+            name: s.subtask_title || s.title || "—",
+            type: s.custom_type_name || s.subtask_type || "—",
+            status: s.status || "—",
+            priority: (s.priority ?? "Medium") as "High" | "Medium" | "Low",
+            startDate: formatDate(s.start_date),
+            deliveryDate: formatDate(s.end_date),
+            totalWorkTime: typeof s.total_work_time === 'number' ? s.total_work_time : 0,
+            description: s.description ?? "",
+            progress: s.total_progress_percentage ?? 0,
+            assignees: (s.subtask_assignees ?? []) as any[],
+            links: (s.reference_links ?? []) as { label: string; url: string }[],
+            assignedSheets: (
+                (s.model_custom?.sheet_details || s.model_2d?.sheet_details || []).map((sh: any) => ({
+                    ...sh,
+                    name: sh.sheet_name || sh.name || "—",
+                    status: sh.current_status || sh.status || "Pending"
+                }))
+            ) as any[],
         }
-    }, [selectedSubscope, mockSubscope])
+    }, [selectedSubscope])
 
-    const [activeSheets, setActiveSheets] = useState<any[]>(subscope?.assignedSheets ?? [])
+    const formattedWorkTime = useMemo(() => {
+        const ns = subscope?.totalWorkTime ?? 0
+        const totalSeconds = Math.floor(ns / 1e9)
+        const hours = Math.floor(totalSeconds / 3600)
+        const minutes = Math.floor((totalSeconds % 3600) / 60)
+        return `${hours} Hr ${minutes} min`
+    }, [subscope?.totalWorkTime])
+
+    const [activeSheets, setActiveSheets] = useState<any[]>([])
     const [showFullDesc, setShowFullDesc] = useState(false)
     const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false)
     const [isClaimModalOpen, setIsClaimModalOpen] = useState(false)
@@ -144,31 +144,24 @@ export default function StaffSubscopeDetails() {
         setActiveSheets(prev => prev.map(s => s.id === sheetId ? { ...s, status: newStatus } : s))
     }
 
-    const [hourClaims, setHourClaims] = useState<any[]>([
-        { id: 1, date: "2025-05-12", type: "Meeting", hours: 2, status: "Approved", approvedBy: { name: "Sarah Chen", role: "Project Lead" } },
-        { id: 2, date: "2025-06-18", type: "Cultural Rehearsal", hours: 4, status: "Pending", approvedBy: { name: "--", role: "--" } },
-        { id: 3, date: "2025-06-20", type: "Leave", hours: 8, status: "Approved", approvedBy: { name: "Sarah Chen", role: "Project Lead" } },
-        { id: 4, date: "2025-06-22", type: "Other", hours: 1, status: "Pending", approvedBy: { name: "--", role: "--" } },
-        { id: 5, date: "2025-06-25", type: "Meeting", hours: 1.5, status: "Approved", approvedBy: { name: "Sarah Chen", role: "Project Lead" } },
-        { id: 6, date: "2025-06-28", type: "Cultural Rehearsal", hours: 3, status: "Pending", approvedBy: { name: "--", role: "--" } },
-    ])
-
-    const [progressUpdates, setProgressUpdates] = useState<any[]>([
-        { id: 1, date: "2025-05-10", description: "Initial modelling framework established. Coordination with structural team completed for load-bearing element placement.", author: "Ajith" },
-        { id: 2, date: "2025-06-15", description: "Site analysis conducted. Two areas in the south-west quadrant flagged for additional review before final sign-off.", author: "Ajith" },
-        { id: 3, date: "2025-06-20", description: "Coordination meeting with sub-contractors completed.", author: "Ajith" },
-        { id: 4, date: "2025-07-01", description: "Review of structural specifications with QA team.", author: "Ajith" },
-        { id: 5, date: "2025-07-10", description: "Integration with adjacent subscopes verified.", author: "Ajith" },
-    ])
-
-    const enhancedDescription = `${subscope.description}\n\nDetailed coordination with multiple stakeholders is in progress to ensure all deliverables meet the specified quality standards. Resource allocation is being actively monitored to address potential bottlenecks. The secondary review phase will incorporate feedback from sustainability and safety consulting teams.`
+    const progressUpdates = useMemo(() =>
+        progressUpdatesData.map((item: any) => ({
+            id: item.id,
+            date: item.date ? new Date(item.date).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" }) : "—",
+            description: item.update_description ?? item.description ?? "",
+            author: item.employee?.name ?? "—",
+        })), [progressUpdatesData])
 
     // ----- Claim columns -----
     const claimColumns = React.useMemo<ColumnDef<any>[]>(() => [
         {
             accessorKey: "date",
             header: "Date",
-            cell: ({ row }) => <span className="text-xs text-slate-500 font-medium">{row.original.date}</span>,
+            cell: ({ row }) => {
+                const d = row.original.date
+                const formatted = d ? new Date(d).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" }) : "—"
+                return <span className="text-xs text-slate-500 font-medium">{formatted}</span>
+            },
         },
         {
             accessorKey: "type",
@@ -186,16 +179,6 @@ export default function StaffSubscopeDetails() {
             cell: ({ row }) => (
                 <div className="py-2 min-w-[200px]">
                     <p className="text-xs text-slate-600 leading-relaxed font-medium line-clamp-2 hover:line-clamp-none transition-all cursor-help">{row.original.description || "--"}</p>
-                </div>
-            ),
-        },
-        {
-            accessorKey: "approvedBy",
-            header: "Approved By",
-            cell: ({ row }) => (
-                <div className="flex flex-col">
-                    <span className="text-xs font-bold text-slate-700">{row.original.approvedBy.name}</span>
-                    <span className="text-[10px] text-slate-400 font-medium uppercase tracking-tighter">{row.original.approvedBy.role}</span>
                 </div>
             ),
         },
@@ -222,8 +205,6 @@ export default function StaffSubscopeDetails() {
         data: hourClaims,
         columns: claimColumns,
         getCoreRowModel: getCoreRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        initialState: { pagination: { pageSize: 5 } },
     })
 
     // ----- Update columns -----
@@ -253,9 +234,18 @@ export default function StaffSubscopeDetails() {
         data: progressUpdates,
         columns: updateColumns,
         getCoreRowModel: getCoreRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        initialState: { pagination: { pageSize: 5 } },
     })
+
+    if (!subscope) {
+        return (
+            <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
+                <StaffSidebar variant="inset" />
+                <SidebarInset className="bg-white max-h-[95vh] flex items-center justify-center">
+                    <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-slate-800" />
+                </SidebarInset>
+            </SidebarProvider>
+        )
+    }
 
     return (
         <SidebarProvider style={{ "--header-height": "48px" } as React.CSSProperties}>
@@ -266,7 +256,19 @@ export default function StaffSubscopeDetails() {
                     <div className="flex w-full items-center gap-2">
                         <SidebarTrigger className="-ml-1" />
                         <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
-                        <h1 className="text-base font-semibold">Subscope Detail</h1>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <span className="cursor-pointer hover:text-primary transition-colors" onClick={() => navigate("/staff/projects")}>Projects</span>
+                            <Separator orientation="vertical" className="h-3">/</Separator>
+                            <span className="cursor-pointer hover:text-primary transition-colors" onClick={() => navigate(`/staff/project/${(selectedProject as any)?.id}`)}>
+                                {(selectedProject as any)?.projectTitle || "Project"}
+                            </span>
+                            <Separator orientation="vertical" className="h-3">/</Separator>
+                            <span className="cursor-pointer hover:text-primary transition-colors" onClick={() => navigate(`/staff/scope/${scopeId}`, { state: { projectId: (selectedProject as any)?.id } })}>
+                                {(selectedScope as any)?.scope_title || (selectedScope as any)?.title || "Scope"}
+                            </span>
+                            <Separator orientation="vertical" className="h-3">/</Separator>
+                            <span className="font-semibold text-foreground">{subscope?.name || "—"}</span>
+                        </div>
                     </div>
                 </header>
 
@@ -277,10 +279,13 @@ export default function StaffSubscopeDetails() {
                         <section className="overflow-hidden border-b border-slate-300 pb-8">
                             <div className="flex flex-col md:flex-row justify-between gap-6">
                                 <div className="flex-1">
-                                    <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 border border-teal-100">
-                                        {subscope.projectName} • {subscope.parentScope} • {subscope.type}
-                                    </span>
-                                    <h2 className="text-2xl font-bold mt-6 tracking-tight text-slate-900 leading-tight">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 border border-teal-100">
+                                            {subscope.type}
+                                        </span>
+
+                                    </div>
+                                    <h2 className="text-2xl font-bold mt-4 tracking-tight text-slate-900 leading-tight">
                                         {subscope.name}
                                     </h2>
                                     <div className="mt-3 flex items-center gap-6 text-xs text-slate-500">
@@ -290,8 +295,8 @@ export default function StaffSubscopeDetails() {
                                         </div>
                                         <div className="h-4 w-px bg-slate-200" />
                                         <div className="flex items-center gap-2">
-                                            <Clock className="h-4 w-4 text-slate-500 opacity-70" />
-                                            <span>Hours: <b className="text-slate-700">{subscope.totalHours}h</b></span>
+                                            <Target className="h-4 w-4 text-[#cf7676ff]" />
+                                            <span className="font-medium text-[#cf7676ff]">Due: {subscope.deliveryDate}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -299,152 +304,190 @@ export default function StaffSubscopeDetails() {
                                 <div className="flex items-center gap-10 pr-4">
                                     <div>
                                         <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Status</p>
-                                        <Badge className={`uppercase tracking-tighter text-[10px] ${subscope.status === "Urgent" ? "bg-red-50 text-red-600 border-red-100" : "bg-teal-50 text-teal-600 border-teal-100"}`}>
+                                        <Badge className={`uppercase tracking-tighter text-[10px] ${subscope.status === 'Urgent' ? 'bg-red-50 text-red-600 border-red-100' : 'bg-teal-50 text-teal-600 border-teal-100'}`}>
                                             {subscope.status}
                                         </Badge>
                                     </div>
                                     <div className="h-10 w-px bg-slate-200 self-center" />
                                     <div>
                                         <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Priority</p>
-                                        <Badge variant="outline" className={`uppercase tracking-tighter text-[10px] border-0 ${subscope.priority === "High" ? "text-red-400 bg-red-50/50" : subscope.priority === "Medium" ? "text-amber-400 bg-amber-50/50" : "text-teal-400 bg-teal-50/50"}`}>
+                                        <Badge variant="outline" className={`uppercase tracking-tighter text-[10px] border-0 ${subscope.priority === 'High' ? 'text-red-400 bg-red-50/50' : subscope.priority === 'Medium' ? 'text-amber-400 bg-amber-50/50' : 'text-teal-400 bg-teal-50/50'}`}>
                                             {subscope.priority}
                                         </Badge>
                                     </div>
                                 </div>
                             </div>
+                            {subscope?.description && (
 
-                            <div className="pt-4 border-t border-slate-50 mt-6">
-                                <p
-                                    className="text-sm leading-relaxed text-slate-600 whitespace-pre-wrap transition-all duration-300"
-                                    style={{
-                                        display: "-webkit-box",
-                                        WebkitBoxOrient: "vertical",
-                                        WebkitLineClamp: showFullDesc ? "unset" : 3,
-                                        overflow: "hidden",
-                                    }}
-                                >
-                                    {enhancedDescription}
-                                </p>
-                                <button
-                                    onClick={() => setShowFullDesc(!showFullDesc)}
-                                    className="mt-3 text-[11px] font-black uppercase tracking-widest text-teal-700 flex items-center gap-1 hover:text-teal-800 transition-colors"
-                                >
-                                    {showFullDesc ? "Read less" : "Read full brief"}
-                                </button>
+                                <div className="pt-4 border-t border-slate-50 mt-6">
+                                    <p
+                                        className="text-sm leading-relaxed text-slate-600 whitespace-pre-wrap transition-all duration-300"
+                                        style={{
+                                            display: "-webkit-box",
+                                            WebkitBoxOrient: "vertical",
+                                            WebkitLineClamp: showFullDesc ? "unset" : 3,
+                                            overflow: "hidden",
+                                        }}
+                                    >
+                                        {subscope.description || "No description provided."}
+                                    </p>
+                                    {subscope.description.length > 180 && (
+                                        <button
+                                            onClick={() => setShowFullDesc(!showFullDesc)}
+                                            className="mt-3 text-[11px] font-black uppercase tracking-widest text-teal-700 flex items-center gap-1 hover:text-teal-800 transition-colors"
+                                        >
+                                            {showFullDesc ? "Read less" : "Read full brief"}
+                                        </button>
+                                    )}
 
-                                {/* Assigned Sheets */}
-                                {subscope.type === "Sheet" && activeSheets.length > 0 && (
-                                    <div className="mt-6 pt-6 border-t border-slate-50">
-                                        <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-3">Assigned Sheets</h4>
-                                        <div className="space-y-2">
-                                            {activeSheets.map((sheet) => (
-                                                <div key={sheet.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg border border-slate-100 bg-slate-50/50">
-                                                    <div className="flex items-center gap-3">
-                                                        <div className="h-8 w-8 rounded bg-white border border-slate-200 flex items-center justify-center shrink-0">
-                                                            <FileText className="h-4 w-4 text-slate-400" />
+                                    {/* Assigned Sheets */}
+                                    {activeSheets.length > 0 && (
+                                        <div className="mt-6 pt-6 border-t border-slate-50">
+                                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-3">Assigned Sheets</h4>
+                                            <div className="space-y-2">
+                                                {activeSheets.map((sheet) => (
+                                                    <div key={sheet.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg border border-slate-100 bg-slate-50/50">
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="h-8 w-8 rounded bg-white border border-slate-200 flex items-center justify-center shrink-0">
+                                                                <FileText className="h-4 w-4 text-slate-400" />
+                                                            </div>
+                                                            <div>
+                                                                <p className="text-xs font-bold text-slate-700">{sheet.name}</p>
+                                                                <p className="text-[10px] font-semibold text-slate-400">${sheet.price.toLocaleString()}</p>
+                                                            </div>
                                                         </div>
-                                                        <div>
-                                                            <p className="text-xs font-bold text-slate-700">{sheet.name}</p>
-                                                            <p className="text-[10px] font-semibold text-slate-400">${sheet.price.toLocaleString()}</p>
+                                                        <div className="relative w-28">
+                                                            <select
+                                                                value={sheet.status}
+                                                                onChange={(e) => handleSheetStatusChange(sheet.id, e.target.value)}
+                                                                className={`appearance-none w-full pl-3 pr-8 py-1 rounded-full text-[9px] uppercase tracking-wider font-bold h-6 border focus:outline-none focus:ring-1 focus:ring-slate-300 cursor-pointer ${sheet.status === "Completed"
+                                                                    ? "bg-teal-50 text-teal-700 border-teal-200"
+                                                                    : sheet.status === "In Progress"
+                                                                        ? "bg-slate-100 text-slate-700 border-slate-200"
+                                                                        : "bg-amber-50 text-amber-700 border-amber-200"
+                                                                    }`}
+                                                            >
+                                                                <option value="Not Started" className="bg-white text-slate-700">Pending</option>
+                                                                <option value="In Progress" className="bg-white text-slate-700">Active</option>
+                                                                <option value="Completed" className="bg-white text-slate-700">Done</option>
+                                                            </select>
+                                                            <ChevronDown className={`absolute right-2 top-1/2 -translate-y-1/2 h-3 w-3 pointer-events-none ${sheet.status === "Completed" ? "text-teal-700" : sheet.status === "In Progress" ? "text-slate-500" : "text-amber-700"}`} />
                                                         </div>
                                                     </div>
-                                                    <div className="relative w-28">
-                                                        <select
-                                                            value={sheet.status}
-                                                            onChange={(e) => handleSheetStatusChange(sheet.id, e.target.value)}
-                                                            className={`appearance-none w-full pl-3 pr-8 py-1 rounded-full text-[9px] uppercase tracking-wider font-bold h-6 border focus:outline-none focus:ring-1 focus:ring-slate-300 cursor-pointer ${sheet.status === "Completed"
-                                                                ? "bg-teal-50 text-teal-700 border-teal-200"
-                                                                : sheet.status === "In Progress"
-                                                                    ? "bg-slate-100 text-slate-700 border-slate-200"
-                                                                    : "bg-amber-50 text-amber-700 border-amber-200"
-                                                                }`}
-                                                        >
-                                                            <option value="Not Started" className="bg-white text-slate-700">Pending</option>
-                                                            <option value="In Progress" className="bg-white text-slate-700">Active</option>
-                                                            <option value="Completed" className="bg-white text-slate-700">Done</option>
-                                                        </select>
-                                                        <ChevronDown className={`absolute right-2 top-1/2 -translate-y-1/2 h-3 w-3 pointer-events-none ${sheet.status === "Completed" ? "text-teal-700" : sheet.status === "In Progress" ? "text-slate-500" : "text-amber-700"}`} />
-                                                    </div>
-                                                </div>
-                                            ))}
+                                                ))}
+                                            </div>
                                         </div>
-                                    </div>
-                                )}
+                                    )}
 
-                                {/* Related Resources */}
-                                {subscope.links && subscope.links.length > 0 && (
-                                    <div className="mt-6 pt-6 border-t border-slate-50">
-                                        <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-3">Related Resources</h4>
-                                        <div className="flex flex-wrap gap-2 items-start">
-                                            {subscope.links.map((link: { label: string; url: string }, index: number) => (
-                                                <a
-                                                    key={index}
-                                                    href={link.url}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="inline-flex items-center gap-2 px-3 py-1 bg-gray-50 hover:bg-gray-100 text-primary rounded-full text-[10px] font-bold uppercase tracking-wider transition-colors border border-gray-200/50"
-                                                >
-                                                    {link.label}
-                                                    <ExternalLink className="h-3 w-3 opacity-50" />
-                                                </a>
-                                            ))}
+                                    {/* Related Resources */}
+                                    {subscope.links && subscope.links.length > 0 && (
+                                        <div className="mt-6 pt-6 border-t border-slate-50">
+                                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-3">Related Resources</h4>
+                                            <div className="flex flex-wrap gap-2 items-start">
+                                                {subscope.links.map((link: { label: string; url: string }, index: number) => (
+                                                    <a
+                                                        key={index}
+                                                        href={link.url}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="inline-flex items-center gap-2 px-3 py-1 bg-gray-50 hover:bg-gray-100 text-primary rounded-full text-[10px] font-bold uppercase tracking-wider transition-colors border border-gray-200/50"
+                                                    >
+                                                        {link.label}
+                                                        <ExternalLink className="h-3 w-3 opacity-50" />
+                                                    </a>
+                                                ))}
+                                            </div>
                                         </div>
-                                    </div>
-                                )}
-                            </div>
+                                    )}
+                                </div>
+                            )}
 
                             {/* Progress Bar */}
                             <div className="mt-8 space-y-2">
                                 <div className="flex justify-between items-end">
                                     <span className="text-[10px] font-black uppercase text-slate-400">Subscope Progress</span>
-                                    <span className="text-sm font-bold text-teal-700">
-                                        {Math.round((parseFloat(subscope.totalHours) / parseFloat(subscope.assignedHours)) * 100) || 0}%
-                                    </span>
+                                    <span className="text-sm font-bold text-teal-700">{subscope.progress}%</span>
                                 </div>
-                                <Progress
-                                    value={Math.round((parseFloat(subscope.totalHours) / parseFloat(subscope.assignedHours)) * 100) || 0}
-                                    className="h-1.5"
-                                />
+                                <Progress value={subscope.progress} className="h-1.5" />
                             </div>
                         </section>
 
                         {/* Status + Collaboration Cards */}
                         <div className="pt-10 flex gap-10 w-full justify-between">
                             <div className="rounded-2xl border border-slate-200 w-full p-8 shadow-sm bg-white">
-                                <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] mb-6 text-slate-400">Current Progress</h3>
+                                <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] mb-2 text-slate-400">Current Progress</h3>
                                 <div className="flex items-baseline gap-2 mb-2">
-                                    <span className="text-5xl font-black text-slate-900">{subscope.totalHours}</span>
-                                    <span className="text-xs font-bold text-slate-400 uppercase">Hours</span>
+                                    <span className="text-5xl font-black text-slate-900">{formattedWorkTime.split(' ')[0]}</span>
+                                    <span className="text-xs font-bold text-slate-400 uppercase">Hr</span>
+                                    <span className="text-2xl font-bold text-slate-900 ml-2">{formattedWorkTime.split(' ')[2]}</span>
+                                    <span className="text-xs font-bold text-slate-400 uppercase">min</span>
                                 </div>
-                                <p className="text-[10px] font-bold text-slate-400 uppercase mb-8">Logged of {subscope.assignedHours}h assigned</p>
-                                <div className="h-2 bg-slate-100 rounded-full overflow-hidden mb-4">
-                                    <div
-                                        className="h-full bg-[#74bdb6] rounded-full transition-all duration-1000"
-                                        style={{ width: `${(parseFloat(subscope.totalHours) / parseFloat(subscope.assignedHours)) * 100}%` }}
-                                    />
-                                </div>
-                                <div className="flex justify-between text-[10px] font-bold uppercase text-slate-400">
-                                    <span>Utilization</span>
-                                    <span className="text-slate-600">
-                                        {Math.round((parseFloat(subscope.totalHours) / parseFloat(subscope.assignedHours)) * 100)}%
-                                    </span>
-                                </div>
+                                <p className="text-xs font-medium text-slate-500 mt-4 leading-relaxed">Total working hours recorded for current sub-scope deliverables</p>
+
+
                             </div>
 
                             <div className="rounded-2xl border border-slate-200 p-6 w-full bg-white shadow-sm">
                                 <h3 className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-4">Collaboration</h3>
                                 <div className="flex -space-x-2">
-                                    {[1, 2, 3].map(i => (
-                                        <div key={i} className="h-10 w-10 rounded-full border-2 border-white bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-500">
-                                            {["JD", "AS", "MK"][i - 1]}
+                                    {subscope.assignees.slice(0, 4).map((assignee: any) => {
+                                        const emp = assignee.employee || {};
+                                        const initials = emp.name
+                                            ? emp.name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
+                                            : "??";
+
+                                        return (
+                                            <Popover key={assignee.employee_id}>
+                                                <PopoverTrigger asChild>
+                                                    <Avatar className="h-10 w-10 border-2 border-white cursor-pointer hover:scale-105 transition-transform">
+                                                        <AvatarImage src={emp.profilePic} alt={emp.name} />
+                                                        <AvatarFallback className="bg-slate-100 text-[10px] font-bold text-slate-500">
+                                                            {initials}
+                                                        </AvatarFallback>
+                                                    </Avatar>
+                                                </PopoverTrigger>
+                                                <PopoverContent align="start" className="w-80 p-5 shadow-xl border-slate-100">
+                                                    <div className="flex flex-col gap-3">
+                                                        <div className="flex items-start justify-between gap-4">
+                                                            <h4 className="font-bold text-slate-900 leading-tight">{emp.name}</h4>
+                                                            <Badge variant="outline" className="bg-slate-50 text-[9px] font-black uppercase text-slate-500 tracking-wider px-2 py-0.5 whitespace-nowrap border-slate-200">
+                                                                {emp.role || "MEMBER"}
+                                                            </Badge>
+                                                        </div>
+                                                        <div className="space-y-2 mt-1">
+                                                            <div className="flex items-center gap-2.5 text-[11px] text-slate-500 font-medium">
+                                                                <div className="h-7 w-7 rounded-lg bg-slate-50 flex items-center justify-center text-slate-400">
+                                                                    <Mail className="h-3.5 w-3.5" />
+                                                                </div>
+                                                                <span>{emp.email || "—"}</span>
+                                                            </div>
+                                                            <div className="flex items-center gap-2.5 text-[11px] text-slate-500 font-medium">
+                                                                <div className="h-7 w-7 rounded-lg bg-slate-50 flex items-center justify-center text-slate-400">
+                                                                    <Phone className="h-3.5 w-3.5" />
+                                                                </div>
+                                                                <span>{emp.mobile || emp.personalMobile || "—"}</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </PopoverContent>
+                                            </Popover>
+                                        );
+                                    })}
+                                    {subscope.assignees.length > 4 && (
+                                        <div className="h-10 w-10 rounded-full border-2 border-white bg-[#2f7d78] flex items-center justify-center text-[10px] font-bold text-white relative z-10">
+                                            +{subscope.assignees.length - 4}
                                         </div>
-                                    ))}
-                                    <div className="h-10 w-10 rounded-full border-2 border-white bg-[#2f7d78] flex items-center justify-center text-[10px] font-bold text-white">
-                                        +2
-                                    </div>
+                                    )}
+                                    {subscope.assignees.length === 0 && (
+                                        <div className="h-10 w-10 rounded-full border-2 border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-[10px] font-bold text-slate-400">
+                                            --
+                                        </div>
+                                    )}
                                 </div>
                                 <p className="text-xs font-medium text-slate-500 mt-4 leading-relaxed">
-                                    This subscope is currently being managed by the primary engineering team.
+                                    {subscope.assignees.length > 0
+                                        ? `This scope is currently being managed by ${subscope.assignees.length} team members.`
+                                        : "No team members are currently assigned to this scope."}
                                 </p>
                             </div>
                         </div>
@@ -479,7 +522,13 @@ export default function StaffSubscopeDetails() {
                                         ))}
                                     </TableHeader>
                                     <TableBody>
-                                        {claimTable.getRowModel().rows.length ? (
+                                        {claimsLoading ? (
+                                            <TableRow>
+                                                <TableCell colSpan={claimColumns.length} className="h-32 text-center">
+                                                    <div className="flex justify-center"><div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-slate-600" /></div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ) : claimTable.getRowModel().rows.length ? (
                                             claimTable.getRowModel().rows.map((row) => (
                                                 <TableRow key={row.id} className="group transition-colors hover:bg-slate-50 border-b border-slate-100 last:border-0">
                                                     {row.getVisibleCells().map((cell) => (
@@ -500,14 +549,14 @@ export default function StaffSubscopeDetails() {
                                 </Table>
                                 <div className="flex items-center justify-between px-4 py-4 bg-slate-50/50 border-t border-slate-100">
                                     <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
-                                        Displaying {claimTable.getFilteredRowModel().rows.length} of {hourClaims.length} records
+                                        {claimMeta.total_count} records · page {claimPage} of {claimMeta.total_pages}
                                     </div>
                                     <div className="flex items-center gap-1.5">
-                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => claimTable.setPageIndex(0)} disabled={!claimTable.getCanPreviousPage()}><IconChevronsLeft className="h-3.5 w-3.5" /></Button>
-                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => claimTable.previousPage()} disabled={!claimTable.getCanPreviousPage()}><IconChevronLeft className="h-3.5 w-3.5" /></Button>
-                                        <div className="px-3 text-[11px] font-bold text-muted-foreground">{claimTable.getState().pagination.pageIndex + 1} / {claimTable.getPageCount()}</div>
-                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => claimTable.nextPage()} disabled={!claimTable.getCanNextPage()}><IconChevronRight className="h-3.5 w-3.5" /></Button>
-                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => claimTable.setPageIndex(claimTable.getPageCount() - 1)} disabled={!claimTable.getCanNextPage()}><IconChevronsRight className="h-3.5 w-3.5" /></Button>
+                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setClaimPage(1)} disabled={claimPage <= 1 || claimsLoading}><IconChevronsLeft className="h-3.5 w-3.5" /></Button>
+                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setClaimPage(p => p - 1)} disabled={claimPage <= 1 || claimsLoading}><IconChevronLeft className="h-3.5 w-3.5" /></Button>
+                                        <div className="px-3 text-[11px] font-bold text-muted-foreground">{claimPage} / {claimMeta.total_pages}</div>
+                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setClaimPage(p => p + 1)} disabled={claimPage >= claimMeta.total_pages || claimsLoading}><IconChevronRight className="h-3.5 w-3.5" /></Button>
+                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setClaimPage(claimMeta.total_pages)} disabled={claimPage >= claimMeta.total_pages || claimsLoading}><IconChevronsRight className="h-3.5 w-3.5" /></Button>
                                     </div>
                                 </div>
                             </div>
@@ -545,7 +594,13 @@ export default function StaffSubscopeDetails() {
                                         ))}
                                     </TableHeader>
                                     <TableBody>
-                                        {updateTable.getRowModel().rows.length ? (
+                                        {updatesLoading ? (
+                                            <TableRow>
+                                                <TableCell colSpan={updateColumns.length} className="h-32 text-center">
+                                                    <div className="flex justify-center"><div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-slate-600" /></div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ) : updateTable.getRowModel().rows.length ? (
                                             updateTable.getRowModel().rows.map((row) => (
                                                 <TableRow key={row.id} className="group transition-colors hover:bg-slate-50 border-b border-slate-100 last:border-0">
                                                     {row.getVisibleCells().map((cell) => (
@@ -569,14 +624,14 @@ export default function StaffSubscopeDetails() {
                                 </Table>
                                 <div className="flex items-center justify-between px-4 py-4 bg-slate-50/50 border-t border-slate-100">
                                     <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
-                                        Displaying {updateTable.getFilteredRowModel().rows.length} of {progressUpdates.length} records
+                                        {updateMeta.total_count} records · page {updatePage} of {updateMeta.total_pages}
                                     </div>
                                     <div className="flex items-center gap-1.5">
-                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => updateTable.setPageIndex(0)} disabled={!updateTable.getCanPreviousPage()}><IconChevronsLeft className="h-3.5 w-3.5" /></Button>
-                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => updateTable.previousPage()} disabled={!updateTable.getCanPreviousPage()}><IconChevronLeft className="h-3.5 w-3.5" /></Button>
-                                        <div className="px-3 text-[11px] font-bold text-muted-foreground">{updateTable.getState().pagination.pageIndex + 1} / {updateTable.getPageCount()}</div>
-                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => updateTable.nextPage()} disabled={!updateTable.getCanNextPage()}><IconChevronRight className="h-3.5 w-3.5" /></Button>
-                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => updateTable.setPageIndex(updateTable.getPageCount() - 1)} disabled={!updateTable.getCanNextPage()}><IconChevronsRight className="h-3.5 w-3.5" /></Button>
+                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setUpdatePage(1)} disabled={updatePage <= 1 || updatesLoading}><IconChevronsLeft className="h-3.5 w-3.5" /></Button>
+                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setUpdatePage(p => p - 1)} disabled={updatePage <= 1 || updatesLoading}><IconChevronLeft className="h-3.5 w-3.5" /></Button>
+                                        <div className="px-3 text-[11px] font-bold text-muted-foreground">{updatePage} / {updateMeta.total_pages}</div>
+                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setUpdatePage(p => p + 1)} disabled={updatePage >= updateMeta.total_pages || updatesLoading}><IconChevronRight className="h-3.5 w-3.5" /></Button>
+                                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setUpdatePage(updateMeta.total_pages)} disabled={updatePage >= updateMeta.total_pages || updatesLoading}><IconChevronsRight className="h-3.5 w-3.5" /></Button>
                                     </div>
                                 </div>
                             </div>
@@ -602,15 +657,24 @@ export default function StaffSubscopeDetails() {
                                 </div>
                                 <DialogFooter>
                                     <Button variant="outline" onClick={() => setIsUpdateModalOpen(false)}>Cancel</Button>
-                                    <Button className="bg-slate-900 text-white" onClick={() => {
-                                        setProgressUpdates([{
-                                            id: Date.now(),
-                                            date: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
-                                            description: updateData.description,
-                                            author: "You",
-                                        }, ...progressUpdates])
-                                        setIsUpdateModalOpen(false)
-                                    }}>Post Update</Button>
+                                    <Button
+                                        className="bg-slate-900 text-white"
+                                        disabled={updateCreating}
+                                        onClick={async () => {
+                                            if (!id || !updateData.description.trim()) return
+                                            await dispatch(createStaffTechnicalUpdate({
+                                                subtaskId: id,
+                                                update_description: updateData.description,
+                                                date: new Date().toISOString(),
+                                            }))
+                                            setUpdatePage(1)
+                                            dispatch(fetchStaffTechnicalUpdates({ subtaskId: id, page: 1, limit: PAGE_LIMIT }))
+                                            setUpdateData({ description: "" })
+                                            setIsUpdateModalOpen(false)
+                                        }}
+                                    >
+                                        {updateCreating ? "Posting..." : "Post Update"}
+                                    </Button>
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
@@ -656,19 +720,26 @@ export default function StaffSubscopeDetails() {
                                 </div>
                                 <DialogFooter>
                                     <Button variant="outline" onClick={() => setIsClaimModalOpen(false)}>Cancel</Button>
-                                    <Button className="bg-slate-900 text-white" onClick={() => {
-                                        setHourClaims([{
-                                            id: Date.now(),
-                                            date: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
-                                            type: claimData.type,
-                                            hours: claimData.hours,
-                                            description: claimData.description,
-                                            status: "Pending",
-                                            approvedBy: { name: "--", role: "--" },
-                                        }, ...hourClaims])
-                                        setClaimData({ type: "Meeting", hours: 0, description: "" })
-                                        setIsClaimModalOpen(false)
-                                    }}>Submit Claim</Button>
+                                    <Button
+                                        className="bg-slate-900 text-white"
+                                        disabled={claimCreating}
+                                        onClick={async () => {
+                                            if (!id) return
+                                            await dispatch(createStaffClaim({
+                                                subtaskId: id,
+                                                type: claimData.type,
+                                                date: new Date().toISOString(),
+                                                hours: claimData.hours,
+                                                description: claimData.description,
+                                            }))
+                                            setClaimPage(1)
+                                            dispatch(fetchStaffClaims({ subtaskId: id, page: 1, limit: PAGE_LIMIT }))
+                                            setClaimData({ type: "Meeting", hours: 0, description: "" })
+                                            setIsClaimModalOpen(false)
+                                        }}
+                                    >
+                                        {claimCreating ? "Submitting..." : "Submit Claim"}
+                                    </Button>
                                 </DialogFooter>
                             </DialogContent>
                         </Dialog>
