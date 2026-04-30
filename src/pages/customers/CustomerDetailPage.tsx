@@ -160,7 +160,7 @@ export default function CustomerDetailPage() {
         <main className="flex flex-1 flex-col p-8 lg:p-12 max-w-350 w-full mx-auto pb-16">
 
           {/* --- Identity Section --- */}
-          <div className="grid grid-cols-1 lg:grid-cols-[160px_1fr_320px] gap-10 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-[160px_1fr_320px] gap-10 items-start ">
             <div className="flex justify-start">
               <Avatar className="h-36 w-36 rounded-2xl border border-slate-100 shadow-sm">
                 <AvatarImage src={selectedCustomer?.logo} />
@@ -224,8 +224,12 @@ export default function CustomerDetailPage() {
                 </div>
               )}
           </div>
+           {/* <p className="text-[11px] font-semibold uppercase tracking-widest text-slate-400 px-2 mt-1">Description</p>
+          <div className="px-8 py-1 text-sm text-slate-600">
+            {selectedCustomer?.description}
+          </div> */}
 
-          <Separator className="my-10 bg-slate-100" />
+          <Separator className="my-5 bg-slate-100" />
 
           {/* --- PROJECTS LIST SECTION --- */}
           <section className="space-y-4 mb-16">
@@ -403,7 +407,7 @@ export default function CustomerDetailPage() {
                       <div>
                         <Label className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1.5 block">IBS / Routing Code</Label>
                         <p className="text-sm font-mono font-bold text-slate-900 uppercase">
-                          {selectedCustomer?.bankDetails?.bsbOrRoutingCode || "—"}
+                          {selectedCustomer?.bankDetails?.ibsRoutingCode || "—"}
                         </p>
                       </div>
                       <div>
