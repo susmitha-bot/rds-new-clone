@@ -107,10 +107,11 @@ export function InvoiceDataTable<TData, TValue>({
         enableRowSelection: enableRowSelection,
         onGlobalFilterChange: setGlobalFilter,
         globalFilterFn: (row, _columnId, filterValue) => {
-            const client = (row.getValue("client") as string) || ""
-            const project = (row.getValue("project") as string) || ""
             const searchStr = filterValue.toLowerCase()
-            return client.toLowerCase().includes(searchStr) || project.toLowerCase().includes(searchStr)
+            const o = row.original as any
+            return [o.id, o.client, o.project, o.status].some(
+                (v) => v && String(v).toLowerCase().includes(searchStr)
+            )
         },
     })
 

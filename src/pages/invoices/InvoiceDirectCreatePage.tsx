@@ -12,7 +12,8 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchCompanyDetail } from "@/store/slices/companyslice"
 import { fetchCustomerById } from "@/store/slices/customerSlice"
 import { fetchProjectDetail } from "@/store/slices/projectSlice"
-import { createInvoice } from "@/store/slices/invoiceSlice"
+import { createInvoice, fetchScopeSubtaskHistory } from "@/store/slices/invoiceSlice"
+import MonthlyInvoiceCalculation, { type InvoiceCalculationRow } from "@/components/invoices/MonthlyInvoiceCalculation"
 import { toast } from "sonner"
 
 interface InvoiceItem {
@@ -37,7 +38,7 @@ const InvoiceDirectCreatePage = () => {
   const companyDetail = useAppSelector(s => s.company.companyDetail)
   const customerDetail = useAppSelector(s => s.customer.selectedCustomer)
   const projectDetail = useAppSelector(s => s.project.project)
-  const { submitting } = useAppSelector(s => s.invoice)
+  const { submitting, historyEntries, historyLoading } = useAppSelector(s => s.invoice)
   const companyLoading = useAppSelector(s => s.company.loading)
   const customerLoading = useAppSelector(s => s.customer.isInitialLoading)
   const projectLoadingDetail = useAppSelector(s => s.project.loading.project)
@@ -48,10 +49,16 @@ const InvoiceDirectCreatePage = () => {
     const { companyId, customerId, projectId } = navState ?? {}
     if (companyId) dispatch(fetchCompanyDetail(companyId))
     if (customerId) dispatch(fetchCustomerById(customerId))
-    if (projectId) dispatch(fetchProjectDetail({ id: projectId }))
+    if (projectId) {
+      dispatch(fetchProjectDetail({ id: projectId }))
+      dispatch(fetchScopeSubtaskHistory(projectId))
+    }
   }, [])
 
-  const [populated, setPopulated] = useState(false)
+  const [markedIds, setMarkedIds] = useState<Set<number | string>>(new Set())
+  const [attempted, setAttempted] = useState(false)
+  const [populatedFor, setPopulatedFor] = useState<string | null>(null)
+  const populated = populatedFor === `${navState?.companyId}-${navState?.customerId}-${navState?.projectId}`
 
   const [sender, setSender] = useState({
     companyName: '', legalName: '', addressLine1: '', addressLine2: '',
@@ -68,7 +75,7 @@ const InvoiceDirectCreatePage = () => {
 
   const [meta, setMeta] = useState({
     invoiceNo: `INV-${Date.now().toString().slice(-6)}`,
-    date: new Date().toISOString().split('T')[0],
+    issueDate: new Date().toISOString().split('T')[0],
     dueDate: '',
     period: '',
     ref: '',
@@ -80,13 +87,16 @@ const InvoiceDirectCreatePage = () => {
     { id: 1, description: '', sac: '', amount: 0 },
   ])
 
-  // Populate editable state from Redux once all three are available
+  // Populate editable state from Redux once all three match the requested IDs
   useEffect(() => {
     if (populated) return
     if (!companyDetail || !customerDetail || !projectDetail) return
+    if (String(companyDetail.id) !== navState?.companyId) return
+    if (customerDetail.id !== navState?.customerId) return
+    if (projectDetail.id !== navState?.projectId) return
 
     const addr = companyDetail.address
-    const bd = companyDetail.bankDetails
+    const bd = companyDetail.banks?.[0]
 
     setSender({
       companyName: companyDetail.name || '',
@@ -105,9 +115,9 @@ const InvoiceDirectCreatePage = () => {
     setBank({
       accountName: bd?.accountName || '',
       accountNumber: bd?.accountNumber ? `A/c ${bd.accountNumber}` : '',
-      bankName: bd?.bankName || '',
+      bankName: bd?.name || '',
       branch: bd?.branch || '',
-      ifsc: bd?.ifscOrIban ? `IFSC: ${bd.ifscOrIban}` : '',
+      ifsc: bd?.ifscCode ? `IFSC: ${bd.ifscCode}` : '',
       swift: bd?.swiftCode ? `Swift: ${bd.swiftCode}` : '',
     })
 
@@ -135,7 +145,7 @@ const InvoiceDirectCreatePage = () => {
       currency: companyDetail.currencyType || 'INR',
     }))
 
-    setPopulated(true)
+    setPopulatedFor(`${navState?.companyId}-${navState?.customerId}-${navState?.projectId}`)
   }, [companyDetail, customerDetail, projectDetail])
 
   const addItem = () => setItems(prev => [...prev, { id: Date.now(), description: '', sac: '', amount: 0 }])
@@ -143,24 +153,67 @@ const InvoiceDirectCreatePage = () => {
   const updateItem = (id: number, field: keyof InvoiceItem, value: any) =>
     setItems(prev => prev.map(i => i.id === id ? { ...i, [field]: value } : i))
 
+  // Map API scope entries (+ their subtasks) → flat InvoiceCalculationRow list
+  const safeEntries: any[] = Array.isArray(historyEntries) ? historyEntries : []
+  const n = (v: any) => { const x = Number(v); return isNaN(x) ? 0 : x }
+  const mapEntry = (e: any, idx: number, prefix = ''): InvoiceCalculationRow => {
+    const contractAmount = n(e.contract_amount ?? e.contractAmount ?? e.amount)
+    const totalPreviousClaim = n(e.previous_claim ?? e.total_previous_claim ?? e.totalPreviousClaim)
+    const currentClaim = n(e.current_claim ?? e.currentClaim)
+    const balance = n(e.balance ?? (contractAmount - totalPreviousClaim - currentClaim))
+    return {
+      id: e.sl_no ?? e.slNo ?? e.scope_id ?? e.subtask_id ?? e.id ?? `${prefix}${idx + 1}`,
+      packageDescription: String(e.title ?? e.package_description ?? e.packageDescription ?? e.name ?? ''),
+      contractAmount,
+      totalCompletionPercent: n(e.total_completion ?? e.total_completion_percent ?? e.totalCompletionPercent ?? e.progress),
+      totalPreviousClaim,
+      currentClaim,
+      balance,
+      remarks: String(e.remarks ?? ''),
+    }
+  }
+  const calcRows: InvoiceCalculationRow[] = safeEntries.flatMap((e: any, idx: number) => {
+    const parent = mapEntry(e, idx)
+    const subtasks: InvoiceCalculationRow[] = Array.isArray(e.subtasks)
+      ? e.subtasks.map((s: any, si: number) => mapEntry(s, si, `${idx + 1}.`))
+      : []
+    return [parent, ...subtasks]
+  })
+
   const total = items.reduce((s, i) => s + Number(i.amount), 0)
   const sym = getCurrencySymbol(meta.currency)
 
   const handleSave = async () => {
+    setAttempted(true)
+    if (!meta.issueDate) {
+      toast.error('Invoice date is required.')
+      return
+    }
+    if (!meta.dueDate) {
+      toast.error('Invoice due date is required.')
+      return
+    }
     if (items.every(i => !i.description)) {
       toast.error('Add at least one line item.')
       return
     }
+    const toISO = (d: string) => d ? new Date(d).toISOString().replace(/\.\d{3}Z$/, 'Z').replace(/T\d{2}:\d{2}:\d{2}Z$/, 'T00:00:00Z') : d
     const payload = {
-      companyId: navState?.companyId,
-      customerId: navState?.customerId,
       projectId: navState?.projectId,
-      sender,
-      client,
-      meta,
-      bank,
+      issueDate: toISO(meta.issueDate),
+      dueDate: toISO(meta.dueDate),
+      notes: meta.ref || '',
       items: items.map(({ description, sac, amount }) => ({ description, sac, amount: Number(amount) })),
-      total,
+      historyEntries: safeEntries.map((scope: any) => ({
+        ...scope,
+        marked: markedIds.has(scope.scope_id ?? scope.id),
+        subtasks: Array.isArray(scope.subtasks)
+          ? scope.subtasks.map((sub: any) => ({
+              ...sub,
+              marked: markedIds.has(sub.subtask_id ?? sub.id),
+            }))
+          : [],
+      })),
     }
     const result = await dispatch(createInvoice(payload))
     if (createInvoice.fulfilled.match(result)) {
@@ -273,10 +326,10 @@ const InvoiceDirectCreatePage = () => {
 
                 <div className="w-1/2 p-2 grid grid-cols-[120px_1fr] gap-x-2 gap-y-1 content-start text-xs">
                   <span>Invoice Date :</span>
-                  <input type="date" className={`${inputBase} text-right`} value={meta.date} onChange={e => setMeta({ ...meta, date: e.target.value })} />
+                  <input type="date" className={`${inputBase} text-right${attempted && !meta.issueDate ? ' border border-red-500 rounded' : ''}`} value={meta.issueDate} onChange={e => setMeta({ ...meta, issueDate: e.target.value })} />
 
                   <span>Invoice Due date :</span>
-                  <input type="date" className={`${inputBase} text-right`} value={meta.dueDate} onChange={e => setMeta({ ...meta, dueDate: e.target.value })} />
+                  <input type="date" className={`${inputBase} text-right${attempted && !meta.dueDate ? ' border border-red-500 rounded' : ''}`} value={meta.dueDate} onChange={e => setMeta({ ...meta, dueDate: e.target.value })} />
 
                   <span>Invoice Period :</span>
                   <input className={`${inputBase} text-right`} value={meta.period} onChange={e => setMeta({ ...meta, period: e.target.value })} placeholder="01-01-2025 to 31-01-2025" />
@@ -412,6 +465,22 @@ const InvoiceDirectCreatePage = () => {
                 </div>
               </div>
             </div>
+          </div>
+
+          {/* CALCULATION TABLE */}
+          <div className="w-[210mm] mt-2">
+            <div className="flex items-center gap-3 mb-1 px-1">
+              <div className="flex-1 h-px bg-slate-300" />
+              <span className="text-xs font-bold uppercase tracking-widest text-slate-500">Price Breakdown & Calculations</span>
+              <div className="flex-1 h-px bg-slate-300" />
+            </div>
+            <MonthlyInvoiceCalculation
+              isEditable
+              loading={historyLoading}
+              initialRows={historyLoading ? undefined : calcRows}
+              defaultCurrency={meta.currency}
+              onMarkedChange={setMarkedIds}
+            />
           </div>
 
           {/* FLOATING ACTION BUTTONS */}

@@ -88,8 +88,7 @@ export default function SubscopeDetailPage() {
 
   const [activeTab, setActiveTab] = useState("Pending")
 
-  const subscopes = useAppSelector((state) => state.subscope.subscopes)
-  const { selectedSubscope: currentSubscope, sheets, sheetsLoading, subscopeSheetStatuses } = useAppSelector((state) => state.subscope)
+  const { selectedSubscope: currentSubscope, sheets, subscopeSheetStatuses } = useAppSelector((state) => state.subscope)
   const { selectedScope, technicalUpdates, technicalUpdatesLoading, activityClaims, activityClaimsLoading, progressUpdates, progressUpdatesLoading, progressUpdatesMeta } = useAppSelector(
     (state) => state.scope
   )
