@@ -25,6 +25,7 @@ import activityReducer from "./slices/activitySlice";
 import staffProjectReducer from "./slices/staffProjectSlice";
 import staffScopeReducer from "./slices/staffScopeSlice";
 import staffSubscopeReducer from "./slices/staffSubscopeSlice";
+import staffActivityReducer from "./slices/staffActivitySlice";
 
 const authPersistConfig = {
   key: "auth",
@@ -56,6 +57,7 @@ const rootReducer = combineReducers({
   staffProject: staffProjectReducer,
   staffScope: staffScopeReducer,
   staffSubscope: staffSubscopeReducer,
+  staffActivity: staffActivityReducer,
 });
 
 export const store = configureStore({
