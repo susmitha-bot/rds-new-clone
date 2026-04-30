@@ -21,7 +21,7 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
     const [accountName, setAccountName] = useState("")
     const [bankName, setBankName] = useState("")
     const [accountNumber, setAccountNumber] = useState("")
-    const [bsbOrRoutingCode, setBsbOrRoutingCode] = useState("")
+    const [ibsRoutingCode, setibsRoutingCode] = useState("")
     const [ifscCode, setIfscCode] = useState("")
     const [swiftCode, setSwiftCode] = useState("")
     const [taxId, setTaxId] = useState("")
@@ -30,7 +30,7 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
         setAccountName(data.bankDetails?.accountName || "")
         setBankName(data.bankDetails?.bankName || "")
         setAccountNumber(data.bankDetails?.accountNumber || "")
-        setBsbOrRoutingCode(data.bankDetails?.bsbOrRoutingCode || "")
+        setibsRoutingCode(data.bankDetails?.ibsRoutingCode || "")
         setIfscCode(data.bankDetails?.swiftOrIfscCode || "")
         setSwiftCode(data.bankDetails?.swiftCode || "")
         setTaxId(data.bankDetails?.taxId || "")
@@ -44,7 +44,7 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
                 setAccountName("")
                 setBankName("")
                 setAccountNumber("")
-                setBsbOrRoutingCode("")
+                setibsRoutingCode("")
                 setIfscCode("")
                 setSwiftCode("")
                 setTaxId("")
@@ -57,9 +57,9 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
             accountName,
             bankName,
             accountNumber,
-            bsbOrRoutingCode,
+            ibsRoutingCode: ibsRoutingCode,
             ifscCode,
-            // swiftCode: swiftCode, // Currently no need to include in payload
+            swiftCode: swiftCode, // Currently no need to include in payload
             taxId
         }
 
@@ -163,8 +163,8 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
                             <div className="space-y-1">
                                 <Label className="text-[10px] uppercase font-bold text-slate-500">IBS / Routing Code</Label>
                                 <Input
-                                    value={bsbOrRoutingCode}
-                                    onChange={e => setBsbOrRoutingCode(e.target.value)}
+                                    value={ibsRoutingCode}
+                                    onChange={e => setibsRoutingCode(e.target.value)}
                                     className="h-11 rounded-xl"
                                     placeholder="Enter IBS/Routing"
                                 />

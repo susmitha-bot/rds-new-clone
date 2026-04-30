@@ -46,7 +46,7 @@ const CustomerCreationForm = ({
     bankName: "",
     accountName: "",
     accountNumber: "",
-    bsbOrRoutingCode: "",
+    ibsRoutingCode: "",
     swiftCode: "",
     ifscCode: "",
     taxId: ""
@@ -81,7 +81,7 @@ const CustomerCreationForm = ({
   const handleSubmit = async () => {
     const bankFields = [
       form.bankName, form.accountName, form.accountNumber,
-      form.bsbOrRoutingCode, form.ifscCode, form.swiftCode, form.taxId,
+      form.ibsRoutingCode, form.ifscCode, form.swiftCode, form.taxId,
     ]
     const hasBankData = bankFields.some(v => v?.trim())
 
@@ -103,8 +103,9 @@ const CustomerCreationForm = ({
             bankName: form.bankName,
             accountName: form.accountName,
             accountNumber: form.accountNumber,
-            bsbOrRoutingCode: form.bsbOrRoutingCode,
+            ibsRoutingCode: form.ibsRoutingCode,
             swiftOrIfscCode: form.ifscCode,
+            swiftCode: form.swiftCode,
             taxId: form.taxId,
           }
         : {},
@@ -341,7 +342,7 @@ const CustomerCreationForm = ({
               </div>
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-bold text-slate-500">IBS / Routing Code</Label>
-                <Input onChange={(e) => handleChange("bsbOrRoutingCode", e.target.value)} placeholder="000-000" className="h-11 rounded-xl" />
+                <Input onChange={(e) => handleChange("ibsRoutingCode", e.target.value)} placeholder="000-000" className="h-11 rounded-xl" />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-bold text-slate-500">IFSC Code</Label>
