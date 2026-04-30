@@ -1,13 +1,19 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { toast } from "sonner"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchProgressInvoices } from "@/store/slices/invoiceSlice"
+import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, fetchIndianInvoices } from "@/store/slices/invoiceSlice"
 import { Separator } from "@/components/ui/separator"
 import {
   Download, FileSpreadsheet, X, ZoomIn, ZoomOut, Maximize, Printer, Upload, Loader2,
-  MoreVertical, XCircle, AlertCircle
+  MoreVertical, XCircle, AlertCircle, Building2, Users, FolderOpen
 } from "lucide-react"
+import { fetchCompanyList } from "@/store/slices/companyslice"
+import { fetchCustomerList } from "@/store/slices/customerSlice"
+import { fetchProjects } from "@/store/slices/projectSlice"
+import { fetchBankList } from "@/store/slices/bankslice"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Document, Page, pdfjs } from 'react-pdf'
 import 'react-pdf/dist/Page/AnnotationLayer.css'
 import 'react-pdf/dist/Page/TextLayer.css'
@@ -24,7 +30,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 import UaeInvoicePreview from "@/components/invoices/UaeInvoicePreview"
 import IndiaInvoicePreview from "@/components/invoices/IndiaInvoicePreview"
-import { initialBanks } from "@/pages/banks/data"
 import { StatusBadge } from "@/components/ui/status-badge"
 import RdsToRdsInvoicePreview from "@/components/invoices/RdsToRdsInvoicePreview"
 import { InvoiceDataTable } from "@/components/invoices/InvoiceDataTable"
@@ -47,14 +52,61 @@ const fmtCurrencyBase = (val: number, currency: string) => {
 const InvoiceDashboard = () => {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
-  const { progressInvoices, progressInvoicesLoading, progressInvoicesMeta } = useAppSelector((state) => state.invoice)
+  const { progressInvoices, progressInvoicesLoading, progressInvoicesMeta, issuedInvoices: rawIssuedInvoices, issuedLoading, issuedMeta, indianInvoices: rawIndianInvoices, indianInvoicesLoading, indianInvoicesMeta, paymentSubmitting } = useAppSelector((state) => state.invoice)
 
   const [requestsPage, setRequestsPage] = useState(1)
   const [requestsLimit, setRequestsLimit] = useState(10)
+  const [issuedPage, setIssuedPage] = useState(1)
+  const [issuedLimit, setIssuedLimit] = useState(10)
+  const [indianPage, setIndianPage] = useState(1)
+  const [indianLimit, setIndianLimit] = useState(10)
 
   useEffect(() => {
     dispatch(fetchProgressInvoices({ page: requestsPage, limit: requestsLimit }))
   }, [dispatch, requestsPage, requestsLimit])
+
+  useEffect(() => {
+    dispatch(fetchIssuedInvoices({ page: issuedPage, limit: issuedLimit }))
+  }, [dispatch, issuedPage, issuedLimit])
+
+  useEffect(() => {
+    dispatch(fetchIndianInvoices({ page: indianPage, limit: indianLimit }))
+  }, [dispatch, indianPage, indianLimit])
+
+  // ── Redux selectors for dialog selects ───────────────────────────────────
+  const { companies, loading: companyLoading } = useAppSelector((s) => s.company)
+  const { customers, loading: customerLoading } = useAppSelector((s) => s.customer)
+  const { projects, loading: projectLoading } = useAppSelector((s) => s.project)
+  const { banks, loading: banksLoading } = useAppSelector((s) => s.bank)
+
+  useEffect(() => {
+    dispatch(fetchBankList({}))
+  }, [dispatch])
+
+  // ── Create Invoice Dialog ─────────────────────────────────────────────────
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
+  const [createForm, setCreateForm] = useState({ companyId: "", customerId: "", projectId: "" })
+
+  const canProceed = createForm.companyId && createForm.customerId && createForm.projectId
+
+  const openCreateDialog = () => {
+    setCreateForm({ companyId: "", customerId: "", projectId: "" })
+    setIsCreateDialogOpen(true)
+    dispatch(fetchCompanyList({ page: 1, limit: 100 }))
+    dispatch(fetchCustomerList({ page: 1, limit: 100 }))
+    dispatch(fetchProjects({ page: 1, limit: 100 }))
+  }
+
+  const handleProceed = () => {
+    setIsCreateDialogOpen(false)
+    navigate("/invoice/direct-create", {
+      state: {
+        companyId: createForm.companyId,
+        customerId: Number(createForm.customerId),
+        projectId: Number(createForm.projectId),
+      },
+    })
+  }
 
   /*
     State for Active Tab
@@ -79,25 +131,58 @@ const InvoiceDashboard = () => {
   };
 
 
-  const [issuedInvoices, setIssuedInvoices] = useState([
-    { id: "RDS-KPT-MLC-001", client: "Kapitol Group", project: "MLC Sports Precinct", claimedAmount: 12500, deductionAmount: 0, deductionPercent: 0, receivedAmount: 12500, currency: "AUD", issuedDate: "2024-01-10", dueDate: "2024-02-10", status: "Paid" },
-    { id: "RDS-MPX-WSA-002", client: "Multiplex", project: "Western Sydney Airport", claimedAmount: 45000, deductionAmount: 4500, deductionPercent: 10, receivedAmount: 0, currency: "AUD", issuedDate: "2023-12-01", dueDate: "2024-01-01", status: "Overdue" },
-    { id: "RDS-ALC-ONE-003", client: "ALEC", project: "One Za'abeel", claimedAmount: 32000, deductionAmount: 3200, deductionPercent: 10, receivedAmount: 15000, currency: "AED", issuedDate: "2024-01-15", dueDate: "2024-02-15", status: "Issued" },
-    { id: "RDS-EMR-DHE-004", client: "Emaar Properties", project: "Dubai Hills Estate", claimedAmount: 85000, deductionAmount: 5000, deductionPercent: 5.8, receivedAmount: 0, currency: "AED", issuedDate: "2024-02-01", dueDate: "2024-03-01", status: "Pending" },
-    { id: "RDS-LND-MLQ-005", client: "Lendlease", project: "Melbourne Quarter", claimedAmount: 112000, deductionAmount: 0, deductionPercent: 0, receivedAmount: 50000, currency: "AUD", issuedDate: "2024-01-20", dueDate: "2024-02-20", status: "Partially Paid" },
-    { id: "RDS-DLF-CCG-006", client: "DLF Limited", project: "Cyber City Gurugram", claimedAmount: 250000, deductionAmount: 25000, deductionPercent: 10, receivedAmount: 0, currency: "INR", issuedDate: "2023-11-15", dueDate: "2023-12-15", status: "Rejected" },
-  ] as { id: string; client: string; project: string; claimedAmount: number; deductionAmount: number; deductionPercent: number; receivedAmount: number; currency: string; issuedDate: string; dueDate: string; status: string }[])
+  // Optimistic local overrides for payment/cancel actions (keyed by invoice id)
+  const [issuedOverrides, setIssuedOverrides] = useState<Record<string, Partial<{ receivedAmount: number; currency: string; status: string }>>>({})
 
-  const indianInvoices = issuedInvoices
-    .filter(inv => inv.currency === "AUD")
-    .map(inv => ({
-      ...inv,
-      id: `IND-${inv.id}`,
-      claimedAmount: Math.round(inv.claimedAmount * 0.85),
-      receivedAmount: Math.round(inv.receivedAmount * 0.85),
-      deductionAmount: Math.round(inv.deductionAmount * 0.85),
-      currency: "INR" // Showing in INR as requested/implied for Indian invoices
-    }))
+  // Normalize API response fields → shape expected by issuedColumns
+  const fmtDate = (d: any) => {
+    if (!d) return ''
+    const s = typeof d === 'object' ? '' : String(d)
+    return s.split('T')[0]
+  }
+  // Safely extract a primitive string from a value that might be an object
+  const str = (v: any, ...fallbacks: any[]): string => {
+    for (const candidate of [v, ...fallbacks]) {
+      if (candidate === null || candidate === undefined) continue
+      if (typeof candidate === 'object') continue
+      return String(candidate)
+    }
+    // last resort: try nested object fields
+    for (const candidate of [v, ...fallbacks]) {
+      if (candidate && typeof candidate === 'object') {
+        const pick = candidate.orgName ?? candidate.name ?? candidate.title ?? candidate.projectTitle ?? candidate.label
+        if (pick !== undefined) return String(pick)
+      }
+    }
+    return ''
+  }
+  const issuedInvoices = (Array.isArray(rawIssuedInvoices) ? rawIssuedInvoices : []).map((inv: any) => ({
+    id: str(inv.id, inv.invoice_id, inv.invoiceId),
+    client: str(inv.client, inv.customer_name, inv.customerName, inv.customer),
+    project: str(inv.project, inv.project_name, inv.projectName, inv.project_title, inv.projectTitle),
+    claimedAmount: Number(inv.claimedAmount ?? inv.claimed_amount ?? inv.total ?? inv.amount ?? 0) || 0,
+    deductionAmount: Number(inv.deductionAmount ?? inv.deduction_amount ?? 0) || 0,
+    deductionPercent: Number(inv.deductionPercent ?? inv.deduction_percent ?? 0) || 0,
+    receivedAmount: Number(inv.receivedAmount ?? inv.received_amount ?? 0) || 0,
+    currency: str(inv.currency, inv.currencyType) || 'INR',
+    issuedDate: fmtDate(inv.issuedDate ?? inv.issued_date ?? inv.issue_date ?? inv.issueDate),
+    dueDate: fmtDate(inv.dueDate ?? inv.due_date),
+    status: str(inv.status) || 'Issued',
+  })).map((inv: any) => ({ ...inv, ...issuedOverrides[inv.id] }))
+
+  const indianInvoices = (rawIndianInvoices ?? []).map((inv: any) => ({
+    id: str(inv.id ?? inv.invoice_id) || '—',
+    client: str(inv.client ?? inv.clientName ?? inv.client_name) || '—',
+    project: str(inv.project ?? inv.projectName ?? inv.project_name) || '—',
+    status: str(inv.status) || 'Issued',
+    claimedAmount: Number(inv.claimedAmount ?? inv.claimed_amount ?? 0) || 0,
+    deductionAmount: Number(inv.deductionAmount ?? inv.deduction_amount ?? 0) || 0,
+    deductionPercent: Number(inv.deductionPercent ?? inv.deduction_percent ?? 0) || 0,
+    receivedAmount: Number(inv.receivedAmount ?? inv.received_amount ?? 0) || 0,
+    currency: str(inv.currency ?? inv.currencyType) || 'INR',
+    issuedDate: fmtDate(inv.issuedDate ?? inv.issued_date ?? inv.issue_date ?? inv.issueDate),
+    dueDate: fmtDate(inv.dueDate ?? inv.due_date),
+  }))
 
   const [rdsToRdsInvoices] = useState([
     { id: "RDS-UAE-INT-001", client: "RDS UAE", project: "Inter-company Transfer", amount: 5000, currency: "AED", issuedDate: "2024-02-01", dueDate: "2024-03-01", status: "Issued" },
@@ -113,7 +198,7 @@ const InvoiceDashboard = () => {
   // ── Payment Modal ─────────────────────────────────────────────────────────
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
   const [paymentTargetId, setPaymentTargetId] = useState<string | null>(null)
-  const [paymentType, setPaymentType] = useState<"Paid" | "Partially Paid">("Paid")
+  const [paymentType, setPaymentType] = useState<"Fully Paid" | "Partially Paid">("Fully Paid")
   const [paymentForm, setPaymentForm] = useState({
     transactionId: "",
     bankName: "",
@@ -127,7 +212,7 @@ const InvoiceDashboard = () => {
   const [cancelTargetId, setCancelTargetId] = useState<string | null>(null)
   const [cancelReason, setCancelReason] = useState("")
 
-  const openPaymentModal = (id: string, type: "Paid" | "Partially Paid") => {
+  const openPaymentModal = (id: string, type: "Fully Paid" | "Partially Paid") => {
     setPaymentTargetId(id)
     setPaymentType(type)
     const inv = issuedInvoices.find(i => i.id === id) || rdsToRdsInvoices.find(i => i.id === id) || receivedInvoices.find(i => i.id === id)
@@ -143,36 +228,48 @@ const InvoiceDashboard = () => {
     setOpenMenuId(null)
   }
 
-  const handlePaymentSubmit = () => {
+  const handlePaymentSubmit = async () => {
     if (!paymentTargetId) return
     const paymentVal = parseFloat(paymentForm.paymentAmount) || 0
+    const toISO = (d: string) => d ? `${d}T00:00:00Z` : ''
 
-    setIssuedInvoices(prev =>
-      prev.map(inv => {
-        if (inv.id === paymentTargetId) {
-          const newReceived = inv.receivedAmount + paymentVal;
-          // check if fully paid based on net receivable
-          const netReceivable = inv.claimedAmount - inv.deductionAmount
-          const newStatus = paymentType === "Paid" || newReceived >= netReceivable ? "Paid" : "Partially Paid"
+    const result = await dispatch(recordInvoicePayment({
+      invoiceId: paymentTargetId,
+      payload: {
+        paymentType,
+        transactionId: paymentForm.transactionId,
+        bankName: paymentForm.bankName,
+        paymentAmount: paymentVal,
+        paymentDate: toISO(paymentForm.paymentDate),
+      },
+    }))
 
-          return {
-            ...inv,
-            receivedAmount: newReceived,
-            currency: paymentForm.currency,
-            status: newStatus
-          }
-        }
-        return inv
-      })
-    )
-    setIsPaymentModalOpen(false)
+    if (recordInvoicePayment.fulfilled.match(result)) {
+      // optimistic local update so UI reflects immediately without re-fetch
+      const inv = issuedInvoices.find(i => i.id === paymentTargetId)
+      if (inv) {
+        const newReceived = inv.receivedAmount + paymentVal
+        const netReceivable = inv.claimedAmount - inv.deductionAmount
+        const newStatus = paymentType === "Fully Paid" || newReceived >= netReceivable ? "Fully Paid" : "Partially Paid"
+        setIssuedOverrides(prev => ({
+          ...prev,
+          [paymentTargetId]: { ...prev[paymentTargetId], receivedAmount: newReceived, status: newStatus },
+        }))
+      }
+      toast.success("Payment recorded successfully.")
+      setIsPaymentModalOpen(false)
+      dispatch(fetchIssuedInvoices({ page: issuedPage, limit: issuedLimit }))
+    } else {
+      toast.error((result.payload as string) || "Failed to record payment.")
+    }
   }
 
   const handleCancelSubmit = () => {
     if (!cancelTargetId) return
-    setIssuedInvoices(prev =>
-      prev.map(inv => inv.id === cancelTargetId ? { ...inv, status: "Rejected" } : inv)
-    )
+    setIssuedOverrides(prev => ({
+      ...prev,
+      [cancelTargetId]: { ...prev[cancelTargetId], status: "Rejected" },
+    }))
     setIsCancelModalOpen(false)
   }
 
@@ -370,16 +467,17 @@ const InvoiceDashboard = () => {
       header: "Invoice",
       cell: ({ row }) => {
         const inv = row.original
+        const idStr = String(inv.id ?? '')
         return (
           <div className="flex flex-col">
             <span
               className="text-xs font-bold text-slate-900 cursor-pointer hover:text-teal-600 hover:underline"
-              onClick={() => navigate(`/invoice/${inv.id.replace('IND-', '')}`)}
+              onClick={() => navigate(`/invoice/${idStr.replace('IND-', '')}`)}
             >
-              {inv.id}
+              {idStr || '—'}
             </span>
-            <span className="text-[10px] text-slate-400">Issued: {inv.issuedDate}</span>
-            <span className="text-[10px] text-slate-400">Due: {inv.dueDate}</span>
+            <span className="text-[10px] text-slate-400">Issued: {inv.issuedDate || '—'}</span>
+            <span className="text-[10px] text-slate-400">Due: {inv.dueDate || '—'}</span>
           </div>
         )
       }
@@ -419,7 +517,7 @@ const InvoiceDashboard = () => {
         <span className="text-xs font-semibold text-slate-600">
           {row.original.deductionAmount > 0
             ? `${fmtCurrencyBase(row.original.deductionAmount, row.original.currency)} (${row.original.deductionPercent}%)`
-            : "—"}
+            : "N/A"}
         </span>
       ),
     },
@@ -462,7 +560,7 @@ const InvoiceDashboard = () => {
               variant="ghost"
               size="sm"
               disabled={inv.status === 'Paid' || inv.status === 'Rejected'}
-              onClick={() => openPaymentModal(inv.id, 'Paid')}
+              onClick={() => openPaymentModal(inv.id, 'Fully Paid')}
               className="text-[11px] font-bold text-emerald-600/80 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
             >
               Mark as Paid
@@ -673,7 +771,7 @@ const InvoiceDashboard = () => {
       title: "Status",
       type: "select" as const,
       options: [
-        { label: "Paid", value: "Paid" },
+        { label: "Fully Paid", value: "Fully Paid" },
         { label: "Pending", value: "Pending" },
         { label: "Overdue", value: "Overdue" },
         { label: "Partially Paid", value: "Partially Paid" },
@@ -761,8 +859,8 @@ const InvoiceDashboard = () => {
                     <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create InVoice
                   </Button>
                 ) : (
-                  <Button variant="outline" onClick={() => navigate('/invoice/create')} className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm">
-                    <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create InVoice
+                  <Button variant="outline" onClick={openCreateDialog} className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm">
+                    <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create Invoice
                   </Button>
                 )}
               </div>
@@ -773,7 +871,7 @@ const InvoiceDashboard = () => {
             {!isSelectingInvoices && (
               <TabsList className="bg-slate-200/50 p-1 w-full justify-start h-auto flex flex-wrap gap-1 max-w-5xl shrink-0">
                 <TabsTrigger value="issued" className="text-xs font-bold px-6">ISSUED INVOICES ({issuedInvoices.length})</TabsTrigger>
-                <TabsTrigger value="indian-invoices" className="text-xs font-bold px-6 uppercase">Indian Invoices ({indianInvoices.length})</TabsTrigger>
+                <TabsTrigger value="indian-invoices" className="text-xs font-bold px-6 uppercase">Indian Invoices ({indianInvoicesMeta.total_count || indianInvoices.length})</TabsTrigger>
                 <TabsTrigger value="requests" className="text-xs font-bold px-6">PM REQUESTS ({progressInvoices.length})</TabsTrigger>
                 <TabsTrigger value="rds-to-rds" className="text-xs font-bold px-6">RDS TO RDS ({rdsToRdsInvoices.length})</TabsTrigger>
                 <TabsTrigger value="received" className="text-xs font-bold px-6">RECEIVED INVOICES ({receivedInvoices.length})</TabsTrigger>
@@ -805,17 +903,37 @@ const InvoiceDashboard = () => {
             </TabsContent>
 
             <TabsContent value="issued" className="mt-4 flex-1 flex flex-col min-h-0">
-              <InvoiceDataTable
-                columns={issuedColumns}
-                data={issuedInvoices}
-                filterCategories={statusFilterCategories}
-                placeholder="No issued invoices found."
-                enableRowSelection={true}
-                onPrint={(rows) => console.log('Print', rows)}
-              />
+              {issuedLoading ? (
+                <div className="flex flex-1 items-center justify-center py-20">
+                  <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+                </div>
+              ) : (
+                <InvoiceDataTable
+                  columns={issuedColumns}
+                  data={issuedInvoices}
+                  filterCategories={statusFilterCategories}
+                  placeholder="No issued invoices found."
+                  enableRowSelection={true}
+                  onPrint={(rows) => console.log('Print', rows)}
+                  serverSide={true}
+                  serverPage={issuedMeta.page}
+                  serverPageSize={issuedMeta.limit}
+                  serverPageCount={issuedMeta.total_pages}
+                  serverTotalCount={issuedMeta.total_count}
+                  onServerPageChange={(page, limit) => {
+                    setIssuedPage(page)
+                    setIssuedLimit(limit)
+                  }}
+                />
+              )}
             </TabsContent>
 
             <TabsContent value="indian-invoices" className="mt-4 flex-1 flex flex-col min-h-0">
+              {indianInvoicesLoading ? (
+                <div className="flex flex-1 items-center justify-center py-20">
+                  <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+                </div>
+              ) : null}
               {isSelectingInvoices && (
                 <div className="mb-4 flex items-center justify-between p-3 bg-teal-50 border border-teal-100 rounded-lg animate-in fade-in slide-in-from-top-2">
                   <div className="flex items-center gap-3">
@@ -844,15 +962,26 @@ const InvoiceDashboard = () => {
                   </div>
                 </div>
               )}
-              <InvoiceDataTable
-                columns={indianInvoicesColumns}
-                data={indianInvoices}
-                filterCategories={statusFilterCategories}
-                placeholder="No Indian invoices found."
-                enableRowSelection={isSelectingInvoices}
-                onPrint={isSelectingInvoices ? handleContinueToCreateRds : undefined}
-                customActionLabel={isSelectingInvoices ? "Continue with Selected" : undefined}
-              />
+              {!indianInvoicesLoading && (
+                <InvoiceDataTable
+                  columns={indianInvoicesColumns}
+                  data={indianInvoices}
+                  filterCategories={statusFilterCategories}
+                  placeholder="No Indian invoices found."
+                  enableRowSelection={isSelectingInvoices}
+                  onPrint={isSelectingInvoices ? handleContinueToCreateRds : undefined}
+                  customActionLabel={isSelectingInvoices ? "Continue with Selected" : undefined}
+                  serverSide={true}
+                  serverPage={indianInvoicesMeta.page}
+                  serverPageSize={indianInvoicesMeta.limit}
+                  serverPageCount={indianInvoicesMeta.total_pages}
+                  serverTotalCount={indianInvoicesMeta.total_count}
+                  onServerPageChange={(page, limit) => {
+                    setIndianPage(page)
+                    setIndianLimit(limit)
+                  }}
+                />
+              )}
             </TabsContent>
 
             <TabsContent value="rds-to-rds" className="mt-4 flex-1 flex flex-col min-h-0">
@@ -1150,9 +1279,9 @@ const InvoiceDashboard = () => {
                   <input
                     type="radio"
                     name="paymentType"
-                    value="Paid"
-                    checked={paymentType === 'Paid'}
-                    onChange={() => setPaymentType('Paid')}
+                    value="Fully Paid"
+                    checked={paymentType === 'Fully Paid'}
+                    onChange={() => setPaymentType('Fully Paid')}
                     className="accent-emerald-600 w-4 h-4"
                   />
                   Fully Paid
@@ -1192,7 +1321,12 @@ const InvoiceDashboard = () => {
                         <SelectValue placeholder="Select a bank" />
                       </SelectTrigger>
                       <SelectContent>
-                        {initialBanks.map(b => (
+                        {banksLoading && (
+                          <div className="flex items-center justify-center py-3">
+                            <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
+                          </div>
+                        )}
+                        {!banksLoading && banks.map(b => (
                           <SelectItem key={b.id} value={b.name} className="text-xs">
                             {b.name} - {b.accountNumber} ({b.branch})
                           </SelectItem>
@@ -1204,26 +1338,22 @@ const InvoiceDashboard = () => {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <label className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Payment Amount</label>
-                    <div className="relative flex items-center">
-                      <Select
+                    <div className="flex h-[34px] border border-slate-200 rounded-lg bg-slate-50 focus-within:border-slate-400 focus-within:bg-white transition-colors">
+                      <select
                         value={paymentForm.currency}
-                        onValueChange={(value) => setPaymentForm({ ...paymentForm, currency: value })}
+                        onChange={(e) => setPaymentForm({ ...paymentForm, currency: e.target.value })}
+                        className="w-[68px] shrink-0 text-xs font-bold bg-transparent border-none outline-none border-r border-slate-200 px-2 cursor-pointer"
                       >
-                        <SelectTrigger className="absolute left-0 w-[72px] text-[11px] font-bold border-none bg-transparent shadow-none focus:ring-0 pl-3">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="AUD" className="text-xs font-bold">AUD</SelectItem>
-                          <SelectItem value="USD" className="text-xs font-bold">USD</SelectItem>
-                          <SelectItem value="EUR" className="text-xs font-bold">EUR</SelectItem>
-                          <SelectItem value="AED" className="text-xs font-bold">AED</SelectItem>
-                          <SelectItem value="INR" className="text-xs font-bold">INR</SelectItem>
-                        </SelectContent>
-                      </Select>
+                        <option value="AUD">AUD</option>
+                        <option value="USD">USD</option>
+                        <option value="EUR">EUR</option>
+                        <option value="AED">AED</option>
+                        <option value="INR">INR</option>
+                      </select>
                       <input
                         type="number"
                         placeholder="0.00"
-                        className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg pl-[80px] pr-3 py-2 outline-none focus:border-slate-400 focus:bg-white transition-colors h-[34px]"
+                        className="flex-1 min-w-0 text-xs font-medium bg-transparent border-none outline-none px-3"
                         value={paymentForm.paymentAmount}
                         onChange={(e) => setPaymentForm({ ...paymentForm, paymentAmount: e.target.value })}
                       />
@@ -1233,7 +1363,7 @@ const InvoiceDashboard = () => {
                     <label className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Payment Date</label>
                     <input
                       type="date"
-                      className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 outline-none focus:border-slate-400 focus:bg-white transition-colors"
+                      className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 outline-none focus:border-slate-400 focus:bg-white transition-colors h-[34px]"
                       value={paymentForm.paymentDate}
                       onChange={(e) => setPaymentForm({ ...paymentForm, paymentDate: e.target.value })}
                     />
@@ -1242,8 +1372,8 @@ const InvoiceDashboard = () => {
               </div>
               <div className="px-6 py-4 bg-slate-50 flex justify-end gap-2 border-t border-slate-100">
                 <Button variant="outline" size="sm" onClick={() => setIsPaymentModalOpen(false)}>Cancel</Button>
-                <Button size="sm" className={`text-white font-bold text-xs ${paymentType === 'Paid' ? 'bg-emerald-600/70 hover:bg-emerald-700/70' : 'bg-blue-600/70 hover:bg-blue-700/70'}`} onClick={handlePaymentSubmit}>
-                  Confirm Payment
+                <Button size="sm" disabled={paymentSubmitting} className={`text-white font-bold text-xs ${paymentType === 'Fully Paid' ? 'bg-emerald-600/70 hover:bg-emerald-700/70' : 'bg-blue-600/70 hover:bg-blue-700/70'} disabled:opacity-60`} onClick={handlePaymentSubmit}>
+                  {paymentSubmitting ? <><Loader2 className="h-3 w-3 animate-spin mr-1" />Saving…</> : 'Confirm Payment'}
                 </Button>
               </div>
             </div>
@@ -1287,6 +1417,99 @@ const InvoiceDashboard = () => {
           </div>
         )
       }
+      {/* ── CREATE INVOICE DIALOG ─────────────────────────────────────────── */}
+      <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+        <DialogContent className="sm:max-w-md bg-white" onClick={(e) => e.stopPropagation()}>
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-slate-900">Create Invoice</DialogTitle>
+            <p className="text-xs text-slate-500 mt-0.5">Select the company, customer, and project to continue.</p>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            {/* Company */}
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
+                <Building2 className="h-3 w-3" /> Company
+              </label>
+              <select
+                className="w-full text-sm font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 outline-none focus:border-slate-400 focus:bg-white transition-colors disabled:opacity-50"
+                value={createForm.companyId}
+                onChange={(e) => setCreateForm({ ...createForm, companyId: e.target.value })}
+                disabled={companyLoading}
+              >
+                <option value="">
+                  {companyLoading ? "Loading companies…" : "Select a company"}
+                </option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Customer */}
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
+                <Users className="h-3 w-3" /> Customer
+              </label>
+              <select
+                className="w-full text-sm font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 outline-none focus:border-slate-400 focus:bg-white transition-colors disabled:opacity-50"
+                value={createForm.customerId}
+                onChange={(e) => {
+                  const customerId = e.target.value;
+                  setCreateForm({ ...createForm, customerId, projectId: "" });
+                  if (customerId) {
+                    dispatch(fetchProjects({ page: 1, limit: 100, customer_id: Number(customerId) }));
+                  }
+                }}
+                disabled={customerLoading}
+              >
+                <option value="">
+                  {customerLoading ? "Loading customers…" : "Select a customer"}
+                </option>
+                {customers.map((c) => (
+                  <option key={c.id} value={String(c.id)}>{c.orgName}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Project */}
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold uppercase tracking-widest text-slate-500 flex items-center gap-1.5">
+                <FolderOpen className="h-3 w-3" /> Project
+              </label>
+              <select
+                className="w-full text-sm font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 outline-none focus:border-slate-400 focus:bg-white transition-colors disabled:opacity-50"
+                value={createForm.projectId}
+                onChange={(e) => setCreateForm({ ...createForm, projectId: e.target.value })}
+                disabled={projectLoading.list}
+              >
+                <option value="">
+                  {projectLoading.list ? "Loading projects…" : "Select a project"}
+                </option>
+                {projects.map((p) => (
+                  <option key={p.id} value={String(p.id)}>{p.projectTitle}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <button
+              onClick={() => setIsCreateDialogOpen(false)}
+              className="px-5 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleProceed}
+              disabled={!canProceed}
+              className="px-5 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Proceed
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </SidebarProvider>
   )
 }

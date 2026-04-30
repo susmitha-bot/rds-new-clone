@@ -28,6 +28,11 @@ import {
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+
+const toSentenceCase = (str: string) => {
+    const result = str.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_]+/g, ' ').toLowerCase().trim()
+    return result.charAt(0).toUpperCase() + result.slice(1)
+}
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
@@ -562,11 +567,11 @@ export function DynamicAssetTable({
                             {table.getAllColumns().filter(c => c.getCanHide()).map(column => (
                                 <DropdownMenuCheckboxItem
                                     key={column.id}
-                                    className="capitalize text-xs py-2 font-medium"
+                                    className="text-xs py-2 font-medium"
                                     checked={column.getIsVisible()}
                                     onCheckedChange={(value) => column.toggleVisibility(!!value)}
                                 >
-                                    {column.id.replace(/_/g, ' ')}
+                                    {toSentenceCase(column.id)}
                                 </DropdownMenuCheckboxItem>
                             ))}
                         </DropdownMenuContent>

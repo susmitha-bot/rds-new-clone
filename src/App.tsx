@@ -32,8 +32,10 @@ const SubscopeDetailPage = React.lazy(() => import("./pages/scope/SubscopeDetail
 // Invoices
 const InvoicesPage = React.lazy(() => import("./pages/invoices/InvoicesPage"));
 const InvoiceCreatePage = React.lazy(() => import("./pages/invoices/InvoiceCreatePage"));
+const InvoiceDirectCreatePage = React.lazy(() => import("./pages/invoices/InvoiceDirectCreatePage"));
 const InvoiceRdsToRdsPage = React.lazy(() => import("./pages/invoices/InvoiceRdsToRdsPage"));
 const InvoiceDetailPage = React.lazy(() => import("./pages/invoices/InvoiceDetailPage"));
+
 
 // Staff
 const StaffDashboardPage = React.lazy(() => import("./pages/staff/StaffDashboardPage"));
@@ -172,6 +174,7 @@ export function App() {
         <Route path="/invoices" element={<InvoicesPage />} />
         <Route path="/invoice/create" element={<InvoiceCreatePage />} />
         <Route path="/invoice/create/:project_id" element={<InvoiceCreatePage />} />
+        <Route path="/invoice/direct-create" element={<InvoiceDirectCreatePage />} />
         <Route path="/invoice/create-rds-to-rds" element={<InvoiceRdsToRdsPage />} />
 
       </Routes>

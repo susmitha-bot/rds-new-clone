@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
 import {
     createSpecification,
@@ -456,7 +456,7 @@ export function AssetForm({ values, onChange, isPO = false }: AssetFormProps) {
             {/* Asset Category Selection */}
             <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                    <Label className="text-sm font-medium">Specification Type</Label>
+                    <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Specification Type</Label>
                     <Button type="button" variant="ghost" size="sm" onClick={() => setIsAddTypeDialogOpen(true)} className="h-6 text-xs gap-1 text-primary hover:text-primary hover:bg-primary/10">
                         <Plus className="h-3 w-3" /> Add New Spec
                     </Button>
@@ -893,7 +893,7 @@ export function AssetForm({ values, onChange, isPO = false }: AssetFormProps) {
                                     <div key={field.id} className="relative group space-y-2 col-span-1 p-3 bg-slate-50 rounded-md border">
                                         <div className="flex justify-between items-center">
                                             <div className="flex items-center gap-2">
-                                                <Label className="text-xs font-medium text-slate-500">{field.name}</Label>
+                                                <Label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{field.name}</Label>
                                                 {field.fieldType === 'select' && (
                                                     <button 
                                                         type="button" 
@@ -1033,7 +1033,7 @@ export function AssetForm({ values, onChange, isPO = false }: AssetFormProps) {
                                 
                                 <div className="grid grid-cols-2 gap-2">
                                     <div className="space-y-1">
-                                        <Label className="text-[10px] text-muted-foreground">Option Name</Label>
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Option Name</Label>
                                         <Input 
                                             value={newOptionName} 
                                             onChange={(e) => setNewOptionName(e.target.value)} 
@@ -1042,7 +1042,7 @@ export function AssetForm({ values, onChange, isPO = false }: AssetFormProps) {
                                         />
                                     </div>
                                     <div className="space-y-1">
-                                        <Label className="text-[10px] text-muted-foreground">Option Value</Label>
+                                        <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Option Value</Label>
                                         <div className="flex gap-2">
                                             <Input 
                                                 value={newOptionValue} 
@@ -1095,7 +1095,7 @@ export function AssetForm({ values, onChange, isPO = false }: AssetFormProps) {
                     <div className="grid gap-4 py-4">
                         <div className="grid grid-cols-2 gap-2">
                             <div className="space-y-1">
-                                <Label className="text-[10px] text-muted-foreground">Option Name</Label>
+                                <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Option Name</Label>
                                 <Input 
                                     value={newTempOptionName} 
                                     onChange={(e) => setNewTempOptionName(e.target.value)} 
@@ -1104,7 +1104,7 @@ export function AssetForm({ values, onChange, isPO = false }: AssetFormProps) {
                                 />
                             </div>
                             <div className="space-y-1">
-                                <Label className="text-[10px] text-muted-foreground">Option Value</Label>
+                                <Label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Option Value</Label>
                                 <div className="flex gap-2">
                                     <Input 
                                         value={newTempOptionValue} 

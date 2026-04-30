@@ -1,6 +1,11 @@
 "use client"
 
 import * as React from "react"
+
+const toSentenceCase = (str: string) => {
+    const result = str.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_]+/g, ' ').toLowerCase().trim()
+    return result.charAt(0).toUpperCase() + result.slice(1)
+}
 import type {
     ColumnDef,
     ColumnFiltersState,
@@ -259,13 +264,13 @@ export function SoftwareTable({ data, onEdit, onDelete }: SoftwareTableProps) {
                                         return (
                                             <DropdownMenuCheckboxItem
                                                 key={column.id}
-                                                className="capitalize"
+                                                className="text-xs"
                                                 checked={column.getIsVisible()}
                                                 onCheckedChange={(value) =>
                                                     column.toggleVisibility(!!value)
                                                 }
                                             >
-                                                {column.id}
+                                                {toSentenceCase(column.id)}
                                             </DropdownMenuCheckboxItem>
                                         )
                                     })}

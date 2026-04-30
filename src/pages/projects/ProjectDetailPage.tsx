@@ -640,7 +640,7 @@ const ProjectDetails = () => {
     projectManager: projectDetail.projectManager?.map((m: { name: string }) => m.name).join(', ') || "Unassigned",
     clientName: projectDetail.customer?.orgName || "-",
     location: projectDetail.address || null,
-    assigneeStrength: projectDetail.projectManager?.length || 0,
+    assigneeStrength: projectDetail.projectAssignees?.length || 0,
     shortCode: projectDetail.projectShortWord,
     image: projectDetail.projectImage && projectDetail.projectImage !== 'erp.png' ? projectDetail.projectImage : null,
     progress: projectDetail.visibilityPercentage || 0,

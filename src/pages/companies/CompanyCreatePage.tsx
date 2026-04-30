@@ -511,7 +511,7 @@ export default function CompanyNewPage() {
 
                                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-5 flex-1 w-full pt-1">
                                             <div className="space-y-1.5 flex-1">
-                                                <Label className="text-[10px] uppercase font-bold text-slate-500">Company Name <span className={` ${errors.name ? "text-red-500" : "text-slate-500"}`}>*</span></Label>
+                                                <Label className="text-[10px] uppercase font-bold text-slate-500">Company Name <span className={` ${errors.name ? "text-red-500" : "text-red-500"}`}>*</span></Label>
                                                 <Input 
                                                     placeholder="Acme Corp" 
                                                     value={form.name || ""} 

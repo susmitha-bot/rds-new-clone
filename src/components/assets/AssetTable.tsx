@@ -1,4 +1,9 @@
-import * as React from "react"
+﻿import * as React from "react"
+
+const toSentenceCase = (str: string) => {
+    const result = str.replace(/([a-z])([A-Z])/g, 'import * as React from "react" $2').replace(/[_]+/g, ' ').toLowerCase().trim()
+    return result.charAt(0).toUpperCase() + result.slice(1)
+}
 import {
     flexRender,
     getCoreRowModel,
@@ -395,13 +400,13 @@ export function AssetTable({ data, onEdit, onDelete, isHr, specifications }: Ass
                                         return (
                                             <DropdownMenuCheckboxItem
                                                 key={column.id}
-                                                className="capitalize"
+                                                className="text-xs"
                                                 checked={column.getIsVisible()}
                                                 onCheckedChange={(value) =>
                                                     column.toggleVisibility(!!value)
                                                 }
                                             >
-                                                {column.id}
+                                                {toSentenceCase(column.id)}
                                             </DropdownMenuCheckboxItem>
                                         )
                                     })}

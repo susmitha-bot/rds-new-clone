@@ -70,7 +70,7 @@ export const createProject = createAsyncThunk(
 
 export const fetchProjects = createAsyncThunk(
   "project/fetchAll",
-  async (params: { limit?: number; page?: number; search?: string; status?: string } = {}, { rejectWithValue }) => {
+  async (params: { limit?: number; page?: number; search?: string; status?: string; customer_id?: number } = {}, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
       const queryString = new URLSearchParams(params as any).toString();

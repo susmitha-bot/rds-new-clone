@@ -135,7 +135,7 @@ export function BankDialog({ open, onOpenChange, onSave, editingBank, isSubmitti
                             <div className={`bg-slate-50 border rounded-lg p-4 mb-2 transition-all duration-200 ${showErrors && !formData.companyId ? 'border-red-200 bg-red-50/30 ring-1 ring-red-100' : 'border-slate-200'}`}>
                                 <Label htmlFor="companyId" className={`text-xs font-bold flex items-center gap-2 mb-3 transition-colors ${showErrors && !formData.companyId ? 'text-red-600' : 'text-slate-700'}`}>
                                     <Building2 className={`w-4 h-4 ${showErrors && !formData.companyId ? 'text-red-500' : 'text-primary'}`} />
-                                    Associated Company *
+                                    ASSOCIATED COMPANY *
                                 </Label>
                                 <Select
                                     value={formData.companyId || ""}
