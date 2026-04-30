@@ -36,6 +36,7 @@ const InvoiceDirectCreatePage = React.lazy(() => import("./pages/invoices/Invoic
 const InvoiceRdsToRdsPage = React.lazy(() => import("./pages/invoices/InvoiceRdsToRdsPage"));
 const InvoiceDetailPage = React.lazy(() => import("./pages/invoices/InvoiceDetailPage"));
 
+
 // Staff
 const StaffDashboardPage = React.lazy(() => import("./pages/staff/StaffDashboardPage"));
 const StaffActivityPage = React.lazy(() => import("./pages/staff/StaffActivityPage"));

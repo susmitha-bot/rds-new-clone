@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import {
     Select,
@@ -264,51 +264,73 @@ const mockData: InvoiceCalculationRow[] = [
 
 interface MonthlyInvoiceCalculationProps {
     isEditable?: boolean;
+    initialRows?: InvoiceCalculationRow[];
+    loading?: boolean;
+    defaultCurrency?: string;
+    defaultTitle?: string;
+    onMarkedChange?: (markedIds: Set<number | string>) => void;
 }
 
-const MonthlyInvoiceCalculation = ({ isEditable = false }: MonthlyInvoiceCalculationProps) => {
-    const [title, setTitle] = useState("511 SRC Monthly Invoice Calculation | RDS");
-    const [currency, setCurrency] = useState("AUD");
-    const [rows, setRows] = useState<InvoiceCalculationRow[]>(mockData);
+const MonthlyInvoiceCalculation = ({
+    isEditable = false,
+    initialRows,
+    loading = false,
+    defaultCurrency,
+    defaultTitle,
+    onMarkedChange,
+}: MonthlyInvoiceCalculationProps) => {
+    const seedRows = initialRows ?? mockData
+    const [title, setTitle] = useState(defaultTitle ?? "511 SRC Monthly Invoice Calculation | RDS");
+    const [currency, setCurrency] = useState(defaultCurrency ?? "AUD");
+    const [rows, setRows] = useState<InvoiceCalculationRow[]>(seedRows);
     const [highlightedCells, setHighlightedCells] = useState<Set<string>>(new Set([
-        // Initialize highlights matching the static version:
-        // Row 1 (index 0)
         "0-id", "0-desc", "0-contract", "0-completion", "0-prev", "0-current", "0-balance", "0-remarks",
-        // Row 3 (index 2)
         "2-id", "2-desc", "2-contract", "2-completion", "2-prev", "2-current", "2-balance", "2-remarks",
-        // Footer (index mockData.length)
-        `${mockData.length}-id`, `${mockData.length}-desc`, `${mockData.length}-contract`, `${mockData.length}-completion`, `${mockData.length}-prev`, `${mockData.length}-current`, `${mockData.length}-balance`, `${mockData.length}-remarks`
+        `${seedRows.length}-id`, `${seedRows.length}-desc`, `${seedRows.length}-contract`, `${seedRows.length}-completion`, `${seedRows.length}-prev`, `${seedRows.length}-current`, `${seedRows.length}-balance`, `${seedRows.length}-remarks`
     ]));
 
+    // Re-seed when API data arrives after initial render
+    useEffect(() => {
+        if (initialRows && initialRows.length > 0) {
+            setRows(initialRows)
+        }
+    }, [initialRows]);
+
+    // Derive marked row IDs from highlighted cells and notify parent
+    const notifyMarked = (newHighlights: Set<string>, currentRows: InvoiceCalculationRow[]) => {
+        if (!onMarkedChange) return
+        const markedIds = new Set<number | string>()
+        currentRows.forEach((row, index) => {
+            if (newHighlights.has(`${index}-id`)) {
+                markedIds.add(row.id)
+            }
+        })
+        onMarkedChange(markedIds)
+    }
+
     const toggleHighlight = (cellId: string) => {
-        // If clicking the serial number cell, toggle the entire row
+        const columns = ["id", "desc", "contract", "completion", "prev", "current", "balance", "remarks"]
+        const newHighlights = new Set(highlightedCells);
+
         if (cellId.endsWith('-id')) {
+            // Clicking the serial number cell toggles the entire row
             const rowIndex = cellId.split('-')[0];
-            const columns = ["id", "desc", "contract", "completion", "prev", "current", "balance", "remarks"];
-            const newHighlights = new Set(highlightedCells);
-
-            // Check if the first cell is highlighted to determine toggle direction
             const isCurrentlyHighlighted = newHighlights.has(cellId);
-
             if (isCurrentlyHighlighted) {
-                // Unhighlight all
                 columns.forEach(col => newHighlights.delete(`${rowIndex}-${col}`));
             } else {
-                // Highlight all
                 columns.forEach(col => newHighlights.add(`${rowIndex}-${col}`));
             }
-            setHighlightedCells(newHighlights);
-            return;
+        } else {
+            if (newHighlights.has(cellId)) {
+                newHighlights.delete(cellId);
+            } else {
+                newHighlights.add(cellId);
+            }
         }
 
-        // Standard individual cell toggle
-        const newHighlights = new Set(highlightedCells);
-        if (newHighlights.has(cellId)) {
-            newHighlights.delete(cellId);
-        } else {
-            newHighlights.add(cellId);
-        }
         setHighlightedCells(newHighlights);
+        notifyMarked(newHighlights, rows);
     };
 
     const updateRow = (index: number, field: keyof InvoiceCalculationRow, value: any) => {
@@ -343,11 +365,12 @@ const MonthlyInvoiceCalculation = ({ isEditable = false }: MonthlyInvoiceCalcula
         // Clean up highlights for deleted row? Optional, but good practice.
     };
 
+    const safeNum = (v: any) => { const x = Number(v); return isNaN(x) ? 0 : x }
     const totals = rows.reduce((acc, row) => ({
-        contract: acc.contract + row.contractAmount,
-        previous: acc.previous + row.totalPreviousClaim,
-        current: acc.current + row.currentClaim,
-        balance: acc.balance + row.balance
+        contract: acc.contract + safeNum(row.contractAmount),
+        previous: acc.previous + safeNum(row.totalPreviousClaim),
+        current: acc.current + safeNum(row.currentClaim),
+        balance: acc.balance + safeNum(row.balance),
     }), { contract: 0, previous: 0, current: 0, balance: 0 });
 
     const formatCurrency = (val: number) => {
@@ -360,6 +383,17 @@ const MonthlyInvoiceCalculation = ({ isEditable = false }: MonthlyInvoiceCalcula
         const isHighlighted = highlightedCells.has(cellId);
         return `p-1 min-h-[24px] flex items-center transition-colors cursor-cell ${isHighlighted ? 'bg-yellow-300 font-bold' : 'hover:bg-slate-100 bg-transparent'}`;
     };
+
+    if (loading) {
+        return (
+            <div className="bg-white w-[210mm] p-[10mm] shadow-2xl border border-gray-300 mx-auto my-10 flex items-center justify-center min-h-[200px]">
+                <div className="flex flex-col items-center gap-3 text-slate-400">
+                    <div className="h-6 w-6 border-2 border-slate-300 border-t-slate-600 rounded-full animate-spin" />
+                    <span className="text-xs">Loading calculation table…</span>
+                </div>
+            </div>
+        )
+    }
 
     return (
         <div className={`bg-white w-[210mm] ${isEditable ? 'min-h-auto' : 'min-h-[297mm]'} p-[10mm] shadow-2xl print:shadow-none text-[10px] text-black font-sans leading-snug border border-gray-300 print:border-none mx-auto my-10 flex flex-col relative`}>

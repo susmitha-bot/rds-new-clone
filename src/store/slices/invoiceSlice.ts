@@ -2,26 +2,118 @@ import { api } from "@/services/EventService";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
 interface InvoiceState {
+  issuedInvoices: any[];
+  issuedLoading: boolean;
+  issuedMeta: { page: number; limit: number; total_count: number; total_pages: number };
+  invoiceDetail: any | null;
+  invoiceDetailLoading: boolean;
+  indianInvoices: any[];
+  indianInvoicesLoading: boolean;
+  indianInvoicesMeta: { page: number; limit: number; total_count: number; total_pages: number };
+  indianInvoiceDetail: any | null;
+  indianInvoiceDetailLoading: boolean;
   historyEntries: any[];
   historyLoading: boolean;
   progressInvoices: any[];
   progressInvoicesLoading: boolean;
   progressInvoicesMeta: { page: number; limit: number; total_count: number; total_pages: number };
+  paymentSubmitting: boolean;
   submitting: boolean;
   error: string | null;
   success: boolean;
 }
 
 const initialState: InvoiceState = {
+  issuedInvoices: [],
+  issuedLoading: false,
+  issuedMeta: { page: 1, limit: 10, total_count: 0, total_pages: 1 },
+  invoiceDetail: null,
+  invoiceDetailLoading: false,
+  indianInvoices: [],
+  indianInvoicesLoading: false,
+  indianInvoicesMeta: { page: 1, limit: 10, total_count: 0, total_pages: 1 },
+  indianInvoiceDetail: null,
+  indianInvoiceDetailLoading: false,
   historyEntries: [],
   historyLoading: false,
   progressInvoices: [],
   progressInvoicesLoading: false,
   progressInvoicesMeta: { page: 1, limit: 10, total_count: 0, total_pages: 1 },
+  paymentSubmitting: false,
   submitting: false,
   error: null,
   success: false,
 };
+
+// GET /api/v1/users/{userId}/invoice
+export const fetchIssuedInvoices = createAsyncThunk(
+  "invoice/fetchIssued",
+  async ({ page = 1, limit = 50 }: { page?: number; limit?: number } = {}, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/invoice?page=${page}&limit=${limit}`);
+      const res = response.data?.response ?? response.data;
+      return {
+        data: res?.data ?? res?.invoices ?? (Array.isArray(res) ? res : []),
+        page: res?.page ?? page,
+        limit: res?.limit ?? limit,
+        total_count: res?.total_count ?? 0,
+        total_pages: res?.total_pages ?? 1,
+      };
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch issued invoices");
+    }
+  }
+);
+
+// GET /api/v1/users/{userId}/invoice/{invoiceId}
+export const fetchInvoiceDetail = createAsyncThunk(
+  "invoice/fetchDetail",
+  async (invoiceId: string, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/invoice/${invoiceId}`);
+      return response.data?.data ?? response.data?.response ?? response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch invoice detail");
+    }
+  }
+);
+
+// GET /api/v1/users/{userId}/indian-invoice?page=X&limit=Y
+export const fetchIndianInvoices = createAsyncThunk(
+  "invoice/fetchIndian",
+  async ({ page = 1, limit = 10 }: { page?: number; limit?: number } = {}, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/indian-invoice?page=${page}&limit=${limit}`);
+      const res = response.data?.response ?? response.data;
+      return {
+        data: res?.data ?? res?.invoices ?? (Array.isArray(res) ? res : []),
+        page: res?.page ?? page,
+        limit: res?.limit ?? limit,
+        total_count: res?.total_count ?? 0,
+        total_pages: res?.total_pages ?? 1,
+      };
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch Indian invoices");
+    }
+  }
+);
+
+// GET /api/v1/users/{userId}/indian-invoice/{invoiceId}
+export const fetchIndianInvoiceDetail = createAsyncThunk(
+  "invoice/fetchIndianDetail",
+  async (invoiceId: string, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/indian-invoice/${invoiceId}`);
+      return response.data?.data ?? response.data?.response ?? response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch Indian invoice detail");
+    }
+  }
+);
 
 // GET /api/v1/users/{userId}/invoice/scope-subtask-history/{projectId}
 export const fetchScopeSubtaskHistory = createAsyncThunk(
@@ -59,6 +151,26 @@ export const fetchProgressInvoices = createAsyncThunk(
   }
 );
 
+// POST /api/v1/user/{userId}/invoice/{invoiceId}/payment
+export const recordInvoicePayment = createAsyncThunk(
+  "invoice/recordPayment",
+  async (
+    { invoiceId, payload }: {
+      invoiceId: string;
+      payload: { paymentType: string; transactionId: string; bankName: string; paymentAmount: number; paymentDate: string }
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/invoice/${invoiceId}/payment`, payload);
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to record payment");
+    }
+  }
+);
+
 // POST /api/v1/users/{userId}/invoice
 export const createInvoice = createAsyncThunk(
   "invoice/createInvoice",
@@ -90,6 +202,72 @@ const invoiceSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      // fetchIssuedInvoices
+      .addCase(fetchIssuedInvoices.pending, (state) => {
+        state.issuedLoading = true;
+        state.error = null;
+      })
+      .addCase(fetchIssuedInvoices.fulfilled, (state, action) => {
+        state.issuedLoading = false;
+        state.issuedInvoices = action.payload.data;
+        state.issuedMeta = {
+          page: action.payload.page,
+          limit: action.payload.limit,
+          total_count: action.payload.total_count,
+          total_pages: action.payload.total_pages,
+        };
+      })
+      .addCase(fetchIssuedInvoices.rejected, (state, action) => {
+        state.issuedLoading = false;
+        state.error = action.payload as string;
+      })
+      // fetchInvoiceDetail
+      .addCase(fetchInvoiceDetail.pending, (state) => {
+        state.invoiceDetailLoading = true;
+        state.invoiceDetail = null;
+        state.error = null;
+      })
+      .addCase(fetchInvoiceDetail.fulfilled, (state, action) => {
+        state.invoiceDetailLoading = false;
+        state.invoiceDetail = action.payload;
+      })
+      .addCase(fetchInvoiceDetail.rejected, (state, action) => {
+        state.invoiceDetailLoading = false;
+        state.error = action.payload as string;
+      })
+      // fetchIndianInvoices
+      .addCase(fetchIndianInvoices.pending, (state) => {
+        state.indianInvoicesLoading = true;
+        state.error = null;
+      })
+      .addCase(fetchIndianInvoices.fulfilled, (state, action) => {
+        state.indianInvoicesLoading = false;
+        state.indianInvoices = action.payload.data;
+        state.indianInvoicesMeta = {
+          page: action.payload.page,
+          limit: action.payload.limit,
+          total_count: action.payload.total_count,
+          total_pages: action.payload.total_pages,
+        };
+      })
+      .addCase(fetchIndianInvoices.rejected, (state, action) => {
+        state.indianInvoicesLoading = false;
+        state.error = action.payload as string;
+      })
+      // fetchIndianInvoiceDetail
+      .addCase(fetchIndianInvoiceDetail.pending, (state) => {
+        state.indianInvoiceDetailLoading = true;
+        state.indianInvoiceDetail = null;
+        state.error = null;
+      })
+      .addCase(fetchIndianInvoiceDetail.fulfilled, (state, action) => {
+        state.indianInvoiceDetailLoading = false;
+        state.indianInvoiceDetail = action.payload;
+      })
+      .addCase(fetchIndianInvoiceDetail.rejected, (state, action) => {
+        state.indianInvoiceDetailLoading = false;
+        state.error = action.payload as string;
+      })
       // fetchScopeSubtaskHistory
       .addCase(fetchScopeSubtaskHistory.pending, (state) => {
         state.historyLoading = true;
@@ -131,6 +309,18 @@ const invoiceSlice = createSlice({
       })
       .addCase(fetchProgressInvoices.rejected, (state, action) => {
         state.progressInvoicesLoading = false;
+        state.error = action.payload as string;
+      })
+      // recordInvoicePayment
+      .addCase(recordInvoicePayment.pending, (state) => {
+        state.paymentSubmitting = true;
+        state.error = null;
+      })
+      .addCase(recordInvoicePayment.fulfilled, (state) => {
+        state.paymentSubmitting = false;
+      })
+      .addCase(recordInvoicePayment.rejected, (state, action) => {
+        state.paymentSubmitting = false;
         state.error = action.payload as string;
       })
       // createInvoice
