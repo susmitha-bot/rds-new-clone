@@ -75,7 +75,36 @@ interface InvoiceSummary {
   received_fy: number
 }
 
+interface BankCompany {
+  id: string
+  name: string
+  logo: string
+  currencyType: string
+}
+
+interface Bank {
+  id: number
+  companyId: string
+  name: string
+  branch: string
+  accountName: string
+  accountNumber: string
+  swiftCode: string
+  ifscCode: string
+  isPrimary: boolean
+  created_at: string
+  company: BankCompany
+  received_amount: number
+}
+
+interface BankDetails {
+  banks: Bank[]
+  total_expenses_fy: number
+  total_receivable: number
+}
+
 export interface AnalyticsDashboardData {
+  bank_details: BankDetails
   financial_year_revenue: FinancialYearRevenue
   fy: string
   invoice_distribution: any[]
