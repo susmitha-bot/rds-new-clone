@@ -7,7 +7,7 @@ interface BankDetails {
   bankName: string;
   accountName: string;
   accountNumber: string;
-  bsbOrRoutingCode: string;
+  ibsRoutingCode: string;
   swiftCode: string;
   ifscCode: string;
   swiftOrIfscCode?:string;

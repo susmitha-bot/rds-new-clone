@@ -269,7 +269,7 @@ export default function CustomersList() {
         },
         {
             id: "actions",
-            header: () => <div className="text-right">Actions</div>,
+            header: () => <div className="text-right"></div>,
             enableHiding: false,
             cell: ({ row }) => {
                 const customerId = row.original.id
