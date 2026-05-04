@@ -17,6 +17,8 @@ interface InvoiceState {
   progressInvoices: any[];
   progressInvoicesLoading: boolean;
   progressInvoicesMeta: { page: number; limit: number; total_count: number; total_pages: number };
+  progressDetail: any[];
+  progressDetailLoading: boolean;
   paymentSubmitting: boolean;
   submitting: boolean;
   error: string | null;
@@ -39,6 +41,8 @@ const initialState: InvoiceState = {
   progressInvoices: [],
   progressInvoicesLoading: false,
   progressInvoicesMeta: { page: 1, limit: 10, total_count: 0, total_pages: 1 },
+  progressDetail: [],
+  progressDetailLoading: false,
   paymentSubmitting: false,
   submitting: false,
   error: null,
@@ -147,6 +151,21 @@ export const fetchProgressInvoices = createAsyncThunk(
       };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch progress invoices");
+    }
+  }
+);
+
+// GET /api/v1/users/{userId}/progress-invoice/detail?projectId=X
+export const fetchProgressByProject = createAsyncThunk(
+  "invoice/fetchProgressByProject",
+  async (projectId: string | number, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/progress-invoice/detail?projectId=${projectId}`);
+      const res = response.data?.response;
+      return Array.isArray(res?.data) ? res.data : (Array.isArray(response.data?.data) ? response.data.data : (Array.isArray(response.data) ? response.data : []));
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch progress detail");
     }
   }
 );
@@ -310,6 +329,19 @@ const invoiceSlice = createSlice({
       .addCase(fetchProgressInvoices.rejected, (state, action) => {
         state.progressInvoicesLoading = false;
         state.error = action.payload as string;
+      })
+      // fetchProgressByProject
+      .addCase(fetchProgressByProject.pending, (state) => {
+        state.progressDetailLoading = true;
+        state.progressDetail = [];
+      })
+      .addCase(fetchProgressByProject.fulfilled, (state, action) => {
+        state.progressDetailLoading = false;
+        state.progressDetail = action.payload;
+      })
+      .addCase(fetchProgressByProject.rejected, (state) => {
+        state.progressDetailLoading = false;
+        state.progressDetail = [];
       })
       // recordInvoicePayment
       .addCase(recordInvoicePayment.pending, (state) => {

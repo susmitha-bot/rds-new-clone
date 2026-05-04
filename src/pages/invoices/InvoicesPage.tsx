@@ -3,13 +3,13 @@
 import { useState, useEffect } from "react"
 import { toast } from "sonner"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, fetchIndianInvoices } from "@/store/slices/invoiceSlice"
+import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, fetchIndianInvoices, fetchInvoiceDetail, fetchIndianInvoiceDetail } from "@/store/slices/invoiceSlice"
 import { Separator } from "@/components/ui/separator"
 import {
   Download, FileSpreadsheet, X, ZoomIn, ZoomOut, Maximize, Printer, Upload, Loader2,
   MoreVertical, XCircle, AlertCircle, Building2, Users, FolderOpen
 } from "lucide-react"
-import { fetchCompanyList } from "@/store/slices/companyslice"
+import { fetchCompanyList, fetchCompanyDetail } from "@/store/slices/companyslice"
 import { fetchCustomerList } from "@/store/slices/customerSlice"
 import { fetchProjects } from "@/store/slices/projectSlice"
 import { fetchBankList } from "@/store/slices/bankslice"
@@ -52,7 +52,7 @@ const fmtCurrencyBase = (val: number, currency: string) => {
 const InvoiceDashboard = () => {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
-  const { progressInvoices, progressInvoicesLoading, progressInvoicesMeta, issuedInvoices: rawIssuedInvoices, issuedLoading, issuedMeta, indianInvoices: rawIndianInvoices, indianInvoicesLoading, indianInvoicesMeta, paymentSubmitting } = useAppSelector((state) => state.invoice)
+  const { progressInvoices, progressInvoicesLoading, progressInvoicesMeta, issuedInvoices: rawIssuedInvoices, issuedLoading, issuedMeta, indianInvoices: rawIndianInvoices, indianInvoicesLoading, indianInvoicesMeta, paymentSubmitting, invoiceDetail, invoiceDetailLoading, indianInvoiceDetail, indianInvoiceDetailLoading } = useAppSelector((state) => state.invoice)
 
   const [requestsPage, setRequestsPage] = useState(1)
   const [requestsLimit, setRequestsLimit] = useState(10)
@@ -72,6 +72,19 @@ const InvoiceDashboard = () => {
   useEffect(() => {
     dispatch(fetchIndianInvoices({ page: indianPage, limit: indianLimit }))
   }, [dispatch, indianPage, indianLimit])
+
+  // ── Company detail for invoice modal bank section ────────────────────────
+  const { companyDetail: modalCompanyDetail } = useAppSelector((s) => s.company)
+
+  useEffect(() => {
+    const compId = invoiceDetail?.companyId
+    if (compId) dispatch(fetchCompanyDetail(String(compId)))
+  }, [invoiceDetail])
+
+  useEffect(() => {
+    const compId = indianInvoiceDetail?.companyId
+    if (compId) dispatch(fetchCompanyDetail(String(compId)))
+  }, [indianInvoiceDetail])
 
   // ── Redux selectors for dialog selects ───────────────────────────────────
   const { companies, loading: companyLoading } = useAppSelector((s) => s.company)
@@ -118,6 +131,7 @@ const InvoiceDashboard = () => {
   // State for Viewing Issued Invoice Details
   const [viewInvoice, setViewInvoice] = useState<any>(null)
   const [isViewInvoiceOpen, setIsViewInvoiceOpen] = useState(false)
+  const [viewInvoiceType, setViewInvoiceType] = useState<"issued" | "indian" | null>(null)
   const [zoom, setZoom] = useState(0.8);
 
   const zoomIn = () => setZoom((z) => Math.min(z + 0.1, 1.5));
@@ -133,6 +147,7 @@ const InvoiceDashboard = () => {
 
   // Optimistic local overrides for payment/cancel actions (keyed by invoice id)
   const [issuedOverrides, setIssuedOverrides] = useState<Record<string, Partial<{ receivedAmount: number; currency: string; status: string }>>>({})
+  const [indianOverrides, setIndianOverrides] = useState<Record<string, Partial<{ receivedAmount: number; currency: string; status: string }>>>({})
 
   // Normalize API response fields → shape expected by issuedColumns
   const fmtDate = (d: any) => {
@@ -172,8 +187,8 @@ const InvoiceDashboard = () => {
 
   const indianInvoices = (rawIndianInvoices ?? []).map((inv: any) => ({
     id: str(inv.id ?? inv.invoice_id) || '—',
-    client: str(inv.client ?? inv.clientName ?? inv.client_name) || '—',
-    project: str(inv.project ?? inv.projectName ?? inv.project_name) || '—',
+    client: (() => { const v = inv.customer?.orgName || inv.customer?.name || inv.client || inv.clientName || inv.client_name || inv.customer_name || inv.customerName; return (typeof v === 'string' && v.trim()) ? v.trim() : '—' })(),
+    project: (inv.project?.projectTitle || inv.project?.name || inv.projectName || inv.project_name || inv.project_title || inv.projectTitle) || '—',
     status: str(inv.status) || 'Issued',
     claimedAmount: Number(inv.claimedAmount ?? inv.claimed_amount ?? 0) || 0,
     deductionAmount: Number(inv.deductionAmount ?? inv.deduction_amount ?? 0) || 0,
@@ -182,7 +197,7 @@ const InvoiceDashboard = () => {
     currency: str(inv.currency ?? inv.currencyType) || 'INR',
     issuedDate: fmtDate(inv.issuedDate ?? inv.issued_date ?? inv.issue_date ?? inv.issueDate),
     dueDate: fmtDate(inv.dueDate ?? inv.due_date),
-  }))
+  })).map((inv: any) => ({ ...inv, ...indianOverrides[inv.id] }))
 
   const [rdsToRdsInvoices] = useState([
     { id: "RDS-UAE-INT-001", client: "RDS UAE", project: "Inter-company Transfer", amount: 5000, currency: "AED", issuedDate: "2024-02-01", dueDate: "2024-03-01", status: "Issued" },
@@ -199,6 +214,7 @@ const InvoiceDashboard = () => {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
   const [paymentTargetId, setPaymentTargetId] = useState<string | null>(null)
   const [paymentType, setPaymentType] = useState<"Fully Paid" | "Partially Paid">("Fully Paid")
+  const [paymentSource, setPaymentSource] = useState<"issued" | "indian">("issued")
   const [paymentForm, setPaymentForm] = useState({
     transactionId: "",
     bankName: "",
@@ -212,10 +228,11 @@ const InvoiceDashboard = () => {
   const [cancelTargetId, setCancelTargetId] = useState<string | null>(null)
   const [cancelReason, setCancelReason] = useState("")
 
-  const openPaymentModal = (id: string, type: "Fully Paid" | "Partially Paid") => {
+  const openPaymentModal = (id: string, type: "Fully Paid" | "Partially Paid", source: "issued" | "indian" = "issued") => {
     setPaymentTargetId(id)
     setPaymentType(type)
-    const inv = issuedInvoices.find(i => i.id === id) || rdsToRdsInvoices.find(i => i.id === id) || receivedInvoices.find(i => i.id === id)
+    setPaymentSource(source)
+    const inv = issuedInvoices.find(i => i.id === id) || indianInvoices.find(i => i.id === id) || rdsToRdsInvoices.find(i => i.id === id) || receivedInvoices.find(i => i.id === id)
     setPaymentForm({ transactionId: "", bankName: "", paymentAmount: "", currency: inv?.currency || "AUD", paymentDate: new Date().toISOString().split('T')[0] })
     setIsPaymentModalOpen(true)
     setOpenMenuId(null)
@@ -245,20 +262,25 @@ const InvoiceDashboard = () => {
     }))
 
     if (recordInvoicePayment.fulfilled.match(result)) {
-      // optimistic local update so UI reflects immediately without re-fetch
-      const inv = issuedInvoices.find(i => i.id === paymentTargetId)
+      const sourceList = paymentSource === "indian" ? indianInvoices : issuedInvoices
+      const inv = sourceList.find((i: any) => i.id === paymentTargetId)
       if (inv) {
         const newReceived = inv.receivedAmount + paymentVal
         const netReceivable = inv.claimedAmount - inv.deductionAmount
         const newStatus = paymentType === "Fully Paid" || newReceived >= netReceivable ? "Fully Paid" : "Partially Paid"
-        setIssuedOverrides(prev => ({
+        const setter = paymentSource === "indian" ? setIndianOverrides : setIssuedOverrides
+        setter(prev => ({
           ...prev,
-          [paymentTargetId]: { ...prev[paymentTargetId], receivedAmount: newReceived, status: newStatus },
+          [paymentTargetId!]: { ...prev[paymentTargetId!], receivedAmount: newReceived, status: newStatus },
         }))
       }
       toast.success("Payment recorded successfully.")
       setIsPaymentModalOpen(false)
-      dispatch(fetchIssuedInvoices({ page: issuedPage, limit: issuedLimit }))
+      if (paymentSource === "indian") {
+        dispatch(fetchIndianInvoices({ page: indianPage, limit: indianLimit }))
+      } else {
+        dispatch(fetchIssuedInvoices({ page: issuedPage, limit: issuedLimit }))
+      }
     } else {
       toast.error((result.payload as string) || "Failed to record payment.")
     }
@@ -378,7 +400,8 @@ const InvoiceDashboard = () => {
       size: 180,
       cell: ({ row }) => {
         const r = row.original
-        const date = r.date ?? r.created_at ?? r.request_date ?? "—"
+        const raw = r.date ?? r.created_at ?? r.request_date
+        const date = raw ? new Date(raw).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "N/A"
         return <span className="text-xs text-slate-500">{date}</span>
       },
     },
@@ -388,8 +411,8 @@ const InvoiceDashboard = () => {
       size: 400,
       cell: ({ row }) => {
         const r = row.original
-        const client = r.client ?? r.client_name ?? r.customer_name ?? "—"
-        const project = r.project ?? r.project_name ?? r.project_title ?? "—"
+        const client = r.client ?? r.client_name ?? r.customer_name ?? "N/A"
+        const project = r.project ?? r.project_name ?? r.project_title ?? "N/A"
         const projectId = r.project_id ?? r.projectId ?? r.id
         return (
           <div
@@ -408,7 +431,7 @@ const InvoiceDashboard = () => {
       size: 160,
       cell: ({ row }) => {
         const r = row.original
-        const company = r.company_name ?? r.branch ?? r.branch_name ?? r.region ?? "—"
+        const company = r.company_name ?? r.branch ?? r.branch_name ?? r.region ?? "N/A"
         return <Badge className="bg-slate-100 text-slate-600 border-slate-200 text-[9px] px-2">{company}</Badge>
       },
     },
@@ -474,10 +497,10 @@ const InvoiceDashboard = () => {
               className="text-xs font-bold text-slate-900 cursor-pointer hover:text-teal-600 hover:underline"
               onClick={() => navigate(`/invoice/${idStr.replace('IND-', '')}`)}
             >
-              {idStr || '—'}
+              {idStr || 'N/A'}
             </span>
-            <span className="text-[10px] text-slate-400">Issued: {inv.issuedDate || '—'}</span>
-            <span className="text-[10px] text-slate-400">Due: {inv.dueDate || '—'}</span>
+            <span className="text-[10px] text-slate-400">Issued: {inv.issuedDate || 'N/A'}</span>
+            <span className="text-[10px] text-slate-400">Due: {inv.dueDate || 'N/A'}</span>
           </div>
         )
       }
@@ -488,10 +511,10 @@ const InvoiceDashboard = () => {
       cell: ({ row }) => (
         <div
           className="flex flex-col cursor-pointer"
-          onClick={() => { setViewInvoice(row.original); setPreviewFile(null); setIsViewInvoiceOpen(true); }}
+          onClick={() => { setViewInvoice(row.original); setViewInvoiceType("issued"); setPreviewFile(null); setIsViewInvoiceOpen(true); dispatch(fetchInvoiceDetail(String(row.original.id))); }}
         >
-          <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client}</span>
-          <span className="text-[11px] text-slate-500 font-medium">{row.original.project}</span>
+          <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client || 'N/A'}</span>
+          <span className="text-[11px] text-slate-500 font-medium">{row.original.project || 'N/A'}</span>
         </div>
       ),
     },
@@ -610,10 +633,63 @@ const InvoiceDashboard = () => {
                 className="text-xs font-bold text-slate-900 cursor-pointer hover:text-teal-600 hover:underline"
                 onClick={() => navigate(`/indian-invoice/${idStr}`)}
               >
-                {idStr || '—'}
+                {idStr || 'N/A'}
               </span>
-              <span className="text-[10px] text-slate-400">Issued: {inv.issuedDate || '—'}</span>
-              <span className="text-[10px] text-slate-400">Due: {inv.dueDate || '—'}</span>
+              <span className="text-[10px] text-slate-400">Issued: {inv.issuedDate || 'N/A'}</span>
+              <span className="text-[10px] text-slate-400">Due: {inv.dueDate || 'N/A'}</span>
+            </div>
+          )
+        },
+      }
+    }
+    if ('accessorKey' in col && col.accessorKey === 'client') {
+      return {
+        ...col,
+        cell: ({ row }: any) => (
+          <div
+            className="flex flex-col cursor-pointer"
+            onClick={() => { setViewInvoice(row.original); setViewInvoiceType("indian"); setPreviewFile(null); setIsViewInvoiceOpen(true); dispatch(fetchIndianInvoiceDetail(String(row.original.id))); }}
+          >
+            <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client || 'N/A'}</span>
+            <span className="text-[11px] text-slate-500 font-medium">{row.original.project || 'N/A'}</span>
+          </div>
+        ),
+      }
+    }
+    if ('id' in col && col.id === 'actions') {
+      return {
+        ...col,
+        cell: ({ row }: any) => {
+          const inv = row.original
+          return (
+            <div className="flex items-center justify-end gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={inv.status === 'Paid' || inv.status === 'Rejected' || inv.status === 'Fully Paid'}
+                onClick={() => openPaymentModal(inv.id, 'Fully Paid', 'indian')}
+                className="text-[11px] font-bold text-emerald-600/80 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+              >
+                Mark as Paid
+              </Button>
+              <div className="relative">
+                <Popover
+                  open={openMenuId === inv.id}
+                  onOpenChange={(open) => setOpenMenuId(open ? inv.id : null)}
+                >
+                  <PopoverTrigger asChild>
+                    <button className="p-2 hover:bg-slate-100 rounded transition-all text-slate-400">
+                      <MoreVertical className="h-4 w-4" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-48 p-0 overflow-hidden rounded-xl shadow-xl z-50 border-slate-200">
+                    <div className="px-3 py-2 text-[9px] font-black uppercase text-slate-400 tracking-widest border-b border-slate-100">Actions</div>
+                    <button className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
+                      <Download className="h-3.5 w-3.5" /> Download Invoice
+                    </button>
+                  </PopoverContent>
+                </Popover>
+              </div>
             </div>
           )
         },
@@ -655,7 +731,7 @@ const InvoiceDashboard = () => {
       cell: ({ row }) => (
         <div
           className="flex flex-col cursor-pointer"
-          onClick={() => { setViewInvoice(row.original); setPreviewFile(null); setIsViewInvoiceOpen(true); }}
+          onClick={() => { setViewInvoice(row.original); setViewInvoiceType(null); setPreviewFile(null); setIsViewInvoiceOpen(true); }}
         >
           <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client}</span>
           <span className="text-[11px] text-slate-500 font-medium">{row.original.project}</span>
@@ -1040,7 +1116,9 @@ const InvoiceDashboard = () => {
                     <Receipt className="h-5 w-5 text-teal-600" />
                   </div> */}
                     <div>
-                      <h2 className="text-sm font-bold text-slate-900 leading-none">{viewInvoice?.id}</h2>
+                      <h2 className="text-sm font-bold text-slate-900 leading-none">
+                        {(viewInvoiceType === "issued" ? invoiceDetail?.invoiceNo ?? invoiceDetail?.invoice_no : viewInvoiceType === "indian" ? indianInvoiceDetail?.invoiceNo ?? indianInvoiceDetail?.invoice_no : null) ?? viewInvoice?.id}
+                      </h2>
                       <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mt-1">Tax Invoice Preview</p>
                     </div>
                   </div>
@@ -1134,9 +1212,15 @@ const InvoiceDashboard = () => {
                       ) : (
                         rdsToRdsInvoices.some(r => r.id === viewInvoice?.id)
                           ? <RdsToRdsInvoicePreview />
-                          : (viewInvoice?.currency === "INR"
-                            ? <IndiaInvoicePreview />
-                            : <UaeInvoicePreview />)
+                          : (viewInvoiceType === "issued" && invoiceDetailLoading) || (viewInvoiceType === "indian" && indianInvoiceDetailLoading)
+                            ? (
+                              <div className="w-[210mm] h-[297mm] bg-white shadow-lg flex items-center justify-center">
+                                <Loader2 className="h-10 w-10 animate-spin text-slate-400" />
+                              </div>
+                            )
+                            : (viewInvoice?.currency === "INR"
+                              ? <IndiaInvoicePreview data={viewInvoiceType === "indian" ? indianInvoiceDetail : invoiceDetail} companyDetail={modalCompanyDetail} />
+                              : <UaeInvoicePreview data={viewInvoiceType === "issued" ? invoiceDetail : viewInvoiceType === "indian" ? indianInvoiceDetail : undefined} companyDetail={modalCompanyDetail} />)
                       )
                     }
                   </div>
