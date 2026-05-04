@@ -597,9 +597,30 @@ const InvoiceDashboard = () => {
     },
   ]
 
-  const indianInvoicesColumns: ColumnDef<any>[] = [
-    ...issuedColumns
-  ]
+  const indianInvoicesColumns: ColumnDef<any>[] = issuedColumns.map((col) => {
+    if ('accessorKey' in col && col.accessorKey === 'id') {
+      return {
+        ...col,
+        cell: ({ row }: any) => {
+          const inv = row.original
+          const idStr = String(inv.id ?? '')
+          return (
+            <div className="flex flex-col">
+              <span
+                className="text-xs font-bold text-slate-900 cursor-pointer hover:text-teal-600 hover:underline"
+                onClick={() => navigate(`/indian-invoice/${idStr}`)}
+              >
+                {idStr || '—'}
+              </span>
+              <span className="text-[10px] text-slate-400">Issued: {inv.issuedDate || '—'}</span>
+              <span className="text-[10px] text-slate-400">Due: {inv.dueDate || '—'}</span>
+            </div>
+          )
+        },
+      }
+    }
+    return col
+  })
 
   const rdsToRdsColumns: ColumnDef<any>[] = [
     {
