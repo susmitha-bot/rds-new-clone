@@ -89,7 +89,7 @@ export default function SubscopeDetailPage() {
   const [activeTab, setActiveTab] = useState("Pending")
 
   const { selectedSubscope: currentSubscope, sheets, subscopeSheetStatuses } = useAppSelector((state) => state.subscope)
-  const { selectedScope, technicalUpdates, technicalUpdatesLoading, activityClaims, activityClaimsLoading, progressUpdates, progressUpdatesLoading, progressUpdatesMeta } = useAppSelector(
+  const { selectedScope, technicalUpdates, technicalUpdatesLoading, technicalUpdatesMeta, activityClaims, activityClaimsLoading, activityClaimsMeta, progressUpdates, progressUpdatesLoading, progressUpdatesMeta } = useAppSelector(
     (state) => state.scope
   )
   const PAGE_LIMIT = 5

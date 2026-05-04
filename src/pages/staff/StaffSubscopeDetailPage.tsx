@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { api } from "@/services/EventService"
 import { fetchStaffSubscopeById } from "@/store/slices/staffSubscopeSlice"
 import { fetchStaffClaims, createStaffClaim } from "@/store/slices/staffActivityClaimSlice"
 import { fetchStaffTechnicalUpdates, createStaffTechnicalUpdate } from "@/store/slices/staffTechnicalUpdateSlice"
@@ -65,6 +66,15 @@ import { Separator } from "@/components/ui/separator"
 
 
 
+function normalizeSheetStatus(raw: string | undefined | null): string {
+    const s = (raw ?? "").toLowerCase().trim()
+    if (s === "completed" || s === "done") return "completed"
+    if (s === "in-progress" || s === "in progress" || s === "active") return "in-progress"
+    if (s === "on hold" || s === "on-hold") return "on hold"
+    if (s === "planning") return "planning"
+    return "created"
+}
+
 export default function StaffSubscopeDetails() {
     const { scopeId, id } = useParams<{ scopeId: string; id: string }>()
     const dispatch = useAppDispatch()
@@ -115,7 +125,7 @@ export default function StaffSubscopeDetails() {
                 (s.model_custom?.sheet_details || s.model_2d?.sheet_details || []).map((sh: any) => ({
                     ...sh,
                     name: sh.sheet_name || sh.name || "—",
-                    status: sh.current_status || sh.status || "Pending"
+                    status: normalizeSheetStatus(sh.current_status || sh.status)
                 }))
             ) as any[],
         }
@@ -140,8 +150,20 @@ export default function StaffSubscopeDetails() {
         setActiveSheets(subscope?.assignedSheets ?? [])
     }, [subscope])
 
-    const handleSheetStatusChange = (sheetId: string, newStatus: string) => {
+    const handleSheetStatusChange = async (sheetId: string, newStatus: string) => {
+        const prevSheets = activeSheets
         setActiveSheets(prev => prev.map(s => s.id === sheetId ? { ...s, status: newStatus } : s))
+        const userId = localStorage.getItem("userId")
+        const isCustom = (selectedSubscope as any)?.subtask_type === "custom"
+        const sheetSegment = isCustom ? "custom-sheet" : "sheet"
+        try {
+            await api.patchEvent(
+                `/api/v1/staff/${userId}/scope/${scopeId}/subscope/${id}/${sheetSegment}/${sheetId}/update_status?status=${encodeURIComponent(newStatus)}`,
+                {}
+            )
+        } catch {
+            setActiveSheets(prevSheets)
+        }
     }
 
     const progressUpdates = useMemo(() =>
@@ -318,7 +340,6 @@ export default function StaffSubscopeDetails() {
                                 </div>
                             </div>
                             {subscope?.description && (
-
                                 <div className="pt-4 border-t border-slate-50 mt-6">
                                     <p
                                         className="text-sm leading-relaxed text-slate-600 whitespace-pre-wrap transition-all duration-300"
@@ -338,45 +359,6 @@ export default function StaffSubscopeDetails() {
                                         >
                                             {showFullDesc ? "Read less" : "Read full brief"}
                                         </button>
-                                    )}
-
-                                    {/* Assigned Sheets */}
-                                    {activeSheets.length > 0 && (
-                                        <div className="mt-6 pt-6 border-t border-slate-50">
-                                            <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-3">Assigned Sheets</h4>
-                                            <div className="space-y-2">
-                                                {activeSheets.map((sheet) => (
-                                                    <div key={sheet.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg border border-slate-100 bg-slate-50/50">
-                                                        <div className="flex items-center gap-3">
-                                                            <div className="h-8 w-8 rounded bg-white border border-slate-200 flex items-center justify-center shrink-0">
-                                                                <FileText className="h-4 w-4 text-slate-400" />
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-xs font-bold text-slate-700">{sheet.name}</p>
-                                                                <p className="text-[10px] font-semibold text-slate-400">${sheet.price.toLocaleString()}</p>
-                                                            </div>
-                                                        </div>
-                                                        <div className="relative w-28">
-                                                            <select
-                                                                value={sheet.status}
-                                                                onChange={(e) => handleSheetStatusChange(sheet.id, e.target.value)}
-                                                                className={`appearance-none w-full pl-3 pr-8 py-1 rounded-full text-[9px] uppercase tracking-wider font-bold h-6 border focus:outline-none focus:ring-1 focus:ring-slate-300 cursor-pointer ${sheet.status === "Completed"
-                                                                    ? "bg-teal-50 text-teal-700 border-teal-200"
-                                                                    : sheet.status === "In Progress"
-                                                                        ? "bg-slate-100 text-slate-700 border-slate-200"
-                                                                        : "bg-amber-50 text-amber-700 border-amber-200"
-                                                                    }`}
-                                                            >
-                                                                <option value="Not Started" className="bg-white text-slate-700">Pending</option>
-                                                                <option value="In Progress" className="bg-white text-slate-700">Active</option>
-                                                                <option value="Completed" className="bg-white text-slate-700">Done</option>
-                                                            </select>
-                                                            <ChevronDown className={`absolute right-2 top-1/2 -translate-y-1/2 h-3 w-3 pointer-events-none ${sheet.status === "Completed" ? "text-teal-700" : sheet.status === "In Progress" ? "text-slate-500" : "text-amber-700"}`} />
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
                                     )}
 
                                     {/* Related Resources */}
@@ -399,6 +381,45 @@ export default function StaffSubscopeDetails() {
                                             </div>
                                         </div>
                                     )}
+                                </div>
+                            )}
+
+                            {/* Assigned Sheets */}
+                            {activeSheets.length > 0 && (
+                                <div className="mt-6 pt-6 border-t border-slate-100">
+                                    <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-3">Assigned Sheets</h4>
+                                    <div className="space-y-2">
+                                        {activeSheets.map((sheet) => (
+                                            <div key={sheet.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg border border-slate-100 bg-slate-50/50">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="h-8 w-8 rounded bg-white border border-slate-200 flex items-center justify-center shrink-0">
+                                                        <FileText className="h-4 w-4 text-slate-400" />
+                                                    </div>
+                                                    <div>
+                                                        <p className="text-xs font-bold text-slate-700">{sheet.name}</p>
+                                                        <p className="text-[10px] font-semibold text-slate-400">${sheet.price.toLocaleString()}</p>
+                                                    </div>
+                                                </div>
+                                                <div className="relative w-28">
+                                                    <select
+                                                        value={sheet.status}
+                                                        onChange={(e) => handleSheetStatusChange(sheet.id, e.target.value)}
+                                                        className={`appearance-none w-full pl-3 pr-8 py-1 rounded-full text-[9px] uppercase tracking-wider font-bold h-6 border focus:outline-none focus:ring-1 focus:ring-slate-300 cursor-pointer ${sheet.status === "completed"
+                                                            ? "bg-teal-50 text-teal-700 border-teal-200"
+                                                            : sheet.status === "in-progress"
+                                                                ? "bg-slate-100 text-slate-700 border-slate-200"
+                                                                : "bg-amber-50 text-amber-700 border-amber-200"
+                                                            }`}
+                                                    >
+                                                        <option value="created" className="bg-white text-slate-700">Pending</option>
+                                                        <option value="in-progress" className="bg-white text-slate-700">Active</option>
+                                                        <option value="completed" className="bg-white text-slate-700">Done</option>
+                                                    </select>
+                                                    <ChevronDown className={`absolute right-2 top-1/2 -translate-y-1/2 h-3 w-3 pointer-events-none ${sheet.status === "completed" ? "text-teal-700" : sheet.status === "in-progress" ? "text-slate-500" : "text-amber-700"}`} />
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
                                 </div>
                             )}
 
