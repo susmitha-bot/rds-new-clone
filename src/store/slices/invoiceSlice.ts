@@ -26,6 +26,8 @@ interface InvoiceState {
   receivedInvoiceDetail: any | null;
   receivedInvoiceDetailLoading: boolean;
   receivedInvoiceDetailError: string | null;
+  uploadReceivedInvoiceLoading: boolean;
+  uploadReceivedInvoiceError: string | null;
   paymentSubmitting: boolean;
   submitting: boolean;
   error: string | null;
@@ -57,6 +59,8 @@ const initialState: InvoiceState = {
   receivedInvoiceDetail: null,
   receivedInvoiceDetailLoading: false,
   receivedInvoiceDetailError: null,
+  uploadReceivedInvoiceLoading: false,
+  uploadReceivedInvoiceError: null,
   paymentSubmitting: false,
   submitting: false,
   error: null,
@@ -229,6 +233,48 @@ export const fetchReceivedInvoices = createAsyncThunk<any[], void>(
       return res?.data ?? res?.invoices ?? (Array.isArray(res) ? res : []);
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch received invoices");
+    }
+  }
+);
+
+// POST /api/v1/users/{userId}/received-invoice (multipart/form-data)
+export const uploadReceivedInvoice = createAsyncThunk(
+  "invoice/uploadReceived",
+  async (
+    payload: {
+      vendorId: string;
+      description: string;
+      issuedDate: string;
+      dueDate: string;
+      status: string;
+      amount: number;
+      currencyId: number;
+      notes: string;
+      files: File;
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const data: Record<string, any> = {
+        vendorId: payload.vendorId,
+        description: payload.description,
+        issuedDate: payload.issuedDate,
+        status: payload.status,
+        amount: payload.amount,
+        currencyId: payload.currencyId,
+      };
+      if (payload.dueDate) data.dueDate = payload.dueDate;
+      if (payload.notes) data.notes = payload.notes;
+      const formData = new FormData();
+      formData.append("data", JSON.stringify(data));
+      formData.append("file", payload.files);
+      const response = await api.postEvents(`/api/v1/users/${userId}/received-invoice`, formData);
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(
+        err.response?.data?.message ?? err.response?.data?.error ?? "Failed to upload received invoice"
+      );
     }
   }
 );
@@ -438,6 +484,18 @@ const invoiceSlice = createSlice({
       .addCase(fetchReceivedInvoices.rejected, (state, action) => {
         state.receivedInvoicesLoading = false;
         state.receivedInvoicesError = action.payload as string;
+      })
+      // uploadReceivedInvoice
+      .addCase(uploadReceivedInvoice.pending, (state) => {
+        state.uploadReceivedInvoiceLoading = true;
+        state.uploadReceivedInvoiceError = null;
+      })
+      .addCase(uploadReceivedInvoice.fulfilled, (state) => {
+        state.uploadReceivedInvoiceLoading = false;
+      })
+      .addCase(uploadReceivedInvoice.rejected, (state, action) => {
+        state.uploadReceivedInvoiceLoading = false;
+        state.uploadReceivedInvoiceError = action.payload as string;
       });
   },
 });
