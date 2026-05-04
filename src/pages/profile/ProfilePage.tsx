@@ -289,7 +289,7 @@ export default function ProfilePage() {
         <div className="space-y-0.5">
             <p className="text-[10px] font-bold tracking-widest text-slate-400 uppercase">{label}</p>
             <div className="flex items-center gap-1.5">
-                <p className="text-sm text-slate-700">{value || "-"}</p>
+                <p className="text-sm text-slate-700">{value || "NA"}</p>
             </div>
         </div>
     )

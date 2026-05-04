@@ -1,14 +1,11 @@
 import * as React from "react"
 import {
   IconActivity,
-  IconFileWord,
   IconFolder,
-  IconGraph,
-  IconInvoice,
-  IconSearch,
 } from "@tabler/icons-react"
 
-import { useAppSelector } from "@/store/hooks"
+import { useAppSelector, useAppDispatch } from "@/store/hooks"
+import { fetchCurrentUser } from "@/store/slices/authSlice"
 import { NavSecondary } from "@/components/layout/nav-secondary"
 import { NavUser } from "@/components/layout/nav-user"
 import Logo from "@/assets/images/RDSLogo.png"
@@ -73,33 +70,41 @@ const data = {
     //   url: "#",
     //   icon: IconHelp,
     // },
-    {
-      title: "Search",
-      url: "#",
-      icon: IconSearch,
-    },
+    // {
+    //   title: "Search",
+    //   url: "#",
+    //   icon: IconSearch,
+    // },
   ],
-  documents: [
-    {
-      name: "Invoices",
-      url: "#",
-      icon: IconInvoice,
-    },
-    {
-      name: "Reports",
-      url: "#",
-      icon: IconGraph,
-    },
-    {
-      name: "Word Assistant",
-      url: "#",
-      icon: IconFileWord,
-    },
-  ],
+  // documents: [
+  //   {
+  //     name: "Invoices",
+  //     url: "#",
+  //     icon: IconInvoice,
+  //   },
+  //   {
+  //     name: "Reports",
+  //     url: "#",
+  //     icon: IconGraph,
+  //   },
+  //   {
+  //     name: "Word Assistant",
+  //     url: "#",
+  //     icon: IconFileWord,
+  //   },
+  // ],
 }
 
 export function StaffSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+  const dispatch = useAppDispatch()
   const authUser = useAppSelector((state) => state.auth.user)
+
+  React.useEffect(() => {
+    if (!authUser?.profilePic) {
+      const userId = localStorage.getItem("userId")
+      if (userId) dispatch(fetchCurrentUser(userId))
+    }
+  }, [])
 
   const sidebarUser = {
     name: authUser?.name || localStorage.getItem("userName") || "User",
@@ -113,6 +118,7 @@ export function StaffSidebar({ ...props }: React.ComponentProps<typeof Sidebar>)
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
+            
               asChild
               className="data-[slot=sidebar-menu-button]:p-1.5! mt-6"
             >

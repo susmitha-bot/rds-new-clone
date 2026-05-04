@@ -43,6 +43,8 @@ export function NavUser({
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
 
+  const isStaff = localStorage.getItem("access_control") === "staff"
+
   const handleLogout = () => {
     dispatch(logout())
     navigate('/login', { replace: true })
@@ -57,7 +59,7 @@ export function NavUser({
               size="lg"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
-              <Avatar className="h-8 w-8 rounded-lg grayscale">
+              <Avatar className="h-8 w-8 rounded-lg">
                 <AvatarImage src={user.avatar} alt={user.name} />
                 <AvatarFallback className="rounded-lg">{user.name.slice(0, 2).toUpperCase()}</AvatarFallback>
               </Avatar>
@@ -92,14 +94,16 @@ export function NavUser({
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => navigate('/profile')} className="cursor-pointer">
+              <DropdownMenuItem onClick={() => navigate(isStaff ? '/staff/profile' : '/profile')} className="cursor-pointer">
                 <IconUserCircle />
                 Account
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate('/settings')} className="cursor-pointer">
-                <IconSettings />
-                Settings
-              </DropdownMenuItem>
+              {!isStaff && (
+                <DropdownMenuItem onClick={() => navigate('/settings')} className="cursor-pointer">
+                  <IconSettings />
+                  Settings
+                </DropdownMenuItem>
+              )}
 
               {/* <DropdownMenuItem onClick={() => navigate('/role')} className="cursor-pointer">
                 <UserCog />

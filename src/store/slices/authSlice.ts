@@ -101,7 +101,11 @@ export const fetchCurrentUser = createAsyncThunk(
     async (id: string, { rejectWithValue }) => {
         try {
             const userId = localStorage.getItem("userId");
-            const response = await api.getEvents(`/api/v1/users/${userId}/employee/${id}`);
+            const accessControl = localStorage.getItem("access_control");
+            const url = accessControl === "staff"
+                ? `/api/v1/staff/${userId}/employee/profile`
+                : `/api/v1/users/${userId}/employee/${id}`;
+            const response = await api.getEvents(url);
             return response.data.data as Employee;
         } catch (err: any) {
             return rejectWithValue(
