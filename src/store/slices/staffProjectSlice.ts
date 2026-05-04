@@ -29,7 +29,7 @@ const initialState: StaffProjectState = {
 export const fetchStaffProjects = createAsyncThunk(
   "staffProject/fetchAll",
   async (
-    params: { page?: number; limit?: number; search?: string } = {},
+    params: { page?: number; limit?: number; search?: string; status?: string } = {},
     { rejectWithValue }
   ) => {
     try {
@@ -38,8 +38,8 @@ export const fetchStaffProjects = createAsyncThunk(
       const response = await api.getEvents(
         `/api/v1/staff/${userId}/project${queryString ? `?${queryString}` : ""}`
       );
-      const raw = response.data?.response?.data ?? response.data?.data ?? response.data;
-      return raw;
+      // Response: { success, response: { page, limit, total_pages, total_projects, projects: [...] } }
+      return response.data?.response ?? response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch staff projects");
     }
@@ -52,8 +52,8 @@ export const fetchStaffProjectById = createAsyncThunk(
     try {
       const userId = localStorage.getItem("userId");
       const response = await api.getEvents(`/api/v1/staff/${userId}/project/${id}`);
-      const raw = response.data?.response?.data ?? response.data?.data ?? response.data;
-      return raw;
+      // GetProjectByID returns { success, data: {...} }
+      return response.data?.data ?? response.data?.response?.data ?? response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch staff project");
     }
@@ -78,7 +78,7 @@ const staffProjectSlice = createSlice({
         state.loading = false;
         const data = action.payload;
         state.projects = Array.isArray(data) ? data : (data?.projects ?? data?.data ?? []);
-        state.total = data?.total_count ?? data?.total ?? state.projects.length;
+        state.total = data?.total_projects ?? data?.total_count ?? data?.total ?? state.projects.length;
         state.totalPages = data?.total_pages ?? 1;
       })
       .addCase(fetchStaffProjects.rejected, (state, action) => {

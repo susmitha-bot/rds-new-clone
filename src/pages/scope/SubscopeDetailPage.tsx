@@ -89,11 +89,14 @@ export default function SubscopeDetailPage() {
   const [activeTab, setActiveTab] = useState("Pending")
 
   const { selectedSubscope: currentSubscope, sheets, subscopeSheetStatuses } = useAppSelector((state) => state.subscope)
-  const { selectedScope, technicalUpdates, technicalUpdatesLoading, activityClaims, activityClaimsLoading, progressUpdates, progressUpdatesLoading, progressUpdatesMeta } = useAppSelector(
+  const { selectedScope, technicalUpdates, technicalUpdatesLoading, technicalUpdatesMeta, activityClaims, activityClaimsLoading, activityClaimsMeta, progressUpdates, progressUpdatesLoading, progressUpdatesMeta } = useAppSelector(
     (state) => state.scope
   )
+  const PAGE_LIMIT = 5
   const [progressPage, setProgressPage] = useState(1)
   const [progressLimit, setProgressLimit] = useState(10)
+  const [updatesPage, setUpdatesPage] = useState(1)
+  const [claimsPage, setClaimsPage] = useState(1)
 
   const subscopeType = (currentSubscope?.subtask_type as string) ?? ""
   const is2D = subscopeType === "2d_model"
@@ -132,16 +135,21 @@ export default function SubscopeDetailPage() {
 
   useEffect(() => {
     const userId = localStorage.getItem("userId")
-    if (userId) {
-      dispatch(fetchTechnicalUpdates({ userId }))
+    if (userId && subscopeId) {
+      dispatch(fetchTechnicalUpdates({ userId, subtaskId: subscopeId, page: updatesPage, limit: PAGE_LIMIT }))
     }
-  }, [dispatch])
+  }, [dispatch, subscopeId, updatesPage])
 
   useEffect(() => {
-    const params: any = activeTab !== "All" ? { status: activeTab.toLowerCase() } : {}
+    setClaimsPage(1)
+  }, [activeTab])
+
+  useEffect(() => {
+    const params: any = { page: claimsPage, limit: PAGE_LIMIT }
+    if (activeTab !== "All") params.status = activeTab.toLowerCase()
     if (subscopeId) params.subtask_id = subscopeId
     dispatch(fetchActivityClaims(params))
-  }, [dispatch, activeTab, subscopeId])
+  }, [dispatch, activeTab, subscopeId, claimsPage])
 
   useEffect(() => {
     if (subscopeId) {
@@ -158,26 +166,24 @@ export default function SubscopeDetailPage() {
   // ── Derived subscope data ────────────────────────────────────────────────
   const subscope = {
     title: (currentSubscope?.subtask_title as string) ?? "",
-    category: subscopeType,
+    subtask_type: subscopeType,
+    status: (currentSubscope?.status as string) ?? "",
     startDate:
       currentSubscope?.start_date && !(currentSubscope.start_date as string).startsWith("0001-01-01")
-        ? new Date(currentSubscope.start_date as string).toLocaleDateString("en-AU", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          })
+        ? new Date(currentSubscope.start_date as string).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" })
         : "N/A",
     deliveryDate:
       currentSubscope?.end_date && !(currentSubscope.end_date as string).startsWith("0001-01-01")
         ? new Date(currentSubscope.end_date as string).toLocaleDateString("en-AU", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          })
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })
         : "N/A",
     description: (currentSubscope?.description as string) ?? "",
+    custom_type_name: (currentSubscope?.custom_type_name as string) ?? "",
     allowedFund: (currentSubscope?.initial_fund as number) ?? 0,
-    progress: (currentSubscope?.progress as number) ?? 0,
+    progress: (currentSubscope?.total_progress_percentage as number) ?? (currentSubscope?.progress as number) ?? 0,
     pmVisibility: (currentSubscope?.pm_visibility as number) ?? 0,
     visibleAmount: (currentSubscope?.visible_amount as number) ?? 0,
     variation: (currentSubscope?.variation as number) ?? 0,
@@ -187,10 +193,10 @@ export default function SubscopeDetailPage() {
   const sheetDetails = sheets.length > 0
     ? sheets
     : (currentSubscope as any)?.model_2d?.sheet_details?.length > 0
-    ? (currentSubscope as any).model_2d.sheet_details
-    : (currentSubscope as any)?.model_custom?.sheet_details?.length > 0
-    ? (currentSubscope as any).model_custom.sheet_details
-    : []
+      ? (currentSubscope as any).model_2d.sheet_details
+      : (currentSubscope as any)?.model_custom?.sheet_details?.length > 0
+        ? (currentSubscope as any).model_custom.sheet_details
+        : []
 
   const [showFullDesc, setShowFullDesc] = useState(false)
   const [sheetDropdownId, setSheetDropdownId] = useState<string | number | null>(null)
@@ -219,7 +225,7 @@ export default function SubscopeDetailPage() {
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false)
   const [isSubmittingUpdate, setIsSubmittingUpdate] = useState(false)
   const [updateData, setUpdateData] = useState({ sheetList: "", addedPercentage: 0 })
-  
+
   const totalClaimed = useMemo(() => progressUpdates.reduce((sum, c) => sum + (c.claim_amount ?? c.amount ?? 0), 0), [progressUpdates])
 
   // Activity Claim Status State (optimistic like sheets)
@@ -387,9 +393,16 @@ export default function SubscopeDetailPage() {
             <section className="border-b border-slate-200 pb-8">
               <div className="flex flex-col md:flex-row justify-between gap-6">
                 <div className="flex-1">
-                  <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 border border-teal-100">
-                    {subscope.category || "—"}
-                  </span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 border border-teal-100">
+                      {subscope.custom_type_name || subscope.subtask_type || "—"}
+                    </span>
+                    {subscope.status && (
+                      <span className="rounded-md bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 border border-slate-200">
+                        {subscope.status}
+                      </span>
+                    )}
+                  </div>
                   {selectedScope && (
                     <p className="mt-3 text-[10px] font-black uppercase tracking-widest text-slate-400">
                       {(selectedScope.scope_title as string) ?? ""}
@@ -741,14 +754,14 @@ export default function SubscopeDetailPage() {
                             </TableCell>
                             <TableCell onClick={(e) => e.stopPropagation()}>
                               {(() => {
-                                const displayAssignee = optimisticAssignees[sheet.id ?? idx] !== undefined 
-                                  ? optimisticAssignees[sheet.id ?? idx] 
+                                const displayAssignee = optimisticAssignees[sheet.id ?? idx] !== undefined
+                                  ? optimisticAssignees[sheet.id ?? idx]
                                   : (sheet.assignee_id ? String(sheet.assignee_id) : "unassigned")
                                 const isUpdatingAssignee = updatingAssigneeId === (sheet.id ?? idx)
-                                
+
                                 if (displayAssignee !== "unassigned" && displayAssignee !== null) {
                                   const assignedUser = subscopeAssignees.find((sa: any) => String(sa.employee_id) === String(displayAssignee))
-                                  
+
                                   return (
                                     <div className="flex items-center justify-between gap-2 max-w-[150px] bg-slate-50 border border-slate-200 rounded-md px-2 py-1 h-8">
                                       {isUpdatingAssignee ? (
@@ -1003,92 +1016,92 @@ export default function SubscopeDetailPage() {
 
               <div className="border border-slate-200 rounded-lg bg-white shadow-sm flex flex-col h-[380px]">
                 <div className="flex-1 overflow-y-auto">
-                <Table>
-                  <TableHeader className="bg-slate-50/50">
-                    <TableRow>
-                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Date</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase text-slate-400">Sheets / Description</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Added Progress</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-37.5">Invoice ID</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-35 text-right">Status</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {progressUpdatesLoading && (
+                  <Table>
+                    <TableHeader className="bg-slate-50/50">
                       <TableRow>
-                        <TableCell colSpan={5} className="h-24 text-center">
-                          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-slate-700 inline-block" />
-                        </TableCell>
+                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Date</TableHead>
+                        <TableHead className="text-[10px] font-black uppercase text-slate-400">Sheets / Description</TableHead>
+                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Added Progress</TableHead>
+                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-37.5">Invoice ID</TableHead>
+                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-35 text-right">Status</TableHead>
                       </TableRow>
-                    )}
-                    {!progressUpdatesLoading && progressUpdates.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={5} className="h-24 text-center text-sm text-muted-foreground">
-                          No progress updates yet.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                    {!progressUpdatesLoading && progressUpdates.map((claim, idx) => {
-                      const date = claim.created_at ?? claim.date
-                      const note = claim.note ?? claim.description ?? "—"
-                      const addedPct = claim.progress_percentage ?? claim.addedProgress ?? 0
-                      const totalPct = claim.total_progress ?? claim.totalProgressSnapshot
-                      const invoiceId = claim.invoice_id ?? claim.invoiceId
-                      const status = claim.status
-                      return (
-                        <TableRow key={claim.id ?? idx} className="hover:bg-slate-50/30">
-                          <TableCell className="text-xs text-slate-500 font-medium whitespace-nowrap">
-                            {date ? new Date(date).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" }) : "N/A"}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-col justify-center">
-                              <span className="text-xs text-slate-700 font-semibold line-clamp-1">{note}</span>
-                              {note.toLowerCase().includes("sheet") && (
-                                <span className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
-                                  <Layers className="h-3 w-3" /> Sheets Submitted
-                                </span>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-100 px-2 py-1 rounded">
-                                +{addedPct}%
-                              </span>
-                              {totalPct != null && (
-                                <span className="text-[10px] text-slate-400">(Total: {totalPct}%)</span>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            {invoiceId ? (
-                              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
-                                <FileText className="h-3 w-3 text-slate-400" /> {invoiceId}
-                              </div>
-                            ) : (
-                              <span className="text-[11px] text-slate-400 italic pl-1">--</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="flex justify-end">
-                            {status === "Invoice Cleared" ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold uppercase text-teal-700 border border-teal-200">
-                                <CheckCircle2 className="h-3 w-3 text-teal-600" /> Invoice Cleared
-                              </span>
-                            ) : status === "Invoiced" ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 border border-slate-200">
-                                <FileText className="h-3 w-3 text-blue-600" /> Invoiced
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 border border-amber-100">
-                                <Clock className="h-3 w-3" /> Pending Finance
-                              </span>
-                            )}
+                    </TableHeader>
+                    <TableBody>
+                      {progressUpdatesLoading && (
+                        <TableRow>
+                          <TableCell colSpan={5} className="h-24 text-center">
+                            <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-slate-700 inline-block" />
                           </TableCell>
                         </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
+                      )}
+                      {!progressUpdatesLoading && progressUpdates.length === 0 && (
+                        <TableRow>
+                          <TableCell colSpan={5} className="h-24 text-center text-sm text-muted-foreground">
+                            No progress updates yet.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                      {!progressUpdatesLoading && progressUpdates.map((claim, idx) => {
+                        const date = claim.created_at ?? claim.date
+                        const note = claim.note ?? claim.description ?? "—"
+                        const addedPct = claim.progress_percentage ?? claim.addedProgress ?? 0
+                        const totalPct = claim.total_progress ?? claim.totalProgressSnapshot
+                        const invoiceId = claim.invoice_id ?? claim.invoiceId
+                        const status = claim.status
+                        return (
+                          <TableRow key={claim.id ?? idx} className="hover:bg-slate-50/30">
+                            <TableCell className="text-xs text-slate-500 font-medium whitespace-nowrap">
+                              {date ? new Date(date).toLocaleDateString("en-AU", { day: "2-digit", month: "short", year: "numeric" }) : "N/A"}
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col justify-center">
+                                <span className="text-xs text-slate-700 font-semibold line-clamp-1">{note}</span>
+                                {note.toLowerCase().includes("sheet") && (
+                                  <span className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                                    <Layers className="h-3 w-3" /> Sheets Submitted
+                                  </span>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-100 px-2 py-1 rounded">
+                                  +{addedPct}%
+                                </span>
+                                {totalPct != null && (
+                                  <span className="text-[10px] text-slate-400">(Total: {totalPct}%)</span>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              {invoiceId ? (
+                                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                                  <FileText className="h-3 w-3 text-slate-400" /> {invoiceId}
+                                </div>
+                              ) : (
+                                <span className="text-[11px] text-slate-400 italic pl-1">--</span>
+                              )}
+                            </TableCell>
+                            <TableCell className="flex justify-end">
+                              {status === "Invoice Cleared" ? (
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold uppercase text-teal-700 border border-teal-200">
+                                  <CheckCircle2 className="h-3 w-3 text-teal-600" /> Invoice Cleared
+                                </span>
+                              ) : status === "Invoiced" ? (
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 border border-slate-200">
+                                  <FileText className="h-3 w-3 text-blue-600" /> Invoiced
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 border border-amber-100">
+                                  <Clock className="h-3 w-3" /> Pending Finance
+                                </span>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
                 </div>
                 {/* Pagination */}
                 <div className="flex items-center justify-between px-2 py-3 border-t border-slate-100 shrink-0">
@@ -1172,6 +1185,18 @@ export default function SubscopeDetailPage() {
                     ))}
                   </TableBody>
                 </Table>
+                <div className="flex items-center justify-between px-4 py-4 bg-slate-50/50 border-t border-slate-100">
+                  <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
+                    {technicalUpdatesMeta.total_count} records · page {updatesPage} of {technicalUpdatesMeta.total_pages}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setUpdatesPage(1)} disabled={updatesPage <= 1 || technicalUpdatesLoading}><IconChevronsLeft className="h-3.5 w-3.5" /></Button>
+                    <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setUpdatesPage(p => p - 1)} disabled={updatesPage <= 1 || technicalUpdatesLoading}><IconChevronLeft className="h-3.5 w-3.5" /></Button>
+                    <div className="px-3 text-[11px] font-bold text-muted-foreground">{updatesPage} / {technicalUpdatesMeta.total_pages}</div>
+                    <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setUpdatesPage(p => p + 1)} disabled={updatesPage >= technicalUpdatesMeta.total_pages || technicalUpdatesLoading}><IconChevronRight className="h-3.5 w-3.5" /></Button>
+                    <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setUpdatesPage(technicalUpdatesMeta.total_pages)} disabled={updatesPage >= technicalUpdatesMeta.total_pages || technicalUpdatesLoading}><IconChevronsRight className="h-3.5 w-3.5" /></Button>
+                  </div>
+                </div>
               </div>
             </section>
 
@@ -1320,6 +1345,18 @@ export default function SubscopeDetailPage() {
                         ))}
                       </TableBody>
                     </Table>
+                    <div className="flex items-center justify-between px-4 py-4 bg-slate-50/50 border-t border-slate-100">
+                      <div className="flex-1 text-[11px] font-medium text-muted-foreground/60 tracking-tight">
+                        {activityClaimsMeta.total_count} records · page {claimsPage} of {activityClaimsMeta.total_pages}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setClaimsPage(1)} disabled={claimsPage <= 1 || activityClaimsLoading}><IconChevronsLeft className="h-3.5 w-3.5" /></Button>
+                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setClaimsPage(p => p - 1)} disabled={claimsPage <= 1 || activityClaimsLoading}><IconChevronLeft className="h-3.5 w-3.5" /></Button>
+                        <div className="px-3 text-[11px] font-bold text-muted-foreground">{claimsPage} / {activityClaimsMeta.total_pages}</div>
+                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setClaimsPage(p => p + 1)} disabled={claimsPage >= activityClaimsMeta.total_pages || activityClaimsLoading}><IconChevronRight className="h-3.5 w-3.5" /></Button>
+                        <Button variant="outline" className="h-8 w-8 p-0 border-muted-foreground/10 hover:border-primary/20 hover:text-primary transition-all bg-white" onClick={() => setClaimsPage(activityClaimsMeta.total_pages)} disabled={claimsPage >= activityClaimsMeta.total_pages || activityClaimsLoading}><IconChevronsRight className="h-3.5 w-3.5" /></Button>
+                      </div>
+                    </div>
                   </div>
                 </Tabs>
               </div>
