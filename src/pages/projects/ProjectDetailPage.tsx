@@ -531,7 +531,7 @@ const ProjectDetails = () => {
   const [showFullDesc, setShowFullDesc] = React.useState(false)
   const [searchParams] = useSearchParams();
   const admin = searchParams.get("admin") === "true";
-  const [isFinancial, setIsFinancial] = useState(true)
+  const [_isFinancial, setIsFinancial] = useState(true)
   const [zoomLevel, setZoomLevel] = useState(1)
   const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false)
   const [imageError, setImageError] = useState(false)
