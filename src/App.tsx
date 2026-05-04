@@ -35,6 +35,8 @@ const InvoiceCreatePage = React.lazy(() => import("./pages/invoices/InvoiceCreat
 const InvoiceDirectCreatePage = React.lazy(() => import("./pages/invoices/InvoiceDirectCreatePage"));
 const InvoiceRdsToRdsPage = React.lazy(() => import("./pages/invoices/InvoiceRdsToRdsPage"));
 const InvoiceDetailPage = React.lazy(() => import("./pages/invoices/InvoiceDetailPage"));
+const IndianInvoiceDetailPage = React.lazy(() => import("./pages/invoices/IndianInvoiceDetailPage"));
+const ReceivedInvoiceDetailPage = React.lazy(() => import("./pages/invoices/ReceivedInvoiceDetailPage"));
 
 
 // Staff
@@ -128,6 +130,8 @@ export function App() {
         <Route path="/customers/:id" element={<CustomerDetailPage />} />
         <Route path="/project/:id/workdiary" element={<WorkDairyPage />} />
         <Route path="/invoice/:id" element={<InvoiceDetailPage />} />
+        <Route path="/indian-invoice/:id" element={<IndianInvoiceDetailPage />} />
+        <Route path="/received-invoice/:id" element={<ReceivedInvoiceDetailPage />} />
 
         <Route element={<ProtectedRoute accessBY="authed"><SidebarLayout /></ProtectedRoute>}>
           <Route path="/projects" element={<ProjectsPage />} />

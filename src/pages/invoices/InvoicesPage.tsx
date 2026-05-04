@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { toast } from "sonner"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, fetchIndianInvoices } from "@/store/slices/invoiceSlice"
+import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, fetchIndianInvoices, fetchRdsToRdsInvoices, fetchReceivedInvoices } from "@/store/slices/invoiceSlice"
 import { Separator } from "@/components/ui/separator"
 import {
   Download, FileSpreadsheet, X, ZoomIn, ZoomOut, Maximize, Printer, Upload, Loader2,
@@ -52,7 +52,7 @@ const fmtCurrencyBase = (val: number, currency: string) => {
 const InvoiceDashboard = () => {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
-  const { progressInvoices, progressInvoicesLoading, progressInvoicesMeta, issuedInvoices: rawIssuedInvoices, issuedLoading, issuedMeta, indianInvoices: rawIndianInvoices, indianInvoicesLoading, indianInvoicesMeta, paymentSubmitting } = useAppSelector((state) => state.invoice)
+  const { progressInvoices, progressInvoicesLoading, progressInvoicesMeta, issuedInvoices: rawIssuedInvoices, issuedLoading, issuedMeta, indianInvoices: rawIndianInvoices, indianInvoicesLoading, indianInvoicesMeta, rdsToRdsInvoices: rawRdsToRdsInvoices, rdsToRdsInvoicesLoading, receivedInvoices: rawReceivedInvoices, receivedInvoicesLoading, paymentSubmitting } = useAppSelector((state) => state.invoice)
 
   const [requestsPage, setRequestsPage] = useState(1)
   const [requestsLimit, setRequestsLimit] = useState(10)
@@ -60,7 +60,6 @@ const InvoiceDashboard = () => {
   const [issuedLimit, setIssuedLimit] = useState(10)
   const [indianPage, setIndianPage] = useState(1)
   const [indianLimit, setIndianLimit] = useState(10)
-
   useEffect(() => {
     dispatch(fetchProgressInvoices({ page: requestsPage, limit: requestsLimit }))
   }, [dispatch, requestsPage, requestsLimit])
@@ -72,6 +71,14 @@ const InvoiceDashboard = () => {
   useEffect(() => {
     dispatch(fetchIndianInvoices({ page: indianPage, limit: indianLimit }))
   }, [dispatch, indianPage, indianLimit])
+
+  useEffect(() => {
+    dispatch(fetchRdsToRdsInvoices())
+  }, [dispatch])
+
+  useEffect(() => {
+    dispatch(fetchReceivedInvoices())
+  }, [dispatch])
 
   // ── Redux selectors for dialog selects ───────────────────────────────────
   const { companies, loading: companyLoading } = useAppSelector((s) => s.company)
@@ -184,13 +191,28 @@ const InvoiceDashboard = () => {
     dueDate: fmtDate(inv.dueDate ?? inv.due_date),
   }))
 
-  const [rdsToRdsInvoices] = useState([
-    { id: "RDS-UAE-INT-001", client: "RDS UAE", project: "Inter-company Transfer", amount: 5000, currency: "AED", issuedDate: "2024-02-01", dueDate: "2024-03-01", status: "Issued" },
-  ])
+  const rdsToRdsInvoices = (rawRdsToRdsInvoices ?? []).map((inv: any) => ({
+    id: str(inv.id ?? inv.invoice_id) || '—',
+    client: str(inv.client ?? inv.clientName ?? inv.client_name) || '—',
+    project: str(inv.project ?? inv.projectName ?? inv.project_name) || '—',
+    status: str(inv.status) || 'Issued',
+    amount: Number(inv.amount ?? inv.claimedAmount ?? inv.claimed_amount ?? 0) || 0,
+    currency: str(inv.currency ?? inv.currencyType) || 'AED',
+    issuedDate: fmtDate(inv.issuedDate ?? inv.issued_date ?? inv.issue_date ?? inv.issueDate),
+    dueDate: fmtDate(inv.dueDate ?? inv.due_date),
+  }))
 
-  const [receivedInvoices, setReceivedInvoices] = useState([
-    { id: "REC-001", client: "Adobe Systems", project: "Software License", amount: 2400, currency: "USD", date: "2024-01-15", status: "Paid", file: "adobe_inv.pdf", fileName: "adobe_inv.pdf" },
-  ])
+  const receivedInvoices = (rawReceivedInvoices ?? []).map((inv: any) => ({
+    id: str(inv.id ?? inv.invoice_id) || '—',
+    client: str(inv.client ?? inv.clientName ?? inv.client_name) || '—',
+    project: str(inv.project ?? inv.projectName ?? inv.project_name ?? inv.description) || '—',
+    status: str(inv.status) || 'Pending',
+    amount: Number(inv.amount ?? inv.claimedAmount ?? 0) || 0,
+    currency: str(inv.currency ?? inv.currencyType) || 'INR',
+    date: fmtDate(inv.date ?? inv.created_at ?? inv.createdAt),
+    file: inv.file ?? inv.fileUrl ?? inv.file_url ?? null,
+    fileName: inv.fileName ?? inv.file_name ?? 'invoice.pdf',
+  }))
 
   // ── Action Menu ──────────────────────────────────────────────────────────
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
@@ -286,27 +308,9 @@ const InvoiceDashboard = () => {
   })
 
   const handleUpload = () => {
-    // Create Blob URL for preview if file exists
-    let fileUrl = "invoice.pdf"
-    if (uploadFormData.file) {
-      fileUrl = URL.createObjectURL(uploadFormData.file)
-    }
-
-    const newInvoice = {
-      id: `REC-00${receivedInvoices.length + 2}`,
-      client: uploadFormData.client,
-      project: uploadFormData.project,
-      amount: Number(uploadFormData.amount),
-      currency: uploadFormData.currency,
-      date: uploadFormData.date,
-      status: uploadFormData.status,
-      file: fileUrl,
-      // Store original name if needed, or derived from file
-      fileName: uploadFormData.file ? uploadFormData.file.name : "invoice.pdf"
-    }
-    setReceivedInvoices([...receivedInvoices, newInvoice])
     setIsUploadModalOpen(false)
     setUploadFormData({ date: "", client: "", project: "", status: "Pending", amount: "", currency: "INR", file: null })
+    dispatch(fetchReceivedInvoices())
   }
 
   const [previewFile, setPreviewFile] = useState<string | null>(null)
@@ -597,9 +601,30 @@ const InvoiceDashboard = () => {
     },
   ]
 
-  const indianInvoicesColumns: ColumnDef<any>[] = [
-    ...issuedColumns
-  ]
+  const indianInvoicesColumns: ColumnDef<any>[] = issuedColumns.map((col) => {
+    if ('accessorKey' in col && col.accessorKey === 'id') {
+      return {
+        ...col,
+        cell: ({ row }: any) => {
+          const inv = row.original
+          const idStr = String(inv.id ?? '')
+          return (
+            <div className="flex flex-col">
+              <span
+                className="text-xs font-bold text-slate-900 cursor-pointer hover:text-teal-600 hover:underline"
+                onClick={() => navigate(`/indian-invoice/${idStr}`)}
+              >
+                {idStr || '—'}
+              </span>
+              <span className="text-[10px] text-slate-400">Issued: {inv.issuedDate || '—'}</span>
+              <span className="text-[10px] text-slate-400">Due: {inv.dueDate || '—'}</span>
+            </div>
+          )
+        },
+      }
+    }
+    return col
+  })
 
   const rdsToRdsColumns: ColumnDef<any>[] = [
     {
@@ -671,13 +696,32 @@ const InvoiceDashboard = () => {
       id: "actions",
       enableHiding: false,
       header: () => <div className="text-right">Actions</div>,
-      cell: () => (
-        <div className="flex items-center justify-end gap-1">
-          <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-900">
-            <MoreVertical className="h-4 w-4" />
-          </Button>
-        </div>
-      ),
+      cell: ({ row }) => {
+        const inv = row.original
+        return (
+          <div className="flex items-center justify-end gap-1">
+            <Popover
+              open={openMenuId === inv.id}
+              onOpenChange={(open) => setOpenMenuId(open ? inv.id : null)}
+            >
+              <PopoverTrigger asChild>
+                <button className="p-2 hover:bg-slate-100 rounded transition-all text-slate-400">
+                  <MoreVertical className="h-4 w-4" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-48 p-0 overflow-hidden rounded-xl shadow-xl z-50 border-slate-200">
+                <div className="px-3 py-2 text-[9px] font-black uppercase text-slate-400 tracking-widest border-b border-slate-100">Actions</div>
+                <button
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
+                  onClick={() => { setOpenMenuId(null); navigate(`/invoice/${inv.id}`) }}
+                >
+                  <Download className="h-3.5 w-3.5" /> View Invoice
+                </button>
+              </PopoverContent>
+            </Popover>
+          </div>
+        )
+      },
     },
   ]
 
@@ -720,7 +764,7 @@ const InvoiceDashboard = () => {
       cell: ({ row }) => (
         <div
           className="flex flex-col cursor-pointer"
-          onClick={() => { setViewInvoice(row.original); setPreviewFile(row.original.file || null); setIsViewInvoiceOpen(true); }}
+          onClick={() => navigate(`/received-invoice/${row.original.id}`)}
         >
           <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client}</span>
           <span className="text-[11px] text-slate-500 font-medium">{row.original.project}</span>
@@ -752,11 +796,7 @@ const InvoiceDashboard = () => {
             variant="ghost"
             size="icon"
             className="h-8 w-8 text-slate-400 hover:text-primary transition-colors"
-            onClick={() => {
-              setPreviewFile(row.original.file)
-              setViewInvoice(row.original)
-              setIsViewInvoiceOpen(true)
-            }}
+            onClick={() => navigate(`/received-invoice/${row.original.id}`)}
           >
             <Download className="h-4 w-4" />
           </Button>
@@ -850,13 +890,10 @@ const InvoiceDashboard = () => {
                 ) : activeTab === "rds-to-rds" ? (
                   <Button
                     variant="outline"
-                    onClick={() => {
-                      setActiveTab("indian-invoices");
-                      setIsSelectingInvoices(true);
-                    }}
+                    onClick={() => navigate("/invoice/create-rds-to-rds")}
                     className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm"
                   >
-                    <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create InVoice
+                    <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create Invoice
                   </Button>
                 ) : (
                   <Button variant="outline" onClick={openCreateDialog} className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm">
@@ -985,25 +1022,33 @@ const InvoiceDashboard = () => {
             </TabsContent>
 
             <TabsContent value="rds-to-rds" className="mt-4 flex-1 flex flex-col min-h-0">
-              <InvoiceDataTable
-                columns={rdsToRdsColumns}
-                data={rdsToRdsInvoices}
-                filterCategories={statusFilterCategories}
-                placeholder="No RDS to RDS invoices found."
-                enableRowSelection={true}
-                onPrint={(rows) => console.log('Print', rows)}
-              />
+              {rdsToRdsInvoicesLoading ? (
+                <div className="flex flex-1 items-center justify-center py-20">
+                  <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+                </div>
+              ) : (
+                <InvoiceDataTable
+                  columns={rdsToRdsColumns}
+                  data={rdsToRdsInvoices}
+                  filterCategories={statusFilterCategories}
+                  placeholder="No RDS to RDS invoices found."
+                />
+              )}
             </TabsContent>
 
             <TabsContent value="received" className="mt-4 flex-1 flex flex-col min-h-0">
-              <InvoiceDataTable
-                columns={receivedColumns}
-                data={receivedInvoices}
-                filterCategories={statusFilterCategories}
-                placeholder="No received invoices found."
-                enableRowSelection={true}
-                onPrint={(rows) => console.log('Print', rows)}
-              />
+              {receivedInvoicesLoading ? (
+                <div className="flex flex-1 items-center justify-center py-20">
+                  <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+                </div>
+              ) : (
+                <InvoiceDataTable
+                  columns={receivedColumns}
+                  data={receivedInvoices}
+                  filterCategories={statusFilterCategories}
+                  placeholder="No received invoices found."
+                />
+              )}
             </TabsContent>
           </Tabs>
 
