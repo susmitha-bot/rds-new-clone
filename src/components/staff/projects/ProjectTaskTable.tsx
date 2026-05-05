@@ -102,7 +102,7 @@ export default function StaffProjectTaskTable({ tasks, setIsOpen, admin, project
     return (
         <div className="w-full bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-white">
-                <h3 className="text-lg font-bold text-slate-800">Scope Items</h3>
+                <h3 className="text-lg font-bold text-slate-800">Scope Items </h3>
                 {admin && (
                     <button className="flex items-center gap-2 bg-slate-800 text-white px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-700 transition-colors" onClick={() => setIsOpen(true)}>
                         <Plus size={14} /> Add Scope

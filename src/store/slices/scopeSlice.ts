@@ -93,8 +93,10 @@ interface ScopeState {
   removingAssignee: boolean;
   technicalUpdates: TechnicalUpdate[];
   technicalUpdatesLoading: boolean;
+  technicalUpdatesMeta: { page: number; limit: number; total_count: number; total_pages: number };
   activityClaims: ActivityClaim[];
   activityClaimsLoading: boolean;
+  activityClaimsMeta: { page: number; limit: number; total_count: number; total_pages: number };
   progressUpdates: any[];
   progressUpdatesLoading: boolean;
   progressUpdatesMeta: { page: number; limit: number; total_count: number; total_pages: number };
@@ -117,8 +119,10 @@ const initialState: ScopeState = {
   removingAssignee: false,
   technicalUpdates: [],
   technicalUpdatesLoading: false,
+  technicalUpdatesMeta: { page: 1, limit: 5, total_count: 0, total_pages: 1 },
   activityClaims: [],
   activityClaimsLoading: false,
+  activityClaimsMeta: { page: 1, limit: 5, total_count: 0, total_pages: 1 },
   progressUpdates: [],
   progressUpdatesLoading: false,
   progressUpdatesMeta: { page: 1, limit: 10, total_count: 0, total_pages: 1 },
@@ -460,16 +464,31 @@ export const removeScopeSheetAssignees = createAsyncThunk(
 export const fetchTechnicalUpdates = createAsyncThunk(
   "scope/fetchTechnicalUpdates",
   async (
-    {userId }: {userId: string | number },
+    { userId, scopeId, subtaskId, page, limit }: { userId: string | number; scopeId?: string | number; subtaskId?: string | number; page?: number; limit?: number },
     { rejectWithValue }
   ) => {
-
     try {
+      const qs = new URLSearchParams();
+      if (scopeId) qs.set("scope_id", String(scopeId));
+      if (subtaskId) qs.set("subtask_id", String(subtaskId));
+      if (page) qs.set("page", String(page));
+      if (limit) qs.set("limit", String(limit));
+      const query = qs.toString() ? `?${qs.toString()}` : "";
       const response = await api.getEvents(
-        `/api/v1/users/${userId}/employee/technical-update`
+        `/api/v1/users/${userId}/employee/technical-update${query}`
       );
-      const data = response.data?.response?.data ?? response.data?.data ?? response.data;
-      return (Array.isArray(data) ? data : []) as TechnicalUpdate[];
+      const res = response.data?.response ?? response.data;
+      const data = res?.data ?? res;
+      const updates = (Array.isArray(data?.updates ?? data) ? (data?.updates ?? data) : []) as TechnicalUpdate[];
+      return {
+        updates,
+        meta: {
+          page: res?.page ?? page ?? 1,
+          limit: res?.limit ?? limit ?? 5,
+          total_pages: res?.total_pages ?? 1,
+          total_count: res?.total_count ?? updates.length,
+        },
+      };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch technical updates");
     }
@@ -479,13 +498,17 @@ export const fetchTechnicalUpdates = createAsyncThunk(
 export const createTechnicalUpdate = createAsyncThunk(
   "scope/createTechnicalUpdate",
   async (
-    {  payload }: {payload: Record<string, unknown> },
+    { payload, scopeId, subtaskId }: { payload: Record<string, unknown>; scopeId?: string | number; subtaskId?: string | number },
     { rejectWithValue }
   ) => {
     const userId = localStorage.getItem("userId");
     try {
+      const qs = new URLSearchParams();
+      if (scopeId) qs.set("scope_id", String(scopeId));
+      if (subtaskId) qs.set("subtask_id", String(subtaskId));
+      const query = qs.toString() ? `?${qs.toString()}` : "";
       const response = await api.postEvents(
-        `/api/v1/users/${userId}/employee/technical-update`,
+        `/api/v1/users/${userId}/employee/technical-update${query}`,
         payload
       );
       return response.data;
@@ -537,8 +560,18 @@ export const fetchActivityClaims = createAsyncThunk(
       const queryString = new URLSearchParams(params as any).toString();
       const url = `/api/v1/users/${userId}/employee/activity-claim${queryString ? `?${queryString}` : ""}`;
       const response = await api.getEvents(url);
-      const data = response.data?.response?.data ?? response.data?.data ?? response.data;
-      return (Array.isArray(data) ? data : []) as ActivityClaim[];
+      const res = response.data?.response ?? response.data;
+      const data = res?.data ?? res;
+      const claims = (Array.isArray(data?.claims ?? data) ? (data?.claims ?? data) : []) as ActivityClaim[];
+      return {
+        claims,
+        meta: {
+          page: res?.page ?? params.page ?? 1,
+          limit: res?.limit ?? params.limit ?? 5,
+          total_pages: res?.total_pages ?? 1,
+          total_count: res?.total_count ?? claims.length,
+        },
+      };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch activity claims");
     }
@@ -566,11 +599,18 @@ export const updateActivityClaimStatus = createAsyncThunk(
 
 export const createActivityClaim = createAsyncThunk(
   "scope/createActivityClaim",
-  async (payload: Record<string, unknown>, { rejectWithValue }) => {
+  async (
+    { payload, scopeId, subtaskId }: { payload: Record<string, unknown>; scopeId?: string | number; subtaskId?: string | number },
+    { rejectWithValue }
+  ) => {
     const userId = localStorage.getItem("userId");
     try {
+      const qs = new URLSearchParams();
+      if (scopeId) qs.set("scope_id", String(scopeId));
+      if (subtaskId) qs.set("subtask_id", String(subtaskId));
+      const query = qs.toString() ? `?${qs.toString()}` : "";
       const response = await api.postEvents(
-        `/api/v1/users/${userId}/employee/activity-claim`,
+        `/api/v1/users/${userId}/employee/activity-claim${query}`,
         payload
       );
       return response.data;
@@ -591,12 +631,14 @@ export const fetchScopeProgressUpdates = createAsyncThunk(
       const response = await api.getEvents(
         `/api/v1/users/${userId}/project/${projectId}/scope/${scopeId}/progress?page=${page}&limit=${limit}`
       );
-      const res = response.data?.response;
+      const res = response.data?.response ?? response.data;
+      const data = res?.data ?? res;
+      const finalData = (Array.isArray(data) ? data : []) as any[];
       return {
-        data: (res?.data ?? response.data?.data ?? []) as any[],
+        data: finalData,
         page: res?.page ?? page,
         limit: res?.limit ?? limit,
-        total_count: res?.total_count ?? 0,
+        total_count: res?.total_count ?? finalData.length,
         total_pages: res?.total_pages ?? 1,
       };
     } catch (err: any) {
@@ -616,12 +658,14 @@ export const fetchSubtaskProgressUpdates = createAsyncThunk(
       const response = await api.getEvents(
         `/api/v1/users/${userId}/scope/${scopeId}/subscope/${subtaskId}/progress?page=${page}&limit=${limit}`
       );
-      const res = response.data?.response;
+      const res = response.data?.response ?? response.data;
+      const data = res?.data ?? res;
+      const finalData = (Array.isArray(data) ? data : []) as any[];
       return {
-        data: (res?.data ?? response.data?.data ?? []) as any[],
+        data: finalData,
         page: res?.page ?? page,
         limit: res?.limit ?? limit,
-        total_count: res?.total_count ?? 0,
+        total_count: res?.total_count ?? finalData.length,
         total_pages: res?.total_pages ?? 1,
       };
     } catch (err: any) {
@@ -843,7 +887,7 @@ const scopeSlice = createSlice({
       .addCase(fetchScopeStatuses.rejected, () => {})
 
       .addCase(fetchTechnicalUpdates.pending, (state) => { state.technicalUpdatesLoading = true; state.error = null; })
-      .addCase(fetchTechnicalUpdates.fulfilled, (state, action) => { state.technicalUpdatesLoading = false; state.technicalUpdates = action.payload; })
+      .addCase(fetchTechnicalUpdates.fulfilled, (state, action) => { state.technicalUpdatesLoading = false; state.technicalUpdates = action.payload.updates; state.technicalUpdatesMeta = action.payload.meta; })
       .addCase(fetchTechnicalUpdates.rejected, (state, action) => { state.technicalUpdatesLoading = false; state.error = action.payload as string; })
 
       .addCase(createTechnicalUpdate.pending, (state) => { state.loading = true; state.error = null; })
@@ -862,7 +906,7 @@ const scopeSlice = createSlice({
       .addCase(updateTechnicalUpdate.rejected, (state, action) => { state.loading = false; state.error = action.payload as string; })
 
       .addCase(fetchActivityClaims.pending, (state) => { state.activityClaimsLoading = true; state.error = null; })
-      .addCase(fetchActivityClaims.fulfilled, (state, action) => { state.activityClaimsLoading = false; state.activityClaims = action.payload; })
+      .addCase(fetchActivityClaims.fulfilled, (state, action) => { state.activityClaimsLoading = false; state.activityClaims = action.payload.claims; state.activityClaimsMeta = action.payload.meta; })
       .addCase(fetchActivityClaims.rejected, (state, action) => { state.activityClaimsLoading = false; state.error = action.payload as string; })
 
       .addCase(createActivityClaim.pending, (state) => { state.loading = true; state.error = null; })

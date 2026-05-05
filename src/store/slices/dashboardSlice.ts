@@ -9,6 +9,9 @@ interface DashboardState {
   employeeData: any | null;
   employeeLoading: boolean;
   employeeError: string | null;
+  trackerData: any | null;
+  trackerLoading: boolean;
+  trackerError: string | null;
 }
 
 const initialState: DashboardState = {
@@ -19,6 +22,9 @@ const initialState: DashboardState = {
   employeeData: null,
   employeeLoading: false,
   employeeError: null,
+  trackerData: null,
+  trackerLoading: false,
+  trackerError: null,
 };
 
 export const fetchAdminDashboard = createAsyncThunk(
@@ -44,6 +50,33 @@ export const fetchEmployeeDashboard = createAsyncThunk(
       return raw?.data ?? raw;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch employee dashboard");
+    }
+  }
+);
+
+export const fetchOngoingTracker = createAsyncThunk(
+  "dashboard/fetchOngoingTracker",
+  async (
+    { userId, scopeId, sheetId, subtaskId, taskRefType }: {
+      userId: number;
+      scopeId?: number | null;
+      sheetId?: number | null;
+      subtaskId?: number | null;
+      taskRefType?: string | null;
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      const params = new URLSearchParams();
+      if (scopeId) params.set("scope_id", String(scopeId));
+      if (sheetId) params.set("sheet_id", String(sheetId));
+      if (subtaskId) params.set("subtask_id", String(subtaskId));
+      if (taskRefType) params.set("task_ref_type", taskRefType);
+      const qs = params.toString() ? `?${params.toString()}` : "";
+      const response = await api.getEvents(`/api/v1/users/${userId}/employee/ongoing-tracker${qs}`);
+      return response.data?.data ?? response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch ongoing tracker");
     }
   }
 );
@@ -86,6 +119,18 @@ const dashboardSlice = createSlice({
       .addCase(fetchEmployeeDashboard.rejected, (state, action) => {
         state.employeeLoading = false;
         state.employeeError = action.payload as string;
+      })
+      .addCase(fetchOngoingTracker.pending, (state) => {
+        state.trackerLoading = true;
+        state.trackerError = null;
+      })
+      .addCase(fetchOngoingTracker.fulfilled, (state, action) => {
+        state.trackerLoading = false;
+        state.trackerData = action.payload;
+      })
+      .addCase(fetchOngoingTracker.rejected, (state, action) => {
+        state.trackerLoading = false;
+        state.trackerError = action.payload as string;
       });
   },
 });

@@ -401,7 +401,7 @@ const subscopeSlice = createSlice({
       })
       .addCase(fetchSubscopes.rejected, (state, action) => { state.subscopesLoading = false; state.error = action.payload as string; })
 
-      .addCase(fetchSubscopeById.pending, (state) => { state.selectedSubscopeLoading = true; state.error = null; })
+      .addCase(fetchSubscopeById.pending, (state) => { state.selectedSubscopeLoading = true; state.error = null; state.selectedSubscope = null; })
       .addCase(fetchSubscopeById.fulfilled, (state, action) => {
         state.selectedSubscopeLoading = false;
         const s = action.payload as any;

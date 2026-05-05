@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react"
-import { Play, Timer, Calendar, CheckCircle2, FileText } from "lucide-react"
+import { Play, Timer, Calendar, CheckCircle2, FileText, ChevronDown } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardAction } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -9,7 +9,7 @@ import { StaffSidebar } from "@/components/staff/staff-sidebar"
 import { StaffHeader } from "@/components/staff/staff-header"
 import { useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchEmployeeDashboard } from "@/store/slices/dashboardSlice"
+import { fetchEmployeeDashboard, fetchOngoingTracker } from "@/store/slices/dashboardSlice"
 import { format, isToday, isYesterday, parseISO } from "date-fns"
 
 const formatTime12 = (timeStr: string) => {
@@ -45,6 +45,13 @@ interface TransformedSheet {
   status: string;
 }
 
+interface TransformedSubscope {
+  id: string;
+  name: string;
+  hasSheets: boolean;
+  sheets: TransformedSheet[];
+}
+
 interface TransformedScope {
   id: string;
   name: string;
@@ -54,6 +61,7 @@ interface TransformedScope {
   priority: string;
   type: string;
   assignedSheets: TransformedSheet[];
+  subscopes: TransformedSubscope[];
 }
 
 interface TransformedProject {
@@ -68,28 +76,102 @@ export default function StaffDashboard() {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
   
-  const { employeeData, employeeLoading } = useAppSelector((state) => state.dashboard)
+  const { employeeData, employeeLoading, trackerData } = useAppSelector((state) => state.dashboard)
   const [activeScopeId, setActiveScopeId] = useState<string | null>(null)
-  const [activeSheetId, setActiveSheetId] = useState<string | null>(null)
-  const [startingTaskId, setStartingTaskId] = useState<string | null>(null)
+  const [activeSubscopeId, setActiveSubscopeId] = useState<string | null>(null)
+  const [activeScopeSheetId, setActiveScopeSheetId] = useState<string | null>(null)
+  const [activeSubSheetId, setActiveSubSheetId] = useState<string | null>(null)
+  const [startingKey, setStartingKey] = useState<string | null>(null)
+  const [expandedScopes, setExpandedScopes] = useState<Set<string>>(new Set())
+  const [expandedSubscopes, setExpandedSubscopes] = useState<Set<string>>(new Set())
+  const [expandedProjects, setExpandedProjects] = useState<Set<number>>(new Set())
+
+  const toggleScope = (id: string) => setExpandedScopes(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s })
+  const toggleSubscope = (id: string) => setExpandedSubscopes(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s })
+  const toggleProject = (id: number) => setExpandedProjects(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s })
 
   useEffect(() => {
     const userId = localStorage.getItem("userId")
     if (userId) {
       dispatch(fetchEmployeeDashboard({ userId: Number(userId) }))
+      dispatch(fetchOngoingTracker({ userId: Number(userId) }))
     }
   }, [dispatch])
 
-  // Set default active scope if none selected and data loaded
   useEffect(() => {
-    if (employeeData?.ongoing_tracker?.scope_id) {
-      setActiveScopeId(String(employeeData.ongoing_tracker.scope_id))
+    const tracker = trackerData
+    if (!tracker) return
+    const refType = tracker.task_ref_type
+    
+    const sId = refType === "scope" && tracker.scope_id ? String(tracker.scope_id) : null
+    const subId = (refType === "subtask" || refType === "subtask_sheet") && tracker.subtask_id ? String(tracker.subtask_id) : null
+    const sSheetId = refType === "scope_sheet" && tracker.sheet_id ? String(tracker.sheet_id) : null
+    const subSheetId = refType === "subtask_sheet" && tracker.sheet_id ? String(tracker.sheet_id) : null
+
+    setActiveScopeId(sId)
+    setActiveSubscopeId(refType === "subtask" && tracker.subtask_id ? String(tracker.subtask_id) : null)
+    setActiveScopeSheetId(sSheetId)
+    setActiveSubSheetId(subSheetId)
+
+    let expandScopeId: string | null = tracker.scope_id ? String(tracker.scope_id) : null
+    let expandSubId: string | null = subId
+
+    if (employeeData?.projects) {
+      for (const p of employeeData.projects) {
+        let foundProj = false
+        const scopes = p.scopes || []
+        for (const s of scopes) {
+          let foundScope = false
+          if (String(s.id) === String(tracker.scope_id)) {
+            foundProj = true
+            foundScope = true
+          }
+          if (sSheetId) {
+            const sheets = s.model_2d?.sheet_details || s.model_custom?.sheet_details || []
+            if (sheets.some((sh: any) => String(sh.id) === sSheetId)) {
+               foundProj = true
+               foundScope = true
+               expandScopeId = String(s.id)
+            }
+          }
+          
+          const subtasks = s.sub_tasks || []
+          for (const sub of subtasks) {
+            if (String(sub.id) === subId) {
+              foundProj = true
+              foundScope = true
+              expandScopeId = String(s.id)
+              expandSubId = String(sub.id)
+            }
+            if (subSheetId) {
+              const sheets = sub.model_2d?.sheet_details || sub.model_custom?.sheet_details || []
+              if (sheets.some((sh: any) => String(sh.id) === subSheetId)) {
+                foundProj = true
+                foundScope = true
+                expandScopeId = String(s.id)
+                expandSubId = String(sub.id)
+              }
+            }
+          }
+          if (foundScope) {
+            setExpandedScopes(prev => new Set(prev).add(String(s.id)))
+          }
+        }
+        if (foundProj) {
+          setExpandedProjects(prev => new Set(prev).add(p.id))
+        }
+      }
+    } else {
+      if (expandScopeId) setExpandedScopes(prev => new Set(prev).add(expandScopeId!))
     }
-  }, [employeeData])
+    
+    if (expandSubId) {
+      setExpandedSubscopes(prev => new Set(prev).add(expandSubId))
+    }
+  }, [trackerData, employeeData])
 
   const workedTodayData = useMemo(() => {
-    const tracker = employeeData?.ongoing_tracker
-    const workedStr: string = tracker?.worked_today || "0h 0m"
+    const workedStr: string = trackerData?.worked_today || "0h 0m"
     const hoursMatch = workedStr.match(/(\d+)h/)
     const minsMatch = workedStr.match(/(\d+)m/)
     const hours = hoursMatch ? parseInt(hoursMatch[1]) : 0
@@ -107,7 +189,7 @@ export default function StaffDashboard() {
     }
 
     return { hours, minutes, punchIn, percentage }
-  }, [employeeData])
+  }, [trackerData, employeeData])
 
   const transformedProjects = useMemo((): TransformedProject[] => {
     if (!employeeData?.projects) return []
@@ -120,20 +202,36 @@ export default function StaffDashboard() {
         name: a.employee.name,
         avatar: a.employee.profilePic
       })) || [],
-      scopes: p.scopes?.map((s: any) => ({
-        id: String(s.id),
-        name: s.scope_title,
-        totalHours: s.total_progress_percentage || 0,
-        assignedHours: s.estimated_hours || 0,
-        status: s.status,
-        priority: p.priority,
-        type: s.model_2d ? "Sheet" : "Standard",
-        assignedSheets: s.model_2d?.sheet_details?.map((sh: any) => ({
-          id: String(sh.id),
-          name: sh.sheet_name,
-          status: sh.current_status === "COMPLETED" ? "Completed" : "Pending"
-        })) || []
-      })) || []
+      scopes: p.scopes?.map((s: any) => {
+        const scopeSheets = s.model_2d?.sheet_details || s.model_custom?.sheet_details || []
+        return {
+          id: String(s.id),
+          name: s.scope_title,
+          totalHours: s.total_progress_percentage || 0,
+          assignedHours: s.estimated_hours || 0,
+          status: s.status,
+          priority: p.priority,
+          type: scopeSheets.length > 0 ? "Sheet" : "Standard",
+          assignedSheets: scopeSheets.map((sh: any) => ({
+            id: String(sh.id),
+            name: sh.sheet_name,
+            status: sh.current_status === "completed" || sh.current_status === "COMPLETED" ? "completed" : sh.current_status || "created"
+          })),
+          subscopes: (s.sub_tasks || []).map((sub: any) => {
+            const subSheets = sub.model_2d?.sheet_details || sub.model_custom?.sheet_details || []
+            return {
+              id: String(sub.id),
+              name: sub.subtask_title,
+              hasSheets: subSheets.length > 0,
+              sheets: subSheets.map((sh: any) => ({
+                id: String(sh.id),
+                name: sh.sheet_name,
+                status: sh.current_status === "completed" || sh.current_status === "COMPLETED" ? "completed" : sh.current_status || "created"
+              }))
+            }
+          })
+        }
+      }) || []
     }))
   }, [employeeData])
 
@@ -172,9 +270,13 @@ export default function StaffDashboard() {
   const totalAssignedScopes = employeeData?.overview?.assigned_scopes_count || 0;
   const totalOverdueScopes = employeeData?.overview?.total_overdue_scopes || 0;
 
-  const handleStartScope = async (scopeId: string, projectId: number) => {
+  const handleStart = async (
+    key: string,
+    payload: { task_ref_type: string; project_id: number; scope_id: number | null; subtask_id: number | null; sheet_id: number | null },
+    onSuccess: () => void
+  ) => {
     const userId = Number(localStorage.getItem("userId"))
-    setStartingTaskId(scopeId)
+    setStartingKey(key)
     try {
       await fetch(`${import.meta.env.VITE_DEVURL}/api/v1/users/${userId}/agent/task`, {
         method: "POST",
@@ -182,24 +284,41 @@ export default function StaffDashboard() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${localStorage.getItem("token")}`,
         },
-        body: JSON.stringify({
-          employee_id: userId,
-          task_ref_type: "scope",
-          project_id: projectId,
-          scope_id: Number(scopeId),
-          subtask_id: null,
-          sheet_id: null,
-          date: new Date().toISOString().split("T")[0],
-        }),
+        body: JSON.stringify({ employee_id: userId, date: new Date().toISOString().split("T")[0], ...payload }),
       })
-    } catch {
-      // fail silently — UI still reflects the click
-    } finally {
-      setStartingTaskId(null)
-      setActiveScopeId(scopeId)
-      setActiveSheetId(null)
+      dispatch(fetchOngoingTracker({
+        userId,
+        scopeId: payload.scope_id,
+        sheetId: payload.sheet_id,
+        subtaskId: payload.subtask_id,
+        taskRefType: payload.task_ref_type,
+      }))
+    } catch {}
+    finally {
+      setStartingKey(null)
+      onSuccess()
     }
   }
+
+  const handleStartScope = (scopeId: string, projectId: number) =>
+    handleStart(`scope-${scopeId}`, { task_ref_type: "scope", project_id: projectId, scope_id: Number(scopeId), subtask_id: null, sheet_id: null }, () => {
+      setActiveScopeId(scopeId); setActiveSubscopeId(null); setActiveScopeSheetId(null); setActiveSubSheetId(null)
+    })
+
+  const handleStartSubscope = (subId: string, scopeId: string, projectId: number) =>
+    handleStart(`sub-${subId}`, { task_ref_type: "subtask", project_id: projectId, scope_id: Number(scopeId), subtask_id: Number(subId), sheet_id: null }, () => {
+      setActiveSubscopeId(subId); setActiveScopeId(null); setActiveScopeSheetId(null); setActiveSubSheetId(null)
+    })
+
+  const handleStartScopeSheet = (sheetId: string, scopeId: string, projectId: number) =>
+    handleStart(`ssheet-${sheetId}`, { task_ref_type: "scope_sheet", project_id: projectId, scope_id: Number(scopeId), subtask_id: null, sheet_id: Number(sheetId) }, () => {
+      setActiveScopeSheetId(sheetId); setActiveScopeId(null); setActiveSubscopeId(null); setActiveSubSheetId(null)
+    })
+
+  const handleStartSubSheet = (sheetId: string, scopeId: string, subId: string, projectId: number) =>
+    handleStart(`sssheet-${sheetId}`, { task_ref_type: "subtask_sheet", project_id: projectId, scope_id: Number(scopeId), subtask_id: Number(subId), sheet_id: Number(sheetId) }, () => {
+      setActiveSubSheetId(sheetId); setActiveScopeId(null); setActiveSubscopeId(null); setActiveScopeSheetId(null)
+    })
 
   if (employeeLoading && !employeeData) {
     return (
@@ -242,7 +361,7 @@ export default function StaffDashboard() {
                 <CardDescription>Worked Today</CardDescription>
                 <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">{workedTodayData.hours}h {workedTodayData.minutes}m</CardTitle>
                 <CardAction>
-                  <Badge variant="outline">{activeScopeId ? 'Active' : 'Standby'}</Badge>
+                  <Badge variant="outline">{trackerData?.is_active ? 'Active' : 'Standby'}</Badge>
                 </CardAction>
               </CardHeader>
               <CardFooter className="flex flex-row items-center gap-1.5 text-sm pt-0">
@@ -284,7 +403,7 @@ export default function StaffDashboard() {
 
             {/* Left Side: Assigned Workspaces — FIX: h-full on wrapper and Card */}
             <div className="lg:col-span-2  flex-col   ">
-              <Card className="w-full flex flex-col min-h-[950px] overflow-y-auto   ">
+              <Card className="w-full flex flex-col max-h-[900px] overflow-hidden">
                 <CardHeader className="flex flex-col items-start gap-4 space-y-0 pb-8 sm:flex-row shrink-0">
                   <div className="grid flex-1 gap-1">
                     <CardTitle className="text-xl font-bold pb-2">Assigned Workspaces</CardTitle>
@@ -292,12 +411,15 @@ export default function StaffDashboard() {
                   </div>
                 </CardHeader>
 
-                <CardContent className="px-6 flex-1 min-h-0">
+                <CardContent className="px-6 flex-1 min-h-0 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
                   <div className="pr-2 pb-6">
                     <div className="flex flex-col gap-4">
                       {transformedProjects.map((project) => (
                         <Card key={project.id} className="overflow-hidden border-border/50 bg-card">
-                          <CardHeader className="flex flex-row items-center justify-between border-b border-border/10 py-2 2xl:py-0 bg-muted/5">
+                          <CardHeader
+                            className="flex flex-row items-center justify-between border-b border-border/10 py-2 2xl:py-0 bg-muted/5 cursor-pointer hover:bg-muted/10 transition-colors"
+                            onClick={() => toggleProject(project.id)}
+                          >
                             <div className="space-y-1">
                               <CardTitle className="text-sm font-bold uppercase tracking-tight">{project.projectName}</CardTitle>
                             </div>
@@ -316,19 +438,30 @@ export default function StaffDashboard() {
                                 <Calendar className="size-3 text-muted-foreground" />
                                 <span className="text-[10px]">Due {project.dueDate}</span>
                               </Badge>
+                              <ChevronDown className={`h-4 w-4 ml-1 text-muted-foreground transition-transform duration-200 ${expandedProjects.has(project.id) ? 'rotate-180' : ''}`} />
                             </div>
                           </CardHeader>
-                          <CardContent className="p-0">
-                            <div className="divide-y divide-border/5">
-                              {project.scopes.map((scope) => {
+                          {expandedProjects.has(project.id) && (
+                            <CardContent className="p-0">
+                              {project.scopes.length === 0 ? (
+                                <div className="p-6 text-center text-sm font-medium text-muted-foreground bg-muted/5">
+                                  No scopes currently assigned under this project.
+                                </div>
+                              ) : (
+                                <div className="divide-y divide-border/5">
+                                  {project.scopes.map((scope) => {
                                 const indicatorColor = scope.status === "Overdue" ? "rgba(201, 106, 106, 0.75)" : "#79bdb8";
-                                const isActive = activeScopeId === scope.id;
+                                const isActive =
+                                  activeScopeId === scope.id ||
+                                  (activeScopeSheetId !== null && scope.assignedSheets.some(sh => sh.id === activeScopeSheetId)) ||
+                                  (activeSubscopeId !== null && scope.subscopes.some(sub => sub.id === activeSubscopeId)) ||
+                                  (activeSubSheetId !== null && scope.subscopes.some(sub => sub.sheets.some(sh => sh.id === activeSubSheetId)));
 
                                 return (
                                   <div key={scope.id} className={`transition-all duration-200 border-l-3 ${isActive ? 'bg-zinc-50 border-x-[#187c75] shadow-sm' : 'border-transparent hover:bg-muted/5'}`}>
                                     <div
-                                      className={`2xl:grid grid-cols-4 flex justify-between items-center p-3.5 cursor-pointer`}
-                                      onClick={() => navigate(`/staff/scope/${scope.id}`)}
+                                      className={`2xl:grid grid-cols-4 flex justify-between items-center p-3.5 relative cursor-pointer hover:bg-muted/10 transition-colors border-b border-border/10`}
+                                      onClick={() => toggleScope(scope.id)}
                                     >
                                       {/* Column 1: Scope Progress */}
                                       <div className="flex w-57.5 items-center col-span-1 gap-3">
@@ -336,7 +469,12 @@ export default function StaffDashboard() {
                                           <div className="h-2 w-2 rounded-full" style={{ backgroundColor: indicatorColor }} />
                                         </div>
                                         <div className="space-y-0.5">
-                                          <p className="text-sm font-semibold truncate max-w-37.5">{scope.name}</p>
+                                          <p 
+                                            className="text-sm font-semibold truncate max-w-37.5 cursor-pointer hover:underline hover:text-primary transition-all"
+                                            onClick={(e) => { e.stopPropagation(); navigate(`/staff/scope/${scope.id}`); }}
+                                          >
+                                            {scope.name}
+                                          </p>
                                           <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">
                                             LOGGED: <span className="text-foreground font-black">{scope.totalHours}H</span>
                                           </p>
@@ -371,90 +509,138 @@ export default function StaffDashboard() {
                                           </Badge>
                                         )}
                                         
-                                        {isActive ? (
-                                          <Button
-                                            onClick={(e) => {
-                                              e.stopPropagation()
-                                            }}
-                                            size="sm"
-                                            className="h-7 text-[9px] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 px-4 bg-white text-[#187c75] border border-[#187c75]/30 hover:bg-zinc-50 shadow-sm rounded-full"
-                                            variant="outline"
-                                          >
-                                            <span className="relative flex h-1.5 w-1.5">
-                                              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#187c75] opacity-75"></span>
-                                              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#187c75]"></span>
-                                            </span>
-                                            Ongoing
-                                          </Button>
-                                        ) : scope.status === "Reassigned" ? (
+                                        {scope.status === "Reassigned" ? (
                                           <Badge variant="outline" className="h-7 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 px-4 bg-red-50 text-red-600 border-red-100 rounded-full">
                                             Reassigned
                                           </Badge>
-                                        ) : (
-                                          <Button
-                                            onClick={(e) => {
-                                              e.stopPropagation()
-                                              handleStartScope(scope.id, project.id)
-                                            }}
-                                            size="sm"
-                                            className="h-7 text-[9px] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 px-4 bg-white border border-border/50 text-primary hover:border-primary hover:bg-white hover:text-primary rounded-full shadow-sm"
-                                            variant="default"
-                                          >
-                                            {startingTaskId === scope.id ? (
-                                              <>
-                                                <span className="h-2 w-2 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                                                Starting...
-                                              </>
-                                            ) : (
-                                              <>
-                                                <Play className="size-2.5 fill-current" />
-                                                START
-                                              </>
-                                            )}
-                                          </Button>
+                                        ) : scope.assignedSheets.length === 0 && scope.subscopes.length === 0 && (
+                                          isActive ? (
+                                            <Button
+                                              onClick={(e) => e.stopPropagation()}
+                                              size="sm"
+                                              className="h-7 text-[9px] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 px-4 bg-white text-[#187c75] border border-[#187c75]/30 hover:bg-zinc-50 shadow-sm rounded-full"
+                                              variant="outline"
+                                            >
+                                              <span className="relative flex h-1.5 w-1.5">
+                                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#187c75] opacity-75"></span>
+                                                <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#187c75]"></span>
+                                              </span>
+                                              Ongoing
+                                            </Button>
+                                          ) : (
+                                            <Button
+                                              onClick={(e) => { e.stopPropagation(); handleStartScope(scope.id, project.id) }}
+                                              size="sm"
+                                              className="h-7 text-[9px] font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 px-4 bg-white border border-border/50 text-primary hover:border-primary hover:bg-white hover:text-primary rounded-full shadow-sm"
+                                              variant="default"
+                                            >
+                                              {startingKey === `scope-${scope.id}` ? (
+                                                <><span className="h-2 w-2 border-2 border-current border-t-transparent rounded-full animate-spin" />Starting...</>
+                                              ) : (
+                                                <><Play className="size-2.5 fill-current" />START</>
+                                              )}
+                                            </Button>
+                                          )
+                                        )}
+                                        {(scope.assignedSheets.length > 0 || scope.subscopes.length > 0) && (
+                                          <ChevronDown className={`h-4 w-4 ml-1 text-muted-foreground transition-transform duration-200 ${expandedScopes.has(scope.id) ? 'rotate-180' : ''}`} />
                                         )}
                                       </div>
                                     </div>
 
-                                    {/* Sheet list for sheet-type scopes */}
-                                    {scope.type === "Sheet" && scope.assignedSheets && scope.assignedSheets.length > 0 && (
-                                      <div className="border-t border-border/10 bg-muted/5 max-h-[250px] overflow-y-auto">
+                                    {/* Scope sheets */}
+                                    {expandedScopes.has(scope.id) && scope.assignedSheets.length > 0 && (
+                                      <div className="border-t border-border/10 bg-muted/5">
                                         {scope.assignedSheets.map((sheet: any, si: number) => (
-                                          <div key={sheet.id} className={`flex items-center justify-between px-4 py-2 ${si < scope.assignedSheets!.length - 1 ? 'border-b border-border/5' : ''}`}>
+                                          <div key={sheet.id} className={`flex items-center justify-between px-4 py-2 ${si < scope.assignedSheets.length - 1 ? 'border-b border-border/5' : ''}`}>
                                             <div className="flex items-center gap-2.5 pl-11">
                                               <FileText className="h-3.5 w-3.5 text-muted-foreground/50 shrink-0" />
-                                              <div>
-                                                <p className="text-[11px] font-semibold text-foreground">{sheet.name}</p>
-                                              </div>
+                                              <p className="text-[11px] font-semibold text-foreground">{sheet.name}</p>
                                             </div>
                                             <div className="flex items-center gap-3">
-                                              {sheet.status === "Completed" ? (
+                                              {sheet.status === "completed" ? (
                                                 <Badge variant="outline" className="text-[8px] px-2 py-0 h-4 font-bold uppercase tracking-tighter border-[#79bdb8] text-[#79bdb8] bg-[#79bdb8]/10">Done</Badge>
-                                              ) : activeSheetId === sheet.id ? (
-                                                <Button
-                                                  onClick={(e) => { e.stopPropagation(); setActiveSheetId(null) }}
-                                                  size="sm"
-                                                  variant="outline"
-                                                  className="h-6 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 px-3 bg-white text-[#187c75] border border-[#187c75]/30 hover:bg-zinc-50 shadow-sm rounded-full"
-                                                >
-                                                  <span className="relative flex h-1.5 w-1.5">
-                                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#187c75] opacity-75" />
-                                                    <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#187c75]" />
-                                                  </span>
+                                              ) : activeScopeSheetId === sheet.id ? (
+                                                <Button size="sm" variant="outline" onClick={(e) => e.stopPropagation()} className="h-6 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 px-3 bg-white text-[#187c75] border border-[#187c75]/30 hover:bg-zinc-50 shadow-sm rounded-full">
+                                                  <span className="relative flex h-1.5 w-1.5"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#187c75] opacity-75" /><span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#187c75]" /></span>
                                                   Ongoing
                                                 </Button>
                                               ) : (
-                                                <Button
-                                                  onClick={(e) => { e.stopPropagation(); handleStartScope(scope.id, project.id) }}
-                                                  size="sm"
-                                                  variant="default"
-                                                  className="h-6 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 px-3 bg-white border border-border/50 text-primary hover:border-primary hover:bg-white hover:text-primary rounded-full"
-                                                >
-                                                  <Play className="size-2.5 fill-current" />
-                                                  START
+                                                <Button size="sm" variant="default" onClick={(e) => { e.stopPropagation(); handleStartScopeSheet(sheet.id, scope.id, project.id) }} className="h-6 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 px-3 bg-white border border-border/50 text-primary hover:border-primary hover:bg-white hover:text-primary rounded-full">
+                                                  {startingKey === `ssheet-${sheet.id}` ? <><span className="h-1.5 w-1.5 border-2 border-current border-t-transparent rounded-full animate-spin" />Starting...</> : <><Play className="size-2.5 fill-current" />START</>}
                                                 </Button>
                                               )}
                                             </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+
+                                    {/* Subscopes */}
+                                    {expandedScopes.has(scope.id) && scope.subscopes.length > 0 && (
+                                      <div className="border-t border-border/10">
+                                        {scope.subscopes.map((sub, subi) => (
+                                          <div key={sub.id} className={subi < scope.subscopes.length - 1 ? 'border-b border-border/5' : ''}>
+                                            <div 
+                                              className="flex items-center justify-between px-4 py-2 pl-8 hover:bg-muted/10 relative cursor-pointer transition-colors border-b border-border/10"
+                                              onClick={() => toggleSubscope(sub.id)}
+                                            >
+                                              <div className="flex items-center gap-2.5">
+                                                <div className="h-1.5 w-1.5 rounded-full bg-slate-300 shrink-0 ml-3" />
+                                                <p 
+                                                  className="text-[11px] font-semibold text-slate-600 cursor-pointer hover:underline hover:text-primary transition-all"
+                                                  onClick={(e) => { e.stopPropagation(); navigate(`/staff/scope/${scope.id}/subscope/${sub.id}`); }}
+                                                >
+                                                  {sub.name}
+                                                </p>
+                                                {sub.hasSheets && (
+                                                  <Badge variant="outline" className="text-[7px] px-1.5 py-0 h-3.5 font-bold uppercase tracking-tighter border-muted-foreground/20 text-muted-foreground">
+                                                    <FileText className="size-2 mr-0.5" />{sub.sheets.length} Sheets
+                                                  </Badge>
+                                                )}
+                                              </div>
+                                              <div className="flex items-center gap-2">
+                                                {sub.sheets.length === 0 ? (
+                                                  activeSubscopeId === sub.id ? (
+                                                    <Button size="sm" variant="outline" onClick={(e) => e.stopPropagation()} className="h-6 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 px-3 bg-white text-[#187c75] border border-[#187c75]/30 hover:bg-zinc-50 shadow-sm rounded-full">
+                                                      <span className="relative flex h-1.5 w-1.5"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#187c75] opacity-75" /><span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#187c75]" /></span>
+                                                      Ongoing
+                                                    </Button>
+                                                  ) : (
+                                                    <Button size="sm" variant="default" onClick={(e) => { e.stopPropagation(); handleStartSubscope(sub.id, scope.id, project.id) }} className="h-6 text-[9px] font-bold uppercase tracking-wider flex items-center gap-1.5 px-3 bg-white border border-border/50 text-primary hover:border-primary hover:bg-white hover:text-primary rounded-full">
+                                                      {startingKey === `sub-${sub.id}` ? <><span className="h-1.5 w-1.5 border-2 border-current border-t-transparent rounded-full animate-spin" />Starting...</> : <><Play className="size-2.5 fill-current" />START</>}
+                                                    </Button>
+                                                  )
+                                                ) : (
+                                                  <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${expandedSubscopes.has(sub.id) ? 'rotate-180' : ''}`} />
+                                                )}
+                                              </div>
+                                            </div>
+                                            {/* Subscope sheets */}
+                                            {expandedSubscopes.has(sub.id) && sub.sheets.length > 0 && (
+                                              <div className="bg-slate-50/50">
+                                                {sub.sheets.map((sh, shi) => (
+                                                  <div key={sh.id} className={`flex items-center justify-between px-4 py-1.5 pl-16 ${shi < sub.sheets.length - 1 ? 'border-b border-border/5' : ''}`}>
+                                                    <div className="flex items-center gap-2">
+                                                      <FileText className="h-3 w-3 text-muted-foreground/40 shrink-0" />
+                                                      <p className="text-[10px] font-medium text-slate-500">{sh.name}</p>
+                                                    </div>
+                                                    {sh.status === "completed" ? (
+                                                      <Badge variant="outline" className="text-[7px] px-1.5 py-0 h-3.5 font-bold uppercase tracking-tighter border-[#79bdb8] text-[#79bdb8] bg-[#79bdb8]/10">Done</Badge>
+                                                    ) : activeSubSheetId === sh.id ? (
+                                                      <Button size="sm" variant="outline" onClick={(e) => e.stopPropagation()} className="h-5 text-[8px] font-bold uppercase tracking-wider flex items-center gap-1 px-2 bg-white text-[#187c75] border border-[#187c75]/30 hover:bg-zinc-50 shadow-sm rounded-full">
+                                                        <span className="relative flex h-1.5 w-1.5"><span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#187c75] opacity-75" /><span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#187c75]" /></span>
+                                                        Ongoing
+                                                      </Button>
+                                                    ) : (
+                                                      <Button size="sm" variant="default" onClick={(e) => { e.stopPropagation(); handleStartSubSheet(sh.id, scope.id, sub.id, project.id) }} className="h-5 text-[8px] font-bold uppercase tracking-wider flex items-center gap-1 px-2 bg-white border border-border/50 text-primary hover:border-primary hover:bg-white hover:text-primary rounded-full">
+                                                        {startingKey === `sssheet-${sh.id}` ? <><span className="h-1.5 w-1.5 border-2 border-current border-t-transparent rounded-full animate-spin" />Starting...</> : <><Play className="size-2 fill-current" />START</>}
+                                                      </Button>
+                                                    )}
+                                                  </div>
+                                                ))}
+                                              </div>
+                                            )}
                                           </div>
                                         ))}
                                       </div>
@@ -464,7 +650,9 @@ export default function StaffDashboard() {
                                 )
                               })}
                             </div>
+                            )}
                           </CardContent>
+                          )}
                         </Card>
                       ))}
                     </div>
@@ -474,24 +662,24 @@ export default function StaffDashboard() {
             </div>
 
             {/* Right Side: Active Tracker & Activity Feed — FIX: h-full so it stretches to match left */}
-            <div className="lg:col-span-1 flex flex-col gap-6 max-h-[950px] ">
+            <div className="lg:col-span-1 flex flex-col gap-6  ">
 
               {/* Ongoing Scope Tracker */}
               <Card className="relative shrink-0 overflow-hidden border-border/50 @container/card">
                 <CardHeader className="pb-2">
                   <CardDescription className="text-center">Ongoing Tracker</CardDescription>
                   <CardTitle className="text-center text-sm font-bold uppercase tracking-widest text-zinc-800 mt-1">
-                    {activeScopeId ? activeScope?.projectName : 'Standby'}
+                    {trackerData?.is_active ? (trackerData.project_title || activeScope?.projectName) : 'Standby'}
                   </CardTitle>
                 </CardHeader>
 
                 <CardContent className="flex flex-col items-center justify-center p-8 space-y-6">
                   <div className="relative">
-                    <div className={`w-48 h-48 rounded-full flex flex-col items-center justify-center transition-all duration-500 ${activeScopeId ? 'bg-zinc-50 ring-4 ring-[#187c75]/20 shadow-xl border-12 border-[#187c75]/5' : 'bg-muted/30 ring-2 ring-border/50 border-12 border-zinc-100'
+                    <div className={`w-48 h-48 rounded-full flex flex-col items-center justify-center transition-all duration-500 ${trackerData?.is_active ? 'bg-zinc-50 ring-4 ring-[#187c75]/20 shadow-xl border-12 border-[#187c75]/5' : 'bg-muted/30 ring-2 ring-border/50 border-12 border-zinc-100'
                       }`}>
                       {(() => {
-                        const t = parseTotalLogged(employeeData?.ongoing_tracker?.total_logged_hours ?? "")
-                        const isActive = !!employeeData?.ongoing_tracker?.is_active
+                        const t = parseTotalLogged(trackerData?.total_logged_hours ?? "")
+                        const isActive = !!trackerData?.is_active
                         const numColor = isActive ? "text-zinc-900" : "text-muted-foreground/30"
                         const unitColor = isActive ? "text-muted-foreground" : "text-muted-foreground/20"
 
@@ -533,7 +721,7 @@ export default function StaffDashboard() {
                         )
                       })()}
 
-                      {activeScopeId && (
+                      {trackerData?.is_active && (
                         <div className="absolute -bottom-2 flex items-center gap-1.5 bg-zinc-900 text-white px-3 py-1 rounded-full shadow-lg">
                           <span className="h-1 w-1 rounded-full bg-zinc-100 animate-pulse" />
                           <span className="text-[8px] font-black uppercase tracking-widest">Active</span>
@@ -543,15 +731,15 @@ export default function StaffDashboard() {
                   </div>
 
                   <div className="text-center w-full">
-                    <h4 className="text-sm font-bold text-foreground line-clamp-1">{activeScopeId ? activeScope?.name : 'No active scope'}</h4>
+                    <h4 className="text-sm font-bold text-foreground line-clamp-1">{trackerData?.is_active ? (trackerData.scope_title || trackerData.subtask_title || trackerData.sheet_title || activeScope?.name || 'No active scope') : 'No active scope'}</h4>
                     <p className="text-[10px] text-muted-foreground uppercase mt-1">Personnel Tracking Mode</p>
                   </div>
                 </CardContent>
               </Card>
 
-              {/* USER ACTIVITY SESSIONS — FIX: flex-1 + flex flex-col so it fills remaining height */}
-              <div className="flex-1 flex flex-col min-h-0">
-                <Card className="border-border/50 bg-card overflow-hidden flex flex-col flex-1">
+              {/* USER ACTIVITY SESSIONS */}
+              <div className="flex flex-col min-h-0">
+                <Card className="border-border/50 bg-card overflow-hidden flex flex-col max-h-[420px]">
                   <CardHeader className="border-b border-gray-100 flex flex-row items-center justify-between shrink-0">
                     <div className="flex items-center gap-2">
                       <CardTitle className="text-xl font-bold">My Activity Sessions</CardTitle>
@@ -560,9 +748,8 @@ export default function StaffDashboard() {
                       <span className="text-lg">⋮</span>
                     </button>
                   </CardHeader>
-                  {/* FIX: flex-1 + overflow-y-auto replaces fixed max-h-[400px] */}
-                  <CardContent className="p-0 flex-1 flex flex-col max-h-95">
-                    <div className="flex-1 overflow-y-auto min-h-0">
+                  <CardContent className="p-0 flex-1 flex flex-col overflow-hidden">
+                    <div className="flex-1 overflow-y-auto min-h-0 scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
                       <div className="divide-y divide-border/5">
                         {activityGroups.length > 0 ? activityGroups.map((group: { date: string; sessions: Session[] }) => (
                           <div key={group.date} className="p-4 space-y-3">

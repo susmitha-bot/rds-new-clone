@@ -46,6 +46,7 @@ const StaffProjectListPage = React.lazy(() => import("./pages/staff/StaffProject
 const StaffProjectDetailPage = React.lazy(() => import("./pages/staff/StaffProjectDetailPage"));
 const StaffScopeDetailPage = React.lazy(() => import("./pages/staff/StaffScopeDetailPage"));
 const StaffSubscopeDetailPage = React.lazy(() => import("./pages/staff/StaffSubscopeDetailPage"));
+const StaffProfilePage = React.lazy(() => import("./pages/staff/StaffProfilePage"));
 
 // Employees & Team
 const RolePermissionPage = React.lazy(() => import("./pages/employees/RolePermissionPage"));
@@ -175,6 +176,7 @@ export function App() {
         <Route path="/staff/project/:id" element={<StaffProjectDetailPage />} />
         <Route path="/staff/scope/:id" element={<StaffScopeDetailPage />} />
         <Route path="/staff/scope/:scopeId/subscope/:id" element={<StaffSubscopeDetailPage />} />
+        <Route path="/staff/profile" element={<StaffProfilePage />} />
         <Route path="/invoices" element={<InvoicesPage />} />
         <Route path="/invoice/create" element={<InvoiceCreatePage />} />
         <Route path="/invoice/create/:project_id" element={<InvoiceCreatePage />} />

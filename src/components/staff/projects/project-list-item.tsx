@@ -65,7 +65,7 @@ export const ProjectListItem = ({ project }: { project: Project }) => {
                     </Avatar>
                     <div className="hidden sm:flex flex-col">
                         <span className="text-sm font-medium text-slate-700 leading-tight">{lead?.name}</span>
-                        <span className="text-[11px] text-slate-400">Project Lead</span>
+                        <span className="text-[11px] text-slate-400">Project Manager</span>
                     </div>
                 </div>
 

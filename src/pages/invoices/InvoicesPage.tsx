@@ -3,7 +3,10 @@
 import { useState, useEffect } from "react"
 import { toast } from "sonner"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, fetchIndianInvoices, fetchRdsToRdsInvoices, fetchReceivedInvoices, fetchInvoiceDetail, fetchIndianInvoiceDetail, fetchRdsToRdsInvoiceDetail } from "@/store/slices/invoiceSlice"
+import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, fetchIndianInvoices, fetchRdsToRdsInvoices, fetchReceivedInvoices, fetchInvoiceDetail, fetchIndianInvoiceDetail, fetchRdsToRdsInvoiceDetail, uploadReceivedInvoice } from "@/store/slices/invoiceSlice"
+import { api } from "@/services/EventService"
+import { fetchCurrencyList } from "@/store/slices/currencyslice"
+import { getVendors } from "@/store/slices/vendorslice"
 import { Separator } from "@/components/ui/separator"
 import {
   Download, FileSpreadsheet, X, ZoomIn, ZoomOut, Maximize, Printer, Upload, Loader2,
@@ -52,7 +55,9 @@ const fmtCurrencyBase = (val: number, currency: string) => {
 const InvoiceDashboard = () => {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
-  const { progressInvoices, progressInvoicesLoading, progressInvoicesMeta, issuedInvoices: rawIssuedInvoices, issuedLoading, issuedMeta, indianInvoices: rawIndianInvoices, indianInvoicesLoading, indianInvoicesMeta, rdsToRdsInvoices: rawRdsToRdsInvoices, rdsToRdsInvoicesLoading, receivedInvoices: rawReceivedInvoices, receivedInvoicesLoading, paymentSubmitting, invoiceDetail, invoiceDetailLoading, indianInvoiceDetail, indianInvoiceDetailLoading, rdsToRdsInvoiceDetail, rdsToRdsInvoiceDetailLoading } = useAppSelector((state) => state.invoice)
+  const { progressInvoices, progressInvoicesLoading, progressInvoicesMeta, issuedInvoices: rawIssuedInvoices, issuedLoading, issuedMeta, indianInvoices: rawIndianInvoices, indianInvoicesLoading, indianInvoicesMeta, rdsToRdsInvoices: rawRdsToRdsInvoices, rdsToRdsInvoicesLoading, receivedInvoices: rawReceivedInvoices, receivedInvoicesLoading, uploadReceivedInvoiceLoading, paymentSubmitting, invoiceDetail, invoiceDetailLoading, indianInvoiceDetail, indianInvoiceDetailLoading, rdsToRdsInvoiceDetail, rdsToRdsInvoiceDetailLoading } = useAppSelector((state) => state.invoice)
+  const { currencies } = useAppSelector((s) => s.currency)
+  const { vendor: vendorList, loading: vendorListLoading } = useAppSelector((s) => s.vendor)
 
   const [requestsPage, setRequestsPage] = useState(1)
   const [requestsLimit, setRequestsLimit] = useState(10)
@@ -240,14 +245,14 @@ const InvoiceDashboard = () => {
 
   const receivedInvoices = (rawReceivedInvoices ?? []).map((inv: any) => ({
     id: str(inv.id ?? inv.invoice_id) || '—',
-    client: str(inv.client ?? inv.clientName ?? inv.client_name) || '—',
-    project: str(inv.project ?? inv.projectName ?? inv.project_name ?? inv.description) || '—',
+    vendorName: str(inv.vendor?.name ?? inv.client ?? inv.clientName ?? inv.client_name) || '—',
+    description: str(inv.description ?? inv.project ?? inv.projectName ?? inv.project_name) || '—',
     status: str(inv.status) || 'Pending',
     amount: Number(inv.amount ?? inv.claimedAmount ?? 0) || 0,
     currency: str(inv.currency ?? inv.currencyType) || 'INR',
     date: fmtDate(inv.date ?? inv.created_at ?? inv.createdAt),
-    file: inv.file ?? inv.fileUrl ?? inv.file_url ?? null,
-    fileName: inv.fileName ?? inv.file_name ?? 'invoice.pdf',
+    documentUrl: inv.documentUrl ?? inv.document_url ?? inv.fileUrl ?? inv.file_url ?? inv.file ?? null,
+    type: 'received' as const,
   }))
 
   // ── Action Menu ──────────────────────────────────────────────────────────
@@ -340,24 +345,78 @@ const InvoiceDashboard = () => {
 
   // Upload Modal State
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
-  const [uploadFormData, setUploadFormData] = useState({
+  const emptyUploadForm = {
     date: "",
-    client: "",
-    project: "",
+    dueDate: "",
+    vendorId: "",
+    description: "",
     status: "Pending",
     amount: "",
-    currency: "INR",
-    file: null as File | null
-  })
+    currencyId: "",
+    notes: "",
+    file: null as File | null,
+  }
+  const [uploadFormData, setUploadFormData] = useState(emptyUploadForm)
 
-  const handleUpload = () => {
-    setIsUploadModalOpen(false)
-    setUploadFormData({ date: "", client: "", project: "", status: "Pending", amount: "", currency: "INR", file: null })
-    dispatch(fetchReceivedInvoices())
+  const openUploadModal = () => {
+    setUploadFormData(emptyUploadForm)
+    dispatch(fetchCurrencyList())
+    dispatch(getVendors({ page: 1, limit: 100 }))
+    setIsUploadModalOpen(true)
+  }
+
+  const handleUpload = async () => {
+    if (!uploadFormData.file) {
+      toast.error("Please attach an invoice document.")
+      return
+    }
+    const toISO = (d: string) => d ? `${d}T00:00:00Z` : ""
+    const result = await dispatch(uploadReceivedInvoice({
+      vendorId: uploadFormData.vendorId,
+      description: uploadFormData.description,
+      issuedDate: toISO(uploadFormData.date),
+      dueDate: toISO(uploadFormData.dueDate),
+      status: uploadFormData.status,
+      amount: parseFloat(uploadFormData.amount) || 0,
+      currencyId: Number(uploadFormData.currencyId) || 0,
+      notes: uploadFormData.notes,
+      files: uploadFormData.file,
+    }))
+    if (uploadReceivedInvoice.fulfilled.match(result)) {
+      toast.success("Invoice uploaded successfully.")
+      setIsUploadModalOpen(false)
+      setUploadFormData(emptyUploadForm)
+      dispatch(fetchReceivedInvoices())
+    } else {
+      toast.error((result.payload as string) || "Failed to upload invoice.")
+    }
   }
 
   const [previewFile, setPreviewFile] = useState<string | null>(null)
+  const [previewLoading, setPreviewLoading] = useState(false)
   const [numPages, setNumPages] = useState<number>(0)
+
+  const openReceivedPreview = async (inv: any) => {
+    if (previewFile?.startsWith('blob:')) URL.revokeObjectURL(previewFile)
+    setViewInvoice(inv)
+    setPreviewFile(null)
+    setIsViewInvoiceOpen(true)
+
+    if (!inv.documentUrl) return
+
+    setPreviewLoading(true)
+    try {
+      const baseUrl = import.meta.env.VITE_DEVURL || ''
+      const url = inv.documentUrl.startsWith('http') ? inv.documentUrl : `${baseUrl}${inv.documentUrl}`
+      const response = await api.getEvents(url, { responseType: 'blob' })
+      const blobUrl = URL.createObjectURL(response.data)
+      setPreviewFile(blobUrl)
+    } catch {
+      toast.error('Failed to load invoice document.')
+    } finally {
+      setPreviewLoading(false)
+    }
+  }
 
   // Selection state for RDS to RDS creation (simplified)
   const [isSelectingInvoices, setIsSelectingInvoices] = useState(false)
@@ -863,15 +922,15 @@ const InvoiceDashboard = () => {
       filterFn: dateFilterFn,
     },
     {
-      accessorKey: "client",
+      accessorKey: "vendorName",
       header: "Client / Project",
       cell: ({ row }) => (
         <div
           className="flex flex-col cursor-pointer"
-          onClick={() => navigate(`/received-invoice/${row.original.id}`)}
+          onClick={() => openReceivedPreview(row.original)}
         >
-          <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client}</span>
-          <span className="text-[11px] text-slate-500 font-medium">{row.original.project}</span>
+          <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.vendorName}</span>
+          <span className="text-[11px] text-slate-500 font-medium">{row.original.description}</span>
         </div>
       ),
     },
@@ -900,7 +959,7 @@ const InvoiceDashboard = () => {
             variant="ghost"
             size="icon"
             className="h-8 w-8 text-slate-400 hover:text-primary transition-colors"
-            onClick={() => navigate(`/received-invoice/${row.original.id}`)}
+            onClick={() => openReceivedPreview(row.original)}
           >
             <Download className="h-4 w-4" />
           </Button>
@@ -1044,7 +1103,7 @@ const InvoiceDashboard = () => {
             {!isSelectingInvoices && (
               <div className="flex gap-3">
                 {activeTab === "received" ? (
-                  <Button onClick={() => setIsUploadModalOpen(true)} className="bg-slate-900 text-white font-bold text-xs shadow-sm">
+                  <Button onClick={openUploadModal} className="bg-slate-900 text-white font-bold text-xs shadow-sm">
                     <Upload className="h-4 w-4 mr-2" /> Upload Invoice
                   </Button>
                 ) : activeTab === "rds-to-rds" ? (
@@ -1252,7 +1311,7 @@ const InvoiceDashboard = () => {
                     <Button
                       variant="outline"
                       size="icon"
-                      onClick={() => setIsViewInvoiceOpen(false)}
+                      onClick={() => { if (previewFile?.startsWith('blob:')) URL.revokeObjectURL(previewFile); setIsViewInvoiceOpen(false); }}
                       className="rounded-full hover:bg-slate-200 hover:text-black border-slate-200"
                     >
                       <Download className="h-4 w-4" />
@@ -1260,7 +1319,7 @@ const InvoiceDashboard = () => {
                     <Button
                       variant="outline"
                       size="icon"
-                      onClick={() => setIsViewInvoiceOpen(false)}
+                      onClick={() => { if (previewFile?.startsWith('blob:')) URL.revokeObjectURL(previewFile); setIsViewInvoiceOpen(false); }}
                       className="rounded-full hover:bg-rose-50 hover:text-rose-600 border-slate-200"
                     >
                       <X className="h-4 w-4" />
@@ -1277,7 +1336,26 @@ const InvoiceDashboard = () => {
                     }}
                   >
                     {
-                      previewFile ? (
+                      viewInvoice?.type === 'received' ? (
+                        previewLoading ? (
+                          <div className="flex items-center justify-center bg-white shadow-lg" style={{ width: '210mm', minHeight: '297mm' }}>
+                            <Loader2 className="h-10 w-10 animate-spin text-slate-400" />
+                          </div>
+                        ) : previewFile ? (
+                          <iframe
+                            src={previewFile}
+                            title="Invoice Document"
+                            className="border-none shadow-lg bg-white"
+                            style={{ width: '210mm', minHeight: '297mm' }}
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center justify-center bg-white shadow-lg text-slate-400" style={{ width: '210mm', minHeight: '297mm' }}>
+                            <Upload className="h-16 w-16 mb-4 opacity-30" />
+                            <p className="font-bold text-lg text-slate-500">No document uploaded</p>
+                            <p className="text-sm">This invoice has no attached document.</p>
+                          </div>
+                        )
+                      ) : previewFile ? (
                         previewFile.endsWith('.pdf') || previewFile.startsWith('blob:') ? (
                           <div className="bg-slate-50 p-8 min-h-[297mm] shadow-lg flex justify-center">
                             <Document
@@ -1347,8 +1425,8 @@ const InvoiceDashboard = () => {
       {
         isUploadModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
-            <div className="bg-white rounded-xl shadow-2xl w-[500px] overflow-hidden animate-in fade-in zoom-in duration-200">
-              <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+            <div className="bg-white rounded-xl shadow-2xl w-[520px] max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in duration-200">
+              <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 sticky top-0">
                 <h3 className="font-bold text-slate-800">Upload Received Invoice</h3>
                 <Button variant="ghost" size="icon" onClick={() => setIsUploadModalOpen(false)} className="h-8 w-8 rounded-full hover:bg-slate-200">
                   <X className="h-4 w-4" />
@@ -1366,28 +1444,42 @@ const InvoiceDashboard = () => {
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold uppercase text-slate-500">Status</label>
-                    <select
+                    <label className="text-[10px] font-bold uppercase text-slate-500">Due Date</label>
+                    <input
+                      type="date"
                       className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
-                      value={uploadFormData.status}
-                      onChange={(e) => setUploadFormData({ ...uploadFormData, status: e.target.value })}
-                    >
-                      <option value="Pending">Pending</option>
-                      <option value="Paid">Paid</option>
-                      <option value="Processing">Processing</option>
-                    </select>
+                      value={uploadFormData.dueDate}
+                      onChange={(e) => setUploadFormData({ ...uploadFormData, dueDate: e.target.value })}
+                    />
                   </div>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-slate-500">Client / Vendor</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Adobe Systems"
+                  <label className="text-[10px] font-bold uppercase text-slate-500">Status</label>
+                  <select
                     className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
-                    value={uploadFormData.client}
-                    onChange={(e) => setUploadFormData({ ...uploadFormData, client: e.target.value })}
-                  />
+                    value={uploadFormData.status}
+                    onChange={(e) => setUploadFormData({ ...uploadFormData, status: e.target.value })}
+                  >
+                    <option value="Pending">Pending</option>
+                    <option value="Paid">Paid</option>
+                    <option value="Overdue">Overdue</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase text-slate-500">Client / Vendor</label>
+                  <select
+                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400 disabled:opacity-50"
+                    value={uploadFormData.vendorId}
+                    onChange={(e) => setUploadFormData({ ...uploadFormData, vendorId: e.target.value })}
+                    disabled={vendorListLoading}
+                  >
+                    <option value="">{vendorListLoading ? "Loading vendors…" : "Select vendor"}</option>
+                    {vendorList.map((v) => (
+                      <option key={v.id} value={v.id}>{v.name}</option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="space-y-1">
@@ -1396,8 +1488,8 @@ const InvoiceDashboard = () => {
                     type="text"
                     placeholder="e.g. Software License Renewal"
                     className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
-                    value={uploadFormData.project}
-                    onChange={(e) => setUploadFormData({ ...uploadFormData, project: e.target.value })}
+                    value={uploadFormData.description}
+                    onChange={(e) => setUploadFormData({ ...uploadFormData, description: e.target.value })}
                   />
                 </div>
 
@@ -1416,17 +1508,26 @@ const InvoiceDashboard = () => {
                     <label className="text-[10px] font-bold uppercase text-slate-500">Currency</label>
                     <select
                       className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
-                      value={uploadFormData.currency}
-                      onChange={(e) => setUploadFormData({ ...uploadFormData, currency: e.target.value })}
+                      value={uploadFormData.currencyId}
+                      onChange={(e) => setUploadFormData({ ...uploadFormData, currencyId: e.target.value })}
                     >
-                      <option value="INR">INR</option>
-                      <option value="USD">USD</option>
-                      <option value="AED">AED</option>
-                      <option value="AUD">AUD</option>
-                      <option value="EUR">EUR</option>
-                      <option value="GBP">GBP</option>
+                      <option value="">Select currency</option>
+                      {currencies.map((c) => (
+                        <option key={String(c.id)} value={String(c.id)}>{c.currencyCode}</option>
+                      ))}
                     </select>
                   </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-[10px] font-bold uppercase text-slate-500">Notes <span className="normal-case font-normal text-slate-400">(optional)</span></label>
+                  <textarea
+                    rows={2}
+                    placeholder="Any additional notes..."
+                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400 resize-none"
+                    value={uploadFormData.notes}
+                    onChange={(e) => setUploadFormData({ ...uploadFormData, notes: e.target.value })}
+                  />
                 </div>
 
                 <div className="space-y-1">
@@ -1449,8 +1550,10 @@ const InvoiceDashboard = () => {
                 </div>
               </div>
               <div className="px-6 py-4 bg-slate-50 flex justify-end gap-2 border-t border-slate-100">
-                <Button variant="outline" size="sm" onClick={() => setIsUploadModalOpen(false)}>Cancel</Button>
-                <Button size="sm" className="bg-slate-900 text-white" onClick={handleUpload}>Save Invoice</Button>
+                <Button variant="outline" size="sm" onClick={() => setIsUploadModalOpen(false)} disabled={uploadReceivedInvoiceLoading}>Cancel</Button>
+                <Button size="sm" className="bg-slate-900 text-white min-w-[100px]" onClick={handleUpload} disabled={uploadReceivedInvoiceLoading}>
+                  {uploadReceivedInvoiceLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save Invoice"}
+                </Button>
               </div>
             </div>
           </div>
