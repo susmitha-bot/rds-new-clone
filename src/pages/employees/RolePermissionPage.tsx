@@ -134,6 +134,8 @@ export default function RolePermissionPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [newRoleName, setNewRoleName] = useState("");
+  const [newRoleAccessControl, setNewRoleAccessControl] = useState("");
+  const [newRoleDescription, setNewRoleDescription] = useState("");
   const [deletePopoverOpenId, setDeletePopoverOpenId] = useState<number | string | null>(null);
   const [openDropdownId, setOpenDropdownId] = useState<number | string | null>(null);
 
@@ -314,14 +316,16 @@ export default function RolePermissionPage() {
 
   const handleCreateRole = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newRoleName.trim()) return;
+    if (!newRoleName.trim() || !newRoleAccessControl) return;
 
-    dispatch(createRole({ name: newRoleName }))
+    dispatch(createRole({ name: newRoleName, access_control: newRoleAccessControl, ...(newRoleDescription.trim() && { description: newRoleDescription.trim() }) }))
       .unwrap()
       .then(() => {
         toast.success("Role created successfully");
         setIsAddDialogOpen(false);
         setNewRoleName("");
+        setNewRoleAccessControl("");
+        setNewRoleDescription("");
         dispatch(fetchRoleList({ page: 1, limit: pageSize }));
       })
       .catch((err) => toast.error(err || "Failed to create role"));
@@ -446,20 +450,39 @@ export default function RolePermissionPage() {
                           </DialogDescription>
                         </DialogHeader>
                         <form onSubmit={handleCreateRole}>
-                          <div className="grid gap-4 py-4">
-                            <div className="grid grid-cols-4 items-center gap-4">
-                              <Label htmlFor="name" className="text-right">
-                                Role Name
-                              </Label>
-                              <Input
-                                id="name"
-                                value={newRoleName}
-                                onChange={(e) => setNewRoleName(e.target.value)}
-                                className="col-span-3"
-                                placeholder="e.g. Sales Executive"
-                                required
-                              />
+                          <div className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-4 py-4">
+                            <Label htmlFor="name" className="whitespace-nowrap text-right">Role Name</Label>
+                            <Input
+                              id="name"
+                              value={newRoleName}
+                              onChange={(e) => setNewRoleName(e.target.value)}
+                              placeholder="e.g. Sales Executive"
+                              required
+                            />
+                            <Label htmlFor="access_control" className="whitespace-nowrap text-right">Access Control</Label>
+                            <select
+                              id="access_control"
+                              value={newRoleAccessControl}
+                              onChange={(e) => setNewRoleAccessControl(e.target.value)}
+                              required
+                              className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
+                            >
+                              <option value="" disabled>Select access level</option>
+                              <option value="admin">Analytic Dashboard</option>
+                              <option value="staff">Staff Dashboard</option>
+                            </select>
+                            <div className="text-right self-start pt-1">
+                              <Label htmlFor="description" className="whitespace-nowrap">Description</Label>
+                              <p className="text-[11px] text-muted-foreground mt-0.5">Optional</p>
                             </div>
+                            <textarea
+                              id="description"
+                              value={newRoleDescription}
+                              onChange={(e) => setNewRoleDescription(e.target.value)}
+                              rows={3}
+                              placeholder="e.g. This role manages analytics reports"
+                              className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm resize-none focus:outline-none focus:ring-1 focus:ring-ring placeholder:text-muted-foreground"
+                            />
                           </div>
                           <DialogFooter>
                             <Button type="submit" disabled={loading}>

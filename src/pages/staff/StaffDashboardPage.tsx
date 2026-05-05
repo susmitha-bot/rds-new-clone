@@ -744,7 +744,7 @@ export default function StaffDashboard() {
                     <div className="flex items-center gap-2">
                       <CardTitle className="text-xl font-bold">My Activity Sessions</CardTitle>
                     </div>
-                    <button className="text-gray-300 hover:text-black transition-colors">
+                    <button className="text-gray-300 hover:text-black transition-colors cursor-pointer">
                       <span className="text-lg">⋮</span>
                     </button>
                   </CardHeader>

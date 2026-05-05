@@ -407,7 +407,7 @@ const ScopeDetailpage = () => {
               {scope.description && (
                 <div className="mt-6 pt-4 border-t border-slate-100">
                   <p className="text-sm leading-relaxed text-slate-600" style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: showFullDesc ? "unset" : 3, overflow: "hidden" }}>{scope.description}</p>
-                  <button onClick={() => setShowFullDesc(!showFullDesc)} className="mt-2 text-[11px] font-black uppercase tracking-widest text-teal-700">
+                  <button onClick={() => setShowFullDesc(!showFullDesc)} className="mt-2 text-[11px] font-black uppercase tracking-widest text-teal-700 cursor-pointer">
                     {showFullDesc ? "Read less" : "Read full brief"}
                   </button>
                 </div>
@@ -666,7 +666,7 @@ const ScopeDetailpage = () => {
                                         <button
                                           key={opt}
                                           onClick={() => handleStatusChange(sheet.id ?? idx, displayStatus, opt)}
-                                          className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium transition-colors w-full text-left
+                                          className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium transition-colors w-full text-left cursor-pointer
                                               ${isCurrent ? "bg-slate-50 text-slate-900" : "text-slate-600 hover:bg-slate-50"}`}
                                         >
                                           <span className={`h-2 w-2 rounded-full shrink-0 ${isCurrent ? "bg-slate-800" : "border border-slate-300 bg-transparent"}`} />
@@ -1037,19 +1037,19 @@ const ScopeDetailpage = () => {
                     {progressUpdatesMeta.total_count} total record{progressUpdatesMeta.total_count !== 1 ? "s" : ""}
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <button onClick={() => setProgressPage(1)} disabled={progressPage <= 1} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30">
+                    <button onClick={() => setProgressPage(1)} disabled={progressPage <= 1} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed">
                       <IconChevronsLeft className="h-3.5 w-3.5" />
                     </button>
-                    <button onClick={() => setProgressPage(p => p - 1)} disabled={progressPage <= 1} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30">
+                    <button onClick={() => setProgressPage(p => p - 1)} disabled={progressPage <= 1} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed">
                       <IconChevronLeft className="h-3.5 w-3.5" />
                     </button>
                     <span className="text-[11px] font-bold text-slate-600 px-2">
                       {progressPage} / {progressUpdatesMeta.total_pages}
                     </span>
-                    <button onClick={() => setProgressPage(p => p + 1)} disabled={progressPage >= progressUpdatesMeta.total_pages} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30">
+                    <button onClick={() => setProgressPage(p => p + 1)} disabled={progressPage >= progressUpdatesMeta.total_pages} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed">
                       <IconChevronRight className="h-3.5 w-3.5" />
                     </button>
-                    <button onClick={() => setProgressPage(progressUpdatesMeta.total_pages)} disabled={progressPage >= progressUpdatesMeta.total_pages} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30">
+                    <button onClick={() => setProgressPage(progressUpdatesMeta.total_pages)} disabled={progressPage >= progressUpdatesMeta.total_pages} className="h-7 w-7 flex items-center justify-center rounded border border-slate-200 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed">
                       <IconChevronsRight className="h-3.5 w-3.5" />
                     </button>
                     <span className="ml-3 text-[10px] font-bold uppercase text-slate-400 tracking-wider">Per page</span>
@@ -1234,7 +1234,7 @@ const ScopeDetailpage = () => {
                                             <button
                                               key={opt}
                                               onClick={() => handleClaimStatusChange(claim.id!, displayStatus, opt)}
-                                              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium transition-colors w-full text-left capitalize ${isCurrent ? "bg-slate-50 text-slate-900" : "text-slate-600 hover:bg-slate-50"}`}
+                                              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium transition-colors w-full text-left capitalize cursor-pointer ${isCurrent ? "bg-slate-50 text-slate-900" : "text-slate-600 hover:bg-slate-50"}`}
                                             >
                                               <span className={`h-2 w-2 rounded-full shrink-0 ${isCurrent ? "bg-slate-800" : "border border-slate-300 bg-transparent"}`} />
                                               {opt}
@@ -1363,7 +1363,7 @@ const ScopeDetailpage = () => {
                               setAddingEmpId(null)
                             }
                           }}
-                          className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-100 hover:border-slate-200 hover:bg-slate-50/50 transition-all mb-1.5 text-left disabled:opacity-60"
+                          className="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-100 hover:border-slate-200 hover:bg-slate-50/50 transition-all mb-1.5 text-left disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
                         >
                           <Avatar className="h-9 w-9 border-2 border-white shadow-sm shrink-0">
                             <AvatarImage src={emp.profilePic || undefined} />

@@ -47,7 +47,7 @@ export const fetchRoleList = createAsyncThunk(
 // Create role
 export const createRole = createAsyncThunk(
   "roles/create",
-  async (payload: { name: string }, { rejectWithValue }) => {
+  async (payload: { name: string; access_control?: string; description?: string }, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
       const response = await api.postEvents(`/api/v1/users/${userId}/roles`, payload);

@@ -1,6 +1,14 @@
 import { api } from "@/services/EventService";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
+interface RdsToRdsFormState {
+  indianInvoiceIds: string[];
+  companyId: string;
+  issuedDate: string;
+  dueDate: string;
+  notes: string;
+}
+
 interface InvoiceState {
   issuedInvoices: any[];
   issuedLoading: boolean;
@@ -17,15 +25,30 @@ interface InvoiceState {
   progressInvoices: any[];
   progressInvoicesLoading: boolean;
   progressInvoicesMeta: { page: number; limit: number; total_count: number; total_pages: number };
+  progressDetail: any[];
+  progressDetailLoading: boolean;
   rdsToRdsInvoices: any[];
   rdsToRdsInvoicesLoading: boolean;
   rdsToRdsInvoicesError: string | null;
+  rdsToRdsSubmitting: boolean;
+  rdsToRdsSuccess: boolean;
+  rdsToRdsCreateError: string | null;
+  rdsToRdsForm: RdsToRdsFormState;
   receivedInvoices: any[];
   receivedInvoicesLoading: boolean;
   receivedInvoicesError: string | null;
   receivedInvoiceDetail: any | null;
   receivedInvoiceDetailLoading: boolean;
   receivedInvoiceDetailError: string | null;
+  rdsToRdsInvoiceDetail: any | null;
+  rdsToRdsInvoiceDetailLoading: boolean;
+  rdsToRdsInvoiceDetailError: string | null;
+  nextInvoiceId: string | null;
+  nextInvoiceIdLoading: boolean;
+  batchedIndianInvoices: any[];
+  batchedIndianInvoicesLoading: boolean;
+  uploadReceivedInvoiceLoading: boolean;
+  uploadReceivedInvoiceError: string | null;
   paymentSubmitting: boolean;
   submitting: boolean;
   error: string | null;
@@ -48,15 +71,36 @@ const initialState: InvoiceState = {
   progressInvoices: [],
   progressInvoicesLoading: false,
   progressInvoicesMeta: { page: 1, limit: 10, total_count: 0, total_pages: 1 },
+  progressDetail: [],
+  progressDetailLoading: false,
   rdsToRdsInvoices: [],
   rdsToRdsInvoicesLoading: false,
   rdsToRdsInvoicesError: null,
+  rdsToRdsSubmitting: false,
+  rdsToRdsSuccess: false,
+  rdsToRdsCreateError: null,
+  rdsToRdsForm: {
+    indianInvoiceIds: [],
+    companyId: "",
+    issuedDate: "",
+    dueDate: "",
+    notes: "",
+  },
   receivedInvoices: [],
   receivedInvoicesLoading: false,
   receivedInvoicesError: null,
   receivedInvoiceDetail: null,
   receivedInvoiceDetailLoading: false,
   receivedInvoiceDetailError: null,
+  rdsToRdsInvoiceDetail: null,
+  rdsToRdsInvoiceDetailLoading: false,
+  rdsToRdsInvoiceDetailError: null,
+  nextInvoiceId: null,
+  nextInvoiceIdLoading: false,
+  batchedIndianInvoices: [],
+  batchedIndianInvoicesLoading: false,
+  uploadReceivedInvoiceLoading: false,
+  uploadReceivedInvoiceError: null,
   paymentSubmitting: false,
   submitting: false,
   error: null,
@@ -169,6 +213,21 @@ export const fetchProgressInvoices = createAsyncThunk(
   }
 );
 
+// GET /api/v1/users/{userId}/progress-invoice/detail?projectId=X
+export const fetchProgressByProject = createAsyncThunk(
+  "invoice/fetchProgressByProject",
+  async (projectId: string | number, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/progress-invoice/detail?projectId=${projectId}`);
+      const res = response.data?.response;
+      return Array.isArray(res?.data) ? res.data : (Array.isArray(response.data?.data) ? response.data.data : (Array.isArray(response.data) ? response.data : []));
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch progress detail");
+    }
+  }
+);
+
 // POST /api/v1/user/{userId}/invoice/{invoiceId}/payment
 export const recordInvoicePayment = createAsyncThunk(
   "invoice/recordPayment",
@@ -218,6 +277,20 @@ export const fetchRdsToRdsInvoices = createAsyncThunk<any[], void>(
   }
 );
 
+// GET /api/v1/users/{userId}/rds-to-rds-invoice/{invoiceId}
+export const fetchRdsToRdsInvoiceDetail = createAsyncThunk(
+  "invoice/fetchRdsToRdsDetail",
+  async (invoiceId: string, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/rds-to-rds-invoice/${invoiceId}`);
+      return response.data?.data ?? response.data?.response ?? response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch RDS to RDS invoice detail");
+    }
+  }
+);
+
 // GET /api/v1/users/{userId}/received-invoice
 export const fetchReceivedInvoices = createAsyncThunk<any[], void>(
   "invoice/fetchReceived",
@@ -229,6 +302,79 @@ export const fetchReceivedInvoices = createAsyncThunk<any[], void>(
       return res?.data ?? res?.invoices ?? (Array.isArray(res) ? res : []);
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch received invoices");
+    }
+  }
+);
+
+// GET /api/v1/users/{userId}/invoice/next-id/{projectId}
+export const fetchNextInvoiceId = createAsyncThunk(
+  "invoice/fetchNextId",
+  async (projectId: string | number, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/invoice/next-id/${projectId}`);
+      const res = response.data?.response ?? response.data;
+      return (res?.next_invoice_id ?? res?.nextInvoiceId ?? res?.next_id ?? res?.id) as string;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch next invoice ID");
+    }
+  }
+);
+
+// GET /api/v1/users/{userId}/indian-invoice/{id} × N (parallel batch)
+export const fetchIndianInvoiceDetailBatch = createAsyncThunk(
+  "invoice/fetchIndianDetailBatch",
+  async (ids: string[], { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const results = await Promise.all(
+        ids.map((id) => api.getEvents(`/api/v1/users/${userId}/indian-invoice/${id}`))
+      );
+      return results.map((r) => r.data?.data ?? r.data?.response ?? r.data);
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch invoice details");
+    }
+  }
+);
+
+// POST /api/v1/users/{userId}/received-invoice (multipart/form-data)
+export const uploadReceivedInvoice = createAsyncThunk(
+  "invoice/uploadReceived",
+  async (
+    payload: {
+      vendorId: string;
+      description: string;
+      issuedDate: string;
+      dueDate: string;
+      status: string;
+      amount: number;
+      currencyId: number;
+      notes: string;
+      files: File;
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const data: Record<string, any> = {
+        vendorId: payload.vendorId,
+        description: payload.description,
+        issuedDate: payload.issuedDate,
+        status: payload.status,
+        amount: payload.amount,
+        currencyId: payload.currencyId,
+      };
+      if (payload.dueDate) data.dueDate = payload.dueDate;
+      if (payload.notes) data.notes = payload.notes;
+      const formData = new FormData();
+      formData.append("data", JSON.stringify(data));
+      formData.append("file", payload.files);
+      const response = await api.postEvents(`/api/v1/users/${userId}/received-invoice`, formData);
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(
+        err.response?.data?.message ?? err.response?.data?.error ?? "Failed to upload received invoice"
+      );
     }
   }
 );
@@ -247,6 +393,29 @@ export const createInvoice = createAsyncThunk(
   }
 );
 
+// POST /api/v1/users/{userId}/rds-to-rds-invoice
+export const createRdsToRdsInvoice = createAsyncThunk(
+  "invoice/createRdsToRds",
+  async (
+    payload: {
+      indianInvoiceIds: string[];
+      companyId: string;
+      issuedDate: string;
+      dueDate: string;
+      notes: string;
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.postEvents(`/api/v1/users/${userId}/rds-to-rds-invoice`, payload);
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to create RDS to RDS invoice");
+    }
+  }
+);
+
 const invoiceSlice = createSlice({
   name: "invoice",
   initialState,
@@ -260,7 +429,28 @@ const invoiceSlice = createSlice({
     },
     clearHistoryEntries: (state) => {
       state.historyEntries = [];
-    }
+    },
+    // Sync the Indian invoice IDs collected by the calculation table
+    setRdsToRdsIndianInvoiceIds: (state, action: { payload: string[] }) => {
+      state.rdsToRdsForm.indianInvoiceIds = action.payload;
+    },
+    // Sync individual form fields (companyId, issuedDate, dueDate, notes)
+    setRdsToRdsFormField: (
+      state,
+      action: { payload: { field: keyof Omit<RdsToRdsFormState, "indianInvoiceIds">; value: string } }
+    ) => {
+      state.rdsToRdsForm[action.payload.field] = action.payload.value;
+    },
+    resetRdsToRdsForm: (state) => {
+      state.rdsToRdsForm = initialState.rdsToRdsForm;
+      state.rdsToRdsSubmitting = false;
+      state.rdsToRdsSuccess = false;
+      state.rdsToRdsCreateError = null;
+    },
+    clearBatchedIndianInvoices: (state) => {
+      state.batchedIndianInvoices = [];
+      state.batchedIndianInvoicesLoading = false;
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -337,7 +527,7 @@ const invoiceSlice = createSlice({
       })
       .addCase(fetchScopeSubtaskHistory.fulfilled, (state, action) => {
         state.historyLoading = false;
-        // The API might return an object with a field containing the array, 
+        // The API might return an object with a field containing the array,
         // fallback to action.payload directly if it's an array.
         const data = action.payload;
         if (Array.isArray(data)) {
@@ -373,6 +563,19 @@ const invoiceSlice = createSlice({
         state.progressInvoicesLoading = false;
         state.error = action.payload as string;
       })
+      // fetchProgressByProject
+      .addCase(fetchProgressByProject.pending, (state) => {
+        state.progressDetailLoading = true;
+        state.progressDetail = [];
+      })
+      .addCase(fetchProgressByProject.fulfilled, (state, action) => {
+        state.progressDetailLoading = false;
+        state.progressDetail = action.payload;
+      })
+      .addCase(fetchProgressByProject.rejected, (state) => {
+        state.progressDetailLoading = false;
+        state.progressDetail = [];
+      })
       // recordInvoicePayment
       .addCase(recordInvoicePayment.pending, (state) => {
         state.paymentSubmitting = true;
@@ -384,6 +587,30 @@ const invoiceSlice = createSlice({
       .addCase(recordInvoicePayment.rejected, (state, action) => {
         state.paymentSubmitting = false;
         state.error = action.payload as string;
+      })
+      // fetchIndianInvoiceDetailBatch
+      .addCase(fetchIndianInvoiceDetailBatch.pending, (state) => {
+        state.batchedIndianInvoicesLoading = true;
+        state.batchedIndianInvoices = [];
+      })
+      .addCase(fetchIndianInvoiceDetailBatch.fulfilled, (state, action) => {
+        state.batchedIndianInvoicesLoading = false;
+        state.batchedIndianInvoices = action.payload;
+      })
+      .addCase(fetchIndianInvoiceDetailBatch.rejected, (state) => {
+        state.batchedIndianInvoicesLoading = false;
+      })
+      // fetchNextInvoiceId
+      .addCase(fetchNextInvoiceId.pending, (state) => {
+        state.nextInvoiceIdLoading = true;
+        state.nextInvoiceId = null;
+      })
+      .addCase(fetchNextInvoiceId.fulfilled, (state, action) => {
+        state.nextInvoiceIdLoading = false;
+        state.nextInvoiceId = action.payload;
+      })
+      .addCase(fetchNextInvoiceId.rejected, (state) => {
+        state.nextInvoiceIdLoading = false;
       })
       // createInvoice
       .addCase(createInvoice.pending, (state) => {
@@ -398,6 +625,21 @@ const invoiceSlice = createSlice({
       .addCase(createInvoice.rejected, (state, action) => {
         state.submitting = false;
         state.error = action.payload as string;
+      })
+      // createRdsToRdsInvoice
+      .addCase(createRdsToRdsInvoice.pending, (state) => {
+        state.rdsToRdsSubmitting = true;
+        state.rdsToRdsSuccess = false;
+        state.rdsToRdsCreateError = null;
+      })
+      .addCase(createRdsToRdsInvoice.fulfilled, (state) => {
+        state.rdsToRdsSubmitting = false;
+        state.rdsToRdsSuccess = true;
+        state.rdsToRdsForm = initialState.rdsToRdsForm;
+      })
+      .addCase(createRdsToRdsInvoice.rejected, (state, action) => {
+        state.rdsToRdsSubmitting = false;
+        state.rdsToRdsCreateError = action.payload as string;
       })
       // fetchReceivedInvoiceDetail
       .addCase(fetchReceivedInvoiceDetail.pending, (state) => {
@@ -426,7 +668,7 @@ const invoiceSlice = createSlice({
         state.rdsToRdsInvoicesLoading = false;
         state.rdsToRdsInvoicesError = action.payload as string;
       })
-      // fetchReceivedInvoices
+      
       .addCase(fetchReceivedInvoices.pending, (state) => {
         state.receivedInvoicesLoading = true;
         state.receivedInvoicesError = null;
@@ -438,9 +680,42 @@ const invoiceSlice = createSlice({
       .addCase(fetchReceivedInvoices.rejected, (state, action) => {
         state.receivedInvoicesLoading = false;
         state.receivedInvoicesError = action.payload as string;
+      })
+     
+      .addCase(fetchRdsToRdsInvoiceDetail.pending, (state) => {
+        state.rdsToRdsInvoiceDetailLoading = true;
+        state.rdsToRdsInvoiceDetail = null;
+        state.rdsToRdsInvoiceDetailError = null;
+      })
+      .addCase(fetchRdsToRdsInvoiceDetail.fulfilled, (state, action) => {
+        state.rdsToRdsInvoiceDetailLoading = false;
+        state.rdsToRdsInvoiceDetail = action.payload;
+      })
+      .addCase(fetchRdsToRdsInvoiceDetail.rejected, (state, action) => {
+        state.rdsToRdsInvoiceDetailLoading = false;
+        state.rdsToRdsInvoiceDetailError = action.payload as string;
+      })
+      // uploadReceivedInvoice
+      .addCase(uploadReceivedInvoice.pending, (state) => {
+        state.uploadReceivedInvoiceLoading = true;
+        state.uploadReceivedInvoiceError = null;
+      })
+      .addCase(uploadReceivedInvoice.fulfilled, (state) => {
+        state.uploadReceivedInvoiceLoading = false;
+      })
+      .addCase(uploadReceivedInvoice.rejected, (state, action) => {
+        state.uploadReceivedInvoiceLoading = false;
+        state.uploadReceivedInvoiceError = action.payload as string;
       });
   },
 });
 
-export const { resetInvoiceState, clearHistoryEntries } = invoiceSlice.actions;
+export const {
+  resetInvoiceState,
+  clearHistoryEntries,
+  setRdsToRdsIndianInvoiceIds,
+  setRdsToRdsFormField,
+  resetRdsToRdsForm,
+  clearBatchedIndianInvoices,
+} = invoiceSlice.actions;
 export default invoiceSlice.reducer;

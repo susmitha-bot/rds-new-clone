@@ -147,7 +147,7 @@ export default function VendorCreatePage() {
                     <SidebarTrigger className="-ml-1" />
                     <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
                     <nav className="flex items-center gap-2 text-sm">
-                        <button onClick={() => navigate("/vendors")} className="text-sm text-slate-500 hover:text-slate-900 font-medium">
+                        <button onClick={() => navigate("/vendors")} className="text-sm text-slate-500 hover:text-slate-900 font-medium cursor-pointer">
                             Vendors
                         </button>
                         <span className="text-300">/</span>
@@ -345,7 +345,7 @@ export default function VendorCreatePage() {
                                             <button
                                                 type="button"
                                                 onClick={() => handleRemoveContact(index)}
-                                                className="absolute -top-2 -right-2 bg-white border border-slate-200 p-1 rounded-full text-slate-400 hover:text-red-500 shadow-sm"
+                                                className="absolute -top-2 -right-2 bg-white border border-slate-200 p-1 rounded-full text-slate-400 hover:text-red-500 shadow-sm cursor-pointer"
                                             >
                                                 <X size={14} />
                                             </button>

@@ -219,6 +219,10 @@ const vendorSlice = createSlice({
                 state.total = action.payload.response.total_count
                 state.totalPages = action.payload.response.total_pages
             })
+            .addCase(getVendors.rejected, (state, action) => {
+                state.loading = false;
+                state.error = action.payload as string || "Failed to fetch vendors"
+            })
             .addCase(getVendorById.pending, (state) => {
                 state.loadingvendor = true;
                 state.error = null;

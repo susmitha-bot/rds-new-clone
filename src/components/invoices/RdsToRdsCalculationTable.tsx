@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { setRdsToRdsIndianInvoiceIds } from '@/store/slices/invoiceSlice';
 
 interface RdsToRdsRow {
     id: string;
@@ -16,18 +18,56 @@ interface RdsToRdsRow {
 
 interface RdsToRdsCalculationTableProps {
     isEditable?: boolean;
+    initialInvoices?: any[];
 }
 
-const RdsToRdsCalculationTable = ({ isEditable = false }: RdsToRdsCalculationTableProps) => {
-    const [rows, setRows] = useState<RdsToRdsRow[]>([
-        { id: '1', kgInvNo: 'RDS-KPT-MCC-402', invDate: '21-11-2025', invDue: '21-12-2025', invPeriod: '23-10-2025 to 20-11-2025', description: 'Progress payment no : 5', rdsIndAmount: 7578.00, projects: 'Spark Nel MCC', kgInvAmount: 11462.00, indInvNo: 'INV-RDS-RAU-0588' },
-        { id: '2', kgInvNo: 'RDS-KPT-DAR-408', invDate: '21-11-2025', invDue: '21-12-2025', invPeriod: '23-10-2025 to 20-11-2025', description: 'Progress payment no : 5', rdsIndAmount: 20268.00, projects: 'Next DC Darwin 1 S2', kgInvAmount: 30655.00, indInvNo: 'INV-RDS-RAU-0588' }
-    ]);
+const formatDateOnly = (val: string | undefined): string => {
+    if (!val) return '';
+    return val.includes('T') ? val.split('T')[0] : val;
+};
 
-    const [headerTitle, setHeaderTitle] = useState("November & December 2025 claims - Received from Kapitol not received from RDS AUS");
+const seedFromInvoices = (invoices: any[]): RdsToRdsRow[] =>
+    invoices.map((inv, i) => ({
+        id: String(i + 1),
+        kgInvNo: '',
+        invDate: formatDateOnly(inv.issueDate || inv.issuedDate),
+        invDue: formatDateOnly(inv.dueDate),
+        invPeriod: inv.invoicePeriod || '',
+        description: '',
+        rdsIndAmount: inv.netReceivable ?? inv.outstanding ?? inv.amount ?? 0,
+        projects: inv.project?.projectTitle || inv.project || inv.client || '',
+        kgInvAmount: 0,
+        indInvNo: inv.invoiceNo || inv.invoice_no || String(inv.id || ''),
+    }));
+
+const RdsToRdsCalculationTable = ({ isEditable = false, initialInvoices }: RdsToRdsCalculationTableProps) => {
+    const dispatch = useAppDispatch();
+    const { batchedIndianInvoices, batchedIndianInvoicesLoading } = useAppSelector((s) => s.invoice);
+
+    const [rows, setRows] = useState<RdsToRdsRow[]>(() =>
+        initialInvoices && initialInvoices.length > 0
+            ? seedFromInvoices(initialInvoices)
+            : [{ id: '1', kgInvNo: '', invDate: '', invDue: '', invPeriod: '', description: '', rdsIndAmount: 0, projects: '', kgInvAmount: 0, indInvNo: '' }]
+    );
+
+    // When batch-fetched detail arrives, replace seed rows with richer data
+    useEffect(() => {
+        if (batchedIndianInvoices.length > 0) {
+            setRows(seedFromInvoices(batchedIndianInvoices));
+        }
+    }, [batchedIndianInvoices]);
+
+    // Keep the store in sync so RdsToRdsInvoice can read the IDs at submit time
+    useEffect(() => {
+        const uniqueIds = [...new Set(rows.map((r) => r.indInvNo).filter(Boolean))];
+        dispatch(setRdsToRdsIndianInvoiceIds(uniqueIds));
+    }, [rows, dispatch]);
+
+    const [headerTitle, setHeaderTitle] = useState("");
     const [highlightedCells, setHighlightedCells] = useState<Set<string>>(new Set());
 
     const toggleHighlight = (cellId: string) => {
+        if (!isEditable) return;
         const newHighlights = new Set(highlightedCells);
         if (newHighlights.has(cellId)) {
             newHighlights.delete(cellId);
@@ -38,8 +78,8 @@ const RdsToRdsCalculationTable = ({ isEditable = false }: RdsToRdsCalculationTab
     };
 
     const getCellClass = (cellId: string, baseClass: string) => {
-        const isHighlighted = highlightedCells.has(cellId);
-        return `${baseClass} transition-colors cursor-cell ${isHighlighted ? 'bg-yellow-300' : 'hover:bg-slate-50'}`;
+        const isHighlighted = isEditable && highlightedCells.has(cellId);
+        return `${baseClass} transition-colors ${isEditable ? 'cursor-cell hover:bg-slate-50' : ''} ${isHighlighted ? 'bg-yellow-300' : ''}`;
     };
 
     // Sum calculations
@@ -48,16 +88,16 @@ const RdsToRdsCalculationTable = ({ isEditable = false }: RdsToRdsCalculationTab
 
     const handleAddRow = () => {
         const newRow: RdsToRdsRow = {
-            id: Math.random().toString(36).substr(2, 9),
+            id: crypto.randomUUID(),
             kgInvNo: '',
             invDate: '',
             invDue: '',
             invPeriod: '',
-            description: 'Progress payment no : ',
+            description: '',
             rdsIndAmount: 0,
             projects: '',
             kgInvAmount: 0,
-            indInvNo: 'INV-RDS-RAU-0588'
+            indInvNo: ''
         };
         setRows([...rows, newRow]);
     };
@@ -89,6 +129,11 @@ const RdsToRdsCalculationTable = ({ isEditable = false }: RdsToRdsCalculationTab
 
     return (
         <div className="bg-white w-[210mm] min-h-[297mm] p-[10mm] shadow-2xl print:shadow-none text-black font-sans leading-snug border border-gray-300 print:border-none mx-auto my-10 flex flex-col relative">
+            {batchedIndianInvoicesLoading && (
+                <div className="absolute inset-0 bg-white/70 flex items-center justify-center z-10 rounded">
+                    <span className="text-xs text-slate-500 animate-pulse">Loading invoice data...</span>
+                </div>
+            )}
 
             <div className="text-center font-bold text-[11px] underline mb-4">
                 Calculation Sheet
@@ -159,10 +204,10 @@ const RdsToRdsCalculationTable = ({ isEditable = false }: RdsToRdsCalculationTab
                                 {isEditable ? <input className={inputClass} value={row.invDue} onChange={(e) => handleUpdateRow(row.id, 'invDue', e.target.value)} onClick={(e) => e.stopPropagation()} /> : row.invDue}
                             </td>
                             <td className={getCellClass(`${index}-period`, `${cellClass} break-all whitespace-normal align-middle`)} onClick={() => toggleHighlight(`${index}-period`)}>
-                                {isEditable ? <textarea className={`${inputClass} resize-none min-h-[30px] text-[8.5px] py-1`} value={row.invPeriod} onChange={(e) => handleUpdateRow(row.id, 'invPeriod', e.target.value)} onClick={(e) => e.stopPropagation()} /> : row.invPeriod}
+                                {isEditable ? <textarea className={`${inputClass} resize-none min-h-7.5 text-[8.5px] py-1`} value={row.invPeriod} onChange={(e) => handleUpdateRow(row.id, 'invPeriod', e.target.value)} onClick={(e) => e.stopPropagation()} /> : row.invPeriod}
                             </td>
                             <td className={getCellClass(`${index}-desc`, `${cellClass} wrap-break-word whitespace-normal align-middle`)} onClick={() => toggleHighlight(`${index}-desc`)}>
-                                {isEditable ? <textarea className="w-full bg-transparent outline-none text-center resize-none min-h-[30px] text-[8.5px] py-1" value={row.description} onChange={(e) => handleUpdateRow(row.id, 'description', e.target.value)} onClick={(e) => e.stopPropagation()} /> : row.description}
+                                {isEditable ? <textarea className="w-full bg-transparent outline-none text-center resize-none min-h-7.5 text-[8.5px] py-1" value={row.description} onChange={(e) => handleUpdateRow(row.id, 'description', e.target.value)} onClick={(e) => e.stopPropagation()} /> : row.description}
                             </td>
                             <td className={getCellClass(`${index}-ind-amt`, `${cellClass} break-all whitespace-normal align-middle`)} onClick={() => toggleHighlight(`${index}-ind-amt`)}>
                                 {isEditable ? (
@@ -178,7 +223,7 @@ const RdsToRdsCalculationTable = ({ isEditable = false }: RdsToRdsCalculationTab
                                 )}
                             </td>
                             <td className={getCellClass(`${index}-projects`, `${cellClass} wrap-break-word whitespace-normal align-middle`)} onClick={() => toggleHighlight(`${index}-projects`)}>
-                                {isEditable ? <textarea className="w-full bg-transparent outline-none text-center resize-none min-h-[30px] text-[8.5px] py-1" value={row.projects} onChange={(e) => handleUpdateRow(row.id, 'projects', e.target.value)} onClick={(e) => e.stopPropagation()} /> : row.projects}
+                                {isEditable ? <textarea className="w-full bg-transparent outline-none text-center resize-none min-h-7.5 text-[8.5px] py-1" value={row.projects} onChange={(e) => handleUpdateRow(row.id, 'projects', e.target.value)} onClick={(e) => e.stopPropagation()} /> : row.projects}
                             </td>
                             <td className={getCellClass(`${index}-kg-amt`, `${cellClass} break-all whitespace-normal align-middle`)} onClick={() => toggleHighlight(`${index}-kg-amt`)}>
                                 {isEditable ? (
@@ -194,23 +239,21 @@ const RdsToRdsCalculationTable = ({ isEditable = false }: RdsToRdsCalculationTab
                                 )}
                             </td>
 
-                            {index === 0 ? (
-                                <td className={getCellClass(`${index}-ind-no`, `${cellClass} align-middle bg-white break-all whitespace-normal leading-tight px-1`)} rowSpan={rows.length + (isEditable ? 2 : 1)} onClick={() => toggleHighlight(`${index}-ind-no`)}>
-                                    {isEditable ? (
-                                        <textarea
-                                            className="w-full text-center outline-none bg-transparent resize-none min-h-[40px]"
-                                            placeholder="INV-..."
-                                            value={rows[0].indInvNo}
-                                            onChange={(e) => handleUpdateRow(row.id, 'indInvNo', e.target.value)}
-                                            onClick={(e) => e.stopPropagation()}
-                                        />
-                                    ) : (
-                                        <div className="w-full text-center whitespace-normal break-all">
-                                            {row.indInvNo || 'INV-RDS-RAU-0588'}
-                                        </div>
-                                    )}
-                                </td>
-                            ) : null}
+                            <td className={getCellClass(`${index}-ind-no`, `${cellClass} align-middle break-all whitespace-normal leading-tight px-1`)} onClick={() => toggleHighlight(`${index}-ind-no`)}>
+                                {isEditable ? (
+                                    <input
+                                        className={`${inputClass} min-h-10`}
+                                        placeholder="INV-..."
+                                        value={row.indInvNo}
+                                        onChange={(e) => handleUpdateRow(row.id, 'indInvNo', e.target.value)}
+                                        onClick={(e) => e.stopPropagation()}
+                                    />
+                                ) : (
+                                    <div className="w-full text-center whitespace-normal break-all">
+                                        {row.indInvNo}
+                                    </div>
+                                )}
+                            </td>
                         </tr>
                     ))}
                     {isEditable && (
