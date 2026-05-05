@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { toast } from "sonner"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, fetchIndianInvoices, fetchRdsToRdsInvoices, fetchReceivedInvoices, fetchInvoiceDetail, fetchIndianInvoiceDetail } from "@/store/slices/invoiceSlice"
+import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, fetchIndianInvoices, fetchRdsToRdsInvoices, fetchReceivedInvoices, fetchInvoiceDetail, fetchIndianInvoiceDetail, fetchRdsToRdsInvoiceDetail } from "@/store/slices/invoiceSlice"
 import { Separator } from "@/components/ui/separator"
 import {
   Download, FileSpreadsheet, X, ZoomIn, ZoomOut, Maximize, Printer, Upload, Loader2,
@@ -52,7 +52,7 @@ const fmtCurrencyBase = (val: number, currency: string) => {
 const InvoiceDashboard = () => {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
-  const { progressInvoices, progressInvoicesLoading, progressInvoicesMeta, issuedInvoices: rawIssuedInvoices, issuedLoading, issuedMeta, indianInvoices: rawIndianInvoices, indianInvoicesLoading, indianInvoicesMeta, rdsToRdsInvoices: rawRdsToRdsInvoices, rdsToRdsInvoicesLoading, receivedInvoices: rawReceivedInvoices, receivedInvoicesLoading, paymentSubmitting, invoiceDetail, invoiceDetailLoading, indianInvoiceDetail, indianInvoiceDetailLoading } = useAppSelector((state) => state.invoice)
+  const { progressInvoices, progressInvoicesLoading, progressInvoicesMeta, issuedInvoices: rawIssuedInvoices, issuedLoading, issuedMeta, indianInvoices: rawIndianInvoices, indianInvoicesLoading, indianInvoicesMeta, rdsToRdsInvoices: rawRdsToRdsInvoices, rdsToRdsInvoicesLoading, receivedInvoices: rawReceivedInvoices, receivedInvoicesLoading, paymentSubmitting, invoiceDetail, invoiceDetailLoading, indianInvoiceDetail, indianInvoiceDetailLoading, rdsToRdsInvoiceDetail, rdsToRdsInvoiceDetailLoading } = useAppSelector((state) => state.invoice)
 
   const [requestsPage, setRequestsPage] = useState(1)
   const [requestsLimit, setRequestsLimit] = useState(10)
@@ -86,6 +86,11 @@ const InvoiceDashboard = () => {
   }, [indianInvoiceDetail])
 
   useEffect(() => {
+    const compId = rdsToRdsInvoiceDetail?.companyId
+    if (compId) dispatch(fetchCompanyDetail(String(compId)))
+  }, [rdsToRdsInvoiceDetail])
+
+  useEffect(() => {
     dispatch(fetchRdsToRdsInvoices())
   }, [dispatch])
 
@@ -114,7 +119,6 @@ const InvoiceDashboard = () => {
     setIsCreateDialogOpen(true)
     dispatch(fetchCompanyList({ page: 1, limit: 100 }))
     dispatch(fetchCustomerList({ page: 1, limit: 100 }))
-    dispatch(fetchProjects({ page: 1, limit: 100 }))
   }
 
   const handleProceed = () => {
@@ -206,16 +210,33 @@ const InvoiceDashboard = () => {
     dueDate: fmtDate(inv.dueDate ?? inv.due_date),
   })).map((inv: any) => ({ ...inv, ...indianOverrides[inv.id] }))
 
-  const rdsToRdsInvoices = (rawRdsToRdsInvoices ?? []).map((inv: any) => ({
-    id: str(inv.id ?? inv.invoice_id) || '—',
-    client: str(inv.client ?? inv.clientName ?? inv.client_name) || '—',
-    project: str(inv.project ?? inv.projectName ?? inv.project_name) || '—',
-    status: str(inv.status) || 'Issued',
-    amount: Number(inv.amount ?? inv.claimedAmount ?? inv.claimed_amount ?? 0) || 0,
-    currency: str(inv.currency ?? inv.currencyType) || 'AED',
-    issuedDate: fmtDate(inv.issuedDate ?? inv.issued_date ?? inv.issue_date ?? inv.issueDate),
-    dueDate: fmtDate(inv.dueDate ?? inv.due_date),
-  }))
+  const rdsToRdsInvoices = (rawRdsToRdsInvoices ?? []).map((inv: any) => {
+    // company object is empty on list endpoint — derive client from linked Indian invoices' customer
+    const clientName = str(
+      inv.indianInvoices?.[0]?.customer?.orgName ??
+      inv.indianInvoices?.[0]?.customer?.name ??
+      inv.company?.name
+    ) || 'N/A'
+
+    // collect all unique project titles from linked Indian invoices
+    const projectTitles: string[] = Array.from(new Set(
+      (inv.indianInvoices ?? [])
+        .map((ii: any) => str(ii.project?.projectTitle ?? ii.projectName))
+        .filter(Boolean)
+    ))
+    const projectLabel = projectTitles.length > 0 ? projectTitles.join(', ') : 'N/A'
+
+    return {
+      id: str(inv.id ?? inv.invoice_id) || '—',
+      client: clientName,
+      project: projectLabel,
+      status: str(inv.status) || 'Issued',
+      amount: Number(inv.totalAmount ?? inv.amount ?? 0),
+      currency: str(inv.currency?.currencyCode ?? inv.currencyType) || 'INR',
+      issuedDate: fmtDate(inv.issuedDate ?? inv.issued_date),
+      dueDate: fmtDate(inv.dueDate ?? inv.due_date),
+    }
+  })
 
   const receivedInvoices = (rawReceivedInvoices ?? []).map((inv: any) => ({
     id: str(inv.id ?? inv.invoice_id) || '—',
@@ -691,6 +712,13 @@ const InvoiceDashboard = () => {
                     <button className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
                       <Download className="h-3.5 w-3.5" /> Download Invoice
                     </button>
+                    <button
+                      disabled={inv.status === 'Rejected'}
+                      onClick={() => { setOpenMenuId(null); openCancelModal(inv.id) }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-rose-500 hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <XCircle className="h-3.5 w-3.5" /> Cancel (Rejected)
+                    </button>
                   </PopoverContent>
                 </Popover>
               </div>
@@ -735,7 +763,7 @@ const InvoiceDashboard = () => {
       cell: ({ row }) => (
         <div
           className="flex flex-col cursor-pointer"
-          onClick={() => { setViewInvoice(row.original); setViewInvoiceType(null); setPreviewFile(null); setIsViewInvoiceOpen(true); }}
+          onClick={() => { setViewInvoice(row.original); setViewInvoiceType(null); setPreviewFile(null); setIsViewInvoiceOpen(true); dispatch(fetchRdsToRdsInvoiceDetail(String(row.original.id))); }}
         >
           <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client}</span>
           <span className="text-[11px] text-slate-500 font-medium">{row.original.project}</span>
@@ -934,6 +962,62 @@ const InvoiceDashboard = () => {
     },
   ]
 
+  // Filter configs for tables that use 'amount' instead of claim/received/net breakdown
+  const amountFilterCategories = [
+    {
+      id: "status",
+      title: "Status",
+      type: "select" as const,
+      options: [
+        { label: "Fully Paid", value: "Fully Paid" },
+        { label: "Pending", value: "Pending" },
+        { label: "Overdue", value: "Overdue" },
+        { label: "Partially Paid", value: "Partially Paid" },
+        { label: "Rejected", value: "Rejected" },
+        { label: "Issued", value: "Issued" },
+      ],
+    },
+    {
+      id: "issuedDate",
+      title: "Issued Date",
+      type: "date" as const,
+    },
+    {
+      id: "amount",
+      title: "Amount",
+      type: "amount" as const,
+      min: 0,
+      max: 1000000,
+      step: 100,
+    },
+  ]
+
+  const receivedFilterCategories = [
+    {
+      id: "status",
+      title: "Status",
+      type: "select" as const,
+      options: [
+        { label: "Pending", value: "Pending" },
+        { label: "Paid", value: "Paid" },
+        { label: "Processing", value: "Processing" },
+      ],
+    },
+    {
+      id: "date",
+      title: "Date",
+      type: "date" as const,
+    },
+    {
+      id: "amount",
+      title: "Amount",
+      type: "amount" as const,
+      min: 0,
+      max: 1000000,
+      step: 100,
+    },
+  ]
+
   return (
 
     <SidebarProvider className="h-screen overflow-hidden">
@@ -966,7 +1050,7 @@ const InvoiceDashboard = () => {
                 ) : activeTab === "rds-to-rds" ? (
                   <Button
                     variant="outline"
-                    onClick={() => navigate("/invoice/create-rds-to-rds")}
+                    onClick={() => { setIsSelectingInvoices(true); setActiveTab("indian-invoices") }}
                     className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm"
                   >
                     <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create Invoice
@@ -1106,7 +1190,7 @@ const InvoiceDashboard = () => {
                 <InvoiceDataTable
                   columns={rdsToRdsColumns}
                   data={rdsToRdsInvoices}
-                  filterCategories={statusFilterCategories}
+                  filterCategories={amountFilterCategories}
                   placeholder="No RDS to RDS invoices found."
                 />
               )}
@@ -1121,7 +1205,7 @@ const InvoiceDashboard = () => {
                 <InvoiceDataTable
                   columns={receivedColumns}
                   data={receivedInvoices}
-                  filterCategories={statusFilterCategories}
+                  filterCategories={receivedFilterCategories}
                   placeholder="No received invoices found."
                 />
               )}
@@ -1141,7 +1225,7 @@ const InvoiceDashboard = () => {
                   </div> */}
                     <div>
                       <h2 className="text-sm font-bold text-slate-900 leading-none">
-                        {(viewInvoiceType === "issued" ? invoiceDetail?.invoiceNo ?? invoiceDetail?.invoice_no : viewInvoiceType === "indian" ? indianInvoiceDetail?.invoiceNo ?? indianInvoiceDetail?.invoice_no : null) ?? viewInvoice?.id}
+                        {(viewInvoiceType === "issued" ? invoiceDetail?.invoiceNo ?? invoiceDetail?.invoice_no : viewInvoiceType === "indian" ? indianInvoiceDetail?.invoiceNo ?? indianInvoiceDetail?.invoice_no : rdsToRdsInvoiceDetail?.invoiceNo ?? rdsToRdsInvoiceDetail?.invoice_no) ?? viewInvoice?.id}
                       </h2>
                       <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mt-1">Tax Invoice Preview</p>
                     </div>
@@ -1235,7 +1319,11 @@ const InvoiceDashboard = () => {
                         )
                       ) : (
                         rdsToRdsInvoices.some(r => r.id === viewInvoice?.id)
-                          ? <RdsToRdsInvoicePreview />
+                          ? (rdsToRdsInvoiceDetailLoading ? (
+                            <div className="w-[210mm] h-[297mm] bg-white shadow-lg flex items-center justify-center">
+                              <Loader2 className="h-10 w-10 animate-spin text-slate-400" />
+                            </div>
+                          ) : <RdsToRdsInvoicePreview data={rdsToRdsInvoiceDetail} companyDetail={modalCompanyDetail} />)
                           : (viewInvoiceType === "issued" && invoiceDetailLoading) || (viewInvoiceType === "indian" && indianInvoiceDetailLoading)
                             ? (
                               <div className="w-[210mm] h-[297mm] bg-white shadow-lg flex items-center justify-center">
@@ -1610,10 +1698,16 @@ const InvoiceDashboard = () => {
                 className="w-full text-sm font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2.5 outline-none focus:border-slate-400 focus:bg-white transition-colors disabled:opacity-50"
                 value={createForm.projectId}
                 onChange={(e) => setCreateForm({ ...createForm, projectId: e.target.value })}
-                disabled={projectLoading.list}
+                disabled={!createForm.customerId || projectLoading.list}
               >
                 <option value="">
-                  {projectLoading.list ? "Loading projects…" : "Select a project"}
+                  {!createForm.customerId
+                    ? "Select a customer first"
+                    : projectLoading.list
+                    ? "Loading projects…"
+                    : projects.length === 0
+                    ? "No projects found"
+                    : "Select a project"}
                 </option>
                 {projects.map((p) => (
                   <option key={p.id} value={String(p.id)}>{p.projectTitle}</option>

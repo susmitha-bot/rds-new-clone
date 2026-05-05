@@ -12,7 +12,7 @@ import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchCompanyDetail } from "@/store/slices/companyslice"
 import { fetchCustomerById } from "@/store/slices/customerSlice"
 import { fetchProjectDetail } from "@/store/slices/projectSlice"
-import { createInvoice, fetchProgressByProject } from "@/store/slices/invoiceSlice"
+import { createInvoice, fetchNextInvoiceId, fetchProgressByProject } from "@/store/slices/invoiceSlice"
 import MonthlyInvoiceCalculation, { type InvoiceCalculationRow } from "@/components/invoices/MonthlyInvoiceCalculation"
 import { toast } from "sonner"
 
@@ -37,7 +37,7 @@ const InvoiceCreatePage = () => {
   const companyDetail = useAppSelector(s => s.company.companyDetail)
   const customerDetail = useAppSelector(s => s.customer.selectedCustomer)
   const projectDetail = useAppSelector(s => s.project.project)
-  const { submitting, progressDetail, progressDetailLoading } = useAppSelector(s => s.invoice)
+  const { submitting, progressDetail, progressDetailLoading, nextInvoiceId, nextInvoiceIdLoading } = useAppSelector(s => s.invoice)
   const companyLoading = useAppSelector(s => s.company.loading)
   const customerLoading = useAppSelector(s => s.customer.isInitialLoading)
   const projectLoadingDetail = useAppSelector(s => s.project.loading.project)
@@ -49,6 +49,7 @@ const InvoiceCreatePage = () => {
     if (!projectId) return
     dispatch(fetchProjectDetail({ id: projectId }))
     dispatch(fetchProgressByProject(projectId))
+    dispatch(fetchNextInvoiceId(projectId))
   }, [projectId])
 
   // Step 2: once progressDetail loads, extract company + customer from nested data and fetch them
@@ -78,7 +79,7 @@ const InvoiceCreatePage = () => {
     name: '', address: '', phone: '', attn: '',
   })
   const [meta, setMeta] = useState({
-    invoiceNo: `INV-${Date.now().toString().slice(-6)}`,
+    invoiceNo: '',
     issueDate: new Date().toISOString().split('T')[0],
     dueDate: '',
     period: '',
@@ -156,6 +157,11 @@ const InvoiceCreatePage = () => {
     }))
     setPopulatedFor(projectId ?? null)
   }, [companyDetail, customerDetail, projectDetail, progressDetail])
+
+  // Populate invoice number from backend once fetched
+  useEffect(() => {
+    if (nextInvoiceId) setMeta(prev => ({ ...prev, invoiceNo: nextInvoiceId }))
+  }, [nextInvoiceId])
 
   const addItem = () => setItems(prev => [...prev, { id: Date.now(), description: '', sac: '', amount: 0 }])
   const removeItem = (id: number) => setItems(prev => prev.filter(i => i.id !== id))
@@ -291,7 +297,11 @@ const InvoiceCreatePage = () => {
                   <input className={`${inputBase} text-right`} value={meta.period} onChange={e => setMeta({ ...meta, period: e.target.value })} placeholder="01-01-2025 to 31-01-2025" />
                   <div className="h-4 col-span-2" />
                   <span className="font-bold">Invoice No:</span>
-                  <input className={`${inputBase} text-right font-bold`} value={meta.invoiceNo} onChange={e => setMeta({ ...meta, invoiceNo: e.target.value })} />
+                  {nextInvoiceIdLoading ? (
+                    <span className="flex justify-end"><Loader2 size={13} className="animate-spin text-slate-400" /></span>
+                  ) : (
+                    <input className={`${inputBase} text-right font-bold`} value={meta.invoiceNo} onChange={e => setMeta({ ...meta, invoiceNo: e.target.value })} placeholder="Loading..." />
+                  )}
                   <span>Reference :</span>
                   <input className={`${inputBase} text-right`} value={meta.ref} onChange={e => setMeta({ ...meta, ref: e.target.value })} placeholder="PO / Ref number" />
                 </div>

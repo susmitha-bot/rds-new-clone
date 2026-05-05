@@ -327,7 +327,7 @@ export default function StaffSubscopeDetails() {
                                 </p>
                                 <button
                                     onClick={() => setShowFullDesc(!showFullDesc)}
-                                    className="mt-3 text-[11px] font-black uppercase tracking-widest text-teal-700 flex items-center gap-1 hover:text-teal-800 transition-colors"
+                                    className="mt-3 text-[11px] font-black uppercase tracking-widest text-teal-700 flex items-center gap-1 hover:text-teal-800 transition-colors cursor-pointer"
                                 >
                                     {showFullDesc ? "Read less" : "Read full brief"}
                                 </button>

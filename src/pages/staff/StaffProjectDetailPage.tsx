@@ -427,7 +427,7 @@ const StaffProjectDetails = () => {
                   </p>
                   <button
                     onClick={() => setShowFullDesc(!showFullDesc)}
-                    className="mt-2 text-[11px] font-black uppercase tracking-widest text-teal-700 hover:underline"
+                    className="mt-2 text-[11px] font-black uppercase tracking-widest text-teal-700 hover:underline cursor-pointer"
                   >
                     {showFullDesc ? "Read less" : "Read full brief"}
                   </button>
