@@ -20,6 +20,7 @@ const ProjectsPage = React.lazy(() => import("./pages/projects/ProjectsPage"));
 const ProjectDetailPage = React.lazy(() => import("./pages/projects/ProjectDetailPage"));
 const ProjectCreatePage = React.lazy(() => import("./pages/projects/ProjectCreatePage"));
 const WorkDairyPage = React.lazy(() => import("./pages/projects/WorkDairyPage"));
+const WorkDairyScreenshotsPage = React.lazy(() => import("./pages/projects/WorkDairyScreenshotsPage"));
 const CreateScopePage = React.lazy(() => import("./pages/projects/CreateScopePage"));
 const EditScopePage = React.lazy(() => import("./pages/projects/EditScopePage"));
 
@@ -132,6 +133,7 @@ export function App() {
           <Route path="/customers/add" element={<CustomerCreatePage />} />
           <Route path="/customers/:id" element={<CustomerDetailPage />} />
           <Route path="/project/:id/workdiary" element={<WorkDairyPage />} />
+          <Route path="/project/:id/workdiary/:scopeId" element={<WorkDairyScreenshotsPage />} />
           <Route path="/invoice/:id" element={<InvoiceDetailPage />} />
           <Route path="/indian-invoice/:id" element={<IndianInvoiceDetailPage />} />
           <Route path="/received-invoice/:id" element={<ReceivedInvoiceDetailPage />} />

@@ -393,26 +393,25 @@ const AssigneesCard = React.memo(({ onAddClick, projectId }: AssigneesCardProps)
 
   return (
     <div className="border border-slate-100 shadow-sm rounded-2xl p-5 h-full flex flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-be  tween">
-        <div>
-          <h3 className="text-xl font-semibold text-slate-900">Project Assignees</h3>
-          <p className="mt-1 text-xs text-slate-500">Add/remove assignees</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={onAddClick}
-            className="h-8 bg-slate-900 text-white hover:bg-slate-800 px-3 rounded-lg cursor-pointer text-[10px] font-bold gap-1.5 inline-flex items-center transition-colors shadow-sm"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add Assignee
-          </button>
-          <button
-            onClick={() => navigate(`/project/${id}/workdiary`)}
-            className="h-8 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-3 rounded-lg cursor-pointer text-[10px] font-bold transition-colors shadow-sm"
-          >
-            View Work Diary
-          </button>
+      <div className="flex flex-col gap-2 border-b pb-4">
+        <h3 className="font-bold text-sm uppercase tracking-wider text-slate-900">Project Assignees</h3>
+        <div className="flex items-center justify-between">
+          <p className="text-[10px] text-slate-400 uppercase tracking-widest font-medium">Add/remove assignees</p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onAddClick}
+              className="h-8 bg-slate-900 text-white hover:bg-slate-800 px-3 rounded-lg cursor-pointer text-[10px] font-bold gap-1.5 inline-flex items-center transition-colors shadow-sm"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Assignee
+            </button>
+            <button
+              onClick={() => navigate(`/project/${id}/workdiary`)}
+              className="h-8 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-3 rounded-lg cursor-pointer text-[10px] font-bold transition-colors shadow-sm"
+            >
+              View Work Diary
+            </button>
+          </div>
         </div>
       </div>
 

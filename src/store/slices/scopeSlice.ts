@@ -821,7 +821,10 @@ const scopeSlice = createSlice({
       })
 
       .addCase(fetchScopeById.pending, (state, action) => {
-        if (!action.meta.arg.silent) state.scopeDetailLoading = true;
+        if (!action.meta.arg.silent) {
+          state.scopeDetailLoading = true;
+          state.selectedScope = null;
+        }
         state.error = null;
       })
       .addCase(fetchScopeById.fulfilled, (state, action) => {

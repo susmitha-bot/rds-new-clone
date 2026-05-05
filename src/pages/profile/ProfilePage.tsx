@@ -324,7 +324,7 @@ export default function ProfilePage() {
         profileOther
 
     return (
-        <SidebarInset>
+        <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
             {/* Header */}
             <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
                 <div className="flex w-full items-center gap-2">
@@ -638,9 +638,7 @@ export default function ProfilePage() {
                     )}
 
                     {activeTab === "activity" && (
-                        <div className="py-8 w-full">
-                            <UserActivity variant="plain" paginate={true} itemsPerPage={2} />
-                        </div>
+                        <UserActivity className="pt-4" />
                     )}
 
                     {activeTab === "password" && (
