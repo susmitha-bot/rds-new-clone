@@ -92,9 +92,7 @@ export default function CustomerDetailPage() {
 
   const contacts = selectedCustomer?.contacts ?? []
 
-  const primaryContact = contacts.find(c => c.isPrimary) || contacts[0]
-
-  const fmt = (val: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(val)
+const fmt = (val: number) => new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(val)
 
 
   const handleSetPrimary = async (contactId: number) => {
