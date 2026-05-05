@@ -3,46 +3,69 @@
 import Logo from "@/assets/images/RDSLogo.png";
 import RdsToRdsCalculationTable from "./RdsToRdsCalculationTable";
 
-const RdsToRdsInvoicePreview = () => {
-    // --- STATIC DATA ---
+
+interface RdsToRdsInvoicePreviewProps {
+    data?: any;
+    companyDetail?: any;
+}
+
+const RdsToRdsInvoicePreview = ({ data, companyDetail: cd }: RdsToRdsInvoicePreviewProps) => {
+    // --- MAPPED DATA ---
+    const sender = data?.company;
+    const senderAddress = [
+        sender?.addressline1,
+        sender?.addressline2,
+        `${sender?.city || ''}${sender?.city && sender?.state ? ', ' : ''}${sender?.state || ''}`,
+        `${sender?.country || ''}${sender?.country && sender?.pincode ? ' ' : ''}${sender?.pincode || ''}`
+    ].filter(Boolean).join('\n');
+
     const senderDetails = {
-        companyName: "Roberts Design Services Private Ltd",
-        addressLine1: "Office 12, Level -4",
-        addressLine2: "Wing B, Indeevaram",
-        addressLine3: "Infopark Koratty 680 308",
-        location: "Kerala, India.",
-        phone: "Telephone: +91 8139898388",
-        email: "Email: contact@rdsind.co",
-        taxInfo: "CIN: U72900KL2019PTC060624  GSTIN: 32AAJCR9465Q1ZH"
+        companyName: sender?.name || "N/A",
+        address: senderAddress || "N/A",
+        phone: `Telephone: ${sender?.phone || "N/A"}`,
+        email: `Email: ${sender?.email || "N/A"}`,
+        taxInfo: `CIN: ${sender?.registrationNumber || "N/A"}  GSTIN: ${sender?.taxNumber || "N/A"}`
+    };
+
+    const firstIndianInv = data?.indianInvoices?.[0];
+    const client = firstIndianInv?.customer || data?.client;
+    const clientAddress = [
+        client?.addressLine1,
+        client?.addressLine2,
+        `${client?.city || ''}${client?.city && client?.state ? ', ' : ''}${client?.state || ''}`,
+        `${client?.pincode || ''}`
+    ].filter(Boolean).join('\n');
+
+    const clientDetails = {
+        name: client?.orgName || client?.name || "N/A",
+        address: clientAddress || "N/A",
+        phone: client?.phone ? `Tel: ${client.phone}` : "",
+        taxInfo: client?.taxInfo || ""
     };
 
     const invoiceMeta = {
-        invoiceNo: "RDS-RDS-INT-0588",
-        date: "2026-01-10",
-        dueDate: "2026-02-09",
-        period: "21-11-2025 to 31-12-2025",
-        ref: "",
-        projectName: "Inter-company Transfer"
+        invoiceNo: data?.invoiceNo || data?.id || "N/A",
+        date: data?.issuedDate?.split('T')[0] || "N/A",
+        dueDate: data?.dueDate?.split('T')[0] || "N/A",
+        period: data?.period || (firstIndianInv?.invoicePeriod || "N/A"),
+        ref: data?.reference || "",
+        projectName: data?.projectName || (firstIndianInv?.project?.projectTitle || "N/A")
     };
 
-    const clientDetails = {
-        name: "Roberts Design Services Pty Ltd",
-        address: "1 Quist Pde, Cranbourne West. Vic 3977, Australia",
-        phone: "Tel: +61411 579 721",
-        taxInfo: "ABN : 12 664 415 749, ACN : 664 415 749"
-    };
+    // Bank Detail Logic: Prefer cd (companyDetail) primary bank
+    const bd = cd ? (Array.isArray(cd.banks) ? (cd.banks.find((b: any) => b.isPrimary) ?? cd.banks[0]) : null) : null;
+    const bank = bd || data?.bank;
 
     const bankDetails = {
-        name: "Roberts Design Services Private Ltd",
-        account: "A/c 16500200001858",
-        bank: "Federal Bank Koratty Branch",
-        location: "Thrissur District Kerala",
-        ifsc: "IFSC: FDRL0001650  MICR 680049022",
-        swift: "Swift Code: FDRLINBBIBD"
+        name: bank?.accountName || bank?.name || "N/A",
+        account: bank?.accountNumber ? `A/c ${bank.accountNumber}` : "N/A",
+        bank: bank?.bankName || bank?.bank || "N/A",
+        location: bank?.branch || bank?.location || "N/A",
+        ifsc: `IFSC: ${bank?.ifscCode || bank?.ifsc || "N/A"}${bank?.micrCode || bank?.micr ? `  MICR ${bank.micrCode || bank.micr}` : ""}`,
+        swift: bank?.swiftCode || bank?.swift ? `Swift Code: ${bank.swiftCode || bank.swift}` : ""
     };
 
-    // Mock total based on the attached image data (approx 95,644.00)
-    const totalAmount = 95644.00;
+    const totalAmount = data?.totalAmount || data?.amount || 0;
 
     return (
         <>
@@ -54,10 +77,7 @@ const RdsToRdsInvoicePreview = () => {
                     <div className="w-1/2 space-y-0.5">
                         <div className="font-bold text-base">{senderDetails.companyName}</div>
                         <div className="text-xs">
-                            <div>{senderDetails.addressLine1}</div>
-                            <div>{senderDetails.addressLine2}</div>
-                            <div>{senderDetails.addressLine3}</div>
-                            <div>{senderDetails.location}</div>
+                            <div className="whitespace-pre-line">{senderDetails.address}</div>
                             <div className="mt-2">{senderDetails.phone}</div>
                             <div>{senderDetails.email}</div>
                             <div className="font-bold italic mt-1">{senderDetails.taxInfo}</div>
@@ -79,48 +99,50 @@ const RdsToRdsInvoicePreview = () => {
                     {/* ROW 1: CLIENT & META */}
                     <div className="flex border-b border-black">
                         <div className="w-1/2 border-r border-black p-3">
-                            <span className="block mb-1">To:</span>
+                            <span className="block mb-1 text-xs text-gray-500">To:</span>
                             <div className="font-bold">{clientDetails.name}</div>
-                            <div className="whitespace-pre-wrap">{clientDetails.address}</div>
-                            <div>{clientDetails.phone}</div>
-                            <div className="mt-1 text-xs">{clientDetails.taxInfo}</div>
+                            <div className="whitespace-pre-line text-xs mt-1">{clientDetails.address}</div>
+                            {clientDetails.phone && <div className="text-xs">{clientDetails.phone}</div>}
+                            {clientDetails.taxInfo && <div className="mt-1 text-xs">{clientDetails.taxInfo}</div>}
                         </div>
 
-                        <div className="w-1/2 p-3 grid grid-cols-[110px_1fr] gap-x-2 gap-y-1 content-start">
-                            <span>Invoice Date :</span><span className="text-right">{invoiceMeta.date}</span>
-                            <span>Invoice Due date :</span><span className="text-right">{invoiceMeta.dueDate}</span>
-                            <span>Invoice Period :</span><span className="text-right">{invoiceMeta.period}</span>
+                        <div className="w-1/2 p-3 grid grid-cols-[110px_1fr] gap-x-2 gap-y-1.5 content-start text-xs">
+                            <span className="text-gray-500">Invoice Date :</span><span className="text-right font-medium">{invoiceMeta.date}</span>
+                            <span className="text-gray-500">Invoice Due date :</span><span className="text-right font-medium">{invoiceMeta.dueDate}</span>
+                            <span className="text-gray-500">Invoice Period :</span><span className="text-right font-medium">{invoiceMeta.period}</span>
                             <div className="h-4 col-span-2"></div>
-                            <span className="font-bold">Invoice No:</span><span className="text-right font-bold">{invoiceMeta.invoiceNo}</span>
+                            <span className="font-bold">Invoice No:</span><span className="text-right font-bold text-sm">{invoiceMeta.invoiceNo}</span>
                         </div>
                     </div>
 
                     {/* ROW 2: PROJECT */}
-                    <div className="flex border-b border-black font-bold bg-gray-50">
-                        <div className="w-full p-2">Project Name: {invoiceMeta.projectName}</div>
+                    <div className="flex border-b border-black font-bold bg-gray-50/50">
+                        <div className="w-full p-2 text-xs uppercase tracking-wider">Project Name: {invoiceMeta.projectName}</div>
                     </div>
 
                     {/* ROW 3: HEADERS */}
                     <div className="flex border-b border-black font-bold bg-gray-100">
-                        <div className="w-[80%] border-r border-black p-2 text-center">Description</div>
-                        <div className="w-[20%] p-2 text-right">Amount (RDS IND)</div>
+                        <div className="w-[80%] border-r border-black p-2 text-center text-xs uppercase">Description</div>
+                        <div className="w-[20%] p-2 text-right text-xs uppercase">Amount (RDS IND)</div>
                     </div>
 
                     {/* ROW 4: CONTENT */}
                     <div className="flex min-h-60">
                         <div className="w-[80%] border-r border-black p-3">
-                            <div className="mb-4">Inter-company transfer for claims received from Kapitol not received from RDS AUS.</div>
-                            <div className="text-xs italic text-gray-500">(Detailed break-up provided in attached calculation sheet)</div>
+                            <div className="mb-4 text-xs whitespace-pre-line">
+                                {data?.notes}
+                            </div>
+                            <div className="text-[10px] italic text-gray-400 font-medium">(Detailed break-up provided in attached calculation sheet)</div>
                         </div>
-                        <div className="w-[20%] p-3 text-right">
+                        <div className="w-[20%] p-3 text-right font-bold text-sm">
                             {totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </div>
                     </div>
 
                     {/* ROW 5: TOTAL */}
                     <div className="flex border-t border-black bg-gray-50 font-bold">
-                        <div className="w-[80%] border-r border-black p-2 text-right">Total</div>
-                        <div className="w-[20%] p-2 text-right">
+                        <div className="w-[80%] border-r border-black p-2 text-right text-xs uppercase">Total</div>
+                        <div className="w-[20%] p-2 text-right text-sm">
                             {totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                         </div>
                     </div>
@@ -129,28 +151,24 @@ const RdsToRdsInvoicePreview = () => {
                 {/* FOOTER */}
                 <div className="mt-8">
                     <div className="flex justify-between items-end">
-                        <div className="text-[11px] font-bold leading-relaxed w-1/2">
-                            <p className="mb-1 underline">BANK DETAILS:</p>
-                            <p>{bankDetails.name}</p>
+                        <div className="text-[10px] font-bold leading-relaxed w-1/2">
+                            <p className="mb-1 underline text-gray-500">BANK DETAILS:</p>
+                            <p className="text-xs">{bankDetails.name}</p>
                             <p>{bankDetails.account}</p>
                             <p>{bankDetails.bank}</p>
                             <p>{bankDetails.location}</p>
                             <p>{bankDetails.ifsc}</p>
-                            <p>{bankDetails.swift}</p>
+                            {bankDetails.swift && <p>{bankDetails.swift}</p>}
                         </div>
 
-                        <div className="text-xs italic font-bold border-t border-black pt-2 w-48 text-center">
+                        <div className="text-[10px] italic font-bold border-t border-black pt-2 w-48 text-center text-gray-600">
                             Authorized Signatory
-                            <p className="font-normal text-[10px] mt-1">(Electronically Generated)</p>
+                            <p className="font-normal text-[9px] mt-1 text-gray-400">(Electronically Generated)</p>
                         </div>
                     </div>
                 </div>
-
-                {/* <div className="mt-12 text-center">
-                    <p className="text-xl font-bold tracking-wider opacity-20">SYSTEM GENERATED INVOICE</p>
-                </div> */}
             </div>
-            <RdsToRdsCalculationTable />
+            <RdsToRdsCalculationTable initialInvoices={data?.indianInvoices} />
         </>
     );
 };

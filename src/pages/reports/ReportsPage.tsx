@@ -91,7 +91,7 @@ export default function ReportsPage() {
               <button
                 key={cat}
                 onClick={() => setActiveFilter(cat)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-medium capitalize transition-all duration-200 ${activeFilter === cat
+                className={`px-3.5 py-1.5 rounded-full text-xs font-medium capitalize transition-all duration-200 cursor-pointer ${activeFilter === cat
                     ? "bg-slate-900 text-white shadow-sm"
                     : "bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-700"
                   }`}

@@ -76,7 +76,7 @@ export default function SettingsPage() {
                                         <button
                                             key={item.href}
                                             onClick={() => navigate(item.href)}
-                                            className="group flex items-center gap-4 w-full px-4 py-3.5 bg-white border border-slate-100 rounded-xl shadow-sm hover:shadow-md hover:border-primary/20 transition-all text-left"
+                                            className="group flex items-center gap-4 w-full px-4 py-3.5 bg-white border border-slate-100 rounded-xl shadow-sm hover:shadow-md hover:border-primary/20 transition-all text-left cursor-pointer"
                                         >
                                             <div className="h-9 w-9 rounded-xl bg-primary/5 flex items-center justify-center shrink-0 group-hover:bg-primary/10 transition-colors">
                                                 <Icon className="h-[18px] w-[18px] text-primary" />

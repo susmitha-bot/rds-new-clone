@@ -419,7 +419,7 @@ const CreatePurchaseOrder = () => {
                         localStorage.setItem('editingPOAssets', '1');
                         navigate('/purchase-orders');
                     }}
-                    className="flex items-center gap-2 px-6 py-3 bg-white text-slate-700 border border-slate-200 rounded-full shadow-2xl hover:bg-slate-50 transition-all font-bold text-sm"
+                    className="flex items-center gap-2 px-6 py-3 bg-white text-slate-700 border border-slate-200 rounded-full shadow-2xl hover:bg-slate-50 transition-all font-bold text-sm cursor-pointer"
                 >
                     <ArrowLeft size={18} /> Edit Items
                 </button>
@@ -427,7 +427,7 @@ const CreatePurchaseOrder = () => {
                 <button
                     onClick={savePO}
                     disabled={isSaving}
-                    className="flex items-center gap-2 px-8 py-3 bg-black text-white rounded-full shadow-2xl hover:bg-slate-900 transition-all transform hover:-translate-y-1 font-bold text-sm disabled:opacity-70 disabled:cursor-not-allowed"
+                    className="flex items-center gap-2 px-8 py-3 bg-black text-white rounded-full shadow-2xl hover:bg-slate-900 transition-all transform hover:-translate-y-1 font-bold text-sm disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
                 >
                     {isSaving ? (
                         <>
@@ -449,7 +449,7 @@ const CreatePurchaseOrder = () => {
                         localStorage.removeItem('temp_po_vendor_details')
                         navigate("/purchase-orders")
                     }}
-                    className="flex items-center gap-2 px-6 py-3 bg-white text-slate-700 border border-slate-200 rounded-full shadow-2xl hover:bg-slate-50 transition-all font-bold text-sm"
+                    className="flex items-center gap-2 px-6 py-3 bg-white text-slate-700 border border-slate-200 rounded-full shadow-2xl hover:bg-slate-50 transition-all font-bold text-sm cursor-pointer"
                 >
                     <X size={18} /> Cancel
                 </button>
