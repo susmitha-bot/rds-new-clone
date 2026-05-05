@@ -1,76 +1,105 @@
 
-interface InvoiceItem {
-  id: number;
-  description: string;
-  quantity: number;
-  unitPrice: number;
-  discount: number;
-  vatRate: number;
+import MonthlyInvoiceCalculation from "./MonthlyInvoiceCalculation";
+import type { InvoiceCalculationRow } from "./MonthlyInvoiceCalculation";
+
+const buildCalcRows = (data: any): InvoiceCalculationRow[] => {
+  const entries: any[] = Array.isArray(data?.historyEntries) ? data.historyEntries : []
+  const rows: InvoiceCalculationRow[] = []
+  entries.forEach((scope, si) => {
+    const subtasks: any[] = Array.isArray(scope.subtasks) ? scope.subtasks : []
+    if (subtasks.length > 0) {
+      subtasks.forEach((sub, ti) => {
+        rows.push({
+          id: `${si}-${ti}`,
+          packageDescription: sub.description ?? sub.title ?? `Subtask #${sub.subtask_id ?? ti + 1}`,
+          contractAmount: Number(sub.contract_amount ?? 0),
+          totalCompletionPercent: Number(sub.total_completion ?? 0),
+          totalPreviousClaim: Number(sub.previous_claim ?? 0),
+          currentClaim: Number(sub.current_claim ?? 0),
+          balance: Number(sub.balance ?? 0),
+          remarks: sub.remarks ?? "",
+        })
+      })
+    } else {
+      rows.push({
+        id: `${si}`,
+        packageDescription: scope.description ?? scope.title ?? `Scope #${scope.scope_id ?? si + 1}`,
+        contractAmount: Number(scope.contract_amount ?? 0),
+        totalCompletionPercent: Number(scope.total_completion ?? 0),
+        totalPreviousClaim: Number(scope.previous_claim ?? 0),
+        currentClaim: Number(scope.current_claim ?? 0),
+        balance: Number(scope.balance ?? 0),
+        remarks: scope.remarks ?? "",
+      })
+    }
+  })
+  return rows
 }
 
-import MonthlyInvoiceCalculation from "./MonthlyInvoiceCalculation";
+interface Props {
+  data?: any;
+  companyDetail?: any;
+}
 
-const UaeInvoicePreview = () => {
-  // --- STATIC DATA ---
+const fmtDate = (v: any) => {
+  if (!v) return ""
+  const d = new Date(v)
+  if (isNaN(d.getTime())) return String(v)
+  return d.toISOString().split("T")[0]
+}
+
+const UaeInvoicePreview = ({ data, companyDetail: cd }: Props) => {
+  const bd = cd ? (Array.isArray(cd.banks) ? (cd.banks.find((b: any) => b.isPrimary) ?? cd.banks[0]) : null) : null
+  const co = data?.company ?? {}
+  const cu = data?.customer ?? {}
+  const proj = data?.project ?? {}
+  const currencyCode = data?.currency?.currencyCode ?? "AED"
+
   const senderDetails = {
-    name: "Roberts Design Services LLC",
-    address: "PO BOX 184886 VIALL 95 STREET 29C RASHIDIYA, DUBAI, UAE",
-    email: "Email: contact@rdsind.co",
-    trn: "TRN : 104033042800003"
-  };
+    name: co.name || "Roberts Design Services LLC",
+    address: [co.addressline1, co.addressline2, co.city, co.country].filter(Boolean).join(", ") || "PO BOX 184886 VIALL 95 STREET 29C RASHIDIYA, DUBAI, UAE",
+    email: co.email ? `Email: ${co.email}` : "Email: contact@rdsind.co",
+    trn: co.taxType && co.taxNumber ? `${co.taxType} : ${co.taxNumber}` : "TRN : 104033042800003",
+  }
 
   const clientDetails = {
-    name: "ALEC Engineering and contracting LLC",
-    address: "3601 Marina Plaza, Dubai Marina, Dubai, UAE, P.O Box - 27639",
-    trn: "TRN : 100028349900003",
-    attn: "Attn: Mr. Prinoo Philip - STOREMAN Snr | Wynn Al Marjan island Resort"
-  };
+    name: cu.orgName || cu.name || "ALEC Engineering and contracting LLC",
+    address: [cu.addressLine1, cu.addressLine2, cu.city, cu.state, cu.pincode].filter(Boolean).join(", "),
+    trn: cu.taxType && cu.taxNumber ? `TRN : ${cu.taxNumber}` : "",
+    attn: data?.attention || data?.attn || "",
+  }
 
   const invoiceMeta = {
-    date: "2025-10-30",
-    dueDate: "2025-11-13",
-    period: "01-12-2025 to 31-12-2025",
-    invoiceNo: "RDS-ALC-WYN-128",
-    refNumber: "Purchase Order(s) #8-278652 & 1240917032 & 1250025004",
-    projectName: "WYNN AL MARJAN ISLAND RESORT, UAE"
-  };
+    date: fmtDate(data?.issueDate),
+    dueDate: fmtDate(data?.dueDate),
+    period: data?.invoicePeriod || "",
+    invoiceNo: data?.id || "",
+    refNumber: data?.referenceNumber || "",
+    projectName: proj.projectTitle || proj.name || "",
+  }
 
-  const items: InvoiceItem[] = [
-    {
-      id: 1,
-      description: "Progress Payment No : 26\nPreparation of shop drawings",
-      quantity: 14,
-      unitPrice: 650.00,
-      discount: 0,
-      vatRate: 5
-    }
-  ];
+  const rawItems: any[] = Array.isArray(data?.items) ? data.items : []
+  const items = rawItems.length > 0
+    ? rawItems.map((item: any, idx: number) => ({
+        id: item.id ?? idx + 1,
+        description: item.description || "",
+        quantity: Number(item.quantity ?? item.qty ?? 1),
+        unitPrice: Number(item.unitPrice ?? item.unit_price ?? item.amount ?? 0),
+        discount: Number(item.discount ?? 0),
+        vatRate: Number(item.vatRate ?? item.vat_rate ?? 5),
+      }))
+    : [{ id: 1, description: "Progress Payment No : 26\nPreparation of shop drawings", quantity: 14, unitPrice: 650, discount: 0, vatRate: 5 }]
 
-  const bankDetails = {
-    accName: "ROBERTS DESIGN SERVICES LLC",
-    accNo: "019100741522",
-    iban: "AE733330000019100741522",
-    bank: "Mashreq Bank",
-    branch: "Mashreq NEO [099]",
-    swift: "BOMLAEAD"
-  };
-
-  // --- LOGIC ---
-  const calculateRow = (item: InvoiceItem) => {
-    const taxableValue = item.quantity * item.unitPrice * (1 - item.discount / 100);
-    const vatAmount = taxableValue * (item.vatRate / 100);
-    const grossAmount = taxableValue + vatAmount;
-    return { taxableValue, vatAmount, grossAmount };
-  };
+  const calculateRow = (item: typeof items[0]) => {
+    const taxableValue = item.quantity * item.unitPrice * (1 - item.discount / 100)
+    const vatAmount = taxableValue * (item.vatRate / 100)
+    return { taxableValue, vatAmount, grossAmount: taxableValue + vatAmount }
+  }
 
   const totals = items.reduce((acc, item) => {
-    const row = calculateRow(item);
-    return {
-      taxable: acc.taxable + row.taxableValue,
-      vat: acc.vat + row.vatAmount,
-      gross: acc.gross + row.grossAmount
-    };
-  }, { taxable: 0, vat: 0, gross: 0 });
+    const row = calculateRow(item)
+    return { taxable: acc.taxable + row.taxableValue, vat: acc.vat + row.vatAmount, gross: acc.gross + row.grossAmount }
+  }, { taxable: 0, vat: 0, gross: 0 })
 
   return (
     <>
@@ -89,8 +118,8 @@ const UaeInvoicePreview = () => {
             </div>
             <div className="p-3 min-h-25">
               <div className="font-bold">{clientDetails.name}</div>
-              <div>{clientDetails.address}</div>
-              <div className="font-bold mt-1">{clientDetails.trn}</div>
+              {clientDetails.address && <div>{clientDetails.address}</div>}
+              {clientDetails.trn && <div className="font-bold mt-1">{clientDetails.trn}</div>}
             </div>
           </div>
 
@@ -100,34 +129,37 @@ const UaeInvoicePreview = () => {
               <div className="p-2 text-right">{invoiceMeta.date}</div>
               <div className="p-2 border-r border-black border-t text-right font-semibold">Due date:</div>
               <div className="p-2 border-t border-black text-right">{invoiceMeta.dueDate}</div>
-              <div className="p-2 border-r border-black border-t text-right font-semibold">Period:</div>
-              <div className="p-2 border-t border-black text-right">{invoiceMeta.period}</div>
+              {invoiceMeta.period && <>
+                <div className="p-2 border-r border-black border-t text-right font-semibold">Period:</div>
+                <div className="p-2 border-t border-black text-right">{invoiceMeta.period}</div>
+              </>}
             </div>
             <div className="p-2 border-b border-black flex justify-between bg-gray-50">
               <span className="font-bold">Invoice No:</span>
               <span className="font-bold">{invoiceMeta.invoiceNo}</span>
             </div>
-            <div className="p-2 text-center text-[10px]">
-              <div className="font-bold uppercase">Ref Number</div>
-              <div className="whitespace-pre-wrap">{invoiceMeta.refNumber}</div>
-            </div>
+            {invoiceMeta.refNumber && (
+              <div className="p-2 text-center text-[10px]">
+                <div className="font-bold uppercase">Ref Number</div>
+                <div className="whitespace-pre-wrap">{invoiceMeta.refNumber}</div>
+              </div>
+            )}
           </div>
         </div>
 
         {/* ATTN & PROJECT ROW */}
         <div className="border border-black border-t-0 flex font-bold bg-gray-50">
-          <div className="w-[55%] border-r border-black p-2 italic text-[11px]">
-            {clientDetails.attn}
-          </div>
+          <div className="w-[55%] border-r border-black p-2 italic text-[11px]">{clientDetails.attn}</div>
           <div className="w-[45%] p-2 flex items-center">
-            <span className="whitespace-nowrap mr-1">Project name: </span>
-            <span className="uppercase">{invoiceMeta.projectName}</span>
+            {invoiceMeta.projectName && <>
+              <span className="whitespace-nowrap mr-1">Project name: </span>
+              <span className="uppercase">{invoiceMeta.projectName}</span>
+            </>}
           </div>
         </div>
 
         {/* ITEMS TABLE */}
         <div className="border border-black border-t-0 flex flex-col">
-          {/* Table Header */}
           <div className="flex text-center font-bold border-b border-black bg-gray-100 min-h-10 items-center text-[11px]">
             <div className="w-[5%] border-r border-black">Sl.</div>
             <div className="w-[30%] border-r border-black">Description</div>
@@ -135,89 +167,78 @@ const UaeInvoicePreview = () => {
             <div className="w-[12%] border-r border-black">Unit Price</div>
             <div className="w-[8%] border-r border-black">Disc %</div>
             <div className="w-[8%] border-r border-black">VAT %</div>
-            <div className="w-[14%] border-r border-black">Taxable (AED)</div>
-            <div className="w-[15%]">Gross (AED)</div>
+            <div className="w-[14%] border-r border-black">Taxable ({currencyCode})</div>
+            <div className="w-[15%]">Gross ({currencyCode})</div>
           </div>
 
-          {/* Column-Based Table Body to ensure full-height lines */}
           <div className="flex min-h-80">
-            {/* Sl Column */}
             <div className="w-[5%] border-r border-black text-center pt-2">
               {items.map((_, idx) => <div key={idx} className="mb-4">{idx + 1}</div>)}
             </div>
-            {/* Description Column */}
             <div className="w-[30%] border-r border-black p-2 whitespace-pre-wrap">
               {items.map((item) => <div key={item.id} className="mb-4">{item.description}</div>)}
             </div>
-            {/* Qty Column */}
             <div className="w-[8%] border-r border-black text-center pt-2">
               {items.map((item) => <div key={item.id} className="mb-4">{item.quantity}</div>)}
             </div>
-            {/* Unit Price Column */}
             <div className="w-[12%] border-r border-black text-right p-2">
               {items.map((item) => <div key={item.id} className="mb-4">{item.unitPrice.toFixed(2)}</div>)}
             </div>
-            {/* Disc Column */}
             <div className="w-[8%] border-r border-black text-center pt-2">
               {items.map((item) => <div key={item.id} className="mb-4">{item.discount}%</div>)}
             </div>
-            {/* VAT Column */}
             <div className="w-[8%] border-r border-black text-center pt-2">
               {items.map((item) => <div key={item.id} className="mb-4">{item.vatRate}%</div>)}
             </div>
-            {/* Taxable Column */}
             <div className="w-[14%] border-r border-black text-right p-2">
               {items.map((item) => <div key={item.id} className="mb-4">{calculateRow(item).taxableValue.toFixed(2)}</div>)}
             </div>
-            {/* Gross Column */}
             <div className="w-[15%] text-right p-2 font-bold">
               {items.map((item) => <div key={item.id} className="mb-4">{calculateRow(item).grossAmount.toFixed(2)}</div>)}
             </div>
           </div>
 
-          {/* Totals Section */}
           <div className="flex border-t border-black font-semibold">
             <div className="w-[85%] border-r border-black p-2 text-right">Taxable Amount</div>
-            <div className="w-[15%] p-2 text-right">AED {totals.taxable.toFixed(2)}</div>
+            <div className="w-[15%] p-2 text-right">{currencyCode} {totals.taxable.toFixed(2)}</div>
           </div>
           <div className="flex border-t border-black font-semibold">
             <div className="w-[85%] border-r border-black p-2 text-right">Total VAT (5%)</div>
-            <div className="w-[15%] p-2 text-right">AED {totals.vat.toFixed(2)}</div>
+            <div className="w-[15%] p-2 text-right">{currencyCode} {totals.vat.toFixed(2)}</div>
           </div>
           <div className="flex border-t border-black font-bold bg-gray-100 text-[14px]">
             <div className="w-[85%] border-r border-black p-2 text-right uppercase">Total Amount Including VAT</div>
-            <div className="w-[15%] p-2 text-right">AED {totals.gross.toFixed(2)}</div>
+            <div className="w-[15%] p-2 text-right">{currencyCode} {totals.gross.toFixed(2)}</div>
           </div>
           <div className="flex border-t border-black font-bold italic">
             <div className="w-[20%] border-r border-black p-2 text-[10px]">Amount in Words:</div>
-            <div className="w-[80%] p-2 uppercase text-center">AED Nine Thousand Five Hundred Fifty Five Only</div>
+            <div className="w-[80%] p-2 uppercase text-center">{currencyCode} {totals.gross.toFixed(2)} Only</div>
           </div>
         </div>
 
         {/* BOTTOM SECTION */}
-        <div className="mt-8 grid grid-cols-2 gap-8">
-          <div>
-            <p className="font-bold underline mb-2">Payment Terms:</p>
-            <p className="italic mb-4">Progress payment as per contract.</p>
-
-            <div className="text-[11px] space-y-1">
-              <p className="font-bold uppercase">Bank Account Details:</p>
-              <p><span className="font-semibold">Account Name:</span> {bankDetails.accName}</p>
-              <p><span className="font-semibold">Bank:</span> {bankDetails.bank} ({bankDetails.branch})</p>
-              <p><span className="font-semibold">Account No:</span> {bankDetails.accNo}</p>
-              <p><span className="font-semibold">IBAN:</span> {bankDetails.iban}</p>
-              <p><span className="font-semibold">Swift Code:</span> {bankDetails.swift}</p>
+        <div className="mt-8">
+          <p className="font-bold underline mb-2">Payment Terms:</p>
+          <p className="italic mb-4">Progress payment as per contract.</p>
+          <p className="font-bold uppercase text-[11px]">Bank Account Details:</p>
+          {bd ? (
+            <div className="text-[11px] space-y-0.5 mt-1">
+              {bd.accountName && <p><span className="font-semibold">Account Name:</span> {bd.accountName}</p>}
+              {bd.name && <p><span className="font-semibold">Bank:</span> {bd.name}{bd.branch ? ` (${bd.branch})` : ""}</p>}
+              {bd.accountNumber && <p><span className="font-semibold">Account No:</span> {bd.accountNumber}</p>}
+              {bd.ifscCode && <p><span className="font-semibold">IFSC:</span> {bd.ifscCode}</p>}
+              {bd.swiftCode && <p><span className="font-semibold">Swift Code:</span> {bd.swiftCode}</p>}
             </div>
-          </div>
-
-
+          ) : (
+            <p className="text-[11px] italic text-slate-500">Bank details not available.</p>
+          )}
         </div>
 
         <div className="mt-12 border-t border-green-600 pt-2 italic text-[10px] font-bold text-center text-green-800">
           This is an electronically generated invoice which does not require a physical signature or company stamp.
         </div>
       </div>
-      <MonthlyInvoiceCalculation />
+      <MonthlyInvoiceCalculation initialRows={buildCalcRows(data)} />
     </>
   );
 };

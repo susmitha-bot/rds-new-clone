@@ -221,7 +221,7 @@ function AssigneeCard({
         type="button"
         onClick={onRemove}
         aria-label={`Mark ${employee.name} for removal`}
-        className="shrink-0 h-7 px-2.5 rounded-full border border-slate-200 bg-white text-[10px] font-bold text-slate-600 hover:bg-[#f06569]/10 hover:border-[#f06569]/30 hover:text-[#f06569] transition-all duration-150"
+        className="shrink-0 h-7 px-2.5 rounded-full border border-slate-200 bg-white text-[10px] font-bold text-slate-600 hover:bg-[#f06569]/10 hover:border-[#f06569]/30 hover:text-[#f06569] transition-all duration-150 cursor-pointer"
       >
         Remove
       </button>
@@ -272,7 +272,7 @@ function PendingRemovalCard({
         type="button"
         onClick={onUndo}
         aria-label={`Restore ${employee.name}`}
-        className="shrink-0 h-7 px-2.5 rounded-full border border-slate-200 bg-white text-[10px] font-bold text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition-all duration-150"
+        className="shrink-0 h-7 px-2.5 rounded-full border border-slate-200 bg-white text-[10px] font-bold text-slate-500 hover:bg-slate-50 hover:text-slate-700 transition-all duration-150 cursor-pointer"
       >
         Undo
       </button>
@@ -605,7 +605,7 @@ const ProjectDetails = () => {
           <div className="flex justify-center w-full min-h-full">
             <main className="flex flex-1 flex-col gap-8 p-4 lg:p-6 max-w-400 items-center justify-center min-h-[80vh]">
               <p className="text-slate-500">Project Not Found</p>
-              <button onClick={() => window.history.back()} className="text-teal-600 font-bold uppercase text-xs hover:underline">Go Back</button>
+              <button onClick={() => window.history.back()} className="text-teal-600 font-bold uppercase text-xs hover:underline cursor-pointer">Go Back</button>
             </main>
           </div>
         </div>

@@ -51,6 +51,10 @@ type Company = {
     address?: Address
     addressline1?: string
     addressline2?: string
+    city?: string
+    state?: string
+    country?: string
+    pincode?: string
     additional_information?: CustomField[]
     banks?: any[]
     phone?: string

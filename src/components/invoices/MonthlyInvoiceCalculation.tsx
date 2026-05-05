@@ -309,6 +309,7 @@ const MonthlyInvoiceCalculation = ({
     }
 
     const toggleHighlight = (cellId: string) => {
+        if (!isEditable) return;
         const columns = ["id", "desc", "contract", "completion", "prev", "current", "balance", "remarks"]
         const newHighlights = new Set(highlightedCells);
 
@@ -380,8 +381,8 @@ const MonthlyInvoiceCalculation = ({
     };
 
     const getCellClass = (cellId: string) => {
-        const isHighlighted = highlightedCells.has(cellId);
-        return `p-1 min-h-[24px] flex items-center transition-colors cursor-cell ${isHighlighted ? 'bg-yellow-300 font-bold' : 'hover:bg-slate-100 bg-transparent'}`;
+        const isHighlighted = isEditable && highlightedCells.has(cellId);
+        return `p-1 min-h-[24px] flex items-center transition-colors ${isEditable ? 'cursor-cell hover:bg-slate-100' : ''} ${isHighlighted ? 'bg-yellow-300 font-bold' : 'bg-transparent'}`;
     };
 
     if (loading) {

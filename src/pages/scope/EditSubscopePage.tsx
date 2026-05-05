@@ -257,7 +257,7 @@ export default function EditSubscopePage() {
                     <div className="flex gap-3">
                       <button
                         onClick={() => setSheetPricingMode("hourly")}
-                        className={`flex-1 flex items-center justify-between p-3 rounded-lg border transition-all text-sm font-medium ${
+                        className={`flex-1 flex items-center justify-between p-3 rounded-lg border transition-all text-sm font-medium cursor-pointer ${
                           sheetPricingMode === "hourly"
                             ? "border-slate-900 bg-slate-50 text-slate-900"
                             : "border-slate-200 bg-white text-slate-400 hover:border-slate-300"
@@ -271,7 +271,7 @@ export default function EditSubscopePage() {
                       </button>
                       <button
                         onClick={() => setSheetPricingMode("sheet")}
-                        className={`flex-1 flex items-center justify-between p-3 rounded-lg border transition-all text-sm font-medium ${
+                        className={`flex-1 flex items-center justify-between p-3 rounded-lg border transition-all text-sm font-medium cursor-pointer ${
                           sheetPricingMode === "sheet"
                             ? "border-slate-900 bg-slate-50 text-slate-900"
                             : "border-slate-200 bg-white text-slate-400 hover:border-slate-300"
