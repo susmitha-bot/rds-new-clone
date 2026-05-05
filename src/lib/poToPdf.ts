@@ -225,6 +225,19 @@ export async function buildMergedPurchaseOrderPdf(
 }
 
 /**
+ * Render an invoice template root element into a PDF Blob.
+ * Targets the same A4 nodes (.w-[210mm].min-h-[297mm]) used by all invoice
+ * preview components; falls back to the root itself if none are found.
+ */
+export async function buildInvoicePdf(invoiceRoot: HTMLElement): Promise<Blob> {
+    const pageNodes = Array.from(
+        invoiceRoot.querySelectorAll<HTMLElement>(".w-\\[210mm\\].min-h-\\[297mm\\]"),
+    )
+    const pages: HTMLElement[] = pageNodes.length > 0 ? pageNodes : [invoiceRoot]
+    return renderPagesToPdfBlob(pages)
+}
+
+/**
  * Download a blob with a given filename.
  */
 export function downloadBlob(blob: Blob, filename: string) {
