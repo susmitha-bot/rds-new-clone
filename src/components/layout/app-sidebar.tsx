@@ -89,6 +89,7 @@ const data = {
       title: "Team",
       url: "/team",
       icon: IconHierarchy,
+      matchPrefixes: ["/team", "/employees"],
     },
     {
       title: "Activity",

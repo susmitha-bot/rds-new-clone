@@ -1,6 +1,9 @@
 import { useState } from "react"
 
-import { MoreHorizontal, Edit, Trash2, Mail, Phone, Building2, User } from "lucide-react"
+import { MoreVertical, Mail, Phone, Building2, User, X } from "lucide-react"
+
+import { IconPencil, IconTrash } from "@tabler/icons-react"
+
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -55,6 +58,7 @@ interface ProjectListItemProps {
 
 export const ProjectListItem = ({ project }: ProjectListItemProps) => {
     const [imageError, setImageError] = useState(false);
+    const [pmPopoverOpen, setPmPopoverOpen] = useState(false);
     const projectImg = getProjectImage(project);
     const statusStyle = getStatusStyles(project.status);
     const navigate = useNavigate();
@@ -93,7 +97,7 @@ export const ProjectListItem = ({ project }: ProjectListItemProps) => {
 
         return (
             <div onClick={(e) => e.stopPropagation()}>
-                <Popover>
+                <Popover open={pmPopoverOpen} onOpenChange={setPmPopoverOpen}>
                     <PopoverTrigger asChild>
                         <button className="flex items-center -space-x-2.5 hover:opacity-80 transition-opacity group p-1 rounded-full outline-none">
                             {managers.slice(0, displayLimit).map((pm, i) => (
@@ -114,9 +118,17 @@ export const ProjectListItem = ({ project }: ProjectListItemProps) => {
                     <PopoverContent align="center" className="w-80 p-0 shadow-xl border-slate-200 rounded-xl overflow-hidden">
                         <div className="bg-slate-50/50 px-4 py-3 border-b border-slate-100 flex items-center justify-between">
                             <span className="text-xs font-semibold text-slate-900">Project Managers</span>
-                            <Badge variant="outline" className="bg-white text-[10px] font-normal text-slate-500 h-5 px-2 border-slate-100">
-                                {managers.length} Members
-                            </Badge>
+                            <div className="flex items-center gap-2">
+                                <Badge variant="outline" className="bg-white text-[10px] font-normal text-slate-500 h-5 px-2 border-slate-100">
+                                    {managers.length} Members
+                                </Badge>
+                                <button
+                                    onClick={() => setPmPopoverOpen(false)}
+                                    className="h-5 w-5 flex items-center justify-center rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </div>
                         </div>
                         <div className="flex flex-col max-h-75 overflow-y-auto scrollbar-thin scrollbar-thumb-slate-200">
                             {managers.map((pm, i) => (
@@ -154,10 +166,10 @@ export const ProjectListItem = ({ project }: ProjectListItemProps) => {
 
     return (
         <>
-            <div onClick={() => navigate(`/project/${project.id}`)} className="flex cursor-pointer flex-col lg:flex-row lg:items-center justify-between p-3.5 bg-white rounded-lg border border-gray-100 gap-3 group">
+            <div onClick={() => navigate(`/project/${project.id}`)} className="cursor-pointer grid grid-cols-1 lg:grid-cols-[1.5fr_1fr_1fr_1fr] lg:items-center p-3.5 bg-white rounded-lg border border-gray-100 gap-8 group">
 
                 {/* 1. Icon & Title Section */}
-                <div className="flex items-center gap-3 min-w-70">
+                <div className="flex items-center gap-3 min-w-0">
                     {/* Smaller Icon Container */}
                     {/* Project Thumbnail */}
                     <div className="relative h-12 w-12 rounded-lg overflow-hidden shrink-0 border border-slate-100 flex items-center justify-center bg-slate-50/80 text-gray-300">
@@ -174,8 +186,8 @@ export const ProjectListItem = ({ project }: ProjectListItemProps) => {
                             </div>
                         )}
                     </div>
-                    <div className="space-y-1 overflow-hidden">
-                        <h3 className="text-sm font-bold text-gray-900 leading-tight truncate max-w-[200px] sm:max-w-[300px] lg:max-w-[280px]" title={`${project.projectTitle} (${project.projectShortWord})`}>
+                    <div className="space-y-1 overflow-hidden max-w-[420px]">
+                        <h3 className="text-sm font-bold text-gray-900 leading-tight break-words">
                             {project.projectTitle} {project.projectShortWord ? <span className="text-gray-400 font-medium ml-1">({project.projectShortWord})</span> : ""}
                         </h3>
                         <div className="flex items-center gap-2">
@@ -189,7 +201,7 @@ export const ProjectListItem = ({ project }: ProjectListItemProps) => {
                 </div>
 
                 {/* 2. Price & Date Section - Compact */}
-                <div className="min-w-35 flex flex-col justify-center">
+                <div className="flex flex-col justify-center min-w-0">
                     <div className="flex items-center gap-1.5">
                         <span className="text-sm font-bold text-gray-900">{formatPrice(project.contractAmount)}</span>
                     </div>
@@ -198,14 +210,14 @@ export const ProjectListItem = ({ project }: ProjectListItemProps) => {
                     </p>
                 </div>
 
-                {/* 3. Assignee Se ction */}
-                <div className="min-w-50 flex items-center">
+                {/* 3. Assignee Section */}
+                <div className="flex items-center min-w-0">
                     {renderAssignee()}
                 </div>
 
 
                 {/* 4. Status & Actions Section */}
-                <div className="min-w-[180px] flex items-center gap-4 lg:gap-2 justify-between lg:justify-end w-full lg:w-auto mt-2 lg:mt-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-gray-50/50">
+                <div className="flex items-center gap-2 justify-end mt-2 lg:mt-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-gray-50/50 min-w-0">
 
                     {/* Compact Status Pill */}
                     <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md ${statusStyle.bg} ${statusStyle.text} shrink-0`}>
@@ -221,28 +233,32 @@ export const ProjectListItem = ({ project }: ProjectListItemProps) => {
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" size="icon" className="h-8 w-8 hover:text-gray-700 data-[state=open]:text-gray-900">
-                                    <MoreHorizontal className="h-4 w-4" />
+                                    <MoreVertical className="h-4 w-4" />
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-36">
                                 <DropdownMenuItem
-                                    className="gap-2 text-xs"
+                                    className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         navigate(`/create/newproject?editProject=${project.id}`);
                                     }}
                                 >
-                                    <Edit className="h-3.5 w-3.5" /> Edit Project
+                                    <IconPencil className="h-4 w-4 text-slate-500" />
+                                    Edit Project
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
-                                    className="gap-2 text-red-600 text-xs focus:text-red-600 focus:bg-red-50"
+                                    className="text-[#dd8083] focus:text-[#dd8083] focus:bg-[#dd8083]/10 gap-2.5 text-xs font-medium cursor-pointer"
                                     onClick={(e) => {
                                         e.stopPropagation();
                                         setShowDeleteDialog(true);
                                     }}
                                 >
-                                    <Trash2 className="h-3.5 w-3.5" /> Delete
+                                    <IconTrash className="h-4 w-4 text-[#dd8083]" />
+                                    Delete Project
                                 </DropdownMenuItem>
+
+                                
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>

@@ -193,7 +193,7 @@ const VendorDetailPage = () => {
 
 
                 <div className=" flex flex-1 flex-col p-8 lg:p-12  max-w-350 w-full mx-auto">
-                    <div className="@container/main flex flex-1 flex-col gap-2">
+                    <div className="@container/main flex flex-1 flex-col gap-2 ">
                         {loading && (
                             <div className="fixed inset-0 z-50 flex items-center justify-center bg-white/60 backdrop-blur-[2px]">
                                 <div className="flex flex-col items-center gap-2">
@@ -202,7 +202,7 @@ const VendorDetailPage = () => {
                                 </div>
                             </div>
                         )}
-                        <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6 lg:px-6 px-4 max-w-400 mx-auto w-full">
+                        <div className=" flex flex-col gap-4 py-4 md:gap-6 md:py-6 lg:px-6 px-4 max-w-400 mx-auto w-full">
                             <div className="flex flex-col gap-5 items-start">
                                 <div className="flex-1 space-y-4 w-full">
                                     <div className="w-full mb-0">

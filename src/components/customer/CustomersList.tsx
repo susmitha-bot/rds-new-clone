@@ -174,13 +174,13 @@ export default function CustomersList() {
 
 
     const onDelete = async (id: number) => {
-      try{  
-        await dispatch(deleteCustomer(id)).unwrap()
-        toast.success("Customer deleted successfully.")
-    }
-    catch(error:any){
-        toast.error(error || "Failed to delete customer.")
-    }
+        try {
+            await dispatch(deleteCustomer(id)).unwrap()
+            toast.success("Customer deleted successfully.")
+        }
+        catch (error: any) {
+            toast.error(error || "Failed to delete customer.")
+        }
     }
 
 
@@ -225,6 +225,7 @@ export default function CustomersList() {
             accessorKey: "type",
             header: "Type",
             cell: ({ row }) => {
+                if (!row.original.type) return <p className="text-[10px] text-slate-400 font-semibold italic" >N/A</p>;
                 return (
                     <Badge variant="secondary" className="bg-slate-100 text-slate-600 border-slate-200 text-[10px] font-semibold px-2.5 py-0.5 hover:bg-slate-200">
                         {row.original.type}
@@ -237,6 +238,7 @@ export default function CustomersList() {
             accessorKey: "city",
             header: "Location",
             cell: ({ row }) => {
+                if (!row.original.type) return <span className="text-xs text-slate-400 italic">No location set</span>;
                 const { city, state } = row.original
                 const hasLocation = city || state
                 return (
@@ -394,10 +396,15 @@ export default function CustomersList() {
         {
             id: "type",
             title: "Type",
-            options: (filterOptions.companyTypes || []).map((t: any) => ({
-                label: typeof t === 'string' ? t : (t?.name || t?.label || String(t)),
-                value: typeof t === 'string' ? t : (t?.value || t?.id || String(t))
-            }))
+            options: (filterOptions.companyTypes || [])
+                .filter((t: any) => {
+                    const label = typeof t === 'string' ? t : (t?.name || t?.label);
+                    return label && String(label).trim() !== "";
+                })
+                .map((t: any) => ({
+                    label: typeof t === 'string' ? t : (t?.name || t?.label || String(t)),
+                    value: typeof t === 'string' ? t : (t?.value || t?.id || String(t))
+                }))
         }
     ]
 

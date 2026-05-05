@@ -177,6 +177,19 @@ export const deleteAssignee = createAsyncThunk(
   }
 );
 
+export const updateProjectStatus = createAsyncThunk(
+  "project/updateStatus",
+  async ({ projectId, status }: { projectId: string | number; status: string }, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/project/${projectId}/update_status`, { status });
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to update project status");
+    }
+  }
+);
+
 export const fetchIndustryTypes = createAsyncThunk(
   "project/fetchIndustryTypes",
   async (_, { rejectWithValue }) => {
@@ -325,6 +338,19 @@ const projectSlice = createSlice({
       })
       .addCase(deleteAssignee.rejected, (state, action) => {
         state.loading.removeAssignee = false;
+        state.error = action.payload as string;
+      })
+
+      // ── updateProjectStatus ─────────────────────────────────────────────────
+      .addCase(updateProjectStatus.pending, (state) => {
+        state.error = null;
+      })
+      .addCase(updateProjectStatus.fulfilled, (state, action) => {
+        if (state.project && action.payload?.response?.data?.status) {
+          state.project.status = action.payload.response.data.status;
+        }
+      })
+      .addCase(updateProjectStatus.rejected, (state, action) => {
         state.error = action.payload as string;
       });
   },

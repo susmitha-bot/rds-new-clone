@@ -1,6 +1,6 @@
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+
 import { Button } from "@/components/ui/button"
-import { Camera, Loader2, MoreHorizontal, Trash2 } from "lucide-react"
+import { Camera, Loader2, Edit, Trash2 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
@@ -135,7 +135,7 @@ const CustomerEditMain = ({ data, isOpen: controlledOpen, onOpenChange: controll
 
     return (
         <div>
-            <DropdownMenu>
+            {/* <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-slate-900">
                         <MoreHorizontal className="h-4 w-4" />
@@ -152,7 +152,18 @@ const CustomerEditMain = ({ data, isOpen: controlledOpen, onOpenChange: controll
                         Edit Details
                     </DropdownMenuItem>
                 </DropdownMenuContent>
-            </DropdownMenu>
+            </DropdownMenu> */}
+            <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                    populate()
+                    setIsOpen(true)
+                }}
+                className="h-9 text-xs font-bold rounded-lg px-4 gap-2 border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100 transition-all"
+            >
+                <Edit className="h-3.5 w-3.5" /> Edit Details
+            </Button>
 
             <Dialog open={isOpen} onOpenChange={setIsOpen}>
                 <DialogContent className="sm:max-w-lg border-none shadow-2xl rounded-3xl">
