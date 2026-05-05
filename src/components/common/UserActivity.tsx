@@ -151,7 +151,7 @@ export function UserActivity({
     if (variant === "plain") {
         return (
             <div className={`w-full flex flex-col ${className}`}>
-                <div className="overflow-y-auto w-full">
+                <div className="flex-1 overflow-y-auto w-full">
                     {content}
                 </div>
                 {paginationControls}

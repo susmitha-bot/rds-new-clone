@@ -1,6 +1,7 @@
 import * as React from "react"
-import { useAppSelector, useAppDispatch } from "@/store/hooks"
+import { useAppDispatch, useAppSelector, useAppDispatch } from "@/store/hooks"
 import { retryPermissions, fetchUserPermissions } from "@/store/slices/authSlice"
+import { fetchCurrentUser } from "@/store/slices/authSlice"
 import {
   IconActivity,
   IconCamera,
@@ -154,6 +155,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const authUser = useAppSelector((state) => state.auth.user)
   const permissionsFetchFailed = useAppSelector((s) => s.auth.permissionsFetchFailed)
   const { navMain, documents } = useFilteredNav()
+
+  React.useEffect(() => {
+    const userId = localStorage.getItem("userId")
+    const token = localStorage.getItem("token")
+    if (userId && token) dispatch(fetchCurrentUser(userId))
+  }, [])
+
+  console.log("[Sidebar] authUser:", authUser, "| profilePic:", authUser?.profilePic)
 
   const sidebarUser = {
     name: authUser?.name || localStorage.getItem("userName") || "User",
