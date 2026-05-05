@@ -45,6 +45,8 @@ interface InvoiceState {
   rdsToRdsInvoiceDetailError: string | null;
   nextInvoiceId: string | null;
   nextInvoiceIdLoading: boolean;
+  nextRdsToRdsInvoiceId: string | null;
+  nextRdsToRdsInvoiceIdLoading: boolean;
   batchedIndianInvoices: any[];
   batchedIndianInvoicesLoading: boolean;
   uploadReceivedInvoiceLoading: boolean;
@@ -97,6 +99,8 @@ const initialState: InvoiceState = {
   rdsToRdsInvoiceDetailError: null,
   nextInvoiceId: null,
   nextInvoiceIdLoading: false,
+  nextRdsToRdsInvoiceId: null,
+  nextRdsToRdsInvoiceIdLoading: false,
   batchedIndianInvoices: [],
   batchedIndianInvoicesLoading: false,
   uploadReceivedInvoiceLoading: false,
@@ -302,6 +306,21 @@ export const fetchReceivedInvoices = createAsyncThunk<any[], void>(
       return res?.data ?? res?.invoices ?? (Array.isArray(res) ? res : []);
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch received invoices");
+    }
+  }
+);
+
+// GET /api/v1/users/{userId}/rds-to-rds-invoice/next-id/{projectId}
+export const fetchNextRdsToRdsInvoiceId = createAsyncThunk(
+  "invoice/fetchNextRdsToRdsId",
+  async (projectId: string | number, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/rds-to-rds-invoice/next-id/${projectId}`);
+      const res = response.data?.response ?? response.data;
+      return (res?.next_invoice_id ?? res?.nextInvoiceId ?? res?.next_id ?? res?.id) as string;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch next RDS to RDS invoice ID");
     }
   }
 );
@@ -611,6 +630,18 @@ const invoiceSlice = createSlice({
       })
       .addCase(fetchNextInvoiceId.rejected, (state) => {
         state.nextInvoiceIdLoading = false;
+      })
+      // fetchNextRdsToRdsInvoiceId
+      .addCase(fetchNextRdsToRdsInvoiceId.pending, (state) => {
+        state.nextRdsToRdsInvoiceIdLoading = true;
+        state.nextRdsToRdsInvoiceId = null;
+      })
+      .addCase(fetchNextRdsToRdsInvoiceId.fulfilled, (state, action) => {
+        state.nextRdsToRdsInvoiceIdLoading = false;
+        state.nextRdsToRdsInvoiceId = action.payload;
+      })
+      .addCase(fetchNextRdsToRdsInvoiceId.rejected, (state) => {
+        state.nextRdsToRdsInvoiceIdLoading = false;
       })
       // createInvoice
       .addCase(createInvoice.pending, (state) => {

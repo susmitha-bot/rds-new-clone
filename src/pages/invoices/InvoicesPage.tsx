@@ -989,15 +989,19 @@ const InvoiceDashboard = () => {
           className="flex flex-col cursor-pointer"
           onClick={() => { setViewInvoice(row.original); setViewInvoiceType("rds-to-rds"); setPreviewFile(null); setIsViewInvoiceOpen(true); dispatch(fetchRdsToRdsInvoiceDetail(String(row.original.id))); }}
         >
-          <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client}</span>
-          <span className="text-[11px] text-slate-500 font-medium">{row.original.project}</span>
+          <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client || 'N/A'}</span>
+          <span className="text-[11px] text-slate-500 font-medium">{row.original.project || 'N/A'}</span>
         </div>
       ),
     },
     {
       accessorKey: "amount",
       header: "Amount",
-      cell: ({ row }) => <span className="text-xs font-bold text-slate-900">{fmtCurrencyBase(row.original.amount, row.original.currency)}</span>,
+      cell: ({ row }) => (
+        <span className="text-xs font-bold text-slate-900">
+          {Number(row.original.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        </span>
+      ),
       filterFn: amountFilterFn,
     },
     {

@@ -11,6 +11,7 @@ import {
     resetRdsToRdsForm,
     fetchIndianInvoiceDetailBatch,
     clearBatchedIndianInvoices,
+    fetchNextRdsToRdsInvoiceId,
 } from '@/store/slices/invoiceSlice';
 import { fetchCompanyDetail, fetchCompanyList } from '@/store/slices/companyslice';
 import { fetchBankList } from '@/store/slices/bankslice';
@@ -33,7 +34,7 @@ const RdsToRdsInvoice = ({ selectedInvoiceIds = [] }: RdsToRdsInvoiceProps) => {
 
     const navigate = useNavigate();
     const dispatch = useAppDispatch();
-    const { rdsToRdsForm, rdsToRdsSubmitting } = useAppSelector((s) => s.invoice);
+    const { rdsToRdsForm, rdsToRdsSubmitting, batchedIndianInvoices, nextRdsToRdsInvoiceId } = useAppSelector((s) => s.invoice);
     const { companyDetail, companies } = useAppSelector((s) => s.company);
     const { banks } = useAppSelector((s) => s.bank);
 
@@ -72,10 +73,10 @@ const RdsToRdsInvoice = ({ selectedInvoiceIds = [] }: RdsToRdsInvoiceProps) => {
     ]);
 
     const [bankDetails, setBankDetails] = useState({
-        name: "",
-        account: "",
-        bank: "",
-        location: "",
+        accountName: "",
+        accountNumber: "",
+        bankName: "",
+        branch: "",
         ifsc: "",
         swift: ""
     });
@@ -83,7 +84,7 @@ const RdsToRdsInvoice = ({ selectedInvoiceIds = [] }: RdsToRdsInvoiceProps) => {
     const [companyId, setCompanyId] = useState("");
     const [clientCompanyOpen, setClientCompanyOpen] = useState(false);
 
-    // On mount: fetch sender company detail + full company list for dropdown
+    // On mount: restore sender + client from localStorage, then fetch lists
     useEffect(() => {
         const storedCompanyId = localStorage.getItem("selectedCompanyId");
         if (storedCompanyId) {
@@ -91,6 +92,16 @@ const RdsToRdsInvoice = ({ selectedInvoiceIds = [] }: RdsToRdsInvoiceProps) => {
             dispatch(fetchBankList({ filters: [{ id: "companyId", value: storedCompanyId }] }));
         }
         dispatch(fetchCompanyList({ limit: 100 }));
+
+        // Restore persisted client company selection
+        const savedClientId = localStorage.getItem("rdsToRds_clientCompanyId");
+        const savedClientDetails = localStorage.getItem("rdsToRds_clientDetails");
+        if (savedClientId) {
+            setCompanyId(savedClientId);
+        }
+        if (savedClientDetails) {
+            try { setClientDetails(JSON.parse(savedClientDetails)); } catch { /* ignore */ }
+        }
     }, [dispatch]);
 
     // Auto-populate sender details when company detail loads
@@ -119,14 +130,31 @@ const RdsToRdsInvoice = ({ selectedInvoiceIds = [] }: RdsToRdsInvoiceProps) => {
         if (!banks || banks.length === 0) return;
         const bd = banks[0];
         setBankDetails({
-            name: bd.accountName ?? bd.name ?? "",
-            account: bd.accountNumber ?? "",
-            bank: bd.name ?? "",
-            location: bd.branch ?? "",
-            ifsc: bd.ifscCode ?? (bd as any).ifscOrIban ?? "",
-            swift: bd.swiftCode ?? "",
+            accountName: bd.accountName || '',
+            accountNumber: bd.accountNumber ? `A/c ${bd.accountNumber}` : '',
+            bankName: bd.name || '',
+            branch: bd.branch || '',
+            ifsc: bd.ifscCode ? `IFSC: ${bd.ifscCode}` : '',
+            swift: bd.swiftCode ? `Swift: ${bd.swiftCode}` : '',
         });
     }, [banks]);
+
+    // Fetch next invoice ID using the first project's ID once invoices are loaded
+    useEffect(() => {
+        const firstProjectId = batchedIndianInvoices?.[0]?.project?.id;
+        if (firstProjectId) dispatch(fetchNextRdsToRdsInvoiceId(firstProjectId));
+    }, [batchedIndianInvoices, dispatch]);
+
+    // Pre-populate invoice items from batched Indian invoice data
+    useEffect(() => {
+        if (!batchedIndianInvoices || batchedIndianInvoices.length === 0) return;
+        setItems(batchedIndianInvoices.map((inv: any, i: number) => ({
+            id: i + 1,
+            description: inv.project?.projectTitle || '',
+            sac: '',
+            amount: Number(inv.netReceivable ?? inv.claimedAmount ?? inv.amount ?? 0),
+        })));
+    }, [batchedIndianInvoices]);
 
     // Batch-fetch Indian invoice details when IDs are available
     useEffect(() => {
@@ -148,6 +176,13 @@ const RdsToRdsInvoice = ({ selectedInvoiceIds = [] }: RdsToRdsInvoiceProps) => {
     useEffect(() => {
         dispatch(setRdsToRdsFormField({ field: "companyId", value: companyId }));
     }, [companyId, dispatch]);
+
+    // Populate invoice number when next ID is fetched
+    useEffect(() => {
+        if (nextRdsToRdsInvoiceId) {
+            setInvoiceMeta((prev) => ({ ...prev, invoiceNo: nextRdsToRdsInvoiceId }));
+        }
+    }, [nextRdsToRdsInvoiceId]);
 
     // Cleanup on unmount
     useEffect(() => () => { dispatch(resetRdsToRdsForm()); }, [dispatch]);
@@ -178,7 +213,7 @@ const RdsToRdsInvoice = ({ selectedInvoiceIds = [] }: RdsToRdsInvoiceProps) => {
             return;
         }
         if (!rdsToRdsForm.issuedDate || !rdsToRdsForm.dueDate) {
-            toast.error("Invoice date and due date are required");
+            toast.error("Invoice due date is required");
             return;
         }
 
@@ -249,9 +284,13 @@ const RdsToRdsInvoice = ({ selectedInvoiceIds = [] }: RdsToRdsInvoiceProps) => {
                             {/* Searchable company dropdown / display mode */}
                             {clientDetails.name ? (
                                 <div className="flex items-center gap-1 group">
-                                    <span className="font-bold flex-1 truncate">{clientDetails.name}</span>
+                                    <input
+                                        className={`${inputBase} font-bold`}
+                                        value={clientDetails.name}
+                                        onChange={(e) => setClientDetails({ ...clientDetails, name: e.target.value })}
+                                    />
                                     <button
-                                        onClick={() => { setClientDetails({ name: "", address: "", phone: "", attn: "" }); setCompanyId(""); }}
+                                        onClick={() => { setClientDetails({ name: "", address: "", phone: "", attn: "" }); setCompanyId(""); localStorage.removeItem("rdsToRds_clientCompanyId"); localStorage.removeItem("rdsToRds_clientDetails"); }}
                                         title="Clear client"
                                         className="shrink-0 text-slate-300 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity"
                                     >
@@ -284,7 +323,7 @@ const RdsToRdsInvoice = ({ selectedInvoiceIds = [] }: RdsToRdsInvoiceProps) => {
                                                             value={co.name}
                                                             onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}
                                                             onSelect={() => {
-                                                                setClientDetails({
+                                                                const details = {
                                                                     name: co.name ?? "",
                                                                     address: [
                                                                         co.addressline1,
@@ -293,8 +332,11 @@ const RdsToRdsInvoice = ({ selectedInvoiceIds = [] }: RdsToRdsInvoiceProps) => {
                                                                     ].filter(Boolean).join(", "),
                                                                     phone: co.phone ?? co.address?.phone ?? "",
                                                                     attn: "",
-                                                                });
+                                                                };
+                                                                setClientDetails(details);
                                                                 setCompanyId(String(co.id));
+                                                                localStorage.setItem("rdsToRds_clientCompanyId", String(co.id));
+                                                                localStorage.setItem("rdsToRds_clientDetails", JSON.stringify(details));
                                                                 setClientCompanyOpen(false);
                                                             }}
                                                             className="flex items-center px-2 py-1.5 cursor-pointer opacity-100! pointer-events-auto! aria-selected:bg-slate-100 data-disabled:opacity-100 data-disabled:pointer-events-auto"
@@ -409,30 +451,20 @@ const RdsToRdsInvoice = ({ selectedInvoiceIds = [] }: RdsToRdsInvoiceProps) => {
                 </div>
 
                 {/* FOOTER */}
-                <div className="mt-8 space-y-6">
-                    <div className="font-bold text-xs uppercase text-left">
-                        SUPPLY MEANT FOR EXPORT UNDER LETTER OF UNDERTAKING WITHOUT PAYMENT OF IGST
-                    </div>
-
-                    <div className="flex justify-between items-start">
-                        <div className="text-[11px] leading-relaxed w-1/2">
-                            <p className="font-bold mb-1">BANK DETAILS:</p>
-                            <input className={`${inputBase} font-bold`} value={senderDetails.companyName} disabled />
-                            <div className="flex">
-                                <span className="mr-1">A/c</span>
-                                <input className={inputBase} value={bankDetails.account} onChange={(e) => handleInputChange(setBankDetails, bankDetails, 'account', e.target.value)} />
-                            </div>
-                            <input className={inputBase} value={bankDetails.bank} onChange={(e) => handleInputChange(setBankDetails, bankDetails, 'bank', e.target.value)} />
-                            <input className={inputBase} value={bankDetails.location} onChange={(e) => handleInputChange(setBankDetails, bankDetails, 'location', e.target.value)} />
-                            <input className={inputBase} value={bankDetails.ifsc} onChange={(e) => handleInputChange(setBankDetails, bankDetails, 'ifsc', e.target.value)} />
-                            <input className={inputBase} value={bankDetails.swift} onChange={(e) => handleInputChange(setBankDetails, bankDetails, 'swift', e.target.value)} />
+                <div className="mt-8">
+                    <div className="flex justify-between items-end">
+                        <div className="text-xs font-bold leading-relaxed w-1/2 space-y-0.5">
+                            <p className="mb-1">BANK DETAILS:</p>
+                            <p className="font-normal">Please make all payments to:</p>
+                            <input className={`${inputBase} font-bold`} value={bankDetails.accountName} onChange={(e) => setBankDetails({ ...bankDetails, accountName: e.target.value })} placeholder="Account Name" />
+                            <input className={inputBase} value={bankDetails.accountNumber} onChange={(e) => setBankDetails({ ...bankDetails, accountNumber: e.target.value })} placeholder="A/c Number" />
+                            <input className={inputBase} value={bankDetails.bankName} onChange={(e) => setBankDetails({ ...bankDetails, bankName: e.target.value })} placeholder="Bank Name" />
+                            <input className={inputBase} value={bankDetails.branch} onChange={(e) => setBankDetails({ ...bankDetails, branch: e.target.value })} placeholder="Branch" />
+                            <input className={inputBase} value={bankDetails.ifsc} onChange={(e) => setBankDetails({ ...bankDetails, ifsc: e.target.value })} placeholder="IFSC / IBAN" />
+                            <input className={inputBase} value={bankDetails.swift} onChange={(e) => setBankDetails({ ...bankDetails, swift: e.target.value })} placeholder="Swift Code" />
                         </div>
-
-                        <div className="text-center w-[220px]">
-                            <div className="border-t border-black pt-2 mt-20">
-                                <p className="font-bold text-xs uppercase">Authorized Signatory</p>
-                                <p className="text-[9px] italic text-gray-500">(Electronically Generated)</p>
-                            </div>
+                        <div className="text-xs italic font-bold text-right">
+                            This is an electronically generated invoice<br />and needs no signature
                         </div>
                     </div>
                 </div>
