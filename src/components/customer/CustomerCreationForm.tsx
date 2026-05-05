@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useState, useRef } from "react"
 import { Loader2, Upload, X, Plus } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -12,6 +12,7 @@ import { createCustomer } from "@/store/slices/customerSlice"
 import { useAppDispatch } from "@/store/hooks"
 import { PhoneInput } from "@/components/common/PhoneInput"
 import { toast } from "sonner"
+import { LogoCropperModal } from "@/components/companies/LogoCropperModal"
 
 const CustomerCreationForm = ({
   onSuccess,
@@ -25,6 +26,9 @@ const CustomerCreationForm = ({
   const navigate = useNavigate()
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
   const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [cropperOpen, setCropperOpen] = useState(false)
+  const [rawImageSrc, setRawImageSrc] = useState<string | null>(null)
+  const logoInputRef = useRef<HTMLInputElement>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [contacts, setContacts] = useState([
     { id: 1, name: "", role: "", email: "", phone: "", isPrimary: true }
@@ -59,9 +63,18 @@ const CustomerCreationForm = ({
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
-      setLogoFile(file)
-      setLogoPreview(URL.createObjectURL(file))
+      setRawImageSrc(URL.createObjectURL(file))
+      setCropperOpen(true)
+      if (logoInputRef.current) logoInputRef.current.value = ""
     }
+  }
+
+  const handleCropDone = (blob: Blob) => {
+    const croppedFile = new File([blob], "logo.png", { type: "image/png" })
+    setLogoFile(croppedFile)
+    setLogoPreview(URL.createObjectURL(blob))
+    setCropperOpen(false)
+    setRawImageSrc(null)
   }
 
   const addContact = () => {
@@ -206,6 +219,7 @@ const CustomerCreationForm = ({
                     </div>
                   )}
                   <input
+                    ref={logoInputRef}
                     type="file"
                     accept="image/*"
                     onChange={handleLogoChange}
@@ -398,6 +412,16 @@ const CustomerCreationForm = ({
           ) : "Create Customer Record"}
         </Button>
       </div>
+
+      <LogoCropperModal
+        isOpen={cropperOpen}
+        onClose={() => { setCropperOpen(false); setRawImageSrc(null) }}
+        imageSrc={rawImageSrc}
+        onCrop={handleCropDone}
+        shape="square"
+        title="Crop Company Logo"
+        description="Adjust and crop the logo to fit the company avatar."
+      />
     </div>
   )
 }
