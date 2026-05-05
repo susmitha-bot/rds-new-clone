@@ -121,7 +121,10 @@ const authSlice = createSlice({
     reducers: {
         updateAuthUser(state, action: { payload: Partial<Employee> }) {
             if (state.user) {
-                state.user = { ...state.user, ...action.payload }
+                const clean = Object.fromEntries(
+                    Object.entries(action.payload).filter(([, v]) => v !== undefined)
+                ) as Partial<Employee>
+                state.user = { ...state.user, ...clean }
             }
         },
         logout(state) {
