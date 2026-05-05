@@ -132,7 +132,7 @@ export default function StaffProfilePage() {
             setProfilePicFile(null)
             setShowRemoveProfilePic(false)
             toast.success("Profile picture removed")
-            dispatch(updateAuthUser({ profilePic: undefined }))
+            dispatch(updateAuthUser({ profilePic: "" }))
             dispatch(fetchStaffProfile())
         } catch {
             toast.error("Failed to remove profile picture")
