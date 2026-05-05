@@ -126,6 +126,7 @@ export default function RolePermissionPage() {
   const [pageIndex, setPageIndex] = useState(0);
   const pageSize = 9;
   const debouncedSearch = useDebounce(search, 500);
+  const [permissionSearch, setPermissionSearch] = useState("");
   const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // URL Param Logic
@@ -143,15 +144,24 @@ export default function RolePermissionPage() {
   const { permissions: apiPermissions, loading: permissionsLoading, togglingAll, togglingId, error: permissionsError } = useAppSelector((state) => state.permission);
   const allEnabled = apiPermissions.length > 0 && apiPermissions.every((p) => p.isEnabled);
 
-  // Group flat permissions by moduleName — preserves insertion order from API
+  // Frontend-filter permissions by search term (name or module name)
+  const filteredPermissions = useMemo(() => {
+    if (!permissionSearch.trim()) return apiPermissions;
+    const term = permissionSearch.toLowerCase();
+    return apiPermissions.filter(
+      (p) => p.name.toLowerCase().includes(term) || p.moduleName.toLowerCase().includes(term)
+    );
+  }, [apiPermissions, permissionSearch]);
+
+  // Group filtered permissions by moduleName — preserves insertion order from API
   const permissionsByModule = useMemo(() => {
-    const map = new Map<string, typeof apiPermissions>();
-    for (const perm of apiPermissions) {
+    const map = new Map<string, typeof filteredPermissions>();
+    for (const perm of filteredPermissions) {
       if (!map.has(perm.moduleName)) map.set(perm.moduleName, []);
       map.get(perm.moduleName)!.push(perm);
     }
     return map;
-  }, [apiPermissions]);
+  }, [filteredPermissions]);
 
   // Define Columns for Headless Table (Filters only)
   const columns = useMemo<ColumnDef<Role>[]>(() => [
@@ -203,12 +213,14 @@ export default function RolePermissionPage() {
     }));
   }, [dispatch, debouncedSearch, statusValue, pageIndex]);
 
-  // Fetch permissions for the selected role; clear when navigating back
+  // Fetch permissions for the selected role once on open; clears when navigating back
   React.useEffect(() => {
-    if (roleId) {
-      dispatch(fetchPermissions(Number(roleId)));
+    const numericRoleId = Number(roleId);
+    if (roleId && Number.isFinite(numericRoleId) && numericRoleId > 0) {
+      dispatch(fetchPermissions({ roleId: numericRoleId }));
     } else {
       dispatch(clearPermissions());
+      setPermissionSearch("");
     }
   }, [dispatch, roleId]);
 
@@ -246,7 +258,9 @@ export default function RolePermissionPage() {
   // -- Handlers --
 
   const handleOpenPermissions = (role: Role) => {
-    setSearchParams({ permission: String(role.id) });
+    const id = Number(role.id);
+    if (!Number.isFinite(id) || id <= 0) return;
+    setSearchParams({ permission: String(id) });
   };
 
   const triggerSaveIndicator = () => {
@@ -718,13 +732,6 @@ export default function RolePermissionPage() {
                       </div>
                       <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">No roles found</h3>
                       <p className="text-xs text-slate-500 mt-1">Try adjusting your filters or search query.</p>
-                      <Button 
-                        variant="link" 
-                        className="text-primary font-bold mt-2 text-xs uppercase tracking-tight"
-                        onClick={() => { setSearch(""); setColumnFilters([]); setPageIndex(0); }}
-                      >
-                        Clear all filters
-                      </Button>
                     </div>
                   )}
                 </div>
@@ -833,6 +840,15 @@ export default function RolePermissionPage() {
                           Toggle specific actions allowed within the {selectedRole.dashboard}.
                         </p>
                       </div>
+                      <div className="relative shrink-0">
+                        <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
+                        <Input
+                          placeholder="Search permissions..."
+                          value={permissionSearch}
+                          onChange={(e) => setPermissionSearch(e.target.value)}
+                          className="h-9 w-52 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
+                        />
+                      </div>
                       {!permissionsLoading && apiPermissions.length > 0 && !selectedRole.isSystem && selectedRole.dashboard === "Analytic Dashboard" && (
                         <Button
                           variant="outline"
@@ -910,7 +926,7 @@ export default function RolePermissionPage() {
                       </div>
                     ) : (
                       <div className="bg-white rounded-xl border border-slate-100 p-8 text-center text-slate-500 text-sm">
-                        No permissions available for this role.
+                        {permissionSearch.trim() ? "No permissions match your search." : "No permissions available for this role."}
                       </div>
                     )}
                   </div>
