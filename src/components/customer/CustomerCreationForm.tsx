@@ -52,6 +52,10 @@ const CustomerCreationForm = ({
     taxId: ""
   })
 
+  const [orgNameError, setOrgNameError] = useState("")
+  const [typeError, setTypeError] = useState("")
+  const [shortWordError, setShortWordError] = useState("")
+
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
@@ -72,6 +76,9 @@ const CustomerCreationForm = ({
 
   const handleChange = (field: string, value: string) => {
     setForm(prev => ({ ...prev, [field]: value }))
+    if (field === "orgName") setOrgNameError("")
+    if (field === "type") setTypeError("")
+    if (field === "shortWord") setShortWordError("")
   }
 
   const handleContactChange = (id: number, field: string, value: string) => {
@@ -79,6 +86,19 @@ const CustomerCreationForm = ({
   }
 
   const handleSubmit = async () => {
+    if (!form.orgName.trim()) {
+      setOrgNameError("Organisation name is required")
+      return
+    }
+    if (!form.type.trim()) {
+      setTypeError("Company type is required")
+      return
+    }
+    if (!form.shortWord.trim()) {
+      setShortWordError("Short word is required")
+      return
+    }
+
     const bankFields = [
       form.bankName, form.accountName, form.accountNumber,
       form.ibsRoutingCode, form.ifscCode, form.swiftCode, form.taxId,
@@ -197,16 +217,19 @@ const CustomerCreationForm = ({
               {/* Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-5 flex-1 w-full pt-1">
                 <div className="space-y-1.5">
-                  <Label className="text-[10px] uppercase font-bold text-slate-500">Organisation Name</Label>
+                  <Label className="text-[10px] uppercase font-bold text-slate-500">Organisation Name *</Label>
                   <Input onChange={(e) => handleChange("orgName", e.target.value)} placeholder="e.g. Skyline Data Solutions" className="h-11 rounded-xl" />
+                  {orgNameError && <p className="text-[11px] text-red-500">*{orgNameError}</p>}
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-[10px] uppercase font-bold text-slate-500">Company Type</Label>
+                  <Label className="text-[10px] uppercase font-bold text-slate-500">Company Type *</Label>
                   <Input onChange={(e) => handleChange("type", e.target.value)} placeholder="e.g. Data Center, Commercial" className="h-11 rounded-xl" />
+                  {typeError && <p className="text-[11px] text-red-500">*{typeError}</p>}
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-[10px] uppercase font-bold text-slate-500">Short Word (Identifier)</Label>
+                  <Label className="text-[10px] uppercase font-bold text-slate-500">Short Word (Identifier) *</Label>
                   <Input onChange={(e) => handleChange("shortWord", e.target.value)} placeholder="e.g. KPT" className="h-11 rounded-xl" />
+                  {shortWordError && <p className="text-[11px] text-red-500">*{shortWordError}</p>}
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-bold text-slate-500">Website URL</Label>

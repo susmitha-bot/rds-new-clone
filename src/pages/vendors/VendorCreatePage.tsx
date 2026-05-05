@@ -170,7 +170,7 @@ export default function VendorCreatePage() {
                                 <Building2 className="h-5 w-5 text-slate-400" />
                             </div> */}
                             <div>
-                                <h3 className="font-bold text-base text-slate-900">Organization Profile</h3>
+                                <h3 className="font-bold text-sm uppercase tracking-wider text-slate-900">Organization Profile</h3>
                                 <p className="text-[11px] text-slate-400 uppercase tracking-wider font-medium">Basic identity and locations</p>
                             </div>
                         </div>
@@ -178,7 +178,7 @@ export default function VendorCreatePage() {
                         <div className="grid grid-cols-12 gap-6 ">
                             <div className="col-span-8 space-y-2">
                                 <Label htmlFor="name"
-                                    className="text-xs font-semibold text-slate-500 uppercase tracking-wide"
+                                    className="text-[10px] font-bold text-slate-500 uppercase tracking-widest"
                                 >
                                     Vendor Name *
                                 </Label>
@@ -192,7 +192,7 @@ export default function VendorCreatePage() {
 
                             <div className="col-span-4 space-y-2">
                                 <Label
-                                    className="text-xs font-semibold text-slate-500 uppercase tracking-wide"
+                                    className="text-[10px] font-bold text-slate-500 uppercase tracking-widest"
                                 >
                                     Region Type *
                                 </Label>
@@ -220,7 +220,7 @@ export default function VendorCreatePage() {
 
                             <div className="col-span-12 space-y-2">
                                 <Label htmlFor="address"
-                                    className="text-xs font-semibold text-slate-500 uppercase tracking-wide"
+                                    className="text-[10px] font-bold text-slate-500 uppercase tracking-widest"
                                 >
                                     Registered Office Address
                                 </Label>
@@ -238,7 +238,7 @@ export default function VendorCreatePage() {
                             <div className="col-span-4 space-y-2">
                                 <Label
                                     htmlFor="phone"
-                                    className="text-xs font-semibold text-slate-500 uppercase tracking-wide"
+                                    className="text-[10px] font-bold text-slate-500 uppercase tracking-widest"
                                 >
                                     Primary Phone
                                 </Label>
@@ -264,7 +264,7 @@ export default function VendorCreatePage() {
                             <div className="col-span-4 space-y-2">
                                 <Label
                                     htmlFor="email"
-                                    className="text-xs font-semibold text-slate-500 uppercase tracking-wide"
+                                    className="text-[10px] font-bold text-slate-500 uppercase tracking-widest"
                                 >
                                     Official Email
                                 </Label>
@@ -281,7 +281,7 @@ export default function VendorCreatePage() {
                             </div>
 
                             <div className="col-span-4 space-y-2">
-                                <Label htmlFor="gstNo" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">GST Number (Optional)</Label>
+                                <Label htmlFor="gstNo" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">GST Number (Optional)</Label>
                                 <div className="relative">
                                     <Hash className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                                     <Input
@@ -294,7 +294,7 @@ export default function VendorCreatePage() {
                             </div>
                             <div className="col-span-8 space-y-2">
                                 <Label htmlFor="name"
-                                    className="text-xs font-semibold text-slate-500 uppercase tracking-wide"
+                                    className="text-[10px] font-bold text-slate-500 uppercase tracking-widest"
                                 >
                                     Website Name
                                 </Label>
@@ -308,7 +308,7 @@ export default function VendorCreatePage() {
 
                             <div className="col-span-4 space-y-2">
                                 <Label
-                                    className="text-xs font-semibold text-slate-500 uppercase tracking-wide"
+                                    className="text-[10px] font-bold text-slate-500 uppercase tracking-widest"
                                 >
                                     Vendor Type
                                 </Label>
@@ -326,7 +326,7 @@ export default function VendorCreatePage() {
                     <Card className="border-none shadow-none rounded-none border-b border-slate-100 pb-12">
                         <section className="space-y-6">
                             <div className="flex items-center justify-between">
-                                <h2 className="text-lg font-bold text-slate-800">Contact Persons</h2>
+                                <h2 className="font-bold text-sm uppercase tracking-wider text-slate-900">Contact Persons</h2>
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -351,7 +351,7 @@ export default function VendorCreatePage() {
                                             </button>
                                         )}
                                         <div className="space-y-2">
-                                            <Label className="text-xs font-semibold text-slate-600">
+                                            <Label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">
                                                 Full Name {cp.isPrimary && <span className="ml-2 text-[10px] bg-indigo-100 text-indigo-600 px-2 py-0.5 rounded-full">Primary</span>}
                                             </Label>
                                             <Input value={cp.name}
@@ -359,19 +359,19 @@ export default function VendorCreatePage() {
                                                 placeholder="Enter name" className="h-11 rounded-xl" />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label className="text-xs font-semibold text-slate-600">Role</Label>
+                                            <Label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Role</Label>
                                             <Input value={cp.role}
                                                 onChange={(e) => handleUpdateContact(index, "role", e.target.value)}
                                                 placeholder="Enter role" className="h-11 rounded-xl" />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label className="text-xs font-semibold text-slate-600">Email</Label>
+                                            <Label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Email</Label>
                                             <Input type="email" value={cp.email}
                                                 onChange={(e) => handleUpdateContact(index, "email", e.target.value)}
                                                 placeholder="Enter email" className="h-11 rounded-xl" />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label className="text-xs font-semibold text-slate-600">Phone</Label>
+                                            <Label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Phone</Label>
                                             <PhoneInput value={cp.phone} onChange={(val) => handleUpdateContact(index, "phone", val)}
                                                 placeholder="Enter phone number" className="h-11 rounded-xl" />
                                         </div>
@@ -388,42 +388,42 @@ export default function VendorCreatePage() {
                                 <Hash className="h-5 w-5 text-slate-400" />
                             </div> */}
                             <div>
-                                <h3 className="font-bold text-base text-slate-900">Bank Details</h3>
+                                <h3 className="font-bold text-sm uppercase tracking-wider text-slate-900">Bank Details</h3>
                                 <p className="text-[11px] text-slate-400 uppercase tracking-wider font-medium">Financial and remittance information</p>
                             </div>
                         </div>
 
                         <div className="grid grid-cols-12 gap-6 ">
                             <div className="col-span-12 space-y-2">
-                                <Label htmlFor="accountName" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Account Holder Name</Label>
+                                <Label htmlFor="accountName" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Account Holder Name</Label>
                                 <Input id="accountName" value={accountName} onChange={(e) => setAccountName(e.target.value)} placeholder="Full name as per bank records" className="h-11 rounded-xl shadow-sm border-slate-200" />
                             </div>
 
                             <div className="col-span-6 space-y-2">
-                                <Label htmlFor="bankName" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Bank Name</Label>
+                                <Label htmlFor="bankName" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Bank Name</Label>
                                 <Input id="bankName" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="e.g. HDFC Bank, HSBC" className="h-11 rounded-xl shadow-sm border-slate-200" />
                             </div>
 
                             <div className="col-span-6 space-y-2">
-                                <Label htmlFor="branch" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Branch </Label>
+                                <Label htmlFor="branch" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Branch </Label>
                                 <Input id="branch" value={branch} onChange={(e) => setBranch(e.target.value)} placeholder="Enter branch name " className="h-11 rounded-xl shadow-sm border-slate-200" />
                             </div>
 
                             <div className="col-span-6 space-y-2">
-                                <Label htmlFor="accountNumber" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Account Number</Label>
+                                <Label htmlFor="accountNumber" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Account Number</Label>
                                 <Input id="accountNumber" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} placeholder="Enter account number" className="h-11 rounded-xl shadow-sm border-slate-200" />
                             </div>
 
                             <div className="col-span-6 space-y-2">
-                                <Label htmlFor="ifscCode" className="text-xs font-semibold text-slate-500 uppercase tracking-wide">IFSC / IBAN Code</Label>
+                                <Label htmlFor="ifscCode" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">IFSC / IBAN Code</Label>
                                 <Input id="ifscCode" value={ifscCode} onChange={(e) => setIfscCode(e.target.value)} placeholder="IFSC or IBAN Code" className="h-11 rounded-xl shadow-sm border-slate-200" />
                             </div>
                             <div className="col-span-6 space-y-2">
-                                <Label htmlFor="swiftCode" className="text-xs font-semibold text-slate-500 uppercase tracking-wide"> SWIFT Code</Label>
+                                <Label htmlFor="swiftCode" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest"> SWIFT Code</Label>
                                 <Input id="swiftCode" value={swiftCode} onChange={(e) => setSwiftCode(e.target.value)} placeholder="Enter swift code" className="h-11 rounded-xl shadow-sm border-slate-200" />
                             </div>
                             <div className="col-span-6 space-y-2">
-                                <Label htmlFor="ibsRoutingCode" className="text-xs font-semibold text-slate-500 uppercase tracking-wide"> IBS / Routing code</Label>
+                                <Label htmlFor="ibsRoutingCode" className="text-[10px] font-bold text-slate-500 uppercase tracking-widest"> IBS / Routing code</Label>
                                 <Input id="ibsRoutingCode" value={ibsRoutingCode} onChange={(e) => setIbsCode(e.target.value)} placeholder="Enter IBS / Routing code" className="h-11 rounded-xl shadow-sm border-slate-200" />
                             </div>
 
@@ -437,7 +437,7 @@ export default function VendorCreatePage() {
                                 <FileText className="h-5 w-5 text-slate-400" />
                             </div> */}
                             <div>
-                                <h3 className="font-bold text-base text-slate-900">Strategic Notes</h3>
+                                <h3 className="font-bold text-sm uppercase tracking-wider text-slate-900">Strategic Notes</h3>
                                 <p className="text-[11px] text-slate-400 uppercase tracking-wider font-medium">Internal history and context</p>
                             </div>
                         </div>
