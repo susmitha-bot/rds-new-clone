@@ -21,7 +21,7 @@ import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchEmployeeDetail, editEmployee, removeEmployeeFile } from "@/store/slices/employeeslice"
-import { fetchCurrentUser, updateAuthUser } from "@/store/slices/authSlice"
+import { updateAuthUser } from "@/store/slices/authSlice"
 import profileMan from "@/assets/placeholderProfiles/profileMan.jpg"
 import profileWomen from "@/assets/placeholderProfiles/profileWomen.jpg"
 import profileOther from "@/assets/placeholderProfiles/profileOther.jpg"
@@ -140,8 +140,7 @@ export default function ProfilePage() {
             setProfilePicFile(null)
             setShowRemoveProfilePic(false)
             toast.success("Profile picture removed")
-            dispatch(updateAuthUser({ profilePic: "" }))
-            dispatch(fetchCurrentUser(userId))
+            dispatch(updateAuthUser({ profilePic: undefined }))
             dispatch(fetchEmployeeDetail(userId))
         } catch (error) {
             toast.error("Failed to remove profile picture")
@@ -247,10 +246,12 @@ export default function ProfilePage() {
                 toast.success("Profile updated successfully!")
                 setProfilePicFile(null)
                 setSignatureFile(null)
-                const saved = (resultAction.payload as any)?.response?.data
-                console.log("[ProfilePage] editEmployee response data:", saved)
-                if (saved?.profilePic) dispatch(updateAuthUser({ profilePic: saved.profilePic }))
-                dispatch(fetchCurrentUser(userId))
+                const updated = resultAction.payload as any
+                dispatch(updateAuthUser({
+                    name: updated?.name,
+                    email: updated?.email,
+                    profilePic: updated?.profilePic,
+                }))
                 dispatch(fetchEmployeeDetail(userId))
             } else {
                 toast.error(resultAction.payload as string || "Failed to update profile")
@@ -637,9 +638,7 @@ export default function ProfilePage() {
                     )}
 
                     {activeTab === "activity" && (
-                        <div className="py-8 w-full">
-                            <UserActivity variant="plain" paginate={true} itemsPerPage={2} className="min-h-[520px]" />
-                        </div>
+                        <UserActivity className="pt-4" />
                     )}
 
                     {activeTab === "password" && (
