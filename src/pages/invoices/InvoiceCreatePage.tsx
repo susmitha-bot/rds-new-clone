@@ -91,72 +91,87 @@ const InvoiceCreatePage = () => {
     { id: 1, description: '', sac: '', amount: 0 },
   ])
 
-  // Populate form once company + customer + project are all loaded for the right project
-  useEffect(() => {
-    if (populated) return
-    if (!companyDetail || !customerDetail || !projectDetail) return
-    if (Number(projectDetail.id) !== projectId) return
-    // guard: only populate once the companyDetail matches the one fetched for this project
-    const expectedCompId = progressDetail[0]?.company_id ?? progressDetail[0]?.companyId
-    if (expectedCompId && String(companyDetail.id) !== String(expectedCompId)) return
+    // Populate form once company + customer + project are all loaded for the right project
+    useEffect(() => {
+        if (populated) return;
+        if (!companyDetail || !customerDetail || !projectDetail || !progressDetail) return;
+        if (Number(projectDetail.id) !== projectId) return;
+        
+        // guard: only populate once the companyDetail matches the one fetched for this project
+        const expectedCompId = progressDetail[0]?.company_id ?? progressDetail[0]?.companyId;
+        if (expectedCompId && String(companyDetail.id) !== String(expectedCompId)) return;
 
-    // top-level company fields (from GetCompanyByID response)
-    const addrLine1 = companyDetail.addressline1 || ''
-    const addrLine2 = companyDetail.addressline2 || ''
-    const city = companyDetail.city || ''
-    const country = companyDetail.country || ''
-    const phone = companyDetail.phone || ''
-    const email = companyDetail.email || ''
+        // Robust address mapping for sender
+        const addrLine1 = companyDetail.addressline1 || companyDetail.address?.addressline1 || (companyDetail as any).address_line_1 || "";
+        const addrLine2 = companyDetail.addressline2 || companyDetail.address?.addressline2 || (companyDetail as any).address_line_2 || "";
+        const city = companyDetail.city || companyDetail.address?.city || "";
+        const country = companyDetail.country || companyDetail.address?.country || "";
+        const phone = companyDetail.phone || companyDetail.address?.phone || "";
+        const email = companyDetail.email || companyDetail.address?.email || "";
 
-    setSender({
-      companyName: companyDetail.name || '',
-      legalName: companyDetail.legalName || '',
-      addressLine1: addrLine1,
-      addressLine2: addrLine2,
-      city,
-      country,
-      phone: phone ? `Phone: ${phone}` : '',
-      email: email ? `Email: ${email}` : '',
-      taxInfo: companyDetail.taxType && companyDetail.taxNumber
-        ? `${companyDetail.taxType}: ${companyDetail.taxNumber}`
-        : '',
-    })
+        setSender({
+            companyName: companyDetail.name || "",
+            legalName: companyDetail.legalName || "",
+            addressLine1: addrLine1,
+            addressLine2: addrLine2,
+            city,
+            country,
+            phone: phone ? `Phone: ${phone}` : "",
+            email: email ? `Email: ${email}` : "",
+            taxInfo: companyDetail.taxNumber
+                ? `${companyDetail.taxType || "GSTIN"}: ${companyDetail.taxNumber}`
+                : "",
+        });
 
-    // banks[] comes from GetCompanyByID which separately fetches banks by company_id
-    // Bank model fields: name, branch, accountName, accountNumber, ifscCode, swiftCode
-    const bd = Array.isArray(companyDetail.banks)
-      ? (companyDetail.banks.find((b: any) => b.isPrimary) ?? companyDetail.banks[0])
-      : null
-    setBank({
-      accountName: bd?.accountName || '',
-      accountNumber: bd?.accountNumber ? `A/c ${bd.accountNumber}` : '',
-      bankName: bd?.name || '',
-      branch: bd?.branch || '',
-      ifsc: bd?.ifscCode ? `IFSC: ${bd.ifscCode}` : '',
-      swift: bd?.swiftCode ? `Swift: ${bd.swiftCode}` : '',
-    })
+        // Bank details
+        const bd = Array.isArray(companyDetail.banks)
+            ? (companyDetail.banks.find((b: any) => b.isPrimary) ?? companyDetail.banks[0])
+            : null;
+        setBank({
+            accountName: bd?.accountName || "",
+            accountNumber: bd?.accountNumber ? `A/c ${bd.accountNumber}` : "",
+            bankName: bd?.name || "",
+            branch: bd?.branch || "",
+            ifsc: bd?.ifscCode ? `IFSC: ${bd.ifscCode}` : "",
+            swift: bd?.swiftCode ? `Swift: ${bd.swiftCode}` : "",
+        });
 
-    const primaryContact = customerDetail.contacts?.find((c: any) => c.isPrimary) || customerDetail.contacts?.[0]
-    const addrParts = [
-      customerDetail.addressLine1, customerDetail.addressLine2,
-      customerDetail.city, customerDetail.state, customerDetail.pincode,
-    ].filter(Boolean)
+        // Client details
+        const primaryContact = customerDetail.contacts?.find((c: any) => c.isPrimary) || customerDetail.contacts?.[0];
+        const addrParts = [
+            customerDetail.addressLine1, customerDetail.addressLine2,
+            customerDetail.city, customerDetail.state, customerDetail.pincode,
+        ].filter(Boolean);
 
-    setClient({
-      name: customerDetail.orgName || '',
-      address: addrParts.join(', '),
-      phone: primaryContact?.phone ? `Phone: ${primaryContact.phone}` : '',
-      attn: primaryContact
-        ? `Attn: ${primaryContact.name}${primaryContact.role ? ` | ${primaryContact.role}` : ''}`
-        : '',
-    })
-    setMeta(prev => ({
-      ...prev,
-      projectName: projectDetail.projectTitle || '',
-      currency: companyDetail.currencyType || 'INR',
-    }))
-    setPopulatedFor(projectId ?? null)
-  }, [companyDetail, customerDetail, projectDetail, progressDetail])
+        setClient({
+            name: customerDetail.orgName || "",
+            address: addrParts.join(", "),
+            phone: primaryContact?.phone ? `Phone: ${primaryContact.phone}` : "",
+            attn: primaryContact
+                ? `Attn: ${primaryContact.name}${primaryContact.role ? ` | ${primaryContact.role}` : ""}`
+                : "",
+        });
+
+        // Meta
+        setMeta(prev => ({
+            ...prev,
+            projectName: projectDetail.projectTitle || "",
+            currency: companyDetail.currencyType || "INR",
+        }));
+
+        // Items: Seed from progressDetail
+        if (progressDetail.length > 0) {
+            const newItems = progressDetail.map((r: any, idx: number) => ({
+                id: idx + 1,
+                description: r.note || r.description || (projectDetail.projectTitle ? `Consultancy services for ${projectDetail.projectTitle}` : ""),
+                sac: r.sac || "",
+                amount: Number(r.claim_amount ?? r.claimAmount ?? 0)
+            }));
+            setItems(newItems);
+        }
+
+        setPopulatedFor(projectId ?? null);
+    }, [companyDetail, customerDetail, projectDetail, progressDetail]);
 
   // Populate invoice number from backend once fetched
   useEffect(() => {

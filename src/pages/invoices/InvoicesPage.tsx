@@ -3,14 +3,14 @@
 import { useState, useEffect } from "react"
 import { toast } from "sonner"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, fetchIndianInvoices, fetchRdsToRdsInvoices, fetchReceivedInvoices, fetchInvoiceDetail, fetchIndianInvoiceDetail, fetchRdsToRdsInvoiceDetail, uploadReceivedInvoice } from "@/store/slices/invoiceSlice"
+import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, fetchIndianInvoices, fetchRdsToRdsInvoices, fetchReceivedInvoices, fetchInvoiceDetail, fetchIndianInvoiceDetail, fetchRdsToRdsInvoiceDetail, uploadReceivedInvoice, fetchReceivedInvoiceDetail } from "@/store/slices/invoiceSlice"
 import { api } from "@/services/EventService"
 import { fetchCurrencyList } from "@/store/slices/currencyslice"
 import { getVendors } from "@/store/slices/vendorslice"
 import { Separator } from "@/components/ui/separator"
 import {
   Download, FileSpreadsheet, X, ZoomIn, ZoomOut, Maximize, Printer, Upload, Loader2,
-  MoreVertical, XCircle, AlertCircle, Building2, Users, FolderOpen
+  MoreVertical, XCircle, AlertCircle, Building2, Users, FolderOpen, Check
 } from "lucide-react"
 import { fetchCompanyList, fetchCompanyDetail } from "@/store/slices/companyslice"
 import { fetchCustomerList } from "@/store/slices/customerSlice"
@@ -30,6 +30,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Card, CardContent } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 
 import UaeInvoicePreview from "@/components/invoices/UaeInvoicePreview"
 import IndiaInvoicePreview from "@/components/invoices/IndiaInvoicePreview"
@@ -55,7 +57,7 @@ const fmtCurrencyBase = (val: number, currency: string) => {
 const InvoiceDashboard = () => {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
-  const { progressInvoices, progressInvoicesLoading, progressInvoicesMeta, issuedInvoices: rawIssuedInvoices, issuedLoading, issuedMeta, indianInvoices: rawIndianInvoices, indianInvoicesLoading, indianInvoicesMeta, rdsToRdsInvoices: rawRdsToRdsInvoices, rdsToRdsInvoicesLoading, receivedInvoices: rawReceivedInvoices, receivedInvoicesLoading, uploadReceivedInvoiceLoading, paymentSubmitting, invoiceDetail, invoiceDetailLoading, indianInvoiceDetail, indianInvoiceDetailLoading, rdsToRdsInvoiceDetail, rdsToRdsInvoiceDetailLoading } = useAppSelector((state) => state.invoice)
+  const { progressInvoices, progressInvoicesLoading, progressInvoicesMeta, issuedInvoices: rawIssuedInvoices, issuedLoading, issuedMeta, indianInvoices: rawIndianInvoices, indianInvoicesLoading, indianInvoicesMeta, rdsToRdsInvoices: rawRdsToRdsInvoices, rdsToRdsInvoicesLoading, receivedInvoices: rawReceivedInvoices, receivedInvoicesLoading, uploadReceivedInvoiceLoading, paymentSubmitting, invoiceDetail, invoiceDetailLoading, indianInvoiceDetail, indianInvoiceDetailLoading, rdsToRdsInvoiceDetail, rdsToRdsInvoiceDetailLoading, receivedInvoiceDetail, receivedInvoiceDetailLoading } = useAppSelector((state) => state.invoice)
   const { currencies } = useAppSelector((s) => s.currency)
   const { vendor: vendorList, loading: vendorListLoading } = useAppSelector((s) => s.vendor)
 
@@ -147,7 +149,7 @@ const InvoiceDashboard = () => {
   // State for Viewing Issued Invoice Details
   const [viewInvoice, setViewInvoice] = useState<any>(null)
   const [isViewInvoiceOpen, setIsViewInvoiceOpen] = useState(false)
-  const [viewInvoiceType, setViewInvoiceType] = useState<"issued" | "indian" | null>(null)
+  const [viewInvoiceType, setViewInvoiceType] = useState<"issued" | "indian" | "received" | "rds-to-rds" | null>(null)
   const [zoom, setZoom] = useState(0.8);
 
   const zoomIn = () => setZoom((z) => Math.min(z + 0.1, 1.5));
@@ -158,6 +160,140 @@ const InvoiceDashboard = () => {
     const availableHeight = window.innerHeight - 150;
     const a4HeightPx = 1122; // approx 297mm in px at 96dpi
     setZoom(Number((availableHeight / a4HeightPx).toFixed(2)));
+  };
+
+  const renderInvoiceContent = () => {
+    // Loader condition
+    if (
+      (viewInvoiceType === "rds-to-rds" && rdsToRdsInvoiceDetailLoading) ||
+      (viewInvoiceType === "issued" && invoiceDetailLoading) ||
+      (viewInvoiceType === "indian" && indianInvoiceDetailLoading) ||
+      (viewInvoiceType === "received" && (previewLoading || receivedInvoiceDetailLoading))
+    ) {
+      return (
+        <div className="w-[210mm] h-[297mm] bg-white shadow-lg flex items-center justify-center">
+          <Loader2 className="h-10 w-10 animate-spin text-slate-400" />
+        </div>
+      );
+    }
+
+    // Received Invoice Case
+    if (viewInvoiceType === "received") {
+      if (previewFile) {
+        const lowerUrl = receivedInvoiceDetail?.documentUrl?.toLowerCase() || '';
+        const isPdf = lowerUrl.endsWith('.pdf') || (previewFile.startsWith('blob:') && lowerUrl.endsWith('.pdf')) || previewFile.toLowerCase().endsWith('.pdf');
+        
+        if (isPdf) {
+          return (
+            <div className="bg-slate-50 p-8 min-h-[297mm] shadow-lg flex justify-center">
+              <Document
+                file={previewFile}
+                onLoadSuccess={onDocumentLoadSuccess}
+                onLoadError={onDocumentLoadError}
+                className="flex flex-col gap-8 items-center"
+                loading={
+                  <div className="flex items-center justify-center h-[297mm] w-[210mm] bg-white shadow-lg">
+                    <Loader2 className="h-10 w-10 animate-spin text-slate-400" />
+                  </div>
+                }
+                error={
+                  <div className="flex flex-col items-center justify-center h-[297mm] w-[210mm] bg-white shadow-lg text-rose-500">
+                    <p className="font-bold">Failed to load PDF</p>
+                    <p className="text-sm">Please try downloading the file.</p>
+                  </div>
+                }
+              >
+                {Array.from(new Array(numPages), (_, index) => (
+                  <Page
+                    key={`page_${index + 1}`}
+                    pageNumber={index + 1}
+                    scale={1}
+                    renderTextLayer={false}
+                    renderAnnotationLayer={false}
+                    className="shadow-sm border border-slate-100 bg-white"
+                    width={794}
+                  />
+                ))}
+              </Document>
+            </div>
+          );
+        } else if (lowerUrl.endsWith('.jpg') || lowerUrl.endsWith('.jpeg') || lowerUrl.endsWith('.png') || lowerUrl.endsWith('.webp')) {
+          return (
+            <div className="flex items-center justify-center bg-white shadow-sm border border-slate-100 p-12" style={{ width: '210mm', minHeight: '297mm' }}>
+              <img src={previewFile} alt="Invoice Preview" className="max-w-full h-auto shadow-md rounded-lg" />
+            </div>
+          );
+        } else {
+           return (
+            <div className="bg-white shadow-sm border border-slate-100" style={{ width: '210mm', height: '297mm' }}>
+              <iframe
+                src={previewFile}
+                title="Invoice Document"
+                className="w-full h-full border-none"
+              />
+            </div>
+          );
+        }
+      }
+
+      // No previewFile (e.g. Excel or missing document)
+      const docUrl = receivedInvoiceDetail?.documentUrl?.toLowerCase() || '';
+      if (docUrl.endsWith('.xlsx') || docUrl.endsWith('.xls')) {
+        return (
+          <div className="flex flex-col items-center justify-center bg-white shadow-sm border border-slate-100 p-24 text-center" style={{ width: '210mm', minHeight: '297mm' }}>
+            <div className="bg-[#8fd2cc]/10 h-24 w-24 rounded-2xl flex items-center justify-center mb-10 border border-[#8fd2cc]/20">
+              <FileSpreadsheet className="h-12 w-12 text-[#8fd2cc]" />
+            </div>
+            <h3 className="text-xl font-bold text-slate-900 mb-4 uppercase tracking-tight">Excel Document Attached</h3>
+            <p className="text-sm font-medium text-slate-500 mb-12 leading-relaxed max-w-sm">
+              Spreadsheets cannot be previewed directly in the browser. Please download the file to view the full details.
+            </p>
+            <Button
+              className="bg-slate-900 text-white hover:bg-slate-800 gap-3 font-bold h-14 px-10 rounded-2xl shadow-lg shadow-slate-200/50"
+              onClick={() => {
+                const url = docUrl.startsWith('http') ? receivedInvoiceDetail.documentUrl : `${import.meta.env.VITE_DEVURL || ''}${receivedInvoiceDetail.documentUrl}`
+                window.open(url, '_blank')
+              }}
+            >
+              <Download className="h-5 w-5" /> Download Excel File
+            </Button>
+          </div>
+        );
+      }
+
+      return (
+        <div className="flex flex-col items-center justify-center bg-white shadow-sm border border-slate-100 text-slate-400 text-center p-24" style={{ width: '210mm', minHeight: '297mm' }}>
+          <div className="bg-slate-50 h-24 w-24 rounded-full flex items-center justify-center mb-8 border border-slate-100">
+            <Upload className="h-10 w-10 opacity-20 text-slate-400" />
+          </div>
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">No document preview</p>
+          <p className="text-sm font-medium text-slate-500 mt-3 max-w-[240px]">This invoice record exists, but no previewable file was attached.</p>
+        </div>
+      );
+    }
+
+    // RDS to RDS
+    if (viewInvoiceType === "rds-to-rds") {
+      return <RdsToRdsInvoicePreview data={rdsToRdsInvoiceDetail} companyDetail={modalCompanyDetail} />;
+    }
+
+    // INR
+    if (viewInvoice?.currency === "INR") {
+      return (
+        <IndiaInvoicePreview
+          data={viewInvoiceType === "indian" ? indianInvoiceDetail : invoiceDetail}
+          companyDetail={modalCompanyDetail}
+        />
+      );
+    }
+
+    // UAE / Default
+    return (
+      <UaeInvoicePreview
+        data={viewInvoiceType === "issued" ? invoiceDetail : viewInvoiceType === "indian" ? indianInvoiceDetail : undefined}
+        companyDetail={modalCompanyDetail}
+      />
+    );
   };
 
 
@@ -250,7 +386,7 @@ const InvoiceDashboard = () => {
     status: str(inv.status) || 'Pending',
     amount: Number(inv.amount ?? inv.claimedAmount ?? 0) || 0,
     currency: str(inv.currency ?? inv.currencyType) || 'INR',
-    date: fmtDate(inv.date ?? inv.created_at ?? inv.createdAt),
+    date: fmtDate(inv.issuedDate ?? inv.issued_date ?? inv.date ?? inv.created_at ?? inv.createdAt),
     documentUrl: inv.documentUrl ?? inv.document_url ?? inv.fileUrl ?? inv.file_url ?? inv.file ?? null,
     type: 'received' as const,
   }))
@@ -399,19 +535,49 @@ const InvoiceDashboard = () => {
   const openReceivedPreview = async (inv: any) => {
     if (previewFile?.startsWith('blob:')) URL.revokeObjectURL(previewFile)
     setViewInvoice(inv)
+    setViewInvoiceType("received")
     setPreviewFile(null)
     setIsViewInvoiceOpen(true)
 
-    if (!inv.documentUrl) return
-
     setPreviewLoading(true)
     try {
-      const baseUrl = import.meta.env.VITE_DEVURL || ''
-      const url = inv.documentUrl.startsWith('http') ? inv.documentUrl : `${baseUrl}${inv.documentUrl}`
-      const response = await api.getEvents(url, { responseType: 'blob' })
-      const blobUrl = URL.createObjectURL(response.data)
-      setPreviewFile(blobUrl)
-    } catch {
+      // 1. Fetch JSON detail from the correct endpoint
+      const result = await dispatch(fetchReceivedInvoiceDetail(inv.id))
+      if (fetchReceivedInvoiceDetail.fulfilled.match(result)) {
+        const detail = result.payload
+        const docUrl = detail?.documentUrl || detail?.document_url || detail?.fileUrl || detail?.file_url || detail?.file
+
+        if (docUrl) {
+          const lowerUrl = docUrl.toLowerCase()
+          const isPdf = lowerUrl.endsWith('.pdf')
+          const isImage = lowerUrl.endsWith('.jpg') || lowerUrl.endsWith('.jpeg') || lowerUrl.endsWith('.png') || lowerUrl.endsWith('.webp')
+
+          if (isPdf || isImage) {
+            const baseUrl = import.meta.env.VITE_DEVURL || ''
+            const url = docUrl.startsWith('http') ? docUrl : `${baseUrl}${docUrl}`
+            
+            if (docUrl.startsWith('http')) {
+              // Use window.fetch to avoid the application's Axios interceptors (no toxic Auth headers)
+              // This also allows us to convert it to a blob, preventing the browser from force-downloading it
+              const response = await fetch(url)
+              if (!response.ok) throw new Error(`Failed to fetch external document: ${response.statusText}`)
+              const blob = await response.blob()
+              const blobUrl = URL.createObjectURL(blob)
+              setPreviewFile(blobUrl)
+            } else {
+              // Internal URL: fetch via API service as blob (includes auth)
+              const response = await api.getEvents(url, { responseType: 'blob' })
+              const blobUrl = URL.createObjectURL(response.data)
+              setPreviewFile(blobUrl)
+            }
+          } else {
+            // Not directly previewable in the viewer (e.g. Excel)
+            setPreviewFile(null)
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Error loading received preview:', err)
       toast.error('Failed to load invoice document.')
     } finally {
       setPreviewLoading(false)
@@ -822,7 +988,7 @@ const InvoiceDashboard = () => {
       cell: ({ row }) => (
         <div
           className="flex flex-col cursor-pointer"
-          onClick={() => { setViewInvoice(row.original); setViewInvoiceType(null); setPreviewFile(null); setIsViewInvoiceOpen(true); dispatch(fetchRdsToRdsInvoiceDetail(String(row.original.id))); }}
+          onClick={() => { setViewInvoice(row.original); setViewInvoiceType("rds-to-rds"); setPreviewFile(null); setIsViewInvoiceOpen(true); dispatch(fetchRdsToRdsInvoiceDetail(String(row.original.id))); }}
         >
           <span className="text-sm font-bold text-slate-800 hover:text-teal-600 transition-colors">{row.original.client}</span>
           <span className="text-[11px] text-slate-500 font-medium">{row.original.project}</span>
@@ -1279,50 +1445,70 @@ const InvoiceDashboard = () => {
                 {/* MODAL HEADER */}
                 <nav className="flex h-16 items-center justify-between px-6 bg-white border-b shadow-sm">
                   <div className="flex items-center gap-4">
-                    {/* <div className="h-10 w-10 bg-teal-50 rounded-lg flex items-center justify-center">
-                    <Receipt className="h-5 w-5 text-teal-600" />
-                  </div> */}
                     <div>
-                      <h2 className="text-sm font-bold text-slate-900 leading-none">
-                        {(viewInvoiceType === "issued" ? invoiceDetail?.invoiceNo ?? invoiceDetail?.invoice_no : viewInvoiceType === "indian" ? indianInvoiceDetail?.invoiceNo ?? indianInvoiceDetail?.invoice_no : rdsToRdsInvoiceDetail?.invoiceNo ?? rdsToRdsInvoiceDetail?.invoice_no) ?? viewInvoice?.id}
+                      <h2 className="text-sm font-bold text-slate-900 leading-none font-mono tracking-tight">
+                        {(() => {
+                          if (viewInvoiceType === "received") return receivedInvoiceDetail?.id || viewInvoice?.id
+                          if (viewInvoiceType === "rds-to-rds") return rdsToRdsInvoiceDetail?.invoiceNo || rdsToRdsInvoiceDetail?.id || viewInvoice?.id
+                          if (viewInvoiceType === "indian") return indianInvoiceDetail?.invoiceNo || indianInvoiceDetail?.invoice_no || viewInvoice?.id
+                          if (viewInvoiceType === "issued") return invoiceDetail?.invoiceNo || invoiceDetail?.invoice_no || viewInvoice?.id
+                          return viewInvoice?.id
+                        })()}
                       </h2>
-                      <p className="text-[10px] text-slate-500 uppercase tracking-widest font-bold mt-1">Tax Invoice Preview</p>
+                      <p className="text-[10px] text-slate-400 uppercase tracking-[0.2em] font-black mt-1.5">Tax Invoice Preview</p>
                     </div>
                   </div>
 
                   {/* VIEW CONTROLS */}
-                  <div className="flex items-center bg-slate-100 rounded-full px-2 py-1 border">
-                    <Button variant="ghost" size="icon" onClick={zoomOut} className="h-8 w-8 rounded-full"><ZoomOut className="h-4 w-4" /></Button>
-                    <span className="text-[11px] font-mono font-bold w-12 text-center text-slate-600">
-                      {Math.round(zoom * 100)}%
-                    </span>
-                    <Button variant="ghost" size="icon" onClick={zoomIn} className="h-8 w-8 rounded-full"><ZoomIn className="h-4 w-4" /></Button>
-                    <Separator orientation="vertical" className="mx-2 h-4" />
-                    <Button variant="ghost" size="sm" onClick={fitScreen} className="text-[10px] font-bold uppercase h-8"><Maximize className="h-3 w-3 mr-1" /> Fit</Button>
+                  <div className="flex items-center bg-slate-50 border border-slate-100 rounded-xl px-1.5 py-1 shadow-sm">
+                    <Button variant="ghost" size="icon" onClick={zoomOut} className="h-8 w-8 rounded-lg text-slate-500 hover:text-slate-900"><ZoomOut className="h-4 w-4" /></Button>
+                    <div className="w-14 text-center">
+                      <span className="text-[10px] font-mono font-black text-slate-600 tracking-tight">
+                        {Math.round(zoom * 100)}%
+                      </span>
+                    </div>
+                    <Button variant="ghost" size="icon" onClick={zoomIn} className="h-8 w-8 rounded-lg text-slate-500 hover:text-slate-900"><ZoomIn className="h-4 w-4" /></Button>
+                    <Separator orientation="vertical" className="mx-2 h-4 bg-slate-200" />
+                    <Button variant="ghost" size="sm" onClick={fitScreen} className="text-[10px] font-black uppercase tracking-widest h-8 text-slate-500 hover:text-slate-900 px-3">
+                      <Maximize className="h-3 w-3 mr-1.5" /> Fit
+                    </Button>
                   </div>
 
                   <div className="flex items-center gap-3">
                     <Button
-                      className="bg-slate-700 hover:bg-slate-900 text-white font-bold text-xs pr-2"
+                      className="bg-slate-900 text-white hover:bg-slate-800 gap-2 font-bold h-9 text-xs rounded-lg px-4"
                       onClick={() => window.print()}
                     >
-                      <Printer className="h-4 w-4 mr-2" /> PRINT
+                      <Printer className="h-4 w-4" /> PRINT
                     </Button>
                     <Button
                       variant="outline"
                       size="icon"
-                      onClick={() => { if (previewFile?.startsWith('blob:')) URL.revokeObjectURL(previewFile); setIsViewInvoiceOpen(false); }}
-                      className="rounded-full hover:bg-slate-200 hover:text-black border-slate-200"
+                      className="h-9 w-9 rounded-lg border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 shadow-sm transition-all"
+                      onClick={() => {
+                        const url = previewFile
+                        if (url) {
+                          const link = document.createElement('a')
+                          link.href = url
+                          link.download = `Invoice-${viewInvoice?.id || 'Document'}.pdf`
+                          link.click()
+                        }
+                      }}
+                      title="Download Invoice"
                     >
                       <Download className="h-4 w-4" />
                     </Button>
+                    <Separator orientation="vertical" className="h-8 mx-1 bg-slate-100" />
                     <Button
-                      variant="outline"
+                      variant="ghost"
                       size="icon"
-                      onClick={() => { if (previewFile?.startsWith('blob:')) URL.revokeObjectURL(previewFile); setIsViewInvoiceOpen(false); }}
-                      className="rounded-full hover:bg-rose-50 hover:text-rose-600 border-slate-200"
+                      onClick={() => {
+                        setIsViewInvoiceOpen(false)
+                        if (previewFile?.startsWith('blob:')) URL.revokeObjectURL(previewFile)
+                      }}
+                      className="h-9 w-9 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-900"
                     >
-                      <X className="h-4 w-4" />
+                      <X className="h-5 w-5" />
                     </Button>
                   </div>
                 </nav>
@@ -1335,84 +1521,7 @@ const InvoiceDashboard = () => {
                       transform: `scale(${zoom})`,
                     }}
                   >
-                    {
-                      viewInvoice?.type === 'received' ? (
-                        previewLoading ? (
-                          <div className="flex items-center justify-center bg-white shadow-lg" style={{ width: '210mm', minHeight: '297mm' }}>
-                            <Loader2 className="h-10 w-10 animate-spin text-slate-400" />
-                          </div>
-                        ) : previewFile ? (
-                          <iframe
-                            src={previewFile}
-                            title="Invoice Document"
-                            className="border-none shadow-lg bg-white"
-                            style={{ width: '210mm', minHeight: '297mm' }}
-                          />
-                        ) : (
-                          <div className="flex flex-col items-center justify-center bg-white shadow-lg text-slate-400" style={{ width: '210mm', minHeight: '297mm' }}>
-                            <Upload className="h-16 w-16 mb-4 opacity-30" />
-                            <p className="font-bold text-lg text-slate-500">No document uploaded</p>
-                            <p className="text-sm">This invoice has no attached document.</p>
-                          </div>
-                        )
-                      ) : previewFile ? (
-                        previewFile.endsWith('.pdf') || previewFile.startsWith('blob:') ? (
-                          <div className="bg-slate-50 p-8 min-h-[297mm] shadow-lg flex justify-center">
-                            <Document
-                              file={previewFile.startsWith('blob:') ? previewFile : `/assets/invoices/${previewFile}`}
-                              onLoadSuccess={onDocumentLoadSuccess}
-                              onLoadError={onDocumentLoadError}
-                              className="flex flex-col gap-8 items-center"
-                              loading={
-                                <div className="flex items-center justify-center h-[297mm] w-[210mm] bg-white shadow-lg">
-                                  <Loader2 className="h-10 w-10 animate-spin text-slate-400" />
-                                </div>
-                              }
-                              error={
-                                <div className="flex flex-col items-center justify-center h-[297mm] w-[210mm] bg-white shadow-lg text-rose-500">
-                                  <p className="font-bold">Failed to load PDF</p>
-                                  <p className="text-sm">Please try downloading the file.</p>
-                                </div>
-                              }
-                            >
-                              {Array.from(new Array(numPages), (_, index) => (
-                                <Page
-                                  key={`page_${index + 1}`}
-                                  pageNumber={index + 1}
-                                  scale={1}
-                                  renderTextLayer={false}
-                                  renderAnnotationLayer={false}
-                                  className="shadow-md bg-white"
-                                  width={794}
-                                />
-                              ))}
-                            </Document>
-                          </div>
-                        ) : (
-                          <div className="w-[210mm] h-[297mm] bg-white shadow-lg flex flex-col items-center justify-center text-slate-400">
-                            <FileSpreadsheet className="h-16 w-16 mb-4 opacity-50" />
-                            <p className="font-bold text-lg">Excel Preview Not Supported</p>
-                            <p className="text-sm">Please download the file to view.</p>
-                          </div>
-                        )
-                      ) : (
-                        rdsToRdsInvoices.some(r => r.id === viewInvoice?.id)
-                          ? (rdsToRdsInvoiceDetailLoading ? (
-                            <div className="w-[210mm] h-[297mm] bg-white shadow-lg flex items-center justify-center">
-                              <Loader2 className="h-10 w-10 animate-spin text-slate-400" />
-                            </div>
-                          ) : <RdsToRdsInvoicePreview data={rdsToRdsInvoiceDetail} companyDetail={modalCompanyDetail} />)
-                          : (viewInvoiceType === "issued" && invoiceDetailLoading) || (viewInvoiceType === "indian" && indianInvoiceDetailLoading)
-                            ? (
-                              <div className="w-[210mm] h-[297mm] bg-white shadow-lg flex items-center justify-center">
-                                <Loader2 className="h-10 w-10 animate-spin text-slate-400" />
-                              </div>
-                            )
-                            : (viewInvoice?.currency === "INR"
-                              ? <IndiaInvoicePreview data={viewInvoiceType === "indian" ? indianInvoiceDetail : invoiceDetail} companyDetail={modalCompanyDetail} />
-                              : <UaeInvoicePreview data={viewInvoiceType === "issued" ? invoiceDetail : viewInvoiceType === "indian" ? indianInvoiceDetail : undefined} companyDetail={modalCompanyDetail} />)
-                      )
-                    }
+                    {renderInvoiceContent()}
                   </div>
                 </div>
               </div>
@@ -1424,138 +1533,169 @@ const InvoiceDashboard = () => {
       {/* UPLOAD MODAL */}
       {
         isUploadModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm">
-            <div className="bg-white rounded-xl shadow-2xl w-[520px] max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in duration-200">
-              <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50 sticky top-0">
-                <h3 className="font-bold text-slate-800">Upload Received Invoice</h3>
-                <Button variant="ghost" size="icon" onClick={() => setIsUploadModalOpen(false)} className="h-8 w-8 rounded-full hover:bg-slate-200">
-                  <X className="h-4 w-4" />
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-300">
+            <Card className="bg-white rounded-2xl shadow-2xl w-[540px] max-h-[90vh] overflow-hidden border-none animate-in zoom-in-95 duration-200">
+              <div className="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 bg-indigo-50 rounded-xl flex items-center justify-center border border-indigo-100">
+                    <Upload className="h-5 w-5 text-indigo-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-slate-900 text-sm uppercase tracking-wider">Upload Received Invoice</h3>
+                    <p className="text-[10px] text-slate-400 uppercase tracking-widest font-black mt-0.5">Attach vendor document</p>
+                  </div>
+                </div>
+                <Button variant="ghost" size="icon" onClick={() => setIsUploadModalOpen(false)} className="h-9 w-9 rounded-full hover:bg-slate-200/50 text-slate-400">
+                  <X className="h-5 w-5" />
                 </Button>
               </div>
-              <div className="p-6 space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-bold uppercase text-slate-500">Date</label>
+              
+              <div className="p-8 space-y-8 overflow-y-auto max-h-[calc(90vh-80px)] scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent">
+                <div className="grid grid-cols-2 gap-8">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Issue Date</label>
                     <input
                       type="date"
-                      className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
+                      className="h-11 w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-4 outline-none focus:border-slate-400 transition-colors"
                       value={uploadFormData.date}
                       onChange={(e) => setUploadFormData({ ...uploadFormData, date: e.target.value })}
                     />
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-bold uppercase text-slate-500">Due Date</label>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Due Date</label>
                     <input
                       type="date"
-                      className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
+                      className="h-11 w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-4 outline-none focus:border-slate-400 transition-colors"
                       value={uploadFormData.dueDate}
                       onChange={(e) => setUploadFormData({ ...uploadFormData, dueDate: e.target.value })}
                     />
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-slate-500">Status</label>
-                  <select
-                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
-                    value={uploadFormData.status}
-                    onChange={(e) => setUploadFormData({ ...uploadFormData, status: e.target.value })}
-                  >
-                    <option value="Pending">Pending</option>
-                    <option value="Paid">Paid</option>
-                    <option value="Overdue">Overdue</option>
-                  </select>
+                <div className="grid grid-cols-2 gap-8">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Status</label>
+                    <select
+                      className="h-11 w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-4 outline-none focus:border-slate-400 transition-colors appearance-none cursor-pointer"
+                      value={uploadFormData.status}
+                      onChange={(e) => setUploadFormData({ ...uploadFormData, status: e.target.value })}
+                    >
+                      <option value="Pending">Pending</option>
+                      <option value="Paid">Paid</option>
+                      <option value="Overdue">Overdue</option>
+                    </select>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Vendor</label>
+                    <select
+                      className="h-11 w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-4 outline-none focus:border-slate-400 transition-colors appearance-none cursor-pointer disabled:opacity-50"
+                      value={uploadFormData.vendorId}
+                      onChange={(e) => setUploadFormData({ ...uploadFormData, vendorId: e.target.value })}
+                      disabled={vendorListLoading}
+                    >
+                      <option value="">{vendorListLoading ? "Loading vendors..." : "Select Vendor"}</option>
+                      {vendorList?.map((v: any) => (
+                        <option key={v.id} value={v.id}>{v.name}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-slate-500">Client / Vendor</label>
-                  <select
-                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400 disabled:opacity-50"
-                    value={uploadFormData.vendorId}
-                    onChange={(e) => setUploadFormData({ ...uploadFormData, vendorId: e.target.value })}
-                    disabled={vendorListLoading}
-                  >
-                    <option value="">{vendorListLoading ? "Loading vendors…" : "Select vendor"}</option>
-                    {vendorList.map((v) => (
-                      <option key={v.id} value={v.id}>{v.name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-slate-500">Project / Description</label>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Project / Description</label>
                   <input
                     type="text"
                     placeholder="e.g. Software License Renewal"
-                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
+                    className="h-11 w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-4 outline-none focus:border-slate-400 transition-colors"
                     value={uploadFormData.description}
                     onChange={(e) => setUploadFormData({ ...uploadFormData, description: e.target.value })}
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-bold uppercase text-slate-500">Amount</label>
-                    <input
-                      type="number"
-                      placeholder="0.00"
-                      className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
-                      value={uploadFormData.amount}
-                      onChange={(e) => setUploadFormData({ ...uploadFormData, amount: e.target.value })}
-                    />
+                <div className="grid grid-cols-2 gap-8">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Amount</label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        placeholder="0.00"
+                        className="h-11 w-full text-xs font-black bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 outline-none focus:border-slate-400 transition-colors"
+                        value={uploadFormData.amount}
+                        onChange={(e) => setUploadFormData({ ...uploadFormData, amount: e.target.value })}
+                      />
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-xs font-bold">$</span>
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-bold uppercase text-slate-500">Currency</label>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Currency</label>
                     <select
-                      className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400"
+                      className="h-11 w-full text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-4 outline-none focus:border-slate-400 transition-colors appearance-none cursor-pointer"
                       value={uploadFormData.currencyId}
                       onChange={(e) => setUploadFormData({ ...uploadFormData, currencyId: e.target.value })}
                     >
                       <option value="">Select currency</option>
-                      {currencies.map((c) => (
+                      {currencies.map((c: any) => (
                         <option key={String(c.id)} value={String(c.id)}>{c.currencyCode}</option>
                       ))}
                     </select>
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-slate-500">Notes <span className="normal-case font-normal text-slate-400">(optional)</span></label>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Notes <span className="normal-case font-medium text-slate-400 ml-1">(Optional)</span></label>
                   <textarea
                     rows={2}
                     placeholder="Any additional notes..."
-                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-md p-2 outline-none focus:border-slate-400 resize-none"
+                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl p-4 outline-none focus:border-slate-400 resize-none transition-colors"
                     value={uploadFormData.notes}
                     onChange={(e) => setUploadFormData({ ...uploadFormData, notes: e.target.value })}
                   />
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold uppercase text-slate-500">Invoice Document</label>
-                  <div className="border-2 border-dashed border-slate-200 rounded-lg p-6 flex flex-col items-center justify-center bg-slate-50 hover:bg-slate-100 transition-colors cursor-pointer relative">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest block">Invoice Document</label>
+                  <div className="relative group">
                     <input
                       type="file"
-                      className="absolute inset-0 opacity-0 cursor-pointer"
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                       accept=".pdf,.xls,.xlsx"
                       onChange={(e) => setUploadFormData({ ...uploadFormData, file: e.target.files ? e.target.files[0] : null })}
                     />
-                    <div className="bg-white p-3 rounded-full shadow-sm mb-2">
-                      <Upload className="h-5 w-5 text-slate-400" />
+                    <div className="border-2 border-dashed border-slate-200 rounded-2xl p-8 flex flex-col items-center justify-center bg-slate-50/50 group-hover:bg-slate-50 group-hover:border-indigo-200 transition-all">
+                      <div className="h-12 w-12 bg-white rounded-full shadow-sm flex items-center justify-center mb-4 border border-slate-100">
+                        <Upload className="h-5 w-5 text-slate-400 group-hover:text-indigo-500 transition-colors" />
+                      </div>
+                      <p className="text-xs font-bold text-slate-700">
+                        {uploadFormData.file ? uploadFormData.file.name : "Click or drag to upload document"}
+                      </p>
+                      <p className="text-[10px] text-slate-400 mt-1 uppercase font-black tracking-widest">PDF, Excel (MAX 10MB)</p>
                     </div>
-                    <span className="text-xs font-bold text-slate-600">
-                      {uploadFormData.file ? uploadFormData.file.name : "Click to upload PDF or Excel"}
-                    </span>
-                    <span className="text-[10px] text-slate-400 mt-1">max size 10MB</span>
                   </div>
                 </div>
+
+                <div className="pt-4 flex items-center gap-4">
+                  <Button
+                    variant="ghost"
+                    className="flex-1 text-xs font-bold text-slate-500 h-12 rounded-xl hover:bg-slate-100 transition-colors"
+                    onClick={() => setIsUploadModalOpen(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    className="flex-[2] bg-slate-900 text-white hover:bg-slate-800 h-12 rounded-xl font-bold shadow-lg shadow-slate-200/50 disabled:opacity-50"
+                    disabled={uploadReceivedInvoiceLoading}
+                    onClick={handleUpload}
+                  >
+                    {uploadReceivedInvoiceLoading ? (
+                      <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                    ) : (
+                      <Check className="h-4 w-4 mr-2" />
+                    )}
+                    Upload Invoice
+                  </Button>
+                </div>
               </div>
-              <div className="px-6 py-4 bg-slate-50 flex justify-end gap-2 border-t border-slate-100">
-                <Button variant="outline" size="sm" onClick={() => setIsUploadModalOpen(false)} disabled={uploadReceivedInvoiceLoading}>Cancel</Button>
-                <Button size="sm" className="bg-slate-900 text-white min-w-[100px]" onClick={handleUpload} disabled={uploadReceivedInvoiceLoading}>
-                  {uploadReceivedInvoiceLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save Invoice"}
-                </Button>
-              </div>
-            </div>
+            </Card>
           </div>
         )
       }
