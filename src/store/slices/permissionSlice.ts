@@ -29,7 +29,10 @@ const initialState: PermissionState = {
 
 export const fetchPermissions = createAsyncThunk(
   "permission/fetchByRole",
-  async (roleId: number, { rejectWithValue }) => {
+  async ({ roleId }: { roleId: number }, { rejectWithValue }) => {
+    if (!roleId || !Number.isFinite(roleId) || roleId <= 0) {
+      return rejectWithValue("Invalid role ID");
+    }
     try {
       const userId = localStorage.getItem("userId");
       const response = await api.getEvents(
