@@ -916,7 +916,7 @@ export default function RolePermissionPage() {
                                       className="data-[state=checked]:bg-slate-900 cursor-pointer"
                                     />
                                   ) : (
-                                    <span className={`h-2 w-2 rounded-full shrink-0 ${perm.isEnabled ? "bg-emerald-400" : "bg-slate-200"}`} />
+                                    perm.isEnabled ? <CheckCircle2 className="h-4 w-4 text-slate-300 shrink-0" /> : null
                                   )}
                                 </div>
                               ))}

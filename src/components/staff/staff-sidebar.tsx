@@ -100,7 +100,7 @@ export function StaffSidebar({ ...props }: React.ComponentProps<typeof Sidebar>)
   const authUser = useAppSelector((state) => state.auth.user)
 
   React.useEffect(() => {
-    if (!authUser?.profilePic) {
+    if (!authUser) {
       const userId = localStorage.getItem("userId")
       if (userId) dispatch(fetchCurrentUser(userId))
     }

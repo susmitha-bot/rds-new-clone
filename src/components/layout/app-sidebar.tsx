@@ -1,5 +1,6 @@
 import * as React from "react"
-import { useAppSelector } from "@/store/hooks"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchCurrentUser } from "@/store/slices/authSlice"
 import {
   IconActivity,
   IconCamera,
@@ -194,7 +195,16 @@ const data = {
 }
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const [isSearchOpen, setIsSearchOpen] = React.useState(false)
+  const dispatch = useAppDispatch()
   const authUser = useAppSelector((state) => state.auth.user)
+
+  React.useEffect(() => {
+    const userId = localStorage.getItem("userId")
+    const token = localStorage.getItem("token")
+    if (userId && token) dispatch(fetchCurrentUser(userId))
+  }, [])
+
+  console.log("[Sidebar] authUser:", authUser, "| profilePic:", authUser?.profilePic)
 
   const sidebarUser = {
     name: authUser?.name || localStorage.getItem("userName") || "User",
