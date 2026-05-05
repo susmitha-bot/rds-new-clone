@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/select"
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogTitle,
   DialogDescription,
@@ -59,7 +60,7 @@ const CardContent = ({ children, className }: { children: React.ReactNode, class
   <div className={`p-6 ${className}`}>{children}</div>
 );
 const Label = ({ children, required }: { children: React.ReactNode, required?: boolean }) => (
-  <label className="block text-sm font-medium text-slate-700 mb-1.5">
+  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
     {children}
     {required && <span className="text-red-500 ml-1">*</span>}
   </label>
@@ -344,6 +345,14 @@ export default function ProjectCreationForm() {
   useEffect(() => {
     if (isEditMode && projectDetail) {
       const pd = projectDetail as any;
+      const customerFromList = customers.find(
+        (c: any) => c.id === pd.customer?.id || c.orgName === pd.customer?.orgName
+      );
+      const contacts: any[] =
+        pd.customer?.contacts?.length
+          ? pd.customer.contacts
+          : (customerFromList?.contacts ?? []);
+      const primaryContact = contacts.find((c: any) => c.isPrimary) || contacts[0];
       setFormData({
         ...initialFormState,
         projectName: pd.projectTitle || "",
@@ -355,8 +364,8 @@ export default function ProjectCreationForm() {
         currency: pd.currency?.currencyCode || "",
         microsoftTeamId: pd.teamId || "",
         clientName: pd.customer?.orgName || "",
-        clientContactPerson: (pd.customer?.contacts?.find((c: any) => c.isPrimary) || pd.customer?.contacts?.[0])?.name || "",
-        clientEmail: (pd.customer?.contacts?.find((c: any) => c.isPrimary) || pd.customer?.contacts?.[0])?.email || "",
+        clientContactPerson: primaryContact?.name || "",
+        clientEmail: primaryContact?.email || "",
         totalBudget: pd.contractAmount || 0,
         totalBudgetIndia: pd.indianBudget || 0,
         visibilityPercent: pd.visibilityPercentage || 100,
@@ -367,7 +376,7 @@ export default function ProjectCreationForm() {
         priority: pd.priority || ""
       });
     }
-  }, [projectDetail, isEditMode]);
+  }, [projectDetail, isEditMode, customers]);
 
   useEffect(() => {
     if (projectSuccess && createdProject) {
@@ -1142,13 +1151,20 @@ export default function ProjectCreationForm() {
 
       <Dialog open={showCustomerDialog} onOpenChange={setShowCustomerDialog}>
         <DialogContent
+          showCloseButton={false}
           className="max-w-[95vw] sm:max-w-[90vw] md:max-w-7xl h-[92vh] rounded-2xl p-0 border-none shadow-2xl transition-all duration-150 will-change-transform overflow-hidden flex flex-col bg-white"
         >
-          <div className="z-50 border-b border-slate-100 px-10 py-6 flex flex-col gap-1 bg-white shrink-0">
-            <DialogTitle className="text-2xl font-black text-slate-900 tracking-tight">Create New Customer</DialogTitle>
-            <DialogDescription className="text-slate-500 text-sm">
-              Provide organization and contact details to register this customer in the system.
-            </DialogDescription>
+          <div className="z-50 border-b border-slate-100 px-10 py-6 flex items-start justify-between gap-4 bg-white shrink-0">
+            <div className="flex flex-col gap-1">
+              <DialogTitle className="text-2xl font-black text-slate-900 tracking-tight">Create New Customer</DialogTitle>
+              <DialogDescription className="text-slate-500 text-sm">
+                Provide organization and contact details to register this customer in the system.
+              </DialogDescription>
+            </div>
+            <DialogClose className="rounded-lg p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0 mt-0.5">
+              <X className="h-5 w-5" />
+              <span className="sr-only">Close</span>
+            </DialogClose>
           </div>
           <div className="px-10 py-8 flex-1 overflow-y-auto custom-scrollbar">
             <CustomerCreationForm

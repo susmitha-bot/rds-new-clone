@@ -215,7 +215,7 @@ export default function CurrencySettingsPage() {
                                 </div>
 
                                 <div className="flex items-center gap-2">
-                                    <Button
+                                    {/* <Button
                                         variant="outline"
                                         size="sm"
                                         onClick={() => dispatch(fetchCurrencyList())}
@@ -224,7 +224,7 @@ export default function CurrencySettingsPage() {
                                     >
                                         <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
                                         Refresh
-                                    </Button>
+                                    </Button> */}
 
                                     <Dialog open={isModalOpen} onOpenChange={(open) => {
                                         if (!open) setIsModalOpen(false)
@@ -312,7 +312,7 @@ export default function CurrencySettingsPage() {
                             )}
 
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                {currencies && currencies.map((currency) => (
+                                {currencies && [...currencies].sort((a, b) => Number(b.id) - Number(a.id)).map((currency) => (
                                     <div
                                         key={currency.id}
                                         className="group bg-white border rounded-xl p-5 shadow-sm hover:shadow-md transition-all relative flex flex-col"

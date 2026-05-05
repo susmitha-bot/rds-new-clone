@@ -13,7 +13,7 @@ import { PhoneInput } from "@/components/common/PhoneInput"
 import { Upload, X, Plus, Loader2 } from "lucide-react"
 import type { Company, CustomField, CompanyFormValues } from "./company-types"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchCompanyDetail, editCompany } from "@/store/slices/companyslice"
+import { fetchCompanyDetail, editCompany, deleteCompanyLogo } from "@/store/slices/companyslice"
 import { fetchCurrencyList } from "@/store/slices/currencyslice"
 import { LogoCropperModal } from "@/components/companies/LogoCropperModal"
 import { toast } from "sonner"
@@ -307,7 +307,16 @@ export default function CompanyEditPage() {
         setIsCropperOpen(false)
     }
 
-    const removeLogo = () => {
+    const removeLogo = async () => {
+        // If there's a server-side logo and no pending new upload, delete it via API
+        if (companyDetail?.logo && !logoFile && id) {
+            const result = await dispatch(deleteCompanyLogo(id))
+            if (deleteCompanyLogo.rejected.match(result)) {
+                toast.error("Failed to remove logo")
+                return
+            }
+            toast.success("Logo removed successfully")
+        }
         setLogoPreview(null)
         setLogoFile(null)
         setTempLogoSrc(null)

@@ -25,13 +25,14 @@ const COMMON_COUNTRIES: CountryData[] = [
 interface PhoneInputProps {
   value: string
   onChange: (value: string) => void
+  onBlur?: (value: string) => void
   placeholder?: string
   className?: string
   containerClassName?: string
   disabled?: boolean
 }
 
-export function PhoneInput({ value, onChange, placeholder, className, containerClassName, disabled }: PhoneInputProps) {
+export function PhoneInput({ value, onChange, onBlur, placeholder, className, containerClassName, disabled }: PhoneInputProps) {
   const [open, setOpen] = useState(false)
   const [countries, setCountries] = useState<CountryData[]>(COMMON_COUNTRIES)
   const [loading, setLoading] = useState(true)
@@ -168,6 +169,7 @@ export function PhoneInput({ value, onChange, placeholder, className, containerC
             type="tel"
             value={parsedValue.number}
             onChange={handleNumberChange}
+            onBlur={() => onBlur?.(parsedValue.dialCode + parsedValue.number)}
             placeholder={placeholder || "Enter number"}
             className="flex-1 min-w-0 bg-transparent border-none outline-none focus:ring-0 text-sm font-medium text-slate-900 placeholder:text-slate-300 h-full p-0 pb-0.5 leading-none"
             disabled={disabled}

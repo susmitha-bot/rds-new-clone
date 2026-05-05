@@ -77,6 +77,7 @@ const ForgotPassword = () => {
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
                                         required
+                                        autoFocus
                                     />
                                     <InputGroupAddon><Mail className="h-5 w-5" /></InputGroupAddon>
                                 </InputGroup>

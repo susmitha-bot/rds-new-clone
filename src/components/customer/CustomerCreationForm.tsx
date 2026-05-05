@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useState, useRef } from "react"
 import { Loader2, Upload, X, Plus } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -12,6 +12,7 @@ import { createCustomer } from "@/store/slices/customerSlice"
 import { useAppDispatch } from "@/store/hooks"
 import { PhoneInput } from "@/components/common/PhoneInput"
 import { toast } from "sonner"
+import { LogoCropperModal } from "@/components/companies/LogoCropperModal"
 
 const CustomerCreationForm = ({
   onSuccess,
@@ -25,6 +26,9 @@ const CustomerCreationForm = ({
   const navigate = useNavigate()
   const [logoPreview, setLogoPreview] = useState<string | null>(null)
   const [logoFile, setLogoFile] = useState<File | null>(null)
+  const [cropperOpen, setCropperOpen] = useState(false)
+  const [rawImageSrc, setRawImageSrc] = useState<string | null>(null)
+  const logoInputRef = useRef<HTMLInputElement>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [contacts, setContacts] = useState([
     { id: 1, name: "", role: "", email: "", phone: "", isPrimary: true }
@@ -52,12 +56,25 @@ const CustomerCreationForm = ({
     taxId: ""
   })
 
+  const [orgNameError, setOrgNameError] = useState("")
+  const [typeError, setTypeError] = useState("")
+  const [shortWordError, setShortWordError] = useState("")
+
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
-      setLogoFile(file)
-      setLogoPreview(URL.createObjectURL(file))
+      setRawImageSrc(URL.createObjectURL(file))
+      setCropperOpen(true)
+      if (logoInputRef.current) logoInputRef.current.value = ""
     }
+  }
+
+  const handleCropDone = (blob: Blob) => {
+    const croppedFile = new File([blob], "logo.png", { type: "image/png" })
+    setLogoFile(croppedFile)
+    setLogoPreview(URL.createObjectURL(blob))
+    setCropperOpen(false)
+    setRawImageSrc(null)
   }
 
   const addContact = () => {
@@ -72,6 +89,9 @@ const CustomerCreationForm = ({
 
   const handleChange = (field: string, value: string) => {
     setForm(prev => ({ ...prev, [field]: value }))
+    if (field === "orgName") setOrgNameError("")
+    if (field === "type") setTypeError("")
+    if (field === "shortWord") setShortWordError("")
   }
 
   const handleContactChange = (id: number, field: string, value: string) => {
@@ -79,6 +99,19 @@ const CustomerCreationForm = ({
   }
 
   const handleSubmit = async () => {
+    if (!form.orgName.trim()) {
+      setOrgNameError("Organisation name is required")
+      return
+    }
+    if (!form.type.trim()) {
+      setTypeError("Company type is required")
+      return
+    }
+    if (!form.shortWord.trim()) {
+      setShortWordError("Short word is required")
+      return
+    }
+
     const bankFields = [
       form.bankName, form.accountName, form.accountNumber,
       form.ibsRoutingCode, form.ifscCode, form.swiftCode, form.taxId,
@@ -186,6 +219,7 @@ const CustomerCreationForm = ({
                     </div>
                   )}
                   <input
+                    ref={logoInputRef}
                     type="file"
                     accept="image/*"
                     onChange={handleLogoChange}
@@ -197,16 +231,19 @@ const CustomerCreationForm = ({
               {/* Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-x-6 gap-y-5 flex-1 w-full pt-1">
                 <div className="space-y-1.5">
-                  <Label className="text-[10px] uppercase font-bold text-slate-500">Organisation Name</Label>
+                  <Label className="text-[10px] uppercase font-bold text-slate-500">Organisation Name *</Label>
                   <Input onChange={(e) => handleChange("orgName", e.target.value)} placeholder="e.g. Skyline Data Solutions" className="h-11 rounded-xl" />
+                  {orgNameError && <p className="text-[11px] text-red-500">*{orgNameError}</p>}
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-[10px] uppercase font-bold text-slate-500">Company Type</Label>
+                  <Label className="text-[10px] uppercase font-bold text-slate-500">Company Type *</Label>
                   <Input onChange={(e) => handleChange("type", e.target.value)} placeholder="e.g. Data Center, Commercial" className="h-11 rounded-xl" />
+                  {typeError && <p className="text-[11px] text-red-500">*{typeError}</p>}
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-[10px] uppercase font-bold text-slate-500">Short Word (Identifier)</Label>
+                  <Label className="text-[10px] uppercase font-bold text-slate-500">Short Word (Identifier) *</Label>
                   <Input onChange={(e) => handleChange("shortWord", e.target.value)} placeholder="e.g. KPT" className="h-11 rounded-xl" />
+                  {shortWordError && <p className="text-[11px] text-red-500">*{shortWordError}</p>}
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-bold text-slate-500">Website URL</Label>
@@ -375,6 +412,16 @@ const CustomerCreationForm = ({
           ) : "Create Customer Record"}
         </Button>
       </div>
+
+      <LogoCropperModal
+        isOpen={cropperOpen}
+        onClose={() => { setCropperOpen(false); setRawImageSrc(null) }}
+        imageSrc={rawImageSrc}
+        onCrop={handleCropDone}
+        shape="square"
+        title="Crop Company Logo"
+        description="Adjust and crop the logo to fit the company avatar."
+      />
     </div>
   )
 }

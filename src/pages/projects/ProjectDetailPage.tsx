@@ -27,7 +27,15 @@ import {
   deleteAssignee,
   removeAssigneeOptimistic,
   rollbackAssignees,
+  updateProjectStatus,
 } from "@/store/slices/projectSlice"
+import { Badge } from "@/components/ui/badge"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { toast } from "sonner"
 import { fetchScopes } from "@/store/slices/scopeSlice"
 
@@ -512,6 +520,13 @@ const AssigneesCard = React.memo(({ onAddClick, projectId }: AssigneesCardProps)
 /* PAGE                                                                        */
 /* -------------------------------------------------------------------------- */
 
+const statusConfig = {
+  "in progress": { container: "bg-emerald-50 text-emerald-600", dot: "bg-emerald-400", label: "In Progress" },
+  "completed":   { container: "bg-blue-50 text-blue-600",       dot: "bg-blue-400",     label: "Completed"   },
+  "need review": { container: "bg-amber-50 text-amber-600",     dot: "bg-amber-400",    label: "Need Review" },
+  "on hold":     { container: "bg-slate-100 text-slate-600",    dot: "bg-slate-400",    label: "On Hold"     },
+}
+
 const ProjectDetails = () => {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -540,6 +555,16 @@ const ProjectDetails = () => {
   const [imagePos, setImagePos] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 })
+
+  const handleUpdateStatus = async (status: string) => {
+    if (!id) return
+    try {
+      await dispatch(updateProjectStatus({ projectId: id, status })).unwrap()
+      toast.success("Status updated successfully")
+    } catch (error) {
+      toast.error(error as string)
+    }
+  }
 
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault()
@@ -629,6 +654,7 @@ const ProjectDetails = () => {
     image: projectDetail.projectImage && projectDetail.projectImage !== 'erp.png' ? projectDetail.projectImage : null,
     progress: projectDetail.visibilityPercentage || 0,
     priority: projectDetail.priority,
+    status: projectDetail.status,
     totalBudget: projectDetail.contractAmount
   }
 
@@ -854,6 +880,30 @@ const ProjectDetails = () => {
                                 {project.priority}
                               </span>
                             );
+                          })()}
+                          {project.status && (() => {
+                            const cfg = statusConfig[project.status as keyof typeof statusConfig] ?? statusConfig["in progress"]
+                            return (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger className="cursor-pointer outline-none">
+                                  <Badge className={`shadow-none border-none py-0.5 px-2.5 flex items-center transition-colors ${cfg.container}`}>
+                                    <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${cfg.dot}`} />
+                                    {cfg.label}
+                                  </Badge>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start" className="w-40">
+                                  {Object.entries(statusConfig).map(([key, value]) => (
+                                    <DropdownMenuItem
+                                      key={key}
+                                      className="capitalize cursor-pointer"
+                                      onClick={() => handleUpdateStatus(key)}
+                                    >
+                                      {value.label}
+                                    </DropdownMenuItem>
+                                  ))}
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            )
                           })()}
                         </div>
 

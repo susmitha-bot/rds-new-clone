@@ -1,6 +1,5 @@
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
-import { MoreHorizontal, Loader2, Plus } from "lucide-react"
+import { Loader2, Plus, Hash } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
@@ -73,8 +72,8 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
 
         try {
             setLoading(true)
-            await dispatch(updateCustomerBank({ 
-                id: data.id, 
+            await dispatch(updateCustomerBank({
+                id: data.id,
                 data: payload
             })).unwrap()
             toast.success("Bank details updated successfully")
@@ -91,24 +90,37 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
     return (
         <div>
             {data.bankDetails ? (
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-slate-900">
-                            <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48 shadow-xl border-slate-100 rounded-xl">
-                        <DropdownMenuItem
-                            onClick={() => {
-                                setOpenType("edit")
-                                setIsOpen(true)
-                            }}
-                            className="cursor-pointer text-xs font-bold text-slate-700"
-                        >
-                            Edit Bank Details
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                            setOpenType("edit")
+                            setIsOpen(true)
+                        }}
+                        className="h-9 text-xs font-bold rounded-lg px-4 gap-2 border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100 transition-all"
+                    >
+                        <Hash className="h-3.5 w-3.5" /> Edit Bank
+                    </Button>
+                </>
+                // <DropdownMenu>
+                //     <DropdownMenuTrigger asChild>
+                //         <Button variant="ghost" size="icon" className="h-6 w-6 text-slate-400 hover:text-slate-900">
+                //             <MoreHorizontal className="h-4 w-4" />
+                //         </Button>
+                //     </DropdownMenuTrigger>
+                //     <DropdownMenuContent align="end" className="w-48 shadow-xl border-slate-100 rounded-xl">
+                //         <DropdownMenuItem
+                //             onClick={() => {
+                //                 setOpenType("edit")
+                //                 setIsOpen(true)
+                //             }}
+                //             className="cursor-pointer text-xs font-bold text-slate-700"
+                //         >
+                //             Edit Bank Details
+                //         </DropdownMenuItem>
+                //     </DropdownMenuContent>
+                // </DropdownMenu>
             ) : (
                 <Button
                     variant="outline"
@@ -180,7 +192,7 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className=" gap-4">
                             <div className="space-y-1">
                                 <Label className="text-[10px] uppercase font-bold text-slate-500">SWIFT Code</Label>
                                 <Input
@@ -190,7 +202,7 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
                                     placeholder="Enter SWIFT"
                                 />
                             </div>
-                            <div className="space-y-1">
+                            {/* <div className="space-y-1">
                                 <Label className="text-[10px] uppercase font-bold text-slate-500">Tax ID</Label>
                                 <Input
                                     value={taxId}
@@ -198,7 +210,7 @@ const CustomerEditBank = ({ data }: CustomerEditBankProps) => {
                                     className="h-11 rounded-xl"
                                     placeholder="Enter Tax ID (optional)"
                                 />
-                            </div>
+                            </div> */}
                         </div>
                     </div>
 

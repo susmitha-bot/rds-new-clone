@@ -131,6 +131,20 @@ export const changeCompanyStatus = createAsyncThunk(
   }
 );
 
+// Delete company logo
+export const deleteCompanyLogo = createAsyncThunk(
+  "company/deleteLogo",
+  async (id: string, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.deleteEvents(`/api/v1/users/${userId}/company/${id}/logo`);
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "failed");
+    }
+  }
+);
+
 // Fetch filter options
 export const fetchFilterOptions = createAsyncThunk(
   "company/fetchFilterOptions",
@@ -213,6 +227,12 @@ const companySlice = createSlice({
       .addCase(changeCompanyStatus.fulfilled, (state, action) => {
         state.companyDetail = action.payload;
         // Optionally update in companies list
+      })
+
+      .addCase(deleteCompanyLogo.fulfilled, (state) => {
+        if (state.companyDetail) {
+          state.companyDetail = { ...state.companyDetail, logo: "" };
+        }
       })
 
       .addCase(fetchFilterOptions.fulfilled, (state, action) => {
