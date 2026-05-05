@@ -64,8 +64,8 @@ export const updateRole = createAsyncThunk(
   async ({ id, payload }: { id: number; payload: { name?: string; description?: string; isActive?: boolean; access_control?: string } }, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
-      const response = await api.patchEvent(`/api/v1/users/${userId}/roles/${id}`, payload);
-      return response.data.message; 
+      await api.patchEvent(`/api/v1/users/${userId}/roles/${id}`, payload);
+      return { id, payload };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to update role");
     }
@@ -119,8 +119,15 @@ const rolesSlice = createSlice({
         state.error = action.payload as string;
       })
 
-      .addCase(updateRole.fulfilled, (state) => {
+      .addCase(updateRole.fulfilled, (state, action) => {
         state.loading = false;
+        const { id, payload } = action.payload;
+        const role = state.roles.find((r) => r.id === id);
+        if (role) {
+          if (payload.isActive !== undefined) role.isActive = payload.isActive;
+          if (payload.name !== undefined) role.name = payload.name;
+          if (payload.description !== undefined) role.description = payload.description;
+        }
       })
       .addCase(deleteRole.fulfilled, (state, action) => {
         state.roles = state.roles.filter((r) => r.id !== action.payload);
