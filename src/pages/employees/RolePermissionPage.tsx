@@ -140,7 +140,7 @@ export default function RolePermissionPage() {
   const [openDropdownId, setOpenDropdownId] = useState<number | string | null>(null);
 
   const { roles: fetchedRoles, loading, totalPages, totalRoles } = useAppSelector((state) => state.roles);
-  const { permissions: apiPermissions, loading: permissionsLoading, togglingAll } = useAppSelector((state) => state.permission);
+  const { permissions: apiPermissions, loading: permissionsLoading, togglingAll, togglingId, error: permissionsError } = useAppSelector((state) => state.permission);
   const allEnabled = apiPermissions.length > 0 && apiPermissions.every((p) => p.isEnabled);
 
   // Group flat permissions by moduleName — preserves insertion order from API
@@ -269,7 +269,7 @@ export default function RolePermissionPage() {
 
   const handleTogglePermission = (assignmentId: number, permissionId: number, currentIsEnabled: boolean) => {
     if (!selectedRole || selectedRole.isSystem) return;
-    dispatch(togglePermission({ assignmentId, permissionId, currentIsEnabled }))
+    dispatch(togglePermission({ assignmentId, permissionId, roleId: Number(selectedRole.id), currentIsEnabled }))
       .unwrap()
       .then((res) => {
         toast.success(res);
@@ -833,7 +833,7 @@ export default function RolePermissionPage() {
                           Toggle specific actions allowed within the {selectedRole.dashboard}.
                         </p>
                       </div>
-                      {!permissionsLoading && apiPermissions.length > 0 && !selectedRole.isSystem && (
+                      {!permissionsLoading && apiPermissions.length > 0 && !selectedRole.isSystem && selectedRole.dashboard === "Analytic Dashboard" && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -865,6 +865,11 @@ export default function RolePermissionPage() {
                           </div>
                         ))}
                       </div>
+                    ) : permissionsError ? (
+                      <div className="bg-red-50 rounded-xl border border-red-100 p-8 text-center">
+                        <p className="text-sm font-medium text-red-500">Failed to load permissions</p>
+                        <p className="text-xs text-red-400 mt-1">{permissionsError}</p>
+                      </div>
                     ) : permissionsByModule.size > 0 ? (
                       <div className="flex flex-col gap-6">
                         {Array.from(permissionsByModule.entries()).map(([moduleName, perms]) => (
@@ -887,12 +892,16 @@ export default function RolePermissionPage() {
                                       <span className="text-xs text-slate-400">{perm.description}</span>
                                     )}
                                   </div>
-                                  <Switch
-                                    checked={perm.isEnabled}
-                                    onCheckedChange={() => handleTogglePermission(perm.id, perm.permissionId, perm.isEnabled)}
-                                    disabled={selectedRole.isSystem}
-                                    className="data-[state=checked]:bg-slate-900 cursor-pointer"
-                                  />
+                                  {selectedRole.dashboard === "Analytic Dashboard" ? (
+                                    <Switch
+                                      checked={perm.isEnabled}
+                                      onCheckedChange={() => handleTogglePermission(perm.id, perm.permissionId, perm.isEnabled)}
+                                      disabled={selectedRole.isSystem || togglingId === perm.id}
+                                      className="data-[state=checked]:bg-slate-900 cursor-pointer"
+                                    />
+                                  ) : (
+                                    <span className={`h-2 w-2 rounded-full shrink-0 ${perm.isEnabled ? "bg-emerald-400" : "bg-slate-200"}`} />
+                                  )}
                                 </div>
                               ))}
                             </div>

@@ -15,6 +15,7 @@ interface PermissionState {
   permissions: PermissionItem[];
   loading: boolean;
   togglingAll: boolean;
+  togglingId: number | null;
   error: string | null;
 }
 
@@ -22,6 +23,7 @@ const initialState: PermissionState = {
   permissions: [],
   loading: false,
   togglingAll: false,
+  togglingId: null,
   error: null,
 };
 
@@ -33,18 +35,22 @@ export const fetchPermissions = createAsyncThunk(
       const response = await api.getEvents(
         `/api/v1/users/${userId}/permissions?role_id=${roleId}`
       );
-      const grouped: Record<string, any[]> = response.data?.data ?? {};
-      const flat: PermissionItem[] = Object.values(grouped)
-        .flat()
-        .map((entry) => ({
-          id: entry.id,
-          permissionId: entry.permission_id,
-          roleId: entry.role_id,
-          isEnabled: entry.permission,
-          name: entry.permissions.name,
-          description: entry.permissions.description ?? "",
-          moduleName: entry.permissions.module_name,
-        }));
+      const rawData = response.data?.data;
+      let items: any[] = [];
+      if (Array.isArray(rawData)) {
+        items = rawData;
+      } else if (rawData && typeof rawData === "object") {
+        items = (Object.values(rawData) as any[][]).flat();
+      }
+      const flat: PermissionItem[] = items.map((entry) => ({
+        id: entry.id,
+        permissionId: entry.permission_id,
+        roleId: entry.role_id,
+        isEnabled: entry.permission ?? false,
+        name: entry.permissions?.name ?? entry.name ?? "",
+        description: entry.permissions?.description ?? entry.description ?? "",
+        moduleName: entry.permissions?.module_name ?? entry.module_name ?? "General",
+      }));
       return flat;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch permissions");
@@ -55,14 +61,14 @@ export const fetchPermissions = createAsyncThunk(
 export const togglePermission = createAsyncThunk(
   "permission/toggle",
   async (
-    { assignmentId, permissionId, currentIsEnabled }: { assignmentId: number; permissionId: number; currentIsEnabled: boolean },
+    { assignmentId, permissionId, roleId, currentIsEnabled }: { assignmentId: number; permissionId: number; roleId: number; currentIsEnabled: boolean },
     { dispatch, rejectWithValue }
   ) => {
     dispatch(optimisticToggle(assignmentId));
     try {
       const userId = localStorage.getItem("userId");
       const response = await api.patchEvent(
-        `/api/v1/users/${userId}/permissions/${permissionId}`,
+        `/api/v1/users/${userId}/permissions/${roleId}`,
         [{ permission_id: permissionId, permission: !currentIsEnabled }]
       );
       return response.data.message;
@@ -130,6 +136,15 @@ const permissionSlice = createSlice({
       .addCase(fetchPermissions.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
+      })
+      .addCase(togglePermission.pending, (state, action) => {
+        state.togglingId = action.meta.arg.assignmentId;
+      })
+      .addCase(togglePermission.fulfilled, (state) => {
+        state.togglingId = null;
+      })
+      .addCase(togglePermission.rejected, (state) => {
+        state.togglingId = null;
       })
       .addCase(toggleAllPermissions.pending, (state) => {
         state.togglingAll = true;

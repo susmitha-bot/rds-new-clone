@@ -332,7 +332,7 @@ export function POApprovalSettings() {
     const [selectedEmployeeId, setSelectedEmployeeId] = useState("")
     const [deletePopoverOpenId, setDeletePopoverOpenId] = useState<number | null>(null)
 
-    const userId = "1"
+    const userId = localStorage.getItem("userId")
 
     const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }))
 
