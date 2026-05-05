@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, fetchIndianInvoices, fetchRdsToRdsInvoices, fetchReceivedInvoices, fetchInvoiceDetail, fetchIndianInvoiceDetail, fetchRdsToRdsInvoiceDetail, uploadReceivedInvoice, fetchReceivedInvoiceDetail } from "@/store/slices/invoiceSlice"
@@ -38,6 +38,8 @@ import { StatusBadge } from "@/components/ui/status-badge"
 import RdsToRdsInvoicePreview from "@/components/invoices/RdsToRdsInvoicePreview"
 import { InvoiceDataTable } from "@/components/invoices/InvoiceDataTable"
 import type { ColumnDef } from "@tanstack/react-table"
+
+import { buildInvoicePdf, downloadBlob, printPdfBlob } from "@/lib/poToPdf"
 
 // Configure PDF worker
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
@@ -150,9 +152,62 @@ const InvoiceDashboard = () => {
   const [isViewInvoiceOpen, setIsViewInvoiceOpen] = useState(false)
   const [viewInvoiceType, setViewInvoiceType] = useState<"issued" | "indian" | "received" | "rds-to-rds" | null>(null)
   const [zoom, setZoom] = useState(0.8);
+  const [pdfDownloading, setPdfDownloading] = useState(false);
+  const [pdfPrinting, setPdfPrinting] = useState(false);
+  const invoicePreviewRef = useRef<HTMLDivElement>(null);
 
   const zoomIn = () => setZoom((z) => Math.min(z + 0.1, 1.5));
   const zoomOut = () => setZoom((z) => Math.max(z - 0.1, 0.4));
+
+  const getInvoiceFilename = () => {
+    const id =
+      viewInvoiceType === "rds-to-rds" ? (rdsToRdsInvoiceDetail?.invoiceNo || viewInvoice?.id) :
+      viewInvoiceType === "indian" ? (indianInvoiceDetail?.invoiceNo || indianInvoiceDetail?.invoice_no || viewInvoice?.id) :
+      viewInvoiceType === "issued" ? (invoiceDetail?.invoiceNo || invoiceDetail?.invoice_no || viewInvoice?.id) :
+      (viewInvoice?.id || "Document")
+    return `Invoice-${id}.pdf`
+  }
+
+  const handleDownloadInvoice = async () => {
+    if (previewFile) {
+      const link = document.createElement("a")
+      link.href = previewFile
+      link.download = getInvoiceFilename()
+      link.click()
+      return
+    }
+    if (!invoicePreviewRef.current || pdfDownloading) return
+    setPdfDownloading(true)
+    try {
+      const blob = await buildInvoicePdf(invoicePreviewRef.current)
+      downloadBlob(blob, getInvoiceFilename())
+    } catch (err) {
+      console.error("Invoice PDF generation failed:", err)
+      toast.error("Failed to generate PDF. Please try again.")
+    } finally {
+      setPdfDownloading(false)
+    }
+  }
+
+  const handlePrintInvoice = async () => {
+    if (previewFile) {
+      const res = await fetch(previewFile)
+      const blob = await res.blob()
+      printPdfBlob(blob)
+      return
+    }
+    if (!invoicePreviewRef.current || pdfPrinting) return
+    setPdfPrinting(true)
+    try {
+      const blob = await buildInvoicePdf(invoicePreviewRef.current)
+      printPdfBlob(blob)
+    } catch (err) {
+      console.error("Invoice print generation failed:", err)
+      toast.error("Failed to prepare print. Please try again.")
+    } finally {
+      setPdfPrinting(false)
+    }
+  }
 
   // Logic to fit the A4 height into the current screen
   const fitScreen = () => {
@@ -1479,27 +1534,22 @@ const InvoiceDashboard = () => {
 
                   <div className="flex items-center gap-3">
                     <Button
-                      className="bg-slate-900 text-white hover:bg-slate-800 gap-2 font-bold h-9 text-xs rounded-lg px-4"
-                      onClick={() => window.print()}
+                      className="bg-slate-900 text-white hover:bg-slate-800 gap-2 font-bold h-9 text-xs rounded-lg px-4 disabled:opacity-60"
+                      onClick={handlePrintInvoice}
+                      disabled={pdfPrinting}
                     >
-                      <Printer className="h-4 w-4" /> PRINT
+                      <Printer className="h-4 w-4" />
+                      PRINT
                     </Button>
                     <Button
                       variant="outline"
                       size="icon"
-                      className="h-9 w-9 rounded-lg border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 shadow-sm transition-all"
-                      onClick={() => {
-                        const url = previewFile
-                        if (url) {
-                          const link = document.createElement('a')
-                          link.href = url
-                          link.download = `Invoice-${viewInvoice?.id || 'Document'}.pdf`
-                          link.click()
-                        }
-                      }}
+                      className="h-9 w-9 rounded-lg border-slate-200 bg-slate-50/50 text-slate-600 hover:bg-slate-100 hover:text-slate-900 shadow-sm transition-all disabled:opacity-60"
+                      onClick={handleDownloadInvoice}
+                      disabled={pdfDownloading}
                       title="Download Invoice"
                     >
-                      <Download className="h-4 w-4" />
+                      {pdfDownloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                     </Button>
                     <Separator orientation="vertical" className="h-8 mx-1 bg-slate-100" />
                     <Button
@@ -1520,11 +1570,12 @@ const InvoiceDashboard = () => {
                 <div className="flex-1 overflow-auto p-12 flex justify-center custom-scrollbar">
                   <div
                     className="relative transition-all duration-200 ease-out origin-top mb-20 shadow-[0_30px_60px_-15px_rgba(0,0,0,0.5)]"
-                    style={{
-                      transform: `scale(${zoom})`,
-                    }}
+                    style={{ transform: `scale(${zoom})` }}
                   >
-                    {renderInvoiceContent()}
+                    {/* ref is on the unscaled inner node so pdf capture gets natural A4 dimensions */}
+                    <div ref={invoicePreviewRef}>
+                      {renderInvoiceContent()}
+                    </div>
                   </div>
                 </div>
               </div>
