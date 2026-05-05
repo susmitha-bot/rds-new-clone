@@ -55,6 +55,7 @@ const Login = () => {
                                     value={data.email}
                                     onChange={(e) => setdata({ ...data, email: e.target.value })}
                                     required
+                                    autoFocus
                                 />
                                 <InputGroupAddon><Mail /></InputGroupAddon>
                             </InputGroup>
@@ -103,7 +104,7 @@ const Login = () => {
                 <div className='py-2 text-center'>
                     <p className="text-sm text-gray-500">
                         Don't have an account?{' '}
-                        <a href="#" className="font-semibold text-gray-900 hover:underline cursor-pointer">Contact Admin</a>
+                        <span className="font-semibold text-gray-900">Contact Admin</span>
                     </p>
                 </div>
             </div>

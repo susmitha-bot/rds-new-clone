@@ -240,7 +240,12 @@ export default function CustomerDetailPage() {
 
             {/* --- PROJECTS LIST SECTION --- */}
             <section className="space-y-4 mb-16">
-              <h3 className="text-lg font-bold text-slate-900 tracking-tight px-2">Client Projects</h3>
+              <div className="flex items-center gap-3 border-b pb-3">
+                <div>
+                  <h3 className="font-bold text-sm uppercase tracking-wider text-slate-900">Client Projects</h3>
+                  <p className="text-[10px] text-slate-400 uppercase tracking-widest font-medium">Active and completed project engagements</p>
+                </div>
+              </div>
               <div className="w-full flex flex-col border-none overflow-hidden">
                 <Table className="border-0">
                   <TableHeader className="bg-slate-50/80">
@@ -297,9 +302,12 @@ export default function CustomerDetailPage() {
 
             {/* --- CONTACT PERSONS SECTION --- */}
             <section className="space-y-6 mb-16">
-              <div className="flex items-center justify-between px-2">
+              <div className="flex items-center justify-between border-b pb-3">
                 <div className="flex items-center gap-3">
-                  <h3 className="text-lg font-bold text-slate-900 tracking-tight">Contact Persons</h3>
+                  <div>
+                    <h3 className="font-bold text-sm uppercase tracking-wider text-slate-900">Contact Persons</h3>
+                    <p className="text-[10px] text-slate-400 uppercase tracking-widest font-medium">Primary stakeholders and representatives</p>
+                  </div>
                   {isContactsLoading && <Loader2 size={16} className="animate-spin text-slate-400" />}
                 </div>
                 <Button
@@ -390,12 +398,15 @@ export default function CustomerDetailPage() {
               )}
             </section>
             <section className="space-y-6 mb-16 relative">
-              <div className="flex items-center justify-between px-2">
-                <div className="flex items-center gap-3">
-                  <h3 className="text-lg font-bold text-slate-900 tracking-tight">Bank Details</h3>
-                  {isActionLoading && <Loader2 size={16} className="animate-spin text-slate-400" />}
+              <div className="flex items-center gap-3 border-b pb-3">
+                <div>
+                  <h3 className="font-bold text-sm uppercase tracking-wider text-slate-900">Bank Details</h3>
+                  <p className="text-[10px] text-slate-400 uppercase tracking-widest font-medium">Financial and remittance information</p>
                 </div>
-                {selectedCustomer && <CustomerEditBank data={selectedCustomer} />}
+                {isActionLoading && <Loader2 size={16} className="animate-spin text-slate-400" />}
+                <div className="ml-auto">
+                  {selectedCustomer && <CustomerEditBank data={selectedCustomer} />}
+                </div>
               </div>
 
               {selectedCustomer?.bankDetails ? (
@@ -451,8 +462,11 @@ export default function CustomerDetailPage() {
             </section>
             {/* --- INVOICE HISTORY SECTION --- */}
             <section className="space-y-6">
-              <div className="flex items-end justify-between px-2">
-                <h3 className="text-lg font-bold text-slate-900 tracking-tight">Invoice History</h3>
+              <div className="flex items-end justify-between border-b pb-3">
+                <div>
+                  <h3 className="font-bold text-sm uppercase tracking-wider text-slate-900">Invoice History</h3>
+                  <p className="text-[10px] text-slate-400 uppercase tracking-widest font-medium">Billing and payment records</p>
+                </div>
                 <div className="flex gap-6 border-l border-slate-100 pl-6">
                   <div className="text-right">
                     <p className="text-[9px] font-black uppercase text-red-400 tracking-widest">Overdue</p>

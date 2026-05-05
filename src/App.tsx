@@ -115,23 +115,27 @@ export function App() {
         <Route path="/forgot-password" element={<ProtectedRoute accessBY="non-authed"><ForgotPasswordPage /></ProtectedRoute>} />
         <Route path="/verify-email" element={<ProtectedRoute accessBY="non-authed"><VerifyEmailPage /></ProtectedRoute>} />
         <Route path="/reset-password" element={<ProtectedRoute accessBY="non-authed"><ChangePasswordPage /></ProtectedRoute>} />
-        <Route path="/" element={<DashboardPage />} />
-        <Route path='/create/newproject' element={<ProjectCreatePage />} />
-        <Route path='/project/:projectId/scope/create' element={<CreateScopePage />} />
-        <Route path="/project/:projectId/scope/:scopeId/edit" element={<EditScopePage />} />
-        <Route path="/project/:projectId/scope/:scopeId/subscope/create" element={<CreateSubscopePage />} />
-        <Route path="/project/:projectId/scope/:scopeId/subscope/:subscopeId/edit" element={<EditSubscopePage />} />
-        <Route path="/project/:projectId/scope/:scopeId/subscope/:subscopeId" element={<SubscopeDetailPage />} />
-        <Route path="/project/:projectId/scope/:scopeId" element={<ScopeDetailPage />} />
-        <Route path="/role" element={<RolePermissionPage />} />
-        <Route path="/team" element={<TeamPage />} />
-        <Route path="/customers" element={<CustomersPage />} />
-        <Route path="/customers/add" element={<CustomerCreatePage />} />
-        <Route path="/customers/:id" element={<CustomerDetailPage />} />
-        <Route path="/project/:id/workdiary" element={<WorkDairyPage />} />
-        <Route path="/invoice/:id" element={<InvoiceDetailPage />} />
-        <Route path="/indian-invoice/:id" element={<IndianInvoiceDetailPage />} />
-        <Route path="/received-invoice/:id" element={<ReceivedInvoiceDetailPage />} />
+
+
+        <Route element={<ProtectedRoute accessBY="authed" />}>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path='/create/newproject' element={<ProjectCreatePage />} />
+          <Route path='/project/:projectId/scope/create' element={<CreateScopePage />} />
+          <Route path="/project/:projectId/scope/:scopeId/edit" element={<EditScopePage />} />
+          <Route path="/project/:projectId/scope/:scopeId/subscope/create" element={<CreateSubscopePage />} />
+          <Route path="/project/:projectId/scope/:scopeId/subscope/:subscopeId/edit" element={<EditSubscopePage />} />
+          <Route path="/project/:projectId/scope/:scopeId/subscope/:subscopeId" element={<SubscopeDetailPage />} />
+          <Route path="/project/:projectId/scope/:scopeId" element={<ScopeDetailPage />} />
+          <Route path="/role" element={<RolePermissionPage />} />
+          <Route path="/team" element={<TeamPage />} />
+          <Route path="/customers" element={<CustomersPage />} />
+          <Route path="/customers/add" element={<CustomerCreatePage />} />
+          <Route path="/customers/:id" element={<CustomerDetailPage />} />
+          <Route path="/project/:id/workdiary" element={<WorkDairyPage />} />
+          <Route path="/invoice/:id" element={<InvoiceDetailPage />} />
+          <Route path="/indian-invoice/:id" element={<IndianInvoiceDetailPage />} />
+          <Route path="/received-invoice/:id" element={<ReceivedInvoiceDetailPage />} />
+        </Route>
 
         <Route element={<ProtectedRoute accessBY="authed"><SidebarLayout /></ProtectedRoute>}>
           <Route path="/projects" element={<ProjectsPage />} />
@@ -166,7 +170,7 @@ export function App() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/settings/po-approval" element={<POApprovalSettingsPage />} />
-          <Route path="/activity" element={<ActivityPage/>} />
+          <Route path="/activity" element={<ActivityPage />} />
         </Route>
 
         {/* ----------------  staff  ---------------------- */}
