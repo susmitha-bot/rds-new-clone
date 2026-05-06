@@ -53,7 +53,7 @@ type Task = {
   variationAmount: number
   dueDate: string
   priority: "High" | "Medium" | "Low"
-  progress: number
+  total_progress_percentage: number
   type: string
 }
 
@@ -521,9 +521,9 @@ export default function ProjectTaskTable({
             <div className="col-span-2 justify-center px-auto">
               <div className="flex items-center gap-2">
                 <div className="flex-1 h-1 bg-slate-100 rounded-full">
-                  <div className="h-full bg-slate-400 rounded-full" style={{ width: `${t.progress}%` }} />
+                  <div className="h-full bg-slate-400 rounded-full" style={{ width: `${t.total_progress_percentage}%` }} />
                 </div>
-                <span className="text-xs font-bold text-slate-500">{t.progress}%</span>
+                <span className="text-xs font-bold text-slate-500">{t.total_progress_percentage}%</span>
               </div>
             </div>
 

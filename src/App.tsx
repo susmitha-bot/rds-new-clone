@@ -23,6 +23,7 @@ const ProjectsPage = React.lazy(() => import("./pages/projects/ProjectsPage"));
 const ProjectDetailPage = React.lazy(() => import("./pages/projects/ProjectDetailPage"));
 const ProjectCreatePage = React.lazy(() => import("./pages/projects/ProjectCreatePage"));
 const WorkDairyPage = React.lazy(() => import("./pages/projects/WorkDairyPage"));
+const WorkDairyScreenshotsPage = React.lazy(() => import("./pages/projects/WorkDairyScreenshotsPage"));
 const CreateScopePage = React.lazy(() => import("./pages/projects/CreateScopePage"));
 const EditScopePage = React.lazy(() => import("./pages/projects/EditScopePage"));
 
@@ -162,6 +163,7 @@ export function App() {
             <Route path="/project/:projectId/scope/:scopeId/subscope/:subscopeId" element={<SubscopeDetailPage />} />
             <Route path="/project/:projectId/scope/:scopeId" element={<ScopeDetailPage />} />
             <Route path="/project/:id/workdiary" element={<WorkDairyPage />} />
+            <Route path="/project/:id/scope/:scopeId/screenshots" element={<WorkDairyScreenshotsPage />} />
           </Route>
 
           {/* Team — has its own SidebarProvider so must stay outside SidebarLayout */}
