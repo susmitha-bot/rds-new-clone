@@ -1,22 +1,18 @@
 import { useSelector } from "react-redux"
 import type { RootState } from "@/store/store"
+import { getCurrencySymbol, formatCurrency } from "@/utils/currencyUtils"
 
 const fmtMoney = (value: number, currencyCode: string) => {
+  const symbol = getCurrencySymbol(currencyCode)
   if (value >= 1000) {
+    // Keep compact notation for large numbers in overview
     const formatted = new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: currencyCode,
       maximumFractionDigits: 1,
       notation: "compact",
     }).format(value)
-    return { display: formatted, suffix: null }
+    return { display: `${symbol} ${formatted}`, suffix: null }
   }
-  const formatted = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: currencyCode,
-    maximumFractionDigits: 0,
-  }).format(value)
-  return { display: formatted, suffix: null }
+  return { display: formatCurrency(value, currencyCode), suffix: null }
 }
 
 const ProjectFinancialOverview = ({ admin = false }: { admin?: boolean }) => {

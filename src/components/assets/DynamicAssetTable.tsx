@@ -26,6 +26,7 @@ import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
+    DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
@@ -45,8 +46,12 @@ import {
     IconChevronsLeft,
     IconChevronsRight,
     IconSearch,
+    IconDotsVertical,
+    IconPencil,
+    IconTrash,
+    IconBox,
 } from "@tabler/icons-react"
-import { X, Loader2, Pencil, Trash2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
 import { useNavigate } from "react-router-dom"
@@ -150,6 +155,87 @@ interface DynamicAssetTableProps {
     onDelete?: (id: string) => void;
 }
 
+function AssetActionsCell({ rowId, onEdit, onDelete }: { rowId: string; onEdit?: (id: string) => void; onDelete?: (id: string) => void }) {
+    const [openMenu, setOpenMenu] = React.useState(false)
+    const [confirming, setConfirming] = React.useState(false)
+
+    return (
+        <div className="flex items-center gap-1 justify-end">
+            <DropdownMenu
+                open={openMenu}
+                onOpenChange={(open) => {
+                    if (!open && confirming) return
+                    setOpenMenu(open)
+                    if (!open) setConfirming(false)
+                }}
+            >
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors">
+                        <IconDotsVertical className="h-4 w-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                    {onEdit && (
+                        <DropdownMenuItem
+                            className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
+                            onClick={() => { setOpenMenu(false); onEdit(rowId) }}
+                        >
+                            <IconPencil className="h-3.5 w-3.5 text-slate-500" />
+                            Edit Asset
+                        </DropdownMenuItem>
+                    )}
+                    {onDelete && (
+                        <Popover
+                            open={confirming}
+                            onOpenChange={(open) => {
+                                setConfirming(open)
+                                if (!open) setOpenMenu(false)
+                            }}
+                        >
+                            <PopoverTrigger asChild>
+                                <DropdownMenuItem
+                                    className="text-[#dd8083] focus:text-[#dd8083] focus:bg-[#dd8083]/10 gap-2.5 text-xs font-medium cursor-pointer"
+                                    onSelect={(e) => { e.preventDefault(); setConfirming(true) }}
+                                >
+                                    <IconTrash className="h-3.5 w-3.5 text-[#dd8083]" />
+                                    Delete Asset
+                                </DropdownMenuItem>
+                            </PopoverTrigger>
+                            <PopoverContent
+                                side="left"
+                                align="start"
+                                className="w-56 p-4 shadow-xl border-muted-foreground/10 relative z-50"
+                                onInteractOutside={(e) => e.preventDefault()}
+                            >
+                                <div className="space-y-3">
+                                    <div className="space-y-1">
+                                        <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Asset</h4>
+                                        <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure you want to delete this asset? This action cannot be undone.</p>
+                                    </div>
+                                    <div className="flex items-center gap-2 pt-1 justify-end">
+                                        <Button variant="outline" size="sm"
+                                            className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                            onClick={() => { setConfirming(false); setOpenMenu(false) }}
+                                        >
+                                            Cancel
+                                        </Button>
+                                        <Button variant="destructive" size="sm"
+                                            className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
+                                            onClick={() => { onDelete(rowId); setConfirming(false); setOpenMenu(false) }}
+                                        >
+                                            Delete
+                                        </Button>
+                                    </div>
+                                </div>
+                            </PopoverContent>
+                        </Popover>
+                    )}
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+    )
+}
+
 export function DynamicAssetTable({
     data,
     loading,
@@ -173,7 +259,6 @@ export function DynamicAssetTable({
 
     const [sorting, setSorting] = React.useState<SortingState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
-    const [deleteOpenId, setDeleteOpenId] = React.useState<string | null>(null)
 
     const columns = React.useMemo<ColumnDef<any>[]>(() => {
         const ct = customType.toLowerCase();
@@ -182,71 +267,17 @@ export function DynamicAssetTable({
             id: "actions",
             header: "",
             enableHiding: false,
-            size: 72,
-            cell: ({ row }) => {
-                const rowId = row.original.id;
-                return (
-                    <div className="flex items-center gap-1 justify-end shrink-0">
-                        {onEdit && (
-                            <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-primary"
-                                onClick={() => onEdit(rowId)}>
-                                <Pencil className="h-3.5! w-3.5!" />
-                            </Button>
-                        )}
-                        {onDelete && (
-                            <Popover
-                                open={deleteOpenId === rowId}
-                                onOpenChange={(open) => setDeleteOpenId(open ? rowId : null)}
-                            >
-                                <PopoverTrigger asChild>
-                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-destructive">
-                                        <Trash2 className="h-3.5! w-3.5!" />
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent
-                                    side="left"
-                                    align="center"
-                                    className="w-56 p-4 shadow-xl border-muted-foreground/10"
-                                    onInteractOutside={(e) => e.preventDefault()}
-                                >
-                                    <div className="space-y-3">
-                                        <div className="space-y-1">
-                                            <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Asset</h4>
-                                            <p className="text-[11px] text-muted-foreground leading-normal font-medium">
-                                                Are you sure you want to delete this asset? This action cannot be undone.
-                                            </p>
-                                        </div>
-                                        <div className="flex items-center gap-2 pt-1 justify-end">
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
-                                                onClick={() => setDeleteOpenId(null)}
-                                            >
-                                                Cancel
-                                            </Button>
-                                            <Button
-                                                variant="destructive"
-                                                size="sm"
-                                                className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
-                                                onClick={() => { onDelete(rowId); setDeleteOpenId(null); }}
-                                            >
-                                                Delete
-                                            </Button>
-                                        </div>
-                                    </div>
-                                </PopoverContent>
-                            </Popover>
-                        )}
-                    </div>
-                );
-            },
+            size: 48,
+            cell: ({ row }) => (
+                <AssetActionsCell rowId={row.original.id} onEdit={onEdit} onDelete={onDelete} />
+            ),
         };
 
         const idCol: ColumnDef<any> = {
             accessorKey: "id",
             header: "Asset ID",
             enableHiding: false,
+            size: 130,
             cell: ({ row }) => (
                 <span className="font-mono font-bold text-[11px] text-slate-900 tracking-tight whitespace-nowrap">
                     {row.getValue("id")}
@@ -257,12 +288,15 @@ export function DynamicAssetTable({
         const vendorCol: ColumnDef<any> = {
             id: "vendor",
             header: "Vendor",
-            size: 90,
+            size: 140,
             cell: ({ row }) => {
                 const r = row.original;
                 const name = r.client_details?.name || r.ClientDetails?.name || r.ClientDetails?.Name || r.vendor?.name;
                 return (
-                    <span className="text-[11px] text-slate-600 break-words leading-snug">
+                    <span
+                        className="text-[11px] text-slate-600 block truncate max-w-32"
+                        title={name || undefined}
+                    >
                         {name || <span className="text-slate-400 italic">N/A</span>}
                     </span>
                 );
@@ -276,7 +310,11 @@ export function DynamicAssetTable({
             filterFn: (row, id, value) => value.includes(row.getValue(id)),
             cell: ({ row }) => {
                 const val = customVal(row.original, fieldTitle, filterCategories);
-                return <span className="text-[11px] text-slate-600 whitespace-nowrap">{val || <span className="text-slate-400 italic">N/A</span>}</span>;
+                return (
+                    <span className="text-[11px] text-slate-600 block truncate max-w-40" title={val || undefined}>
+                        {val || <span className="text-slate-400 italic">N/A</span>}
+                    </span>
+                );
             },
         });
 
@@ -317,7 +355,7 @@ export function DynamicAssetTable({
                         const val = customVal(row.original, "Serial Number", filterCategories);
                         return (
                             <span className="text-[11px] text-slate-600 font-mono break-all leading-snug">
-                                {val || <span className="text-slate-400 italic not-italic font-sans">N/A</span>}
+                                {val || <span className="text-slate-400 font-sans">N/A</span>}
                             </span>
                         );
                     },
@@ -332,7 +370,7 @@ export function DynamicAssetTable({
                     id: "assignee",
                     header: "Assigned To",
                     cell: ({ row }) => (
-                        <div className="w-[80px]">
+                        <div className="w-20">
                         <span className="text-[11px] font-medium text-slate-700 whitespace-nowrap">
                             {row.original.assignee_name || row.original.AssigneeName || <span className="text-slate-400 italic">Unassigned</span>}
                         </span>
@@ -420,6 +458,7 @@ export function DynamicAssetTable({
                 id: "assignee",
                 accessorKey: "assignee_name",
                 header: "Assignee",
+                size: 150,
                 filterFn: (row, _, value) => value.includes(row.original.assignee_name),
                 cell: ({ row }) => (
                     <span className="text-[11px] font-medium text-slate-700">
@@ -432,6 +471,7 @@ export function DynamicAssetTable({
                 id: "no_of_items",
                 accessorKey: "no_of_items",
                 header: "Qty",
+                size: 70,
                 cell: ({ row }) => (
                     <span className="text-[11px] font-medium text-slate-700">{row.getValue("no_of_items")}</span>
                 ),
@@ -439,6 +479,7 @@ export function DynamicAssetTable({
             ...filterCategories.map((cat): ColumnDef<any> => ({
                 id: cat.field_title,
                 header: cat.field_title,
+                size: 150,
                 accessorFn: (row) => customVal(row, cat.field_title, filterCategories),
                 filterFn: (row, id, value) => value.includes(row.getValue(id)),
                 cell: ({ row }) => {
@@ -448,20 +489,39 @@ export function DynamicAssetTable({
             })),
             actionsCol,
         ];
-    }, [filterCategories, customType, navigate, onEdit, onDelete, deleteOpenId, setDeleteOpenId]);
+    }, [filterCategories, customType, navigate, onEdit, onDelete]);
+
+    // Maps API field_title (any casing) → the column id used in column definitions
+    const columnIdByFieldTitle = React.useMemo(() => {
+        const map: Record<string, string> = {}
+        if (columns) {
+            columns.forEach(col => {
+                if (col.id) map[col.id.toLowerCase()] = col.id
+            })
+        }
+        return map
+    }, [columns])
+
+    const hasAssigneeColumn = React.useMemo(
+        () => columns.some(col => col.id === "assignee"),
+        [columns]
+    )
 
     const filterCategoryItems = React.useMemo(() => [
-        {
+        ...(hasAssigneeColumn ? [{
             id: "assignee",
             title: "Assignee",
             options: (filterOptions["assignee"] || []).map(v => ({ label: v, value: v })),
-        },
-        ...filterCategories.map(cat => ({
-            id: cat.field_title,
-            title: cat.field_title,
-            options: (filterOptions[cat.field_title] || []).map(v => ({ label: v, value: v })),
-        })),
-    ], [filterCategories, filterOptions]);
+        }] : []),
+        ...filterCategories.map(cat => {
+            const resolvedId = columnIdByFieldTitle[cat.field_title.toLowerCase()] ?? cat.field_title
+            return {
+                id: resolvedId,
+                title: toSentenceCase(cat.field_title),
+                options: (filterOptions[cat.field_title] || []).map(v => ({ label: v, value: v })),
+            }
+        }),
+    ], [filterCategories, filterOptions, columnIdByFieldTitle, hasAssigneeColumn]);
 
     const table = useReactTable({
         data,
@@ -484,53 +544,10 @@ export function DynamicAssetTable({
         },
     })
 
-    const isFiltered = columnFilters.length > 0;
-
     return (
         <div className="space-y-4 w-full">
-            {/* Active Filter Badges */}
-            {isFiltered && (
-                <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide mr-1">Filters:</span>
-                    {columnFilters.map((filter) => {
-                        const category = filterCategoryItems.find(c => c.id === filter.id);
-                        const values = filter.value as string[];
-                        return values.map(val => (
-                            <Badge
-                                key={`${filter.id}-${val}`}
-                                variant="secondary"
-                                className="pl-2 pr-1 py-1 gap-1 border border-primary/20 bg-primary/5 hover:bg-primary/10 transition-colors shadow-none"
-                            >
-                                <span className="text-muted-foreground font-normal text-[10px]">{category?.title}:</span>
-                                <span className="text-[10px]">{val}</span>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-4 w-4 rounded-full hover:bg-destructive hover:text-destructive-foreground p-0 ml-1"
-                                    onClick={() => {
-                                        const col = table.getColumn(filter.id);
-                                        const current = new Set(col?.getFilterValue() as string[]);
-                                        current.delete(val);
-                                        col?.setFilterValue(current.size ? Array.from(current) : undefined);
-                                    }}
-                                >
-                                    <X className="h-3 w-3" />
-                                </Button>
-                            </Badge>
-                        ));
-                    })}
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => table.resetColumnFilters()}
-                        className="h-7 px-2 text-[11px] font-bold text-primary hover:text-primary/80"
-                    >
-                        Reset All
-                    </Button>
-                </div>
-            )}
-
             {/* Toolbar */}
+            <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between w-full px-1">
                 <div className="flex items-center gap-3">
                     <h2 className="text-[11px] font-black tracking-[0.2em] text-muted-foreground uppercase">
@@ -579,6 +596,8 @@ export function DynamicAssetTable({
                 </div>
             </div>
 
+            </div>
+
             {/* Table */}
             <div className="bg-white overflow-hidden border border-slate-100 rounded-xl shadow-sm relative">
                 {loading && (
@@ -623,9 +642,15 @@ export function DynamicAssetTable({
                                 </TableRow>
                             ))
                         ) : (
-                            <TableRow>
-                                <TableCell colSpan={columns.length} className="h-32 text-center text-muted-foreground/60 italic text-xs">
-                                    {loading ? "Loading assets..." : "No assets found."}
+                            <TableRow className="hover:bg-transparent">
+                                <TableCell colSpan={columns.length} className="border-none p-0">
+                                    <div className="flex flex-col items-center justify-center py-16 bg-muted/5 text-center">
+                                        <div className="h-12 w-12 rounded-full bg-muted/10 flex items-center justify-center mb-4">
+                                            <IconBox className="h-6 w-6 text-muted-foreground/30" />
+                                        </div>
+                                        <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">No assets found</h3>
+                                        <p className="text-xs text-slate-500 mt-1">Add a new asset to get started</p>
+                                    </div>
                                 </TableCell>
                             </TableRow>
                         )}

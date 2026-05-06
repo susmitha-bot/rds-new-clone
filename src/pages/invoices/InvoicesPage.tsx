@@ -1,10 +1,11 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
+import { useDebounce } from "@/hooks/use-debounce"
 import { toast } from "sonner"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { PermissionGate } from "@/components/auth/PermissionGate"
-import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, fetchIndianInvoices, fetchRdsToRdsInvoices, fetchReceivedInvoices, fetchInvoiceDetail, fetchIndianInvoiceDetail, fetchRdsToRdsInvoiceDetail, uploadReceivedInvoice, fetchReceivedInvoiceDetail } from "@/store/slices/invoiceSlice"
+import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, recordRdsToRdsInvoicePayment, fetchIndianInvoices, fetchRdsToRdsInvoices, fetchReceivedInvoices, fetchInvoiceDetail, fetchIndianInvoiceDetail, fetchRdsToRdsInvoiceDetail, uploadReceivedInvoice, fetchReceivedInvoiceDetail, rejectInvoice } from "@/store/slices/invoiceSlice"
 import { api } from "@/services/EventService"
 import { fetchCurrencyList } from "@/store/slices/currencyslice"
 import { getVendors } from "@/store/slices/vendorslice"
@@ -38,6 +39,7 @@ import IndiaInvoicePreview from "@/components/invoices/IndiaInvoicePreview"
 import { StatusBadge } from "@/components/ui/status-badge"
 import RdsToRdsInvoicePreview from "@/components/invoices/RdsToRdsInvoicePreview"
 import { InvoiceDataTable } from "@/components/invoices/InvoiceDataTable"
+import { getCurrencySymbol, formatCurrency } from "@/utils/currencyUtils"
 import type { ColumnDef } from "@tanstack/react-table"
 
 import { buildInvoicePdf, downloadBlob, printPdfBlob } from "@/lib/poToPdf"
@@ -46,15 +48,7 @@ import { buildInvoicePdf, downloadBlob, printPdfBlob } from "@/lib/poToPdf"
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
 
 
-const fmtCurrencyBase = (val: number, currency: string) => {
-  const cur = currency === "AED" ? "AED" : currency === "AUD" ? "AUD" : currency === "INR" ? "INR" : "USD";
-  const locale = cur === 'AUD' ? 'en-AU' : cur === 'INR' ? 'en-IN' : cur === 'USD' ? 'en-US' : 'en-AE';
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: cur,
-    maximumFractionDigits: 0,
-  }).format(val).replace('A$', '$')
-}
+// Removed local fmtCurrencyBase in favor of formatCurrency from @/utils/currencyUtils
 
 const InvoiceDashboard = () => {
   const navigate = useNavigate()
@@ -69,17 +63,26 @@ const InvoiceDashboard = () => {
   const [issuedLimit, setIssuedLimit] = useState(10)
   const [indianPage, setIndianPage] = useState(1)
   const [indianLimit, setIndianLimit] = useState(10)
+  const [issuedSearch, setIssuedSearch] = useState("")
+  const [indianSearch, setIndianSearch] = useState("")
+  const debouncedIssuedSearch = useDebounce(issuedSearch, 400)
+  const debouncedIndianSearch = useDebounce(indianSearch, 400)
+
   useEffect(() => {
     dispatch(fetchProgressInvoices({ page: requestsPage, limit: requestsLimit }))
   }, [dispatch, requestsPage, requestsLimit])
 
   useEffect(() => {
-    dispatch(fetchIssuedInvoices({ page: issuedPage, limit: issuedLimit }))
-  }, [dispatch, issuedPage, issuedLimit])
+    dispatch(fetchIssuedInvoices({ page: issuedPage, limit: issuedLimit, search: debouncedIssuedSearch || undefined }))
+  }, [dispatch, issuedPage, issuedLimit, debouncedIssuedSearch])
 
   useEffect(() => {
-    dispatch(fetchIndianInvoices({ page: indianPage, limit: indianLimit }))
-  }, [dispatch, indianPage, indianLimit])
+    dispatch(fetchIndianInvoices({ page: indianPage, limit: indianLimit, search: debouncedIndianSearch || undefined }))
+  }, [dispatch, indianPage, indianLimit, debouncedIndianSearch])
+
+  // Reset to page 1 when search changes
+  useEffect(() => { setIssuedPage(1) }, [debouncedIssuedSearch])
+  useEffect(() => { setIndianPage(1) }, [debouncedIndianSearch])
 
   // ── Company detail for invoice modal bank section ────────────────────────
   const { companyDetail: modalCompanyDetail } = useAppSelector((s) => s.company)
@@ -417,7 +420,7 @@ const InvoiceDashboard = () => {
     // last resort: try nested object fields
     for (const candidate of [v, ...fallbacks]) {
       if (candidate && typeof candidate === 'object') {
-        const pick = candidate.orgName ?? candidate.name ?? candidate.title ?? candidate.projectTitle ?? candidate.label
+        const pick = candidate.orgName ?? candidate.name ?? candidate.title ?? candidate.projectTitle ?? candidate.label ?? candidate.currencyCode ?? candidate.code
         if (pick !== undefined) return String(pick)
       }
     }
@@ -473,7 +476,9 @@ const InvoiceDashboard = () => {
       project: projectLabel,
       status: str(inv.status) || 'Issued',
       amount: Number(inv.totalAmount ?? inv.amount ?? 0),
-      currency: str(inv.currency?.currencyCode ?? inv.currencyType) || 'INR',
+      receivedAmount: Number(inv.receivedAmount ?? inv.received_amount ?? 0) || 0,
+      outstanding: Number(inv.receivedOutstanding ?? inv.outstanding ?? 0),
+      currency: str(inv.currency, inv.currencyType) || 'INR',
       issuedDate: fmtDate(inv.issuedDate ?? inv.issued_date),
       dueDate: fmtDate(inv.dueDate ?? inv.due_date),
     }
@@ -498,70 +503,110 @@ const InvoiceDashboard = () => {
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false)
   const [paymentTargetId, setPaymentTargetId] = useState<string | null>(null)
   const [paymentType, setPaymentType] = useState<"Fully Paid" | "Partially Paid">("Fully Paid")
-  const [paymentSource, setPaymentSource] = useState<"issued" | "indian">("issued")
+  const [paymentSource, setPaymentSource] = useState<"issued" | "indian" | "rds-to-rds">("issued")
   const [paymentForm, setPaymentForm] = useState({
     transactionId: "",
     bankName: "",
     paymentAmount: "",
+    receivedAmount: "",
     currency: "AUD",
     paymentDate: new Date().toISOString().split('T')[0],
   })
 
-  // ── Cancel Modal ──────────────────────────────────────────────────────────
-  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false)
-  const [cancelTargetId, setCancelTargetId] = useState<string | null>(null)
-  const [cancelReason, setCancelReason] = useState("")
+  // ── Reject / Cancel ───────────────────────────────────────────────────────
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null)
+  const [rejectLoading, setRejectLoading] = useState(false)
 
-  const openPaymentModal = (id: string, type: "Fully Paid" | "Partially Paid", source: "issued" | "indian" = "issued") => {
+  const openPaymentModal = (id: string, type: "Fully Paid" | "Partially Paid", source: "issued" | "indian" | "rds-to-rds" = "issued") => {
     setPaymentTargetId(id)
     setPaymentType(type)
     setPaymentSource(source)
     const inv = issuedInvoices.find(i => i.id === id) || indianInvoices.find(i => i.id === id) || rdsToRdsInvoices.find(i => i.id === id) || receivedInvoices.find(i => i.id === id)
-    setPaymentForm({ transactionId: "", bankName: "", paymentAmount: "", currency: inv?.currency || "AUD", paymentDate: new Date().toISOString().split('T')[0] })
+    setPaymentForm({
+      transactionId: "",
+      bankName: "",
+      paymentAmount: "",
+      receivedAmount: "",
+      currency: inv?.currency || "AUD",
+      paymentDate: new Date().toISOString().split('T')[0]
+    })
     setIsPaymentModalOpen(true)
     setOpenMenuId(null)
   }
 
-  const openCancelModal = (id: string) => {
-    setCancelTargetId(id)
-    setCancelReason("")
-    setIsCancelModalOpen(true)
-    setOpenMenuId(null)
+  const handleRejectInvoice = async (id: string, source: "issued" | "indian") => {
+    try {
+      setRejectLoading(true)
+      await dispatch(rejectInvoice(id)).unwrap()
+      toast.success("Invoice rejected successfully")
+      setConfirmCancelId(null)
+      setOpenMenuId(null)
+      if (source === "indian") {
+        dispatch(fetchIndianInvoices({ page: indianPage, limit: indianLimit, search: debouncedIndianSearch || undefined }))
+      } else {
+        dispatch(fetchIssuedInvoices({ page: issuedPage, limit: issuedLimit, search: debouncedIssuedSearch || undefined }))
+      }
+    } catch (err: any) {
+      toast.error(err || "Failed to reject invoice")
+    } finally {
+      setRejectLoading(false)
+    }
   }
 
   const handlePaymentSubmit = async () => {
     if (!paymentTargetId) return
     const paymentVal = parseFloat(paymentForm.paymentAmount) || 0
+    const receivedVal = parseFloat(paymentForm.receivedAmount) || 0
     const toISO = (d: string) => d ? `${d}T00:00:00Z` : ''
 
-    const result = await dispatch(recordInvoicePayment({
-      invoiceId: paymentTargetId,
-      payload: {
-        paymentType,
-        transactionId: paymentForm.transactionId,
-        bankName: paymentForm.bankName,
-        paymentAmount: paymentVal,
-        paymentDate: toISO(paymentForm.paymentDate),
-      },
-    }))
+    let result: any;
+    if (paymentSource === "rds-to-rds") {
+      result = await dispatch(recordRdsToRdsInvoicePayment({
+        invoiceId: paymentTargetId,
+        payload: {
+          paymentType,
+          transactionId: paymentForm.transactionId,
+          bankName: paymentForm.bankName,
+          paymentAmount: paymentVal,
+          receivedAmount: receivedVal,
+          paymentDate: toISO(paymentForm.paymentDate),
+        },
+      }))
+    } else {
+      result = await dispatch(recordInvoicePayment({
+        invoiceId: paymentTargetId,
+        payload: {
+          paymentType,
+          transactionId: paymentForm.transactionId,
+          bankName: paymentForm.bankName,
+          paymentAmount: paymentVal,
+          receivedAmount: receivedVal,
+          paymentDate: toISO(paymentForm.paymentDate),
+        },
+      }))
+    }
 
-    if (recordInvoicePayment.fulfilled.match(result)) {
-      const sourceList = paymentSource === "indian" ? indianInvoices : issuedInvoices
-      const inv = sourceList.find((i: any) => i.id === paymentTargetId)
-      if (inv) {
-        const newReceived = inv.receivedAmount + paymentVal
-        const netReceivable = inv.claimedAmount - inv.deductionAmount
-        const newStatus = paymentType === "Fully Paid" || newReceived >= netReceivable ? "Fully Paid" : "Partially Paid"
-        const setter = paymentSource === "indian" ? setIndianOverrides : setIssuedOverrides
-        setter(prev => ({
-          ...prev,
-          [paymentTargetId!]: { ...prev[paymentTargetId!], receivedAmount: newReceived, status: newStatus },
-        }))
+    if (recordInvoicePayment.fulfilled.match(result) || recordRdsToRdsInvoicePayment.fulfilled.match(result)) {
+      if (paymentSource !== "rds-to-rds") {
+        const sourceList = paymentSource === "indian" ? indianInvoices : issuedInvoices
+        const inv = sourceList.find((i: any) => i.id === paymentTargetId)
+        if (inv) {
+          const newReceived = inv.receivedAmount + paymentVal
+          const netReceivable = inv.claimedAmount - inv.deductionAmount
+          const newStatus = paymentType === "Fully Paid" || newReceived >= netReceivable ? "Fully Paid" : "Partially Paid"
+          const setter = paymentSource === "indian" ? setIndianOverrides : setIssuedOverrides
+          setter(prev => ({
+            ...prev,
+            [paymentTargetId!]: { ...prev[paymentTargetId!], receivedAmount: newReceived, status: newStatus },
+          }))
+        }
       }
       toast.success("Payment recorded successfully.")
       setIsPaymentModalOpen(false)
       if (paymentSource === "indian") {
         dispatch(fetchIndianInvoices({ page: indianPage, limit: indianLimit }))
+      } else if (paymentSource === "rds-to-rds") {
+        dispatch(fetchRdsToRdsInvoices())
       } else {
         dispatch(fetchIssuedInvoices({ page: issuedPage, limit: issuedLimit }))
       }
@@ -570,14 +615,6 @@ const InvoiceDashboard = () => {
     }
   }
 
-  const handleCancelSubmit = () => {
-    if (!cancelTargetId) return
-    setIssuedOverrides(prev => ({
-      ...prev,
-      [cancelTargetId]: { ...prev[cancelTargetId], status: "Rejected" },
-    }))
-    setIsCancelModalOpen(false)
-  }
 
   // Upload Modal State
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
@@ -792,7 +829,7 @@ const InvoiceDashboard = () => {
       cell: ({ row }) => {
         const r = row.original
         const amount = r.total_claim_amount ?? r.amount ?? r.claim_amount ?? r.claimed_amount ?? 0
-        const currency = r.currency ?? r.currency_code ?? "AED"
+        const currency = (typeof r.currency === 'object' ? r.currency?.currencyCode : r.currency) ?? r.currency_code ?? "AED"
         const progress = r.total_progress_percentage ?? r.progress ?? r.progress_percentage ?? r.progress_percent ?? null
         return (
           <div className="text-right">
@@ -880,7 +917,7 @@ const InvoiceDashboard = () => {
     {
       accessorKey: "claimedAmount",
       header: "Claimed Amount",
-      cell: ({ row }) => <span className="text-xs font-bold text-slate-900">{fmtCurrencyBase(row.original.claimedAmount, row.original.currency)}</span>,
+      cell: ({ row }) => <span className="text-xs font-bold text-slate-900">{formatCurrency(row.original.claimedAmount, row.original.currency)}</span>,
       filterFn: amountFilterFn,
     },
     {
@@ -889,7 +926,7 @@ const InvoiceDashboard = () => {
       cell: ({ row }) => (
         <span className="text-xs font-semibold text-slate-600">
           {row.original.deductionAmount > 0
-            ? `${fmtCurrencyBase(row.original.deductionAmount, row.original.currency)} (${row.original.deductionPercent}%)`
+            ? `${formatCurrency(row.original.deductionAmount, row.original.currency)} (${row.original.deductionPercent}%)`
             : "N/A"}
         </span>
       ),
@@ -900,14 +937,14 @@ const InvoiceDashboard = () => {
       header: "Net Receivable",
       cell: ({ row }) => {
         const net = row.original.claimedAmount - row.original.deductionAmount
-        return <span className="text-xs font-bold text-slate-900">{fmtCurrencyBase(net, row.original.currency)}</span>
+        return <span className="text-xs font-bold text-slate-900">{formatCurrency(net, row.original.currency)}</span>
       },
       filterFn: amountFilterFn,
     },
     {
       accessorKey: "receivedAmount",
       header: "Received",
-      cell: ({ row }) => <span className="text-xs font-semibold text-slate-600">{fmtCurrencyBase(row.original.receivedAmount, row.original.currency)}</span>,
+      cell: ({ row }) => <span className="text-xs font-semibold text-slate-600">{formatCurrency(row.original.receivedAmount, row.original.currency)}</span>,
       filterFn: amountFilterFn,
     },
     {
@@ -917,7 +954,7 @@ const InvoiceDashboard = () => {
       cell: ({ row }) => {
         const net = row.original.claimedAmount - row.original.deductionAmount
         const outstanding = Math.max(net - row.original.receivedAmount, 0)
-        return <span className="text-xs font-black text-slate-900 underline decoration-slate-200">{fmtCurrencyBase(outstanding, row.original.currency)}</span>
+        return <span className="text-xs font-black text-slate-900 underline decoration-slate-200">{formatCurrency(outstanding, row.original.currency)}</span>
       },
       filterFn: amountFilterFn,
     },
@@ -943,7 +980,11 @@ const InvoiceDashboard = () => {
             <div className="relative">
               <Popover
                 open={openMenuId === inv.id}
-                onOpenChange={(open) => setOpenMenuId(open ? inv.id : null)}
+                onOpenChange={(open) => {
+                  if (!open && confirmCancelId === inv.id) return
+                  setOpenMenuId(open ? inv.id : null)
+                  if (!open) setConfirmCancelId(null)
+                }}
               >
                 <PopoverTrigger asChild>
                   <button className="p-2 hover:bg-slate-100 rounded transition-all text-slate-400">
@@ -963,13 +1004,42 @@ const InvoiceDashboard = () => {
                     {pendingDownload?.id === inv.id ? "Generating…" : "Download Invoice"}
                   </button>
                   <div className="border-t border-slate-100" />
-                  <button
-                    disabled={inv.status === 'Rejected'}
-                    onClick={() => openCancelModal(inv.id)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-40"
+                  <Popover
+                    open={confirmCancelId === inv.id}
+                    onOpenChange={(open) => {
+                      setConfirmCancelId(open ? inv.id : null)
+                      if (!open) setOpenMenuId(null)
+                    }}
                   >
-                    <XCircle className="h-3.5 w-3.5" /> Cancel (Rejected)
-                  </button>
+                    <PopoverTrigger asChild>
+                      <button
+                        disabled={inv.status === 'Rejected'}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        onClick={(e) => { e.preventDefault(); setConfirmCancelId(inv.id) }}
+                      >
+                        <XCircle className="h-3.5 w-3.5" /> Cancel (Rejected)
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent side="left" align="start" className="w-56 p-4 shadow-xl border-muted-foreground/10 z-50" onInteractOutside={(e) => e.preventDefault()}>
+                      <div className="space-y-3">
+                        <div className="space-y-1">
+                          <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Reject Invoice</h4>
+                          <p className="text-[11px] text-muted-foreground leading-normal font-medium">This will mark the invoice as Rejected. This cannot be undone.</p>
+                        </div>
+                        <div className="flex items-center gap-2 pt-1 justify-end">
+                          <Button variant="outline" size="sm" className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                            onClick={() => { setConfirmCancelId(null); setOpenMenuId(null) }}>
+                            Cancel
+                          </Button>
+                          <Button variant="destructive" size="sm" className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
+                            disabled={rejectLoading}
+                            onClick={() => handleRejectInvoice(inv.id, "issued")}>
+                            Reject
+                          </Button>
+                        </div>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
                 </PopoverContent>
               </Popover>
             </div>
@@ -979,7 +1049,9 @@ const InvoiceDashboard = () => {
     },
   ]
 
-  const indianInvoicesColumns: ColumnDef<any>[] = issuedColumns.map((col) => {
+  const indianInvoicesColumns: ColumnDef<any>[] = issuedColumns
+    .filter((col) => !('accessorKey' in col) || col.accessorKey !== 'receivedAmount')
+    .map((col) => {
     if ('accessorKey' in col && col.accessorKey === 'id') {
       return {
         ...col,
@@ -1022,21 +1094,14 @@ const InvoiceDashboard = () => {
           const inv = row.original
           return (
             <div className="flex items-center justify-end gap-1">
-              <PermissionGate module="Invoice_Management" permissionKey="can_change_invoice">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={inv.status === 'Paid' || inv.status === 'Rejected' || inv.status === 'Fully Paid'}
-                  onClick={() => openPaymentModal(inv.id, 'Fully Paid', 'indian')}
-                  className="text-[11px] font-bold text-emerald-600/80 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
-                >
-                  Mark as Paid
-                </Button>
-              </PermissionGate>
               <div className="relative">
                 <Popover
                   open={openMenuId === inv.id}
-                  onOpenChange={(open) => setOpenMenuId(open ? inv.id : null)}
+                  onOpenChange={(open) => {
+                    if (!open && confirmCancelId === inv.id) return
+                    setOpenMenuId(open ? inv.id : null)
+                    if (!open) setConfirmCancelId(null)
+                  }}
                 >
                   <PopoverTrigger asChild>
                     <button className="p-2 hover:bg-slate-100 rounded transition-all text-slate-400">
@@ -1055,13 +1120,43 @@ const InvoiceDashboard = () => {
                         : <Download className="h-3.5 w-3.5" />}
                       {pendingDownload?.id === inv.id ? "Generating…" : "Download Invoice"}
                     </button>
-                    <button
-                      disabled={inv.status === 'Rejected'}
-                      onClick={() => { setOpenMenuId(null); openCancelModal(inv.id) }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-rose-500 hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    <div className="border-t border-slate-100" />
+                    <Popover
+                      open={confirmCancelId === inv.id}
+                      onOpenChange={(open) => {
+                        setConfirmCancelId(open ? inv.id : null)
+                        if (!open) setOpenMenuId(null)
+                      }}
                     >
-                      <XCircle className="h-3.5 w-3.5" /> Cancel (Rejected)
-                    </button>
+                      <PopoverTrigger asChild>
+                        <button
+                          disabled={inv.status === 'Rejected'}
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-rose-500 hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          onClick={(e) => { e.preventDefault(); setConfirmCancelId(inv.id) }}
+                        >
+                          <XCircle className="h-3.5 w-3.5" /> Cancel (Rejected)
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent side="left" align="start" className="w-56 p-4 shadow-xl border-muted-foreground/10 z-50" onInteractOutside={(e) => e.preventDefault()}>
+                        <div className="space-y-3">
+                          <div className="space-y-1">
+                            <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Reject Invoice</h4>
+                            <p className="text-[11px] text-muted-foreground leading-normal font-medium">This will mark the invoice as Rejected. This cannot be undone.</p>
+                          </div>
+                          <div className="flex items-center gap-2 pt-1 justify-end">
+                            <Button variant="outline" size="sm" className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                              onClick={() => { setConfirmCancelId(null); setOpenMenuId(null) }}>
+                              Cancel
+                            </Button>
+                            <Button variant="destructive" size="sm" className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
+                              disabled={rejectLoading}
+                              onClick={() => handleRejectInvoice(inv.id, "indian")}>
+                              Reject
+                            </Button>
+                          </div>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
                   </PopoverContent>
                 </Popover>
               </div>
@@ -1118,7 +1213,7 @@ const InvoiceDashboard = () => {
       header: "Amount",
       cell: ({ row }) => (
         <span className="text-xs font-bold text-slate-900">
-          {Number(row.original.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {formatCurrency(Number(row.original.amount), row.original.currency)}
         </span>
       ),
       filterFn: amountFilterFn,
@@ -1133,6 +1228,12 @@ const InvoiceDashboard = () => {
       accessorKey: "dueDate",
       header: "Due Date",
       cell: ({ row }) => <span className="text-xs text-slate-500">{row.original.dueDate}</span>,
+    },
+    {
+      accessorKey: "receivedAmount",
+      header: "Received",
+      cell: ({ row }) => <span className="text-xs font-semibold text-slate-600">{formatCurrency(row.original.receivedAmount, row.original.currency)}</span>,
+      filterFn: amountFilterFn,
     },
     {
       accessorKey: "status",
@@ -1151,6 +1252,17 @@ const InvoiceDashboard = () => {
         const inv = row.original
         return (
           <div className="flex items-center justify-end gap-1">
+            <PermissionGate permission="can record invoice payment">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={inv.status === 'Paid' || inv.status === 'Rejected' || inv.status === 'Fully Paid'}
+                onClick={() => openPaymentModal(inv.id, 'Fully Paid', 'rds-to-rds')}
+                className="text-[11px] font-bold text-emerald-600/80 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+              >
+                Mark as Paid
+              </Button>
+            </PermissionGate>
             <Popover
               open={openMenuId === inv.id}
               onOpenChange={(open) => setOpenMenuId(open ? inv.id : null)}
@@ -1225,7 +1337,7 @@ const InvoiceDashboard = () => {
     {
       accessorKey: "amount",
       header: "Amount",
-      cell: ({ row }) => <span className="text-xs font-bold text-slate-900">{fmtCurrencyBase(row.original.amount, row.original.currency)}</span>,
+      cell: ({ row }) => <span className="text-xs font-bold text-slate-900">{formatCurrency(row.original.amount, row.original.currency)}</span>,
       filterFn: amountFilterFn,
     },
     {
@@ -1480,6 +1592,8 @@ const InvoiceDashboard = () => {
                       setIssuedPage(page)
                       setIssuedLimit(limit)
                     }}
+                    search={issuedSearch}
+                    onSearchChange={setIssuedSearch}
                   />
                 </div>
               )}
@@ -1543,6 +1657,8 @@ const InvoiceDashboard = () => {
                       setIndianPage(page)
                       setIndianLimit(limit)
                     }}
+                    search={indianSearch}
+                    onSearchChange={setIndianSearch}
                   />
                 </div>
               ) : null}
@@ -1773,7 +1889,7 @@ const InvoiceDashboard = () => {
                     >
                       <option value="">Select currency</option>
                       {currencies.map((c: any) => (
-                        <option key={String(c.id)} value={String(c.id)}>{c.currencyCode}</option>
+                        <option key={String(c.id)} value={String(c.id)}>{getCurrencySymbol(c.currencyCode)} {c.currencyCode}</option>
                       ))}
                     </select>
                   </div>
@@ -1852,17 +1968,23 @@ const InvoiceDashboard = () => {
                   <p className="text-[10px] text-slate-500 mt-0.5 font-bold uppercase tracking-widest">
                     Outstanding: {
                       (() => {
-                        const inv = issuedInvoices.find(i => i.id === paymentTargetId);
-                        if (!inv) return '0.00';
-                        const netReceivable = inv.claimedAmount - inv.deductionAmount;
-                        const outstanding = Math.max(netReceivable - inv.receivedAmount, 0);
-                        const cur = inv.currency === "AED" ? "AED" : inv.currency === "AUD" ? "AUD" : inv.currency === "INR" ? "INR" : "USD";
-                        const locale = cur === 'AUD' ? 'en-AU' : cur === 'INR' ? 'en-IN' : cur === 'USD' ? 'en-US' : 'en-AE';
-                        return new Intl.NumberFormat(locale, {
-                          style: "currency",
-                          currency: cur,
-                          maximumFractionDigits: 0,
-                        }).format(outstanding).replace('A$', '$');
+                        let outstanding = 0;
+                        let currency = "INR";
+                        
+                        if (paymentSource === "rds-to-rds") {
+                          const inv = rdsToRdsInvoices.find(i => i.id === paymentTargetId);
+                          outstanding = inv?.outstanding ?? 0;
+                          currency = inv?.currency || "INR";
+                        } else {
+                          const inv = issuedInvoices.find(i => i.id === paymentTargetId) || indianInvoices.find(i => i.id === paymentTargetId);
+                          if (inv) {
+                            const netReceivable = (inv.claimedAmount ?? 0) - (inv.deductionAmount ?? 0);
+                            outstanding = Math.max(netReceivable - (inv.receivedAmount ?? 0), 0);
+                            currency = inv.currency || "INR";
+                          }
+                        }
+
+                        return formatCurrency(outstanding, currency);
                       })()
                     }
                   </p>
@@ -1942,11 +2064,11 @@ const InvoiceDashboard = () => {
                         onChange={(e) => setPaymentForm({ ...paymentForm, currency: e.target.value })}
                         className="w-[68px] shrink-0 text-xs font-bold bg-transparent border-none outline-none border-r border-slate-200 px-2 cursor-pointer"
                       >
-                        <option value="AUD">AUD</option>
-                        <option value="USD">USD</option>
-                        <option value="EUR">EUR</option>
-                        <option value="AED">AED</option>
-                        <option value="INR">INR</option>
+                        {currencies.map((c: any) => (
+                          <option key={c.id} value={c.currencyCode}>
+                            {getCurrencySymbol(c.currencyCode)} {c.currencyCode}
+                          </option>
+                        ))}
                       </select>
                       <input
                         type="number"
@@ -1967,6 +2089,19 @@ const InvoiceDashboard = () => {
                     />
                   </div>
                 </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Received Amount</label>
+                    <input
+                      type="number"
+                      placeholder="0.00"
+                      className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 outline-none focus:border-slate-400 focus:bg-white transition-colors h-[34px]"
+                      value={paymentForm.receivedAmount}
+                      onChange={(e) => setPaymentForm({ ...paymentForm, receivedAmount: e.target.value })}
+                    />
+                  </div>
+                </div>
               </div>
               <div className="px-6 py-4 bg-slate-50 flex justify-end gap-2 border-t border-slate-100">
                 <Button variant="outline" size="sm" onClick={() => setIsPaymentModalOpen(false)}>Cancel</Button>
@@ -1979,42 +2114,6 @@ const InvoiceDashboard = () => {
         )
       }
 
-      {/* ── CANCEL / REJECTED MODAL ──────────────────────────────────── */}
-      {
-        isCancelModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm" onClick={() => setIsCancelModalOpen(false)}>
-            <div className="bg-white rounded-2xl shadow-2xl w-[440px] overflow-hidden animate-in fade-in zoom-in-95 duration-200" onClick={(e) => e.stopPropagation()}>
-              <div className="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-rose-50">
-                <div>
-                  <h3 className="font-bold text-rose-800 text-sm">Cancel Invoice</h3>
-                  <p className="text-[10px] text-rose-400 mt-0.5 font-medium uppercase tracking-widest">Status → Rejected</p>
-                </div>
-                <button onClick={() => setIsCancelModalOpen(false)} className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-rose-100 text-rose-500 transition-colors">
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="p-6 space-y-3">
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Reason for Cancellation</label>
-                  <textarea
-                    rows={4}
-                    placeholder="Describe why this invoice is being cancelled / rejected…"
-                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 outline-none focus:border-slate-400 focus:bg-white transition-colors resize-none"
-                    value={cancelReason}
-                    onChange={(e) => setCancelReason(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="px-6 py-4 bg-slate-50 flex justify-end gap-2 border-t border-slate-100">
-                <Button variant="outline" size="sm" onClick={() => setIsCancelModalOpen(false)}>Go Back</Button>
-                <Button size="sm" className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs" onClick={handleCancelSubmit}>
-                  Confirm Rejection
-                </Button>
-              </div>
-            </div>
-          </div>
-        )
-      }
       {/* ── CREATE INVOICE DIALOG ─────────────────────────────────────────── */}
       <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
         <DialogContent className="sm:max-w-md bg-white" onClick={(e) => e.stopPropagation()}>

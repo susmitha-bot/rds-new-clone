@@ -7,6 +7,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { formatCurrency as standardFormatCurrency } from "@/utils/currencyUtils"
 
 export interface InvoiceCalculationRow {
     id: number | string;
@@ -375,9 +376,7 @@ const MonthlyInvoiceCalculation = ({
     }), { contract: 0, previous: 0, current: 0, balance: 0 });
 
     const formatCurrency = (val: number) => {
-        const locale = currency === 'AUD' ? 'en-AU' : currency === 'INR' ? 'en-IN' : currency === 'USD' ? 'en-US' : currency === 'EUR' ? 'en-IE' : 'en-AE';
-        if (!val || val === 0) return `${currency} 0.00`;
-        return `${currency} ${Number(val).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        return standardFormatCurrency(val, currency)
     };
 
     const getCellClass = (cellId: string) => {

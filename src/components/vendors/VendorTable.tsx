@@ -25,13 +25,14 @@ import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
+    DropdownMenuItem,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useNavigate } from "react-router-dom"
 import { Mail, Phone, User } from "lucide-react"
-import { IconTrash, IconLayoutColumns, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconExternalLink, IconSearch } from "@tabler/icons-react"
+import { IconTrash, IconPencil, IconDotsVertical, IconLayoutColumns, IconChevronLeft, IconChevronRight, IconChevronsLeft, IconChevronsRight, IconExternalLink, IconSearch } from "@tabler/icons-react"
 import { DataTableFilterHub } from "../common/data-table-filter-hub"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -51,6 +52,7 @@ import { useDebounce } from "@/hooks/use-debounce"
 
 export function VendorTable() {
     const [sorting, setSorting] = React.useState<SortingState>([])
+    const navigate = useNavigate()
     const dispatch = useAppDispatch();
     const [globalSearch, setGlobalSearch] = React.useState("")
     const debouncedSearch = useDebounce(globalSearch, 500)
@@ -60,7 +62,8 @@ export function VendorTable() {
     const data = useAppSelector((state) => state.vendor.vendor)
     const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
-    const [popoverId, setPopOverId] = React.useState("")
+    const [openMenuId, setOpenMenuId] = React.useState<string>("")
+    const [confirmDeleteId, setConfirmDeleteId] = React.useState<string>("")
     const [pagination, setPagination] = React.useState({
         pageIndex: 0,
         pageSize: 10,
@@ -89,7 +92,8 @@ export function VendorTable() {
             toast.error(error as string || "Failed to delete vendor")
         } finally {
             setDeleteLoader(false)
-            setPopOverId("") // Always clear the ID to ensure the popover closes
+            setOpenMenuId("")
+            setConfirmDeleteId("")
         }
 
     }
@@ -112,7 +116,6 @@ export function VendorTable() {
             accessorKey: "name",
             header: "Vendor Name",
             cell: ({ row }) => {
-                const navigate = useNavigate()
                 return (
                     <div
                         className="flex flex-col gap-0.5 cursor-pointer group/name hover:text-primary transition-colors"
@@ -246,64 +249,92 @@ export function VendorTable() {
         {
             id: "actions",
             enableHiding: false,
-            cell: ({ row }) => (
-                <div className="flex items-center justify-end gap-1">
-                    {/* <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors"
-                     onClick={() => onEdit(row.original)}
-                     >
-                        <IconPencil className="h-3.5 w-3.5" />
-                    </Button> */}
-                    <Popover
-                        open={popoverId === row.original.id}
-                        onOpenChange={(open) => {
-                            if (open) {
-                                setPopOverId(row.original.id);
-                            } else {
-                                setPopOverId("");
-                            }
-                        }}
-                    >
-                        <PopoverTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive transition-colors"
-                            >
-                                <IconTrash className="h-3.5 w-3.5" />
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-56 p-4 shadow-xl border-muted-foreground/10" align="end">
-                            <div className="space-y-3">
-                                <div className="space-y-1">
-                                    <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Vendor</h4>
-                                    <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure you want to delete this vendor? This action cannot be undone.</p>
-                                </div>
-                                <div className="flex items-center gap-2 pt-1">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
-                                        onClick={() => setPopOverId("")}
-                                    >
-                                        Cancel
-                                    </Button>
-                                    <Button
-                                        variant="destructive"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleDelete(row.original.id)
+            cell: ({ row }) => {
+                const id = row.original.id
+                return (
+                    <div className="flex items-center gap-1 justify-end">
+                        <DropdownMenu
+                            open={openMenuId === id}
+                            onOpenChange={(open) => {
+                                if (!open && confirmDeleteId === id) return
+                                setOpenMenuId(open ? id : "")
+                                if (!open) setConfirmDeleteId("")
+                            }}
+                        >
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors">
+                                    <IconDotsVertical className="h-4 w-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-44">
+                                <DropdownMenuItem
+                                    className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
+                                    onClick={() => { setOpenMenuId(""); navigate(`/vendors/${id}`) }}
+                                >
+                                    <IconPencil className="h-3.5 w-3.5 text-slate-500" />
+                                    Edit Vendor
+                                </DropdownMenuItem>
 
-                                        }}
-                                        disabled={deleteLoader}
-                                        size="sm"
-                                        className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
-
+                                <Popover
+                                    open={confirmDeleteId === id}
+                                    onOpenChange={(open) => {
+                                        setConfirmDeleteId(open ? id : "")
+                                        if (!open) setOpenMenuId("")
+                                    }}
+                                >
+                                    <PopoverTrigger asChild>
+                                        <DropdownMenuItem
+                                            className="text-[#dd8083] focus:text-[#dd8083] focus:bg-[#dd8083]/10 gap-2.5 text-xs font-medium cursor-pointer"
+                                            onSelect={(e) => {
+                                                e.preventDefault()
+                                                setConfirmDeleteId(id)
+                                            }}
+                                        >
+                                            <IconTrash className="h-3.5 w-3.5 text-[#dd8083]" />
+                                            Delete Vendor
+                                        </DropdownMenuItem>
+                                    </PopoverTrigger>
+                                    <PopoverContent
+                                        side="left"
+                                        align="start"
+                                        className="w-56 p-4 shadow-xl border-muted-foreground/10 relative z-50"
+                                        onInteractOutside={(e) => e.preventDefault()}
                                     >
-                                        Delete
-                                    </Button>
-                                </div>
-                            </div>
-                        </PopoverContent>
-                    </Popover>
-                </div>
-            ),
+                                        <div className="space-y-3">
+                                            <div className="space-y-1">
+                                                <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Delete Vendor</h4>
+                                                <p className="text-[11px] text-muted-foreground leading-normal font-medium">Are you sure you want to delete this vendor? This action cannot be undone.</p>
+                                            </div>
+                                            <div className="flex items-center gap-2 pt-1 justify-end">
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                                                    onClick={() => { setConfirmDeleteId(""); setOpenMenuId("") }}
+                                                >
+                                                    Cancel
+                                                </Button>
+                                                <Button
+                                                    variant="destructive"
+                                                    size="sm"
+                                                    className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
+                                                    disabled={deleteLoader}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation()
+                                                        handleDelete(id)
+                                                    }}
+                                                >
+                                                    Delete
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    </PopoverContent>
+                                </Popover>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                )
+            },
         },
     ]
 

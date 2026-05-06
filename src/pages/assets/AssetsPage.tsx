@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { getSpecifications } from "@/store/slices/specificationSlice"
+import { IconBox } from "@tabler/icons-react"
 import { fetchAssetList, fetchAssetFilterOptions, clearAssetFilterOptions, deleteAsset } from "@/store/slices/assetSlice"
 import { useDebounce } from "@/hooks/use-debounce"
 import type { ColumnFiltersState, PaginationState } from "@tanstack/react-table"
@@ -17,7 +18,7 @@ export default function AssetsPage() {
     const navigate = useNavigate()
     const dispatch = useAppDispatch()
 
-    const { specifications } = useAppSelector((state) => state.specification) || { specifications: [] }
+    const { specifications, loading: specsLoading } = useAppSelector((state) => state.specification) || { specifications: [], loading: false }
     const { assetList, assetListLoading, assetPagination, assetFilterOptions, filterOptionsLoading } = useAppSelector((state) => state.asset)
 
     const [searchParams] = useSearchParams()
@@ -136,43 +137,61 @@ export default function AssetsPage() {
                     </Button>
                 </div>
 
-                <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full flex-1">
-                    <TabsList className="bg-muted/70 p-1 h-auto flex-wrap justify-start mb-1">
-                        {customTypes.map(type => (
-                            <TabsTrigger
-                                key={type}
-                                value={type}
-                                className="font-medium text-muted-foreground/70 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm px-6 capitalize"
-                            >
-                                {type}
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
+                {specsLoading ? (
+                    <div className="flex flex-1 items-center justify-center py-24">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-slate-400" />
+                    </div>
+                ) : customTypes.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center py-20 bg-muted/5 rounded-2xl border border-dashed border-muted-foreground/20 mt-4">
+                        <div className="h-12 w-12 rounded-full bg-muted/10 flex items-center justify-center mb-4">
+                            <IconBox className="h-6 w-6 text-muted-foreground/30" />
+                        </div>
+                        <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider">No assets found</h3>
+                        <p className="text-xs text-slate-500 mt-1">Click 'Add New Asset' to create one</p>
+                        <Button size="sm" onClick={() => navigate('/asset-registry/add')} className="gap-2 font-bold shadow-sm mt-4">
+                            <Plus className="h-4 w-4" />
+                            Add New Asset
+                        </Button>
+                    </div>
+                ) : (
+                    <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full flex-1">
+                        <TabsList className="bg-muted/70 p-1 h-auto flex-wrap justify-start mb-1">
+                            {customTypes.map(type => (
+                                <TabsTrigger
+                                    key={type}
+                                    value={type}
+                                    className="font-medium text-muted-foreground/70 data-[state=active]:bg-background data-[state=active]:text-primary data-[state=active]:shadow-sm px-6 capitalize"
+                                >
+                                    {type}
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
 
-                    {customTypes.map(type => (
-                        <TabsContent key={type} value={type} className="m-0 border-none p-0">
-                            <DynamicAssetTable
-                                data={assetList}
-                                loading={assetListLoading}
-                                customType={type}
-                                filterCategories={activeSpecCustomFields}
-                                filterOptions={assetFilterOptions}
-                                filterOptionsLoading={filterOptionsLoading}
-                                rowCount={assetPagination.total}
-                                pageCount={assetPagination.totalPages}
-                                pagination={pagination}
-                                onPaginationChange={setPagination}
-                                search={search}
-                                onSearchChange={setSearch}
-                                columnFilters={columnFilters}
-                                onColumnFiltersChange={setColumnFilters}
-                                onFetchFilterOptions={handleFetchFilterOptions}
-                                onEdit={handleEditAsset}
-                                onDelete={handleDeleteAsset}
-                            />
-                        </TabsContent>
-                    ))}
-                </Tabs>
+                        {customTypes.map(type => (
+                            <TabsContent key={type} value={type} className="m-0 border-none p-0">
+                                <DynamicAssetTable
+                                    data={assetList}
+                                    loading={assetListLoading}
+                                    customType={type}
+                                    filterCategories={activeSpecCustomFields}
+                                    filterOptions={assetFilterOptions}
+                                    filterOptionsLoading={filterOptionsLoading}
+                                    rowCount={assetPagination.total}
+                                    pageCount={assetPagination.totalPages}
+                                    pagination={pagination}
+                                    onPaginationChange={setPagination}
+                                    search={search}
+                                    onSearchChange={setSearch}
+                                    columnFilters={columnFilters}
+                                    onColumnFiltersChange={setColumnFilters}
+                                    onFetchFilterOptions={handleFetchFilterOptions}
+                                    onEdit={handleEditAsset}
+                                    onDelete={handleDeleteAsset}
+                                />
+                            </TabsContent>
+                        ))}
+                    </Tabs>
+                )}
             </div>
         </SidebarInset>
     )

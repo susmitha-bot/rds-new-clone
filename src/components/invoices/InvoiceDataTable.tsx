@@ -53,6 +53,9 @@ interface InvoiceDataTableProps<TData, TValue> {
     serverPage?: number
     serverPageSize?: number
     onServerPageChange?: (page: number, limit: number) => void
+    // Server-side search
+    search?: string
+    onSearchChange?: (val: string) => void
 }
 
 export function InvoiceDataTable<TData, TValue>({
@@ -70,6 +73,8 @@ export function InvoiceDataTable<TData, TValue>({
     serverPage = 1,
     serverPageSize = 10,
     onServerPageChange,
+    search: externalSearch,
+    onSearchChange,
 }: InvoiceDataTableProps<TData, TValue>) {
     const [rowSelection, setRowSelection] = React.useState({})
     const [sorting, setSorting] = React.useState<SortingState>([])
@@ -163,8 +168,8 @@ export function InvoiceDataTable<TData, TValue>({
                             <IconSearch className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
                             <Input
                                 placeholder="Search client or project..."
-                                value={globalFilter ?? ""}
-                                onChange={(event) => setGlobalFilter(String(event.target.value))}
+                                value={onSearchChange ? (externalSearch ?? "") : (globalFilter ?? "")}
+                                onChange={(event) => onSearchChange ? onSearchChange(event.target.value) : setGlobalFilter(event.target.value)}
                                 className="h-9 w-64 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
                             />
                         </div>

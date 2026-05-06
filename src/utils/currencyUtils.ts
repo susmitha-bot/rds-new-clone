@@ -204,17 +204,20 @@ export const formatCurrency = (amount: number, currencyCode: string = 'USD', loc
 
     return formatter.formatToParts(amount || 0).map((part, index, arr) => {
       if (part.type === 'currency') {
+        // Use our project's custom symbol mapping for consistency with currency_settings
+        const symbol = getCurrencySymbol(currencyCode);
         const isFirst = index === 0;
         const isLast = index === arr.length - 1;
-        if (isFirst) return part.value + ' ';
-        if (isLast) return ' ' + part.value;
-        return part.value;
+        if (isFirst) return symbol + ' ';
+        if (isLast) return ' ' + symbol;
+        return symbol;
       }
       return part.value;
     }).join('');
   } catch (error) {
     console.error(`Error formatting currency for ${currencyCode}:`, error);
-    return currencyCode + " " + (amount || 0).toLocaleString(locale, {
+    const symbol = getCurrencySymbol(currencyCode);
+    return symbol + " " + (amount || 0).toLocaleString(locale, {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });

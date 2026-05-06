@@ -820,7 +820,7 @@ export default function ProjectCreationForm() {
               <div>
                 <Label>Total Approved Project Budget for India (INR)</Label>
                 <InputGroup>
-                  <InputGroupAddon><span className="text-slate-500 text-sm font-bold">₹</span></InputGroupAddon>
+                  <InputGroupAddon><span className="text-slate-500 text-sm font-bold">{getCurrencySymbol('INR')}</span></InputGroupAddon>
                   <InputGroupInput
                     type="number"
                     className="font-bold border-slate-200"

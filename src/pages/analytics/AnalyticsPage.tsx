@@ -29,6 +29,7 @@ import {
 } from "recharts"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchAnalyticsDashboard } from "@/store/slices/analyticsSlice"
+import { formatCurrency, getCurrencySymbol } from "@/utils/currencyUtils"
 
 // ── Skeleton shimmer ──
 const Shimmer = ({ className, style }: { className?: string; style?: React.CSSProperties }) => (
@@ -267,11 +268,7 @@ export default function AnalyticsPage() {
   const overdue = invoiceSummary?.overdue ?? 0
   const invoiceSummaryTotal = received + outstanding + overdue
 
-  const formatCurrency = (val: number) => {
-    if (val >= 100000) return `₹${(val / 100000).toFixed(1)}L`
-    if (val >= 1000) return `₹${(val / 1000).toFixed(0)}K`
-    return `₹${val}`
-  }
+  const fmt = (val: number) => formatCurrency(val, "INR")
 
   // Generate available FY options (current + 2 prior)
   const fyOptions = data?.fy
@@ -322,7 +319,7 @@ export default function AnalyticsPage() {
                     <Shimmer className="h-7 w-20" />
                   ) : (
                     <>
-                      <span className="text-2xl font-bold text-slate-900">{formatCurrency(totalRevenue)}</span>
+                      <span className="text-2xl font-bold text-slate-900">{fmt(totalRevenue)}</span>
                       <span className={`text-xs font-medium flex items-center ${yoyGrowth >= 0 ? "text-teal-600" : "text-rose-500"}`}>
                         {yoyGrowth >= 0
                           ? <ArrowUpRight className="h-3 w-3 mr-0.5" />
@@ -353,10 +350,10 @@ export default function AnalyticsPage() {
                   <BarChart data={monthlyChart} margin={{ top: 10, right: 10, left: 0, bottom: 0 }} barGap={2} barCategoryGap="25%">
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                     <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: "#94a3b8", fontSize: 11 }} dy={8} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fill: "#94a3b8", fontSize: 11 }} dx={-8} tickFormatter={(v) => `₹${v / 1000}K`} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: "#94a3b8", fontSize: 11 }} dx={-8} tickFormatter={(v) => `${getCurrencySymbol('INR')}${v / 1000}K`} />
                     <Tooltip
                       contentStyle={{ borderRadius: "10px", border: "1px solid #e2e8f0", boxShadow: "0 4px 12px rgb(0 0 0 / 0.08)", fontSize: "12px" }}
-                      formatter={(value: number) => [`₹${(value / 1000).toFixed(0)}K`, ""]}
+                      formatter={(value: number) => [`${getCurrencySymbol('INR')}${(value / 1000).toFixed(0)}K`, ""]}
                       labelStyle={{ fontWeight: 600 }}
                     />
                     <Bar dataKey="revenue" fill="#64748b" radius={barRadius} name="Revenue" maxBarSize={20} />
@@ -495,10 +492,10 @@ export default function AnalyticsPage() {
                 <>
                   <div className="flex items-end justify-between">
                     <div>
-                      <p className="text-2xl font-bold text-slate-900">{formatCurrency(revenueThisMonth?.amount ?? 0)}</p>
+                      <p className="text-2xl font-bold text-slate-900">{fmt(revenueThisMonth?.amount ?? 0)}</p>
                       <p className="text-[11px] text-slate-400 mt-1">
                         <span className={`font-semibold ${(revenueThisMonth?.change_amount ?? 0) >= 0 ? "text-[#99D9CF]" : "text-rose-400"}`}>
-                          {(revenueThisMonth?.change_amount ?? 0) >= 0 ? "↑" : "↓"} {formatCurrency(Math.abs(revenueThisMonth?.change_amount ?? 0))}
+                          {(revenueThisMonth?.change_amount ?? 0) >= 0 ? "↑" : "↓"} {fmt(Math.abs(revenueThisMonth?.change_amount ?? 0))}
                         </span> vs last month
                       </p>
                     </div>
@@ -547,7 +544,7 @@ export default function AnalyticsPage() {
                           <p className="text-[13px] font-medium text-slate-700 truncate max-w-[160px]">{vendor.name}</p>
                           <p className="text-[10px] text-slate-400">{vendor.pos ?? vendor.po_count ?? 0} POs</p>
                         </div>
-                        <span className="text-xs font-bold text-slate-600 tabular-nums">{formatCurrency(vendor.spend ?? 0)}</span>
+                        <span className="text-xs font-bold text-slate-600 tabular-nums">{fmt(vendorSpend.find((v: any) => (v.name ?? v.vendor_id) === (vendor.name || vendor.vendor_id))?.spend ?? 0)}</span>
                       </div>
                       <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
                         <div
@@ -709,13 +706,13 @@ export default function AnalyticsPage() {
               <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
                 <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2">Total Receivable</p>
                 {loading ? <Shimmer className="h-7 w-28" /> : (
-                  <p className="text-2xl font-bold text-slate-900 tabular-nums">{formatCurrency(totalReceivable)}</p>
+                  <p className="text-2xl font-bold text-slate-900 tabular-nums">{fmt(totalReceivable)}</p>
                 )}
               </div>
               <div className="bg-slate-50 rounded-xl p-4 border border-slate-100">
                 <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-2">Total Expenses FY</p>
                 {loading ? <Shimmer className="h-7 w-28" /> : (
-                  <p className="text-2xl font-bold text-slate-900 tabular-nums">{formatCurrency(totalExpensesFY)}</p>
+                  <p className="text-2xl font-bold text-slate-900 tabular-nums">{fmt(totalExpensesFY)}</p>
                 )}
               </div>
             </div>
@@ -780,7 +777,7 @@ export default function AnalyticsPage() {
                       {/* Received Amount */}
                       <div className="w-28 shrink-0">
                         <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-0.5">Received</p>
-                        <p className="text-[12px] font-bold text-emerald-600 tabular-nums">{formatCurrency(bank.received_amount ?? 0)}</p>
+                        <p className="text-[12px] font-bold text-emerald-600 tabular-nums">{fmt(bank.received_amount ?? 0)}</p>
                       </div>
 
                     </div>

@@ -53,6 +53,7 @@ interface InvoiceState {
   uploadReceivedInvoiceError: string | null;
   paymentSubmitting: boolean;
   submitting: boolean;
+  rejectSubmitting: boolean;
   error: string | null;
   success: boolean;
 }
@@ -107,6 +108,7 @@ const initialState: InvoiceState = {
   uploadReceivedInvoiceError: null,
   paymentSubmitting: false,
   submitting: false,
+  rejectSubmitting: false,
   error: null,
   success: false,
 };
@@ -114,12 +116,14 @@ const initialState: InvoiceState = {
 // GET /api/v1/users/{userId}/invoice
 export const fetchIssuedInvoices = createAsyncThunk(
   "invoice/fetchIssued",
-  async ({ page = 1, limit = 50, projectId, status }: { page?: number; limit?: number; projectId?: string | number; status?: string } = {}, { rejectWithValue }) => {
+  async ({ page = 1, limit = 50, projectId, customerId, status, search }: { page?: number; limit?: number; projectId?: string | number; customerId?: string | number; status?: string; search?: string } = {}, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
       let url = `/api/v1/users/${userId}/invoice?page=${page}&limit=${limit}`;
       if (projectId) url += `&projectId=${projectId}`;
+      if (customerId) url += `&customerId=${customerId}`;
       if (status) url += `&status=${status}`;
+      if (search) url += `&search=${encodeURIComponent(search)}`;
       
       const response = await api.getEvents(url);
       const res = response.data?.response ?? response.data;
@@ -132,6 +136,20 @@ export const fetchIssuedInvoices = createAsyncThunk(
       };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch issued invoices");
+    }
+  }
+);
+
+// GET /api/v1/users/{userId}/invoice/customer-summary/{customerId}
+export const fetchCustomerInvoiceSummary = createAsyncThunk(
+  "invoice/fetchSummary",
+  async (customerId: string | number, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/invoice/customer-summary/${customerId}`);
+      return response.data?.data ?? response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch invoice summary");
     }
   }
 );
@@ -153,10 +171,12 @@ export const fetchInvoiceDetail = createAsyncThunk(
 // GET /api/v1/users/{userId}/indian-invoice?page=X&limit=Y
 export const fetchIndianInvoices = createAsyncThunk(
   "invoice/fetchIndian",
-  async ({ page = 1, limit = 10 }: { page?: number; limit?: number } = {}, { rejectWithValue }) => {
+  async ({ page = 1, limit = 10, search }: { page?: number; limit?: number; search?: string } = {}, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
-      const response = await api.getEvents(`/api/v1/users/${userId}/indian-invoice?page=${page}&limit=${limit}`);
+      let url = `/api/v1/users/${userId}/indian-invoice?page=${page}&limit=${limit}`;
+      if (search) url += `&search=${encodeURIComponent(search)}`;
+      const response = await api.getEvents(url);
       const res = response.data?.response ?? response.data;
       return {
         data: res?.data ?? res?.invoices ?? (Array.isArray(res) ? res : []),
@@ -236,13 +256,13 @@ export const fetchProgressByProject = createAsyncThunk(
   }
 );
 
-// POST /api/v1/user/{userId}/invoice/{invoiceId}/payment
+// PATCH /api/v1/user/{userId}/invoice/{invoiceId}/payment
 export const recordInvoicePayment = createAsyncThunk(
   "invoice/recordPayment",
   async (
     { invoiceId, payload }: {
       invoiceId: string;
-      payload: { paymentType: string; transactionId: string; bankName: string; paymentAmount: number; paymentDate: string }
+      payload: { paymentType: string; transactionId: string; bankName: string; paymentAmount: number; paymentDate: string; receivedAmount?: number }
     },
     { rejectWithValue }
   ) => {
@@ -252,6 +272,26 @@ export const recordInvoicePayment = createAsyncThunk(
       return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to record payment");
+    }
+  }
+);
+
+// PATCH /api/v1/users/{userId}/rds-to-rds-invoice/{invoiceId}/payment
+export const recordRdsToRdsInvoicePayment = createAsyncThunk(
+  "invoice/recordRdsToRdsPayment",
+  async (
+    { invoiceId, payload }: {
+      invoiceId: string;
+      payload: { paymentType: string; transactionId: string; bankName: string; paymentAmount: number; paymentDate: string; receivedAmount?: number }
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/rds-to-rds-invoice/${invoiceId}/payment`, payload);
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to record RDS to RDS payment");
     }
   }
 );
@@ -310,6 +350,20 @@ export const fetchReceivedInvoices = createAsyncThunk<any[], void>(
       return res?.data ?? res?.invoices ?? (Array.isArray(res) ? res : []);
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch received invoices");
+    }
+  }
+);
+
+// PATCH /api/v1/users/{userId}/invoice/{invoiceId}/reject
+export const rejectInvoice = createAsyncThunk(
+  "invoice/reject",
+  async (invoiceId: string, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      await api.patchEvent(`/api/v1/users/${userId}/invoice/${invoiceId}/reject`, {});
+      return invoiceId;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to reject invoice");
     }
   }
 );
@@ -611,6 +665,18 @@ const invoiceSlice = createSlice({
         state.paymentSubmitting = false;
         state.error = action.payload as string;
       })
+      // recordRdsToRdsInvoicePayment
+      .addCase(recordRdsToRdsInvoicePayment.pending, (state) => {
+        state.paymentSubmitting = true;
+        state.error = null;
+      })
+      .addCase(recordRdsToRdsInvoicePayment.fulfilled, (state) => {
+        state.paymentSubmitting = false;
+      })
+      .addCase(recordRdsToRdsInvoicePayment.rejected, (state, action) => {
+        state.paymentSubmitting = false;
+        state.error = action.payload as string;
+      })
       // fetchIndianInvoiceDetailBatch
       .addCase(fetchIndianInvoiceDetailBatch.pending, (state) => {
         state.batchedIndianInvoicesLoading = true;
@@ -741,6 +807,18 @@ const invoiceSlice = createSlice({
       .addCase(uploadReceivedInvoice.rejected, (state, action) => {
         state.uploadReceivedInvoiceLoading = false;
         state.uploadReceivedInvoiceError = action.payload as string;
+      })
+      // rejectInvoice
+      .addCase(rejectInvoice.pending, (state) => {
+        state.rejectSubmitting = true;
+        state.error = null;
+      })
+      .addCase(rejectInvoice.fulfilled, (state) => {
+        state.rejectSubmitting = false;
+      })
+      .addCase(rejectInvoice.rejected, (state, action) => {
+        state.rejectSubmitting = false;
+        state.error = action.payload as string;
       });
   },
 });
