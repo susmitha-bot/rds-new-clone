@@ -236,13 +236,13 @@ export const fetchProgressByProject = createAsyncThunk(
   }
 );
 
-// POST /api/v1/user/{userId}/invoice/{invoiceId}/payment
+// PATCH /api/v1/user/{userId}/invoice/{invoiceId}/payment
 export const recordInvoicePayment = createAsyncThunk(
   "invoice/recordPayment",
   async (
     { invoiceId, payload }: {
       invoiceId: string;
-      payload: { paymentType: string; transactionId: string; bankName: string; paymentAmount: number; paymentDate: string }
+      payload: { paymentType: string; transactionId: string; bankName: string; paymentAmount: number; paymentDate: string; receivedAmount?: number }
     },
     { rejectWithValue }
   ) => {
@@ -252,6 +252,26 @@ export const recordInvoicePayment = createAsyncThunk(
       return response.data;
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to record payment");
+    }
+  }
+);
+
+// PATCH /api/v1/users/{userId}/rds-to-rds-invoice/{invoiceId}/payment
+export const recordRdsToRdsInvoicePayment = createAsyncThunk(
+  "invoice/recordRdsToRdsPayment",
+  async (
+    { invoiceId, payload }: {
+      invoiceId: string;
+      payload: { paymentType: string; transactionId: string; bankName: string; paymentAmount: number; paymentDate: string; receivedAmount?: number }
+    },
+    { rejectWithValue }
+  ) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/rds-to-rds-invoice/${invoiceId}/payment`, payload);
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to record RDS to RDS payment");
     }
   }
 );
@@ -608,6 +628,18 @@ const invoiceSlice = createSlice({
         state.paymentSubmitting = false;
       })
       .addCase(recordInvoicePayment.rejected, (state, action) => {
+        state.paymentSubmitting = false;
+        state.error = action.payload as string;
+      })
+      // recordRdsToRdsInvoicePayment
+      .addCase(recordRdsToRdsInvoicePayment.pending, (state) => {
+        state.paymentSubmitting = true;
+        state.error = null;
+      })
+      .addCase(recordRdsToRdsInvoicePayment.fulfilled, (state) => {
+        state.paymentSubmitting = false;
+      })
+      .addCase(recordRdsToRdsInvoicePayment.rejected, (state, action) => {
         state.paymentSubmitting = false;
         state.error = action.payload as string;
       })
