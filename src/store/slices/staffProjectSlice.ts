@@ -88,6 +88,7 @@ const staffProjectSlice = createSlice({
 
       .addCase(fetchStaffProjectById.pending, (state) => {
         state.projectLoading = true;
+        state.selectedProject = null;
         state.error = null;
       })
       .addCase(fetchStaffProjectById.fulfilled, (state, action) => {

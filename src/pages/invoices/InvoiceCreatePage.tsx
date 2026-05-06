@@ -21,6 +21,7 @@ interface InvoiceItem {
   description: string
   sac: string
   amount: number
+  progressUpdateId?: number | string
 }
 
 const getCurrencySymbol = (c: string) => {
@@ -198,6 +199,20 @@ const InvoiceCreatePage = () => {
     setPopulatedFor(projectId ?? null)
   }, [companyDetail, customerDetail, projectDetail, progressDetail])
 
+  // Always re-seed line items from fresh progressDetail — runs independently so stale
+  // Redux cache in the population effect above never locks in old notes.
+  useEffect(() => {
+    if (!Array.isArray(progressDetail) || progressDetail.length === 0) return
+    setItems(progressDetail.map((r: any, idx: number) => ({
+      id: idx + 1,
+      description: r.note || r.description || (projectDetail?.projectTitle ? `Consultancy services for ${projectDetail.projectTitle}` : ""),
+      sac: r.sac || "",
+      amount: Number(r.claim_amount ?? r.claimAmount ?? 0),
+      progressUpdateId: r.id,
+    })))
+  }, [progressDetail])
+
+  // Populate invoice number from backend once fetched
   useEffect(() => {
     if (nextInvoiceId) setMeta(prev => ({ ...prev, invoiceNo: nextInvoiceId }))
   }, [nextInvoiceId])
@@ -248,7 +263,7 @@ const InvoiceCreatePage = () => {
       issueDate: toISO(meta.issueDate),
       dueDate: toISO(meta.dueDate),
       notes: meta.ref || '',
-      items: items.map(({ description, sac, amount }) => ({ description, sac, amount: Number(amount) })),
+      items: items.map(({ description, sac, amount, progressUpdateId }) => ({ description, sac, amount: Number(amount), progressUpdateId })),
       historyEntries: (Array.isArray(progressDetail) ? progressDetail : []).map((r: any) => ({
         ...r,
         marked: markedIds.has(r.id),

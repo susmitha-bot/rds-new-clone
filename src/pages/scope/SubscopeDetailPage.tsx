@@ -1,9 +1,10 @@
 "use client"
 
 import React, { useState, useMemo, useEffect } from "react"
-import { useParams } from "react-router-dom"
+import { useParams, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchScopeById, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus, submitProgressUpdate, fetchSubtaskProgressUpdates } from "@/store/slices/scopeSlice"
+import { fetchProjectDetail } from "@/store/slices/projectSlice"
 import { fetchSubscopeById, addSubscopeAssignees, removeSubscopeAssignees, fetchSubscopeSheets, deleteSubscopeSheet, updateSubscopeSheetStatus, fetchSubscopeSheetStatuses, addSubscopeSheetAssignees, removeSubscopeSheetAssignees } from "@/store/slices/subscopeSlice"
 import CreateSheetModal from "@/components/scope/CreateSheetModal"
 import EditSheetModal from "@/components/scope/EditSheetModal"
@@ -29,6 +30,14 @@ import {
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 import { Progress } from "@/components/ui/progress"
 import { Button } from "@/components/ui/button"
 import {
@@ -84,6 +93,7 @@ const formatSheetDate = (date: string | null | undefined) => {
 
 export default function SubscopeDetailPage() {
   const { projectId, scopeId, subscopeId } = useParams()
+  const navigate = useNavigate()
   const dispatch = useAppDispatch()
 
   const [activeTab, setActiveTab] = useState("Pending")
@@ -92,6 +102,7 @@ export default function SubscopeDetailPage() {
   const { selectedScope, technicalUpdates, technicalUpdatesLoading, technicalUpdatesMeta, activityClaims, activityClaimsLoading, activityClaimsMeta, progressUpdates, progressUpdatesLoading, progressUpdatesMeta } = useAppSelector(
     (state) => state.scope
   )
+  const { project } = useAppSelector((state) => state.project)
   const PAGE_LIMIT = 5
   const [progressPage, setProgressPage] = useState(1)
   const [progressLimit, setProgressLimit] = useState(10)
@@ -120,6 +131,10 @@ export default function SubscopeDetailPage() {
   useEffect(() => {
     if (projectId && scopeId) dispatch(fetchScopeById({ projectId, scopeId }))
   }, [projectId, scopeId, dispatch])
+
+  useEffect(() => {
+    if (projectId) dispatch(fetchProjectDetail({ id: projectId, silent: true }))
+  }, [projectId, dispatch])
 
   useEffect(() => {
     if (subscopeId && subscopeType && (is2D || isCustom)) {
@@ -382,7 +397,33 @@ export default function SubscopeDetailPage() {
           <div className="flex w-full items-center gap-2">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
-            <h1 className="text-base font-semibold">Subscope Details</h1>
+            <Breadcrumb>
+              <BreadcrumbList>
+                <BreadcrumbItem>
+                  <BreadcrumbLink onClick={() => navigate("/projects")} className="cursor-pointer text-sm text-muted-foreground hover:text-primary transition-colors">
+                    Projects
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbLink onClick={() => navigate(`/project/${projectId}`)} className="cursor-pointer text-sm text-muted-foreground hover:text-primary transition-colors">
+                    {project?.projectTitle || "Project"}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbLink onClick={() => navigate(`/project/${projectId}/scope/${scopeId}`)} className="cursor-pointer text-sm text-muted-foreground hover:text-primary transition-colors">
+                    {(selectedScope?.scope_title as string) || "Scope"}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbPage className="text-sm font-semibold text-foreground">
+                    {subscope.title || "Subscope"}
+                  </BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
           </div>
         </header>
 
@@ -401,6 +442,15 @@ export default function SubscopeDetailPage() {
                       <span className="rounded-md bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 border border-slate-200">
                         {subscope.status}
                       </span>
+                    )}
+                    {projectId && scopeId && subscopeId && (
+                      <button
+                        onClick={() => navigate(`/project/${projectId}/scope/${scopeId}/subscope/${subscopeId}/edit`)}
+                        className="flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 text-[10px] font-bold transition-colors shadow-sm"
+                      >
+                        <IconPencil className="h-3 w-3" />
+                        Edit
+                      </button>
                     )}
                   </div>
                   {selectedScope && (

@@ -1,5 +1,6 @@
 "use client"
 import * as React from "react"
+import { useNavigate } from "react-router-dom"
 import { cn } from "@/lib/utils"
 import { IconSearch, IconLoader2 } from "@tabler/icons-react"
 import {
@@ -21,11 +22,12 @@ interface SearchResultItem {
     id: string
     title: string
     subtitle: string
+    path: string
 }
 
 type SearchResults = Record<string, SearchResultItem[]>
 
-function formatResults(apiResults: Record<string, any[]>): SearchResults {
+function formatResults(apiResults: Record<string, any[]>, isStaff: boolean): SearchResults {
     const out: SearchResults = {}
 
     if (apiResults.projects?.length) {
@@ -33,6 +35,7 @@ function formatResults(apiResults: Record<string, any[]>): SearchResults {
             id: String(p.id),
             title: [p.shortWord, p.title].filter(Boolean).join(" • ").toUpperCase(),
             subtitle: [p.status, p.priority].filter(Boolean).join(" • ").toUpperCase(),
+            path: isStaff ? `/staff/project/${p.id}` : `/project/${p.id}`,
         }))
     }
     if (apiResults.scopes?.length) {
@@ -40,6 +43,9 @@ function formatResults(apiResults: Record<string, any[]>): SearchResults {
             id: String(s.id),
             title: (s.title ?? "").toUpperCase(),
             subtitle: [s.status, s.scopeType].filter(Boolean).join(" • ").toUpperCase(),
+            path: isStaff
+                ? `/staff/scope/${s.id}`
+                : `/project/${s.projectId}/scope/${s.id}`,
         }))
     }
     if (apiResults.subscopes?.length) {
@@ -47,6 +53,9 @@ function formatResults(apiResults: Record<string, any[]>): SearchResults {
             id: String(s.id),
             title: (s.title ?? "").toUpperCase(),
             subtitle: [s.status, s.subtaskType].filter(Boolean).join(" • ").toUpperCase(),
+            path: isStaff
+                ? `/staff/scope/${s.scopeId}/subscope/${s.id}`
+                : `/project/${s.projectId}/scope/${s.scopeId}/subscope/${s.id}`,
         }))
     }
     if (apiResults.invoices?.length) {
@@ -57,6 +66,7 @@ function formatResults(apiResults: Record<string, any[]>): SearchResults {
                 i.status,
                 i.netReceivable != null ? `$${Number(i.netReceivable).toLocaleString()}` : "",
             ].filter(Boolean).join(" • ").toUpperCase(),
+            path: `/invoice/${i.id}`,
         }))
     }
     if (apiResults.vendors?.length) {
@@ -64,6 +74,7 @@ function formatResults(apiResults: Record<string, any[]>): SearchResults {
             id: String(v.id),
             title: (v.name ?? "").toUpperCase(),
             subtitle: [v.status, v.region].filter(Boolean).join(" • ").toUpperCase(),
+            path: `/vendors/${v.id}`,
         }))
     }
     if (apiResults.customers?.length) {
@@ -71,6 +82,7 @@ function formatResults(apiResults: Record<string, any[]>): SearchResults {
             id: String(c.id),
             title: [c.name, c.shortWord].filter(Boolean).join(" • ").toUpperCase(),
             subtitle: [c.city, c.isActive ? "ACTIVE" : "INACTIVE"].filter(Boolean).join(" • ").toUpperCase(),
+            path: `/customers/${c.id}`,
         }))
     }
 
@@ -86,11 +98,15 @@ function buildSearchUrl(query: string): string {
     return `${base}?q=${encodeURIComponent(query)}&limit=5`
 }
 
+
 export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
+    const navigate = useNavigate()
     const [category, setCategory] = React.useState<Category>("ALL")
     const [searchQuery, setSearchQuery] = React.useState("")
     const [results, setResults] = React.useState<SearchResults>({})
     const [loading, setLoading] = React.useState(false)
+
+    const isStaff = localStorage.getItem("access_control") === "staff"
 
     // Keyboard shortcut Ctrl/Cmd+K
     React.useEffect(() => {
@@ -129,7 +145,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
             try {
                 const response = await api.getEvents(buildSearchUrl(q))
                 const apiResults = response.data?.results ?? {}
-                setResults(formatResults(apiResults))
+                setResults(formatResults(apiResults, isStaff))
             } catch {
                 setResults({})
             } finally {
@@ -146,6 +162,11 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
     }, [results, category])
 
     const hasResults = Object.keys(visibleResults).length > 0
+
+    function handleResultClick(path: string) {
+        onOpenChange(false)
+        navigate(path)
+    }
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -215,7 +236,8 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
                                         {items.map((result) => (
                                             <button
                                                 key={result.id}
-                                                className="group flex flex-col px-3 py-2.5 hover:bg-black/1 transition-all text-left"
+                                                onClick={() => handleResultClick(result.path)}
+                                                className="group flex flex-col px-3 py-2.5 hover:bg-black/[0.03] transition-all text-left cursor-pointer"
                                             >
                                                 <div className="text-[11px] font-bold text-black/85 group-hover:text-black transition-colors truncate uppercase tracking-tight">
                                                     {result.title}

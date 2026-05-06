@@ -225,8 +225,8 @@ const vendorSlice = createSlice({
             })
             .addCase(getVendorById.pending, (state) => {
                 state.loadingvendor = true;
+                state.vendorbyid = null;
                 state.error = null;
-
             })
             .addCase(getVendorById.fulfilled, (state, action) => {
                 state.loadingvendor = false;

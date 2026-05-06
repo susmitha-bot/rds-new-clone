@@ -335,6 +335,7 @@ const customerSlice = createSlice({
       })
       .addCase(fetchCustomerById.pending, (state) => {
         state.isInitialLoading = true;
+        state.selectedCustomer = null;
         state.error = null;
       })
       .addCase(fetchCustomerById.fulfilled, (state, action) => {

@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useMemo, useEffect } from "react"
-import { useParams } from "react-router-dom"
+import { useParams, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchScopeById, fetchSheets, deleteSheet, fetchSheetStatuses, updateSheetStatus, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus, addScopeAssignees, removeScopeAssignees, submitProgressUpdate, fetchScopeProgressUpdates, type ScopeAssignee, addScopeSheetAssignees, removeScopeSheetAssignees } from "@/store/slices/scopeSlice"
 import { fetchProjectDetail } from "@/store/slices/projectSlice"
@@ -30,6 +30,14 @@ import {
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 import { Progress } from "@/components/ui/progress"
 import { Button } from "@/components/ui/button"
 import {
@@ -80,6 +88,7 @@ const formatSheetDate = (date: string | null | undefined) => {
 
 const ScopeDetailpage = () => {
   const { projectId, scopeId } = useParams()
+  const navigate = useNavigate()
   const dispatch = useAppDispatch()
   const { selectedScope, scopeDetailLoading, sheets, sheetStatuses, technicalUpdates, technicalUpdatesLoading, technicalUpdatesMeta, activityClaims, activityClaimsLoading, activityClaimsMeta, progressUpdates, progressUpdatesLoading, progressUpdatesMeta } = useAppSelector((state) => state.scope)
   const PAGE_LIMIT = 5
@@ -373,7 +382,27 @@ const ScopeDetailpage = () => {
           <div className="flex w-full items-center gap-2">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
-            <h1 className="text-base font-semibold">Scope Details</h1>
+            <Breadcrumb>
+              <BreadcrumbList>
+                <BreadcrumbItem>
+                  <BreadcrumbLink onClick={() => navigate("/projects")} className="cursor-pointer text-sm text-muted-foreground hover:text-primary transition-colors">
+                    Projects
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbLink onClick={() => navigate(`/project/${projectId}`)} className="cursor-pointer text-sm text-muted-foreground hover:text-primary transition-colors">
+                    {project?.projectTitle || "Project"}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbPage className="text-sm font-semibold text-foreground">
+                    {scope.title || "Scope"}
+                  </BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
           </div>
         </header>
 
@@ -384,9 +413,20 @@ const ScopeDetailpage = () => {
             <section className="border-b border-slate-200 pb-8">
               <div className="flex flex-col md:flex-row justify-between gap-6">
                 <div className="flex-1">
-                  <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 border border-teal-100">
-                    {scope.category || "—"}
-                  </span>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-teal-700 border border-teal-100">
+                      {scope.category || "—"}
+                    </span>
+                    {projectId && scopeId && (
+                      <button
+                        onClick={() => navigate(`/project/${projectId}/scope/${scopeId}/edit`)}
+                        className="flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 text-[10px] font-bold transition-colors shadow-sm"
+                      >
+                        <IconPencil className="h-3 w-3" />
+                        Edit
+                      </button>
+                    )}
+                  </div>
                   <h2 className="text-2xl font-bold mt-4 tracking-tight text-slate-900 leading-tight">{scope.title || "—"}</h2>
                   <div className="mt-3 flex items-center gap-6 text-xs text-slate-500">
                     <div className="flex items-center gap-2"><Calendar className="h-4 w-4 opacity-70" /><span>Started: <b className="text-slate-700">{scope.startDate}</b></span></div>
