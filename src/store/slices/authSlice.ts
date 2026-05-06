@@ -2,25 +2,15 @@ import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { api } from "@/services/EventService";
 import type { Employee } from "@/pages/employees/employee-types";
 
-// userPermissions is a flat map of permission name → granted (true/false).
-// Stored in sessionStorage so it survives page refreshes within a browser session
-// but is re-fetched on a new session, preventing stale permission caches.
-export type UserPermissions = Record<string, boolean>;
+// Module-based permission map from /permissions/by-employee.
+// Structure: { "Invoice_Management": { "can_view_invoice": true }, ... }
+export type EmployeePermissions = Record<string, Record<string, boolean>>;
 
-function decodeRoleIdFromToken(token: string): number | null {
+function loadPermissionsFromSession(): EmployeePermissions {
     try {
-        const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-        return payload.role_id ?? null;
-    } catch {
-        return null;
-    }
-}
-
-function loadPermissionsFromSession(): UserPermissions {
-    try {
-        const stored = sessionStorage.getItem("userPermissions");
+        const stored = sessionStorage.getItem("employeePermissions");
         if (stored) return JSON.parse(stored);
-    } catch { /* ignore parse errors */ }
+    } catch { /* ignore */ }
     return {};
 }
 
@@ -29,10 +19,10 @@ interface AuthState {
     token: string | null;
     loading: boolean;
     error: string | null;
-    userPermissions: UserPermissions;
+    permissions: EmployeePermissions;
     permissionsLoaded: boolean;
     permissionsLoading: boolean;
-    permissionsFetchFailed: boolean;
+    permissionsFailed: boolean;
 }
 
 const initialState: AuthState = {
@@ -40,44 +30,26 @@ const initialState: AuthState = {
     token: localStorage.getItem("token"),
     loading: false,
     error: null,
-    // Rehydrate from sessionStorage so page refreshes don't flash a 403
-    userPermissions: loadPermissionsFromSession(),
-    permissionsLoaded: !!sessionStorage.getItem("userPermissions"),
+    permissions: loadPermissionsFromSession(),
+    permissionsLoaded: !!sessionStorage.getItem("employeePermissions"),
     permissionsLoading: false,
-    permissionsFetchFailed: false,
+    permissionsFailed: false,
 };
 
-export const fetchUserPermissions = createAsyncThunk(
-    "auth/fetchUserPermissions",
+export const fetchEmployeePermissions = createAsyncThunk(
+    "auth/fetchEmployeePermissions",
     async (_, { rejectWithValue }) => {
         try {
             const userId = localStorage.getItem("userId");
             const token = localStorage.getItem("token");
             if (!userId || !token) return rejectWithValue("Not authenticated");
 
-            const roleId = decodeRoleIdFromToken(token);
-            if (!roleId) return rejectWithValue("Could not read role from token");
-
             const response = await api.getEvents(
-                `/api/v1/users/${userId}/permissions?role_id=${roleId}`
+                `/api/v1/users/${userId}/permissions/by-employee`
             );
-            const rawData = response.data?.data;
-            let items: any[] = [];
-            if (Array.isArray(rawData)) {
-                items = rawData;
-            } else if (rawData && typeof rawData === "object") {
-                items = (Object.values(rawData) as any[][]).flat();
-            }
-
-            const permissions: UserPermissions = {};
-            for (const entry of items) {
-                const name: string = entry.permissions?.name ?? entry.name ?? "";
-                const granted: boolean = entry.permission ?? false;
-                if (name) permissions[name] = granted;
-            }
-
-            sessionStorage.setItem("userPermissions", JSON.stringify(permissions));
-            return permissions;
+            const data = (response.data?.data ?? {}) as EmployeePermissions;
+            sessionStorage.setItem("employeePermissions", JSON.stringify(data));
+            return data;
         } catch (err: any) {
             return rejectWithValue(err.response?.data?.error || "Failed to fetch permissions");
         }
@@ -99,9 +71,7 @@ export const loginUser = createAsyncThunk(
                     atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))
                 );
                 role = jwtPayload.role || "admin";
-            } catch {
-                // keep default
-            }
+            } catch { /* keep default */ }
 
             localStorage.setItem("token", token);
             localStorage.setItem("userId", String(result.id));
@@ -111,9 +81,8 @@ export const loginUser = createAsyncThunk(
             localStorage.setItem("isLoggedIn", "true");
             localStorage.setItem("access_control", access_control);
 
-            // Fetch full profile and permissions after login
             dispatch(fetchCurrentUser(String(result.id)));
-            dispatch(fetchUserPermissions());
+            dispatch(fetchEmployeePermissions());
 
             return { token, id: result.id, name: result.name, access_control };
         } catch (err: any) {
@@ -192,17 +161,17 @@ const authSlice = createSlice({
             if (state.user) {
                 const clean = Object.fromEntries(
                     Object.entries(action.payload).filter(([, v]) => v !== undefined)
-                ) as Partial<Employee>
-                state.user = { ...state.user, ...clean }
+                ) as Partial<Employee>;
+                state.user = { ...state.user, ...clean };
             }
         },
         logout(state) {
             state.user = null;
             state.token = null;
             state.error = null;
-            state.userPermissions = {};
+            state.permissions = {};
             state.permissionsLoaded = false;
-            state.permissionsFetchFailed = false;
+            state.permissionsFailed = false;
             localStorage.removeItem("token");
             localStorage.removeItem("userId");
             localStorage.removeItem("userName");
@@ -210,13 +179,7 @@ const authSlice = createSlice({
             localStorage.removeItem("userRole");
             localStorage.removeItem("isLoggedIn");
             localStorage.removeItem("access_control");
-            sessionStorage.removeItem("userPermissions");
-        },
-        // Allows App.tsx to reset the failed state and trigger a fresh fetch
-        // (e.g. after window focus — admin may have granted permissions in another tab)
-        retryPermissions(state) {
-            state.permissionsLoaded = false;
-            state.permissionsFetchFailed = false;
+            sessionStorage.removeItem("employeePermissions");
         },
     },
     extraReducers: (builder) => {
@@ -269,26 +232,24 @@ const authSlice = createSlice({
             .addCase(fetchCurrentUser.rejected, (state) => {
                 state.loading = false;
             })
-            // Fetch user permissions
-            .addCase(fetchUserPermissions.pending, (state) => {
+            // Fetch employee permissions
+            .addCase(fetchEmployeePermissions.pending, (state) => {
                 state.permissionsLoading = true;
-                state.permissionsFetchFailed = false;
+                state.permissionsFailed = false;
             })
-            .addCase(fetchUserPermissions.fulfilled, (state, action) => {
+            .addCase(fetchEmployeePermissions.fulfilled, (state, action) => {
                 state.permissionsLoading = false;
-                state.userPermissions = action.payload;
+                state.permissions = action.payload;
                 state.permissionsLoaded = true;
-                state.permissionsFetchFailed = false;
+                state.permissionsFailed = false;
             })
-            .addCase(fetchUserPermissions.rejected, (state) => {
+            .addCase(fetchEmployeePermissions.rejected, (state) => {
                 state.permissionsLoading = false;
-                // Mark as loaded so the app doesn't hang, but flag the failure
-                // so the UI can prompt the user to reload after an admin grants access.
                 state.permissionsLoaded = true;
-                state.permissionsFetchFailed = true;
+                state.permissionsFailed = true;
             });
     },
 });
 
-export const { logout, updateAuthUser, retryPermissions } = authSlice.actions;
+export const { logout, updateAuthUser } = authSlice.actions;
 export default authSlice.reducer;

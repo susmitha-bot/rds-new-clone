@@ -1,4 +1,4 @@
-import { IconCirclePlusFilled, IconMail, type Icon } from "@tabler/icons-react"
+import { IconCirclePlusFilled, IconPlus, type Icon } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -26,22 +26,22 @@ export function NavMain({
     <SidebarGroup>
       <SidebarGroupContent className="flex flex-col gap-2">
         <SidebarMenu>
-          <SidebarMenuItem className="flex items-center gap-2">
+          <SidebarMenuItem className="flex items-center gap-2 group/createbtn">
             <SidebarMenuButton
-            onClick={()=>navigate('/create/newproject')}
-              tooltip="Quick Create"
-              className="bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground min-w-8 duration-200 ease-linear"
+              onClick={() => navigate('/create/newproject')}
+              tooltip="Create Project"
+              className="bg-primary  text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground active:bg-primary/90 active:text-primary-foreground min-w-8 duration-200 ease-linear group-active/createbtn:bg-primary/90 group-active/createbtn:scale-95"
             >
-              <IconCirclePlusFilled />
-              <span>Create Project</span>
+              <span className="w-full text-center ">Create Project</span>
             </SidebarMenuButton>
             <Button
               size="icon"
-              className="size-8 group-data-[collapsible=icon]:opacity-0"
+              className="size-8 group-data-[collapsible=icon]:opacity-0 duration-200 ease-linear group-active/createbtn:scale-95 group-active/createbtn:bg-accent"
               variant="outline"
+              onClick={() => navigate('/create/newproject')}
             >
-              <IconMail />
-              <span className="sr-only">Inbox</span>
+              <IconPlus className="size-4" />
+              <span className="sr-only">Create Project</span>
             </Button>
           </SidebarMenuItem>
         </SidebarMenu>

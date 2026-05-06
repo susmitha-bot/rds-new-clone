@@ -42,12 +42,14 @@ export function NavUser({
   const { isMobile } = useSidebar()
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
-  const userPermissions = useAppSelector((s) => s.auth.userPermissions)
+  const permissions = useAppSelector((s) => s.auth.permissions)
 
   const isStaff = localStorage.getItem("access_control") === "staff"
 
-  const SETTINGS_PERMISSIONS = ["can list approval config", "can list role", "can list currency"]
-  const hasAnySettingsAccess = SETTINGS_PERMISSIONS.some((p) => userPermissions[p] === true)
+  const hasAnySettingsAccess =
+    permissions?.["Role_Management"]?.["can_view_role_and_permission"] === true ||
+    permissions?.["Currency_Management"]?.["can_view_currency"] === true ||
+    permissions?.["Purchase_Order_Management"]?.["can_view_purchase_order"] === true
 
   const handleLogout = () => {
     dispatch(logout())

@@ -929,7 +929,7 @@ const InvoiceDashboard = () => {
         const inv = row.original
         return (
           <div className="flex items-center justify-end gap-1">
-            <PermissionGate permission="can record invoice payment">
+            <PermissionGate module="Invoice_Management" permissionKey="can_change_invoice">
               <Button
                 variant="ghost"
                 size="sm"
@@ -1022,7 +1022,7 @@ const InvoiceDashboard = () => {
           const inv = row.original
           return (
             <div className="flex items-center justify-end gap-1">
-              <PermissionGate permission="can record invoice payment">
+              <PermissionGate module="Invoice_Management" permissionKey="can_change_invoice">
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1391,13 +1391,13 @@ const InvoiceDashboard = () => {
             {!isSelectingInvoices && (
               <div className="flex gap-3">
                 {activeTab === "received" ? (
-                  <PermissionGate permission="can create received invoice">
+                  <PermissionGate module="Invoice_Management" permissionKey="can_change_invoice">
                     <Button onClick={openUploadModal} className="bg-slate-900 text-white font-bold text-xs shadow-sm">
                       <Upload className="h-4 w-4 mr-2" /> Upload Invoice
                     </Button>
                   </PermissionGate>
                 ) : activeTab === "rds-to-rds" ? (
-                  <PermissionGate permission="can create rds to rds invoice">
+                  <PermissionGate module="Invoice_Management" permissionKey="can_change_invoice">
                     <Button
                       variant="outline"
                       onClick={() => { setIsSelectingInvoices(true); setActiveTab("indian-invoices") }}
@@ -1407,7 +1407,7 @@ const InvoiceDashboard = () => {
                     </Button>
                   </PermissionGate>
                 ) : (
-                  <PermissionGate permission="can create invoice">
+                  <PermissionGate module="Invoice_Management" permissionKey="can_change_invoice">
                     <Button variant="outline" onClick={openCreateDialog} className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm">
                       <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create Invoice
                     </Button>

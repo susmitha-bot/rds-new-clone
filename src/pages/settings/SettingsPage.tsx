@@ -15,7 +15,8 @@ const SETTINGS_SECTIONS = [
                 title: "PO Approval",
                 description: "Configure multi-stage approval workflows for purchase orders.",
                 href: "/settings/po-approval",
-                permission: "can list approval config",
+                module: "Purchase_Order_Management",
+                permissionKey: "can_view_purchase_order",
             },
         ],
     },
@@ -27,7 +28,8 @@ const SETTINGS_SECTIONS = [
                 title: "Roles & Permissions",
                 description: "Manage user roles and control access across the system.",
                 href: "/role",
-                permission: "can list role",
+                module: "Role_Management",
+                permissionKey: "can_view_role_and_permission",
             },
         ],
     },
@@ -39,7 +41,8 @@ const SETTINGS_SECTIONS = [
                 title: "Currency Settings",
                 description: "Set default currency and manage exchange rate preferences.",
                 href: "/currency-settings",
-                permission: "can list currency",
+                module: "Currency_Management",
+                permissionKey: "can_view_currency",
             },
         ],
     },
@@ -47,8 +50,8 @@ const SETTINGS_SECTIONS = [
 
 export default function SettingsPage() {
     const navigate = useNavigate()
-    const userPermissions = useAppSelector((s) => s.auth.userPermissions)
-    const canAccess = (perm: string) => userPermissions[perm] === true
+    const permissions = useAppSelector((s) => s.auth.permissions)
+    const canAccess = (module: string, key: string) => permissions?.[module]?.[key] === true
 
     return (
         <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
@@ -79,7 +82,7 @@ export default function SettingsPage() {
                             <div className="flex flex-col gap-1.5">
                                 {section.items.map((item) => {
                                     const Icon = item.icon
-                                    const allowed = canAccess(item.permission)
+                                    const allowed = canAccess(item.module, item.permissionKey)
                                     return (
                                         <button
                                             key={item.href}

@@ -310,6 +310,28 @@ export default function RolePermissionPage() {
       toast.error(`"${permName}" is required for the app to function and cannot be disabled.`);
       return;
     }
+
+    // When disabling a "view" permission, cascade-disable related "change" permissions in the same module.
+    // Skip cascade for "view assigned" permissions — they are not paired with change access.
+    if (currentIsEnabled && permName.toLowerCase().includes("view") && !permName.toLowerCase().includes("assign")) {
+      const currentPerm = apiPermissions.find(p => p.id === assignmentId);
+      if (currentPerm) {
+        const relatedChangePerms = apiPermissions.filter(
+          p => p.moduleName === currentPerm.moduleName &&
+               p.name.toLowerCase().includes("change") &&
+               p.isEnabled
+        );
+        relatedChangePerms.forEach(p => {
+          dispatch(togglePermission({
+            assignmentId: p.id,
+            permissionId: p.permissionId,
+            roleId: Number(selectedRole.id),
+            currentIsEnabled: true,
+          }));
+        });
+      }
+    }
+
     dispatch(togglePermission({ assignmentId, permissionId, roleId: Number(selectedRole.id), currentIsEnabled }))
       .unwrap()
       .then((res) => {
