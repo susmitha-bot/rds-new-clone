@@ -67,6 +67,7 @@ export interface Scope {
   variation: number;
   pm_visibility: number;
   visible_amount: number;
+  total_progress_percentage: number;
   description?: string;
   start_date?: string;
   end_date?: string;

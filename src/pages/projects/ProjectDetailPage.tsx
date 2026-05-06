@@ -521,9 +521,9 @@ const AssigneesCard = React.memo(({ onAddClick, projectId }: AssigneesCardProps)
 
 const statusConfig = {
   "in progress": { container: "bg-emerald-50 text-emerald-600", dot: "bg-emerald-400", label: "In Progress" },
-  "completed":   { container: "bg-blue-50 text-blue-600",       dot: "bg-blue-400",     label: "Completed"   },
-  "need review": { container: "bg-amber-50 text-amber-600",     dot: "bg-amber-400",    label: "Need Review" },
-  "on hold":     { container: "bg-slate-100 text-slate-600",    dot: "bg-slate-400",    label: "On Hold"     },
+  "completed": { container: "bg-blue-50 text-blue-600", dot: "bg-blue-400", label: "Completed" },
+  "need review": { container: "bg-amber-50 text-amber-600", dot: "bg-amber-400", label: "Need Review" },
+  "on hold": { container: "bg-slate-100 text-slate-600", dot: "bg-slate-400", label: "On Hold" },
 }
 
 const ProjectDetails = () => {
@@ -597,7 +597,7 @@ const ProjectDetails = () => {
     variationAmount: s.variation ?? 0,
     dueDate: s.end_date || "",
     priority: "Medium" as const,
-    progress: s.pm_visibility ?? 0,
+    total_progress_percentage: s.total_progress_percentage ?? 0,
     type: s.scope_type || "N/A",
   })), [scopes])
 
@@ -651,7 +651,7 @@ const ProjectDetails = () => {
     assigneeStrength: projectDetail.projectAssignees?.length || 0,
     shortCode: projectDetail.projectShortWord,
     image: projectDetail.projectImage && projectDetail.projectImage !== 'erp.png' ? projectDetail.projectImage : null,
-    progress: projectDetail.visibilityPercentage || 0,
+    progress: projectDetail.projectProgress || 0,
     priority: projectDetail.priority,
     status: projectDetail.status,
     totalBudget: projectDetail.contractAmount

@@ -153,7 +153,7 @@ const ScopeDetailpage = () => {
       : "N/A",
     description: (selectedScope?.description as string) ?? "",
     allowedFund: (selectedScope?.initial_fund as number) ?? 0,
-    progress: (selectedScope?.progress as number) ?? 0,
+    progress: (selectedScope?.total_progress_percentage as number) ?? 0,
   }
 
   const sheetDetails = sheets.length > 0
@@ -415,7 +415,7 @@ const ScopeDetailpage = () => {
               <div className="mt-6 space-y-2">
                 <div className="flex justify-between items-end">
                   <span className="text-[10px] font-black uppercase text-slate-400">Scope Progress</span>
-                  <span className="text-sm font-bold text-teal-700">{scope.progress}%</span>
+                  <span className="text-sm font-bold text-teal-700">{Number(scope.progress.toFixed(1))}%</span>
                 </div>
                 <Progress value={scope.progress} className="h-1.5" />
               </div>
@@ -1578,7 +1578,7 @@ const ScopeDetailpage = () => {
                           <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 text-xl">%</span>
                         </div>
                         <p className="text-[11px] text-slate-400">
-                          Current project status is <b>{scope.progress}%</b>
+                          Current project status is <b>{Number(scope.progress.toFixed(1))}%</b>
                         </p>
                       </div>
 
@@ -1586,7 +1586,7 @@ const ScopeDetailpage = () => {
                       <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 space-y-4">
                         <div className="flex justify-between items-center">
                           <span className="text-sm text-slate-500">New Total Progress</span>
-                          <span className="text-sm font-bold text-slate-900">{projectedTotalProgress}%</span>
+                          <span className="text-sm font-bold text-slate-900">{Number(projectedTotalProgress.toFixed(1))}%</span>
                         </div>
                         <Separator className="bg-slate-200/60" />
                         <div className="flex justify-between items-center">

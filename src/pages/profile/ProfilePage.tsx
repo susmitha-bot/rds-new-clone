@@ -179,7 +179,7 @@ export default function ProfilePage() {
         }
         setIsUpdatingPassword(true)
         try {
-            await api.postEvents(`/api/v1/users/${userId}/update-password`, {
+            await api.patchEvent(`/api/v1/users/${userId}/update-password`, {
                 old_password: passwordForm.oldPassword,
                 new_password: passwordForm.newPassword,
                 confirm_password: passwordForm.confirmPassword,

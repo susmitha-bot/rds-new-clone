@@ -216,9 +216,9 @@ export default function ScopeStatusPanel({
             <div className="col-span-2 justify-center">
               <div className="flex items-center gap-2">
                 <div className="flex-1 h-1 bg-slate-100 rounded-full overflow-hidden">
-                  <div className="h-full bg-teal-500 rounded-full transition-all" style={{ width: `${t.progress || 0}%` }} />
+                  <div className="h-full bg-teal-500 rounded-full transition-all" style={{ width: `${t.total_progress_percentage || 0}%` }} />
                 </div>
-                <span className="text-[10px] font-bold text-slate-500">{t.progress || 0}%</span>
+                <span className="text-[10px] font-bold text-slate-500">{Number((t.total_progress_percentage || 0).toFixed(1))}%</span>
               </div>
             </div>
 
