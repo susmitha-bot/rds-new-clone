@@ -44,12 +44,12 @@ import { fetchScopes } from "@/store/slices/scopeSlice"
 import ProjectAnalyticsWidget from "@/components/projects/project-analytics-widget"
 import ProjectStatusPanel from "@/components/ui/project-status-panel"
 import ProjectFinancialOverview from "@/components/projects/ProjectFinancialOverview"
-// import InvoiceTable from "@/components/invoices/InvoiceTable"
+import InvoiceTable from "@/components/invoices/InvoiceTable"
 
 const MemoizedProjectAnalyticsWidget = React.memo(ProjectAnalyticsWidget)
 const MemoizedProjectStatusPanel = React.memo(ProjectStatusPanel)
 const MemoizedProjectFinancialOverview = React.memo(ProjectFinancialOverview)
-// const MemoizedInvoiceTable = React.memo(InvoiceTable)
+const MemoizedInvoiceTable = React.memo(InvoiceTable)
 
 import AddAssigneeModal from "@/components/projects/AddAssigneeModal"
 import type { ProjectAssignee } from "@/types/project"
@@ -1120,10 +1120,10 @@ const ProjectDetails = () => {
               </div>
             </div> */}
               {/* </section> */}
-              {/* {
-                admin &&
-                <MemoizedInvoiceTable />
-              } */}
+              {
+                admin && id &&
+                <MemoizedInvoiceTable projectId={id} />
+              }
 
               <MemoizedProjectStatusPanel tasks={scopeTasks} admin={admin} projectId={id} projectAssignees={projectDetail?.projectAssignees ?? []} />
               {/* <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">

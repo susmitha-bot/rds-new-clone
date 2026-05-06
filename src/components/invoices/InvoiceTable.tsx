@@ -1,146 +1,114 @@
 "use client"
 
-import { useState, useRef, useEffect } from "react"
-import { Download, FileDown, Edit2, Check, Filter, MoreVertical } from "lucide-react"
+import { useState, useRef, useEffect, useMemo } from "react"
+import { Download, Edit2, Check, Filter, MoreVertical, ChevronLeft, ChevronRight, Loader2 } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Button } from "@/components/ui/button"
 import { useNavigate } from "react-router-dom"
-
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { fetchIssuedInvoices } from "@/store/slices/invoiceSlice"
+import { updateProjectFinancials } from "@/store/slices/projectSlice"
+import { toast } from "sonner"
 
 // --- Types ---
 
 type InvoiceStatus =
   | "Paid"
-  | "Pending"
-  | "Overdue"
-  | "Approved"
+  | "Issued"
   | "Partially Paid"
+  | "Approved"
+  | "Overdue"
+  | "Pending"
 
 interface Invoice {
   id: string
-  invoiceNo: string
-  claimPeriod: string
-  invoiceDate: string
-  dueDate: string
+  projectId: number
   claimedAmount: number
   receivedAmount: number
-  deductionAmount: number
-  deductionPercentAtCreation: number
+  deductionAmount: number | null
+  deductionPercentage: number | null
+  status: string
+  issueDate: string
+  dueDate: string
+  currency?: {
+    symbol: string
+    code: string
+  }
 }
 
-// --- Data ---
-
-const invoicesData: Invoice[] = [
-  {
-    id: "1",
-    invoiceNo: "INV-2024-003",
-    claimPeriod: "Project Start",
-    invoiceDate: "2024-04-01",
-    dueDate: "2024-04-10",
-    claimedAmount: 150000,
-    receivedAmount: 150000,
-    deductionAmount: 0,
-    deductionPercentAtCreation: 0,
-  },
-  {
-    id: "2",
-    invoiceNo: "INV-2024-002",
-    claimPeriod: "Jun 2024",
-    invoiceDate: "2024-06-02",
-    dueDate: "2024-06-25",
-    claimedAmount: 80000,
-    receivedAmount: 40000,
-    deductionAmount: 20000,
-    deductionPercentAtCreation: 25,
-  },
-  {
-    id: "3",
-    invoiceNo: "INV-2024-001",
-    claimPeriod: "May 2024",
-    invoiceDate: "2024-05-01",
-    dueDate: "2024-05-20",
-    claimedAmount: 125000,
-    receivedAmount: 75000,
-    deductionAmount: 50000,
-    deductionPercentAtCreation: 40,
-  },
-  {
-    id: "4",
-    invoiceNo: "INV-2024-004",
-    claimPeriod: "Jul 2024",
-    invoiceDate: "2024-07-01",
-    dueDate: "2026-12-31",
-    claimedAmount: 90000,
-    receivedAmount: 0,
-    deductionAmount: 9000,
-    deductionPercentAtCreation: 10,
-  },
-  {
-    id: "5",
-    invoiceNo: "INV-2024-005",
-    claimPeriod: "Aug 2024",
-    invoiceDate: "2024-08-01",
-    dueDate: "2024-08-15",
-    claimedAmount: 110000,
-    receivedAmount: 0,
-    deductionAmount: 11000,
-    deductionPercentAtCreation: 10,
-  },
-]
+interface InvoiceTableProps {
+  projectId: string | number
+}
 
 // --- Utilities ---
 
-const fmt = (val: number) =>
-  new Intl.NumberFormat("en-AU", {
-    style: "currency",
-    currency: "AUD",
-    maximumFractionDigits: 0,
-  }).format(val)
-
-const getStatus = (invoice: Invoice): InvoiceStatus => {
-  const outstanding =
-    invoice.claimedAmount - invoice.receivedAmount - invoice.deductionAmount
-
-  const today = new Date()
-  const due = new Date(invoice.dueDate)
-
-  if (outstanding === 0) return "Paid"
-  if (invoice.receivedAmount > 0 && outstanding > 0) return "Partially Paid"
-  if (today > due) return "Overdue"
+const getStatusLabel = (status: string): InvoiceStatus => {
+  if (status === "Paid") return "Paid"
+  if (status === "Issued") return "Issued"
+  if (status === "Partially Paid") return "Partially Paid"
   return "Pending"
 }
 
 // --- Components ---
 
-const StatusBadge = ({ status }: { status: InvoiceStatus }) => {
+const StatusBadge = ({ status }: { status: string }) => {
+  const label = getStatusLabel(status)
   const styles: Record<InvoiceStatus, string> = {
     Paid: "bg-emerald-50 text-emerald-500 font-medium border-emerald-200 rounded-xl",
     "Partially Paid": "bg-blue-50 text-blue-500 font-medium border-blue-200 rounded-xl",
-    Pending: "bg-blue-50 text-blue-500 border-blue-200 font-medium rounded-xl",
+    Issued: "bg-blue-50 text-blue-500 border-blue-200 font-medium rounded-xl",
+    Pending: "bg-slate-50 text-slate-500 border-slate-200 font-medium rounded-xl",
     Overdue: "bg-rose-50 text-rose-500 border-rose-200 font-medium rounded-xl",
-    Approved: "bg-blue-50 text-blue-500 border-blue-200 font-medium rounded-xl",
+    Approved: "bg-teal-50 text-teal-500 border-teal-200 font-medium rounded-xl",
   }
 
   return (
     <div
-      className={`inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold border uppercase tracking-wide ${styles[status]}`}
+      className={`inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold border uppercase tracking-wide ${styles[label] || styles.Pending}`}
     >
       {status}
     </div>
   )
 }
 
-export default function GrayscaleInvoiceTable() {
+export default function GrayscaleInvoiceTable({ projectId }: InvoiceTableProps) {
   const navigate = useNavigate()
-  const [advanceAmount, setAdvanceAmount] = useState<number>(150000)
-  const [currentDeductionPercent, setCurrentDeductionPercent] = useState<number>(10)
+  const dispatch = useAppDispatch()
+  
+  // Redux State
+  const { issuedInvoices: rawIssuedInvoices, issuedLoading, issuedMeta } = useAppSelector((state) => state.invoice)
+  const issuedInvoices = rawIssuedInvoices as Invoice[]
+  const { project } = useAppSelector((state) => state.project)
+  
+  // Local State
+  const [advanceAmount, setAdvanceAmount] = useState<number>(0)
+  const [currentDeductionPercent, setCurrentDeductionPercent] = useState<number>(0)
   const [editing, setEditing] = useState(false)
+  const [isUpdating, setIsUpdating] = useState(false)
 
-  // Filter State
-  const [selectedStatuses, setSelectedStatuses] = useState<InvoiceStatus[]>([])
+  // Filter & Pagination State
+  const [selectedStatus, setSelectedStatus] = useState<string>("")
   const [isFilterOpen, setIsFilterOpen] = useState(false)
-  const [isMenuOpen, setIsMenuOpen] = useState(false) // State for the More menu
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
   const filterRef = useRef<HTMLDivElement>(null)
+
+  // Initialize financial values from project
+  useEffect(() => {
+    if (project) {
+      setAdvanceAmount(project.advanceAmount || 0)
+      setCurrentDeductionPercent(project.deductionPercentage || 0)
+    }
+  }, [project])
+
+  // Fetch Invoices
+  useEffect(() => {
+    dispatch(fetchIssuedInvoices({ 
+      projectId, 
+      page: issuedMeta.page, 
+      limit: 10,
+      status: selectedStatus 
+    }))
+  }, [dispatch, projectId, issuedMeta.page, selectedStatus])
 
   // Close filter on click outside
   useEffect(() => {
@@ -153,48 +121,55 @@ export default function GrayscaleInvoiceTable() {
     return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [])
 
-  // Filter Logic
-  const toggleStatus = (status: InvoiceStatus) => {
-    setSelectedStatuses((prev) =>
-      prev.includes(status)
-        ? prev.filter((s) => s !== status)
-        : [...prev, status]
-    )
+  const handleSaveFinancials = async () => {
+    setIsUpdating(true)
+    try {
+      await dispatch(updateProjectFinancials({
+        projectId,
+        payload: {
+          advanceAmount: advanceAmount,
+          deductionPercentage: currentDeductionPercent
+        }
+      })).unwrap()
+      toast.success("Project financials updated successfully")
+      setEditing(false)
+    } catch (err: any) {
+      toast.error(err || "Failed to update financials")
+    } finally {
+      setIsUpdating(false)
+    }
   }
 
-  const filteredData = invoicesData.filter((inv) => {
-    if (selectedStatuses.length === 0) return true
-    return selectedStatuses.includes(getStatus(inv))
-  })
+  const fmt = (val: number) => {
+    const symbol = issuedInvoices?.[0]?.currency?.symbol || "$"
+    return new Intl.NumberFormat("en-AU", {
+      style: "currency",
+      currency: issuedInvoices?.[0]?.currency?.code || "AUD",
+      maximumFractionDigits: 0,
+    }).format(val).replace(/^[A-Z$]+/, symbol)
+  }
 
-  // Totals Calculations
-  const totalRecovered = invoicesData.reduce(
-    (sum, inv) => sum + inv.deductionAmount,
-    0
-  )
+  // Totals Calculations based on all invoices (mocking for now as we don't have all-time totals in meta)
+  // In real app, these should come from the project object or a summary API
+  const advanceRemaining = useMemo(() => {
+    return Math.max(advanceAmount, 0) // Backend handles deduction from advance on payment
+  }, [advanceAmount])
 
-  const advanceRemaining = Math.max(advanceAmount - totalRecovered, 0)
+  const totalReceived = useMemo(() => {
+    return issuedInvoices.reduce((sum, inv) => sum + (inv.receivedAmount || 0), 0)
+  }, [issuedInvoices])
 
-  const totalReceived = invoicesData.reduce(
-    (sum, inv) => sum + inv.receivedAmount,
-    0
-  )
+  const totalOutstanding = useMemo(() => {
+    return issuedInvoices.reduce((sum, inv) => {
+      const net = (inv.claimedAmount || 0) - (inv.deductionAmount || 0)
+      return sum + Math.max(net - (inv.receivedAmount || 0), 0)
+    }, 0)
+  }, [issuedInvoices])
 
-  const totalOutstanding = invoicesData.reduce((sum, inv) => {
-    const netReceivable = inv.claimedAmount - inv.deductionAmount
-    const outstanding = Math.max(netReceivable - inv.receivedAmount, 0)
-    return sum + outstanding
-  }, 0)
-
-  const availableStatuses: InvoiceStatus[] = [
-    "Paid",
-    "Partially Paid",
-    "Pending",
-    "Overdue",
-  ]
+  const statuses = ["Issued", "Paid", "Partially Paid"]
 
   return (
-    <div className="w-full bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div className="w-full bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mb-6">
       {/* Header */}
       <div className="px-6 py-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -206,44 +181,58 @@ export default function GrayscaleInvoiceTable() {
           </p>
         </div>
         <div>
-          {
-            editing ? (
-              <Button size={'sm'} onClick={() => setEditing(false)}>
+          {editing ? (
+            <div className="flex gap-2">
+              <Button 
+                size="sm" 
+                variant="outline" 
+                onClick={() => {
+                  setEditing(false)
+                  if (project) {
+                    setAdvanceAmount(project.advanceAmount || 0)
+                    setCurrentDeductionPercent(project.deductionPercentage || 0)
+                  }
+                }}
+                disabled={isUpdating}
+              >
+                Cancel
+              </Button>
+              <Button size="sm" onClick={handleSaveFinancials} disabled={isUpdating}>
+                {isUpdating ? <Loader2 size={14} className="animate-spin mr-1" /> : null}
                 Save
               </Button>
-            ) : (
-
-              <Popover open={isMenuOpen} onOpenChange={setIsMenuOpen}>
-                <PopoverTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:bg-slate-100 rounded-full">
-                    <MoreVertical size={18} />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-44 p-1">
-                  <button
-                    onClick={() => {
-                      setEditing(true)
-                      setIsMenuOpen(false)
-                    }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 rounded-md transition-colors"
-                  >
-                    <Edit2 size={14} className="text-slate-400" />
-                    Edit Advance
-                  </button>
-                </PopoverContent>
-              </Popover>
-            )
-          }
+            </div>
+          ) : (
+            <Popover open={isMenuOpen} onOpenChange={setIsMenuOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-500 hover:bg-slate-100 rounded-full">
+                  <MoreVertical size={18} />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-44 p-1">
+                <button
+                  onClick={() => {
+                    setEditing(true)
+                    setIsMenuOpen(false)
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 rounded-md transition-colors"
+                >
+                  <Edit2 size={14} className="text-slate-400" />
+                  Edit Financials
+                </button>
+              </PopoverContent>
+            </Popover>
+          )}
         </div>
       </div>
 
       {/* Controls Bar */}
       <div className="px-6 pb-4 border-b border-slate-100 flex flex-col lg:flex-row justify-between gap-6 lg:items-center">
-
+        
         {/* Left Side Buttons */}
         <div className="flex items-center gap-3">
           <button className="flex items-center gap-2 bg-white border border-slate-200 text-slate-600 px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-50 transition-colors shadow-sm">
-            <FileDown size={14} />
+            <Download size={14} />
             Download All
           </button>
 
@@ -251,7 +240,7 @@ export default function GrayscaleInvoiceTable() {
           <div className="relative" ref={filterRef}>
             <button
               onClick={() => setIsFilterOpen(!isFilterOpen)}
-              className={`flex items-center justify-center h-[30px] w-[30px] rounded border transition-all ${isFilterOpen || selectedStatuses.length > 0
+              className={`flex items-center justify-center h-[30px] w-[30px] rounded border transition-all ${isFilterOpen || selectedStatus
                 ? "bg-slate-100 border-slate-300 text-slate-900"
                 : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
                 }`}
@@ -259,26 +248,28 @@ export default function GrayscaleInvoiceTable() {
               <Filter size={14} />
             </button>
 
-            {/* Popover Content */}
             {isFilterOpen && (
               <div className="absolute top-full left-0 mt-2 w-48 bg-white border border-slate-200 rounded-lg shadow-xl z-50 p-2 animate-in fade-in zoom-in-95 duration-200">
                 <div className="px-2 py-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                   Filter by Status
                 </div>
                 <div className="space-y-1">
-                  {availableStatuses.map((status) => (
+                  {statuses.map((status) => (
                     <div
                       key={status}
-                      onClick={() => toggleStatus(status)}
+                      onClick={() => {
+                        setSelectedStatus(selectedStatus === status ? "" : status)
+                        setIsFilterOpen(false)
+                      }}
                       className="flex items-center gap-2 px-2 py-1.5 hover:bg-slate-50 rounded cursor-pointer group"
                     >
                       <div
-                        className={`w-3.5 h-3.5 rounded border flex items-center justify-center transition-colors ${selectedStatuses.includes(status)
+                        className={`w-3.5 h-3.5 rounded border flex items-center justify-center transition-colors ${selectedStatus === status
                           ? "bg-slate-900 border-slate-900"
                           : "border-slate-300 group-hover:border-slate-400"
                           }`}
                       >
-                        {selectedStatuses.includes(status) && (
+                        {selectedStatus === status && (
                           <Check size={10} className="text-white" />
                         )}
                       </div>
@@ -288,10 +279,10 @@ export default function GrayscaleInvoiceTable() {
                     </div>
                   ))}
                 </div>
-                {selectedStatuses.length > 0 && (
+                {selectedStatus && (
                   <button
                     onClick={() => {
-                      setSelectedStatuses([])
+                      setSelectedStatus("")
                       setIsFilterOpen(false)
                     }}
                     className="w-full mt-2 pt-2 border-t border-slate-100 text-[10px] text-slate-500 hover:text-slate-900 text-center font-medium"
@@ -344,22 +335,22 @@ export default function GrayscaleInvoiceTable() {
                   {currentDeductionPercent}%
                 </p>
               )}
-              <p className="text-[9px] text-slate-400 mt-1">
-                Applies to new invoices
-              </p>
             </div>
           </div>
-
-
         </div>
       </div>
 
       {/* Table */}
-      <div className="overflow-x-auto min-h-[300px]">
+      <div className="overflow-x-auto min-h-[300px] relative">
+        {issuedLoading && (
+          <div className="absolute inset-0 bg-white/50 backdrop-blur-[1px] z-10 flex items-center justify-center">
+            <Loader2 className="animate-spin text-slate-400" size={32} />
+          </div>
+        )}
         <table className="w-full text-left border-collapse min-w-[800px]">
           <thead>
             <tr className="bg-slate-50 border-b border-slate-100 text-[10px] font-black uppercase text-slate-500 tracking-widest">
-              <th className="px-6 py-4">Invoice</th>
+              <th className="px-6 py-4">Invoice ID</th>
               <th className="px-4 py-4 text-center">Status</th>
               <th className="px-4 py-4">Claimed</th>
               <th className="px-4 py-4">Deduction</th>
@@ -371,11 +362,10 @@ export default function GrayscaleInvoiceTable() {
           </thead>
 
           <tbody className="divide-y divide-slate-100">
-            {filteredData.length > 0 ? (
-              filteredData.map((inv) => {
-                const netReceivable = inv.claimedAmount - inv.deductionAmount
-                const outstanding = Math.max(netReceivable - inv.receivedAmount, 0)
-                const status = getStatus(inv)
+            {issuedInvoices.length > 0 ? (
+              issuedInvoices.map((inv) => {
+                const netReceivable = (inv.claimedAmount || 0) - (inv.deductionAmount || 0)
+                const outstanding = Math.max(netReceivable - (inv.receivedAmount || 0), 0)
 
                 return (
                   <tr
@@ -388,19 +378,19 @@ export default function GrayscaleInvoiceTable() {
                           className="text-xs font-bold text-slate-900 cursor-pointer hover:text-teal-600 hover:underline"
                           onClick={() => navigate(`/invoice/${inv.id}`)}
                         >
-                          {inv.invoiceNo}
+                          {inv.id}
                         </span>
                         <span className="text-[10px] text-slate-400">
-                          {inv.claimPeriod}
+                          Issued: {new Date(inv.issueDate).toLocaleDateString()}
                         </span>
-                        <span className="text-[10px] text-slate-400">
-                          Due: {inv.dueDate}
+                        <span className="text-[10px] text-slate-400 font-medium">
+                          Due: {new Date(inv.dueDate).toLocaleDateString()}
                         </span>
                       </div>
                     </td>
 
                     <td className="px-4 py-4 text-center">
-                      <StatusBadge status={status} />
+                      <StatusBadge status={inv.status} />
                     </td>
 
                     <td className="px-4 py-4 text-xs font-bold text-slate-900">
@@ -408,9 +398,9 @@ export default function GrayscaleInvoiceTable() {
                     </td>
 
                     <td className="px-4 py-4 text-xs font-semibold text-slate-600">
-                      {inv.deductionAmount > 0
-                        ? `${fmt(inv.deductionAmount)} (${inv.deductionPercentAtCreation}%)`
-                        : "—"}
+                      {inv.deductionAmount && inv.deductionAmount > 0
+                        ? `${fmt(inv.deductionAmount)} (${inv.deductionPercentage}%)`
+                        : "N/A"}
                     </td>
 
                     <td className="px-4 py-4 text-xs font-bold text-slate-900">
@@ -418,7 +408,7 @@ export default function GrayscaleInvoiceTable() {
                     </td>
 
                     <td className="px-4 py-4 text-xs font-semibold text-slate-600">
-                      {fmt(inv.receivedAmount)}
+                      {fmt(inv.receivedAmount || 0)}
                     </td>
 
                     <td className="px-4 py-4 text-xs font-black text-slate-900 underline decoration-slate-200">
@@ -438,13 +428,7 @@ export default function GrayscaleInvoiceTable() {
                 <td colSpan={8} className="px-6 py-12 text-center text-slate-400">
                   <div className="flex flex-col items-center justify-center gap-2">
                     <Filter size={24} className="opacity-20" />
-                    <p className="text-xs font-medium">No invoices match the selected filter.</p>
-                    <button
-                      onClick={() => setSelectedStatuses([])}
-                      className="text-[10px] text-blue-500 hover:underline mt-1"
-                    >
-                      Clear Filters
-                    </button>
+                    <p className="text-xs font-medium">No invoices found.</p>
                   </div>
                 </td>
               </tr>
@@ -453,10 +437,10 @@ export default function GrayscaleInvoiceTable() {
         </table>
       </div>
 
-      {/* Footer Totals */}
-      <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div className="flex flex-wrap gap-8 sm:gap-10">
-          <div>
+      {/* Footer & Pagination */}
+      <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div className="flex items-center gap-8">
+           <div>
             <p className="text-[9px] uppercase font-black text-slate-400 tracking-widest">
               Total Received
             </p>
@@ -474,7 +458,7 @@ export default function GrayscaleInvoiceTable() {
             </p>
           </div>
           <div>
-            <p className="text-[10px] uppercase font-black text-slate-400 tracking-widest">
+            <p className="text-[9px] uppercase font-black text-slate-400 tracking-widest">
               Remaining Advance
             </p>
             <p className="text-sm font-black text-slate-900 underline decoration-slate-200">
@@ -483,9 +467,28 @@ export default function GrayscaleInvoiceTable() {
           </div>
         </div>
 
-        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-widest hidden sm:block">
-          End of Report
-        </div>
+        {/* Pagination Controls */}
+        {issuedMeta.total_pages > 1 && (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => dispatch(fetchIssuedInvoices({ projectId, page: issuedMeta.page - 1, limit: 10, status: selectedStatus }))}
+              disabled={issuedMeta.page === 1 || issuedLoading}
+              className="p-1.5 rounded border border-slate-200 bg-white text-slate-600 disabled:opacity-40 hover:bg-slate-50 transition-colors"
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="text-[11px] font-bold text-slate-600 px-2">
+              Page {issuedMeta.page} of {issuedMeta.total_pages}
+            </span>
+            <button
+              onClick={() => dispatch(fetchIssuedInvoices({ projectId, page: issuedMeta.page + 1, limit: 10, status: selectedStatus }))}
+              disabled={issuedMeta.page === issuedMeta.total_pages || issuedLoading}
+              className="p-1.5 rounded border border-slate-200 bg-white text-slate-600 disabled:opacity-40 hover:bg-slate-50 transition-colors"
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
