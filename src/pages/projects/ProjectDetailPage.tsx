@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
-import { useNavigate, useParams, useSearchParams } from "react-router-dom"
+import { useNavigate, useParams } from "react-router-dom"
 import {
   Calendar,
   Target,
@@ -22,6 +22,7 @@ import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { ProjectGauge } from "@/components/projects/project-gauge"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { useIsAdmin } from "@/hooks/use-permission"
 import {
   fetchProjectDetail,
   deleteAssignee,
@@ -543,8 +544,7 @@ const ProjectDetails = () => {
 
   const [isAddAssigneeModalOpen, setIsAddAssigneeModalOpen] = useState(false)
   const [showFullDesc, setShowFullDesc] = React.useState(false)
-  const [searchParams] = useSearchParams();
-  const admin = searchParams.get("admin") === "true";
+  const admin = useIsAdmin();
   const [_isFinancial, setIsFinancial] = useState(true)
   const [zoomLevel, setZoomLevel] = useState(1)
   const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false)

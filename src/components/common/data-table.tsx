@@ -507,7 +507,7 @@ function TableCellViewer({ item }: { item: ProjectMetric }) {
   const navigate = useNavigate()
 
   return (
-    <Button onClick={() => navigate(`/project/${item.id}?admin=true`)} variant="link" className="text-foreground w-fit px-0 text-left font-bold">
+    <Button onClick={() => navigate(`/project/${item.id}`)} variant="link" className="text-foreground w-fit px-0 text-left font-bold">
       {item.projectName}
     </Button>
   )
