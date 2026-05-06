@@ -52,38 +52,6 @@ export default function CustomerDetailPage() {
     fetchCustomerDetails()
   }, [])
 
-  const [invoices] = useState([
-    {
-      id: "1",
-      invoiceNo: "INV-2024-001",
-      projectName: "High Street Preston",
-      claimPeriod: "May 2024",
-      status: "Paid",
-      claimedFund: 125000,
-      receivedFund: 125000,
-      outstandingFund: 0
-    },
-    {
-      id: "2",
-      invoiceNo: "INV-2024-002",
-      projectName: "High Street Preston",
-      claimPeriod: "Jun 2024",
-      status: "Approved",
-      claimedFund: 85000,
-      receivedFund: 80000,
-      outstandingFund: 5000
-    },
-    {
-      id: "3",
-      invoiceNo: "INV-2024-003",
-      projectName: "City Center Substation",
-      claimPeriod: "Jul 2024",
-      status: "Overdue",
-      claimedFund: 45000,
-      receivedFund: 0,
-      outstandingFund: 45000
-    },
-  ])
 
   const [isContactModalOpen, setIsContactModalOpen] = useState(false)
   const [isContactEditModalOpen, setIsContactEditModalOpen] = useState(false)
@@ -365,7 +333,6 @@ const fmt = (val: number) => new Intl.NumberFormat('en-AU', { style: 'currency',
                       </TableRow>
                     ) : (
                       customerProjects.map((project: any) => {
-                        const pm = project.projectManagers?.[0] || project.projectManager;
                         const progress = project.projectProgress || 0;
                         return (
                           <TableRow 

@@ -1049,7 +1049,6 @@ const ScopeDetailpage = () => {
                       const date = claim.created_at ?? claim.date
                       const note = claim.note ?? claim.description ?? "—"
                       const addedPct = claim.progress_percentage ?? claim.addedProgress ?? 0
-                      const totalPct = claim.total_progress ?? claim.totalProgressSnapshot
                       const invoiceId = claim.invoice_id ?? claim.invoiceId
                       const status = claim.status
                       return (
