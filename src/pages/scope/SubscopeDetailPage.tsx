@@ -4,7 +4,7 @@ import React, { useState, useMemo, useEffect } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchScopeById, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus, submitProgressUpdate, fetchSubtaskProgressUpdates } from "@/store/slices/scopeSlice"
-import { fetchProjectDetail } from "@/store/slices/projectSlice"
+import { fetchProjectDetail, updateProgressUpdate, deleteProgressUpdate } from "@/store/slices/projectSlice"
 import { fetchSubscopeById, addSubscopeAssignees, removeSubscopeAssignees, fetchSubscopeSheets, deleteSubscopeSheet, updateSubscopeSheetStatus, fetchSubscopeSheetStatuses, addSubscopeSheetAssignees, removeSubscopeSheetAssignees } from "@/store/slices/subscopeSlice"
 import CreateSheetModal from "@/components/scope/CreateSheetModal"
 import EditSheetModal from "@/components/scope/EditSheetModal"
@@ -240,6 +240,7 @@ export default function SubscopeDetailPage() {
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false)
   const [isSubmittingUpdate, setIsSubmittingUpdate] = useState(false)
   const [updateData, setUpdateData] = useState({ sheetList: "", addedPercentage: 0 })
+  const [editingProgress, setEditingProgress] = useState<any>(null)
 
   const totalClaimed = useMemo(() => progressUpdates.reduce((sum, c) => sum + (c.claim_amount ?? c.amount ?? 0), 0), [progressUpdates])
 
@@ -280,21 +281,46 @@ export default function SubscopeDetailPage() {
 
     setIsSubmittingUpdate(true)
     try {
-      await dispatch(submitProgressUpdate({
-        projectId: projectId!,
-        subtaskId: subscopeId!,
-        progress: updateData.addedPercentage,
-        notes: updateData.sheetList,
-      })).unwrap()
-      toast.success("Progress update submitted successfully")
+      if (editingProgress) {
+        await dispatch(updateProgressUpdate({
+          id: editingProgress.id,
+          payload: {
+            progress_percentage: updateData.addedPercentage,
+            note: updateData.sheetList
+          }
+        })).unwrap()
+        toast.success("Progress update updated successfully")
+      } else {
+        await dispatch(submitProgressUpdate({
+          projectId: projectId!,
+          subtaskId: subscopeId!,
+          progress: updateData.addedPercentage,
+          notes: updateData.sheetList,
+        })).unwrap()
+        toast.success("Progress update submitted successfully")
+      }
       setUpdateData({ sheetList: "", addedPercentage: 0 })
+      setEditingProgress(null)
       setIsUpdateModalOpen(false)
       dispatch(fetchSubscopeById({ scopeId: scopeId!, subscopeId: subscopeId! }))
       dispatch(fetchSubtaskProgressUpdates({ scopeId: scopeId!, subtaskId: subscopeId!, page: progressPage, limit: progressLimit }))
     } catch (err: any) {
-      toast.error(err || "Failed to submit progress update")
+      toast.error(err || "Failed to process progress update")
     } finally {
       setIsSubmittingUpdate(false)
+    }
+  }
+
+  const handleDeleteProgress = async (id: number) => {
+    if (!window.confirm("Are you sure you want to delete this progress update? This will revert the subtask progress percentage.")) return
+
+    try {
+      await dispatch(deleteProgressUpdate(id)).unwrap()
+      toast.success("Progress update deleted")
+      dispatch(fetchSubscopeById({ scopeId: scopeId!, subscopeId: subscopeId! }))
+      dispatch(fetchSubtaskProgressUpdates({ scopeId: scopeId!, subtaskId: subscopeId!, page: progressPage, limit: progressLimit }))
+    } catch (err: any) {
+      toast.error(err || "Failed to delete progress update")
     }
   }
 
@@ -1057,7 +1083,11 @@ export default function SubscopeDetailPage() {
                   <p className="text-xs text-slate-500">Track incremental updates and sheet submissions</p>
                 </div>
                 <Button
-                  onClick={() => { setUpdateData({ sheetList: "", addedPercentage: 0 }); setIsUpdateModalOpen(true) }}
+                  onClick={() => {
+                    setEditingProgress(null);
+                    setUpdateData({ sheetList: "", addedPercentage: 0 });
+                    setIsUpdateModalOpen(true);
+                  }}
                   className="bg-slate-900 text-white font-bold text-xs uppercase tracking-wider h-9 shadow-lg shadow-slate-200 hover:bg-slate-800"
                 >
                   <Plus className="h-3.5 w-3.5 mr-2" /> Add Progress Update
@@ -1073,7 +1103,8 @@ export default function SubscopeDetailPage() {
                         <TableHead className="text-[10px] font-black uppercase text-slate-400">Sheets / Description</TableHead>
                         <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Added Progress</TableHead>
                         <TableHead className="text-[10px] font-black uppercase text-slate-400 w-37.5">Invoice ID</TableHead>
-                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-35 text-right">Status</TableHead>
+                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-35 text-center">Status</TableHead>
+                        <TableHead className="text-[10px] font-black uppercase text-slate-400 w-20 text-right">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1132,7 +1163,7 @@ export default function SubscopeDetailPage() {
                                 <span className="text-[11px] text-slate-400 italic pl-1">--</span>
                               )}
                             </TableCell>
-                            <TableCell className="flex justify-end">
+                            <TableCell className="text-center">
                               {status === "Invoice Cleared" ? (
                                 <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold uppercase text-teal-700 border border-teal-200">
                                   <CheckCircle2 className="h-3 w-3 text-teal-600" /> Invoice Cleared
@@ -1141,10 +1172,41 @@ export default function SubscopeDetailPage() {
                                 <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 border border-slate-200">
                                   <FileText className="h-3 w-3 text-blue-600" /> Invoiced
                                 </span>
+                              ) : status === "Partially Cleared" || status === "Invoice Partially Cleared" ? (
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase text-blue-700 border border-blue-200">
+                                  <Clock className="h-3 w-3 text-blue-600" /> Partially Cleared
+                                </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 border border-amber-100">
                                   <Clock className="h-3 w-3" /> Pending Finance
                                 </span>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {!claim.invoice_generated && (
+                                <div className="flex justify-end gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    className="h-7 w-7 p-0 text-slate-400 hover:text-slate-900"
+                                    onClick={() => {
+                                      setEditingProgress(claim);
+                                      setUpdateData({
+                                        sheetList: claim.note || "",
+                                        addedPercentage: claim.progress_percentage || 0
+                                      });
+                                      setIsUpdateModalOpen(true);
+                                    }}
+                                  >
+                                    <IconPencil className="h-3.5 w-3.5" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    className="h-7 w-7 p-0 text-red-400 hover:text-red-600"
+                                    onClick={() => handleDeleteProgress(claim.id)}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </div>
                               )}
                             </TableCell>
                           </TableRow>
@@ -1491,7 +1553,9 @@ export default function SubscopeDetailPage() {
               <DialogContent className="sm:max-w-200 p-0 border-none shadow-2xl">
                 <div className="p-8">
                   <DialogHeader className="mb-6">
-                    <DialogTitle className="text-2xl font-semibold text-slate-800">New Progress Update</DialogTitle>
+                    <DialogTitle className="text-2xl font-semibold text-slate-800">
+                      {editingProgress ? "Edit Progress Update" : "New Progress Update"}
+                    </DialogTitle>
                     <DialogDescription className="text-slate-500">
                       Update the project completion and list the deliverables for this period.
                     </DialogDescription>
@@ -1519,15 +1583,15 @@ export default function SubscopeDetailPage() {
                           <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 text-xl">%</span>
                         </div>
                         <p className="text-[11px] text-slate-400">
-                          Current project status is <b>{subscope.progress}%</b>
+                          Current subtask status is <b>{Number((subscope.progress - (editingProgress?.progress_percentage || 0)).toFixed(1))}%</b>
                         </p>
                       </div>
 
                       <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 space-y-4">
-                        <div className="flex justify-between items-center">
-                          <span className="text-sm text-slate-500">New Total Progress</span>
-                          <span className="text-sm font-bold text-slate-900">{projectedTotalProgress}%</span>
-                        </div>
+                         <div className="flex justify-between items-center">
+                           <span className="text-sm text-slate-500">New Total Progress</span>
+                           <span className="text-sm font-bold text-slate-900">{Number((subscope.progress - (editingProgress?.progress_percentage || 0) + (updateData.addedPercentage || 0)).toFixed(1))}%</span>
+                         </div>
                         <Separator className="bg-slate-200/60" />
                         <div className="flex justify-between items-center">
                           <span className="text-sm text-slate-500">Estimated Claim</span>
@@ -1571,18 +1635,18 @@ export default function SubscopeDetailPage() {
                     >
                       Cancel
                     </Button>
-                    <Button
-                      onClick={handleSubmitUpdate}
-                      disabled={!updateData.sheetList || updateData.addedPercentage <= 0 || projectedTotalProgress > 100 || isSubmittingUpdate}
-                      className="bg-slate-600 hover:bg-slate-700 text-white px-10 h-12 rounded-xl font-bold shadow-lg shadow-slate-100"
-                    >
-                      {isSubmittingUpdate ? (
-                        <span className="flex items-center gap-2">
-                          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white inline-block" />
-                          Submitting...
-                        </span>
-                      ) : "Submit Update"}
-                    </Button>
+                     <Button
+                       onClick={handleSubmitUpdate}
+                       disabled={!updateData.sheetList || updateData.addedPercentage <= 0 || (subscope.progress - (editingProgress?.progress_percentage || 0) + (updateData.addedPercentage || 0)) > 100 || isSubmittingUpdate}
+                       className="bg-slate-600 hover:bg-slate-700 text-white px-10 h-12 rounded-xl font-bold shadow-lg shadow-slate-100"
+                     >
+                       {isSubmittingUpdate ? (
+                         <span className="flex items-center gap-2">
+                           <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white inline-block" />
+                           Submitting...
+                         </span>
+                       ) : editingProgress ? "Update Progress" : "Submit Update"}
+                     </Button>
                   </div>
                 </div>
               </DialogContent>

@@ -206,6 +206,32 @@ export const updateProjectFinancials = createAsyncThunk(
   }
 );
 
+export const updateProgressUpdate = createAsyncThunk(
+  "project/updateProgress",
+  async ({ id, payload }: { id: number; payload: any }, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/project/progress/${id}`, payload);
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to update progress");
+    }
+  }
+);
+
+export const deleteProgressUpdate = createAsyncThunk(
+  "project/deleteProgress",
+  async (id: number, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.deleteEvents(`/api/v1/users/${userId}/project/progress/${id}`);
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to delete progress");
+    }
+  }
+);
+
 export const fetchIndustryTypes = createAsyncThunk(
   "project/fetchIndustryTypes",
   async (_, { rejectWithValue }) => {

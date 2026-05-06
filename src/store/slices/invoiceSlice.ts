@@ -114,11 +114,12 @@ const initialState: InvoiceState = {
 // GET /api/v1/users/{userId}/invoice
 export const fetchIssuedInvoices = createAsyncThunk(
   "invoice/fetchIssued",
-  async ({ page = 1, limit = 50, projectId, status }: { page?: number; limit?: number; projectId?: string | number; status?: string } = {}, { rejectWithValue }) => {
+  async ({ page = 1, limit = 50, projectId, customerId, status }: { page?: number; limit?: number; projectId?: string | number; customerId?: string | number; status?: string } = {}, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
       let url = `/api/v1/users/${userId}/invoice?page=${page}&limit=${limit}`;
       if (projectId) url += `&projectId=${projectId}`;
+      if (customerId) url += `&customerId=${customerId}`;
       if (status) url += `&status=${status}`;
       
       const response = await api.getEvents(url);
@@ -132,6 +133,20 @@ export const fetchIssuedInvoices = createAsyncThunk(
       };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to fetch issued invoices");
+    }
+  }
+);
+
+// GET /api/v1/users/{userId}/invoice/customer-summary/{customerId}
+export const fetchCustomerInvoiceSummary = createAsyncThunk(
+  "invoice/fetchSummary",
+  async (customerId: string | number, { rejectWithValue }) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.getEvents(`/api/v1/users/${userId}/invoice/customer-summary/${customerId}`);
+      return response.data?.data ?? response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to fetch invoice summary");
     }
   }
 );
