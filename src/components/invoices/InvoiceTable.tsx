@@ -400,7 +400,7 @@ export default function GrayscaleInvoiceTable({ projectId }: InvoiceTableProps) 
                     <td className="px-4 py-4 text-xs font-semibold text-slate-600">
                       {inv.deductionAmount && inv.deductionAmount > 0
                         ? `${fmt(inv.deductionAmount)} (${inv.deductionPercentage}%)`
-                        : "—"}
+                        : "N/A"}
                     </td>
 
                     <td className="px-4 py-4 text-xs font-bold text-slate-900">

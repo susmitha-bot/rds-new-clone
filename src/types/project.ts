@@ -72,4 +72,9 @@ export interface Project {
   customer?: {
     orgName: string;
   };
+  currency?: {
+    currencyCode: string;
+    currencyName?: string;
+    conversionRate?: string;
+  };
 }

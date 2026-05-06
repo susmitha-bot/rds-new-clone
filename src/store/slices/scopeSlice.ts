@@ -1,6 +1,18 @@
 import { api } from "@/services/EventService";
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 
+export interface SheetAssignee {
+  sheet_id: number;
+  employee_id: number;
+  employee: {
+    id: number;
+    name: string;
+    profilePic?: string;
+    role?: string;
+    employeeNo?: string;
+  };
+}
+
 export interface Sheet {
   id: string | number;
   sheet_name?: string;
@@ -12,6 +24,7 @@ export interface Sheet {
   target_submission_date?: string;
   actual_submission_date?: string;
   transmital_ref?: string;
+  assignees?: SheetAssignee[];
   [key: string]: unknown;
 }
 
@@ -436,8 +449,8 @@ export const addScopeSheetAssignees = createAsyncThunk(
     };
     const url = endpointMap[scopeType];
     try {
-      const response = await api.postEvents(url, { employee_ids });
-      return response.data;
+      await api.postEvents(url, { employee_ids });
+      return { sheetId, employeeId: employee_ids[0] };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to add sheet assignees");
     }
@@ -454,8 +467,8 @@ export const removeScopeSheetAssignees = createAsyncThunk(
     };
     const url = endpointMap[scopeType];
     try {
-      const response = await api.deleteEvents(url, { data: { employee_ids } });
-      return response.data;
+      await api.deleteEvents(url, { data: { employee_ids } });
+      return { sheetId, employeeId: employee_ids[0] };
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "Failed to remove sheet assignees");
     }
@@ -885,6 +898,27 @@ const scopeSlice = createSlice({
       .addCase(updateSheetStatus.pending, (state) => { state.loading = true; state.error = null; })
       .addCase(updateSheetStatus.fulfilled, (state) => { state.loading = false; })
       .addCase(updateSheetStatus.rejected, (state, action) => { state.loading = false; state.error = action.payload as string; })
+
+      .addCase(addScopeSheetAssignees.fulfilled, (state, action) => {
+        const { sheetId, employeeId } = action.payload as { sheetId: string | number; employeeId: number };
+        const sheet = state.sheets.find((s) => String(s.id) === String(sheetId));
+        if (!sheet) return;
+        if (!sheet.assignees) sheet.assignees = [];
+        const alreadyAssigned = sheet.assignees.some((a) => a.employee_id === employeeId);
+        if (!alreadyAssigned) {
+          sheet.assignees.push({ sheet_id: Number(sheetId), employee_id: employeeId, employee: { id: employeeId, name: "" } });
+        }
+      })
+      .addCase(removeScopeSheetAssignees.fulfilled, (state, action) => {
+        const { sheetId, employeeId } = action.payload as { sheetId: string | number; employeeId?: number };
+        const sheet = state.sheets.find((s) => String(s.id) === String(sheetId));
+        if (!sheet || !sheet.assignees) return;
+        if (employeeId !== undefined) {
+          sheet.assignees = sheet.assignees.filter((a) => a.employee_id !== employeeId);
+        } else {
+          sheet.assignees = [];
+        }
+      })
 
       .addCase(fetchScopeStatuses.pending, () => {})
       .addCase(fetchScopeStatuses.fulfilled, (state, action) => { state.scopeStatuses = action.payload; })
