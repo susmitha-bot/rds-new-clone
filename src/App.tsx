@@ -163,6 +163,7 @@ export function App() {
             <Route path="/project/:projectId/scope/:scopeId/subscope/:subscopeId" element={<SubscopeDetailPage />} />
             <Route path="/project/:projectId/scope/:scopeId" element={<ScopeDetailPage />} />
             <Route path="/project/:id/workdiary" element={<WorkDairyPage />} />
+            <Route path="/project/:id/scope/:scopeId/screenshots" element={<WorkDairyScreenshotsPage />} />
           </Route>
 
           {/* Team — has its own SidebarProvider so must stay outside SidebarLayout */}

@@ -1120,10 +1120,10 @@ const ProjectDetails = () => {
               </div>
             </div> */}
               {/* </section> */}
-              {
+              {/* {
                 admin &&
                 <MemoizedInvoiceTable />
-              }
+              } */}
 
               <MemoizedProjectStatusPanel tasks={scopeTasks} admin={admin} projectId={id} projectAssignees={projectDetail?.projectAssignees ?? []} />
               {/* <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
