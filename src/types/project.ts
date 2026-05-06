@@ -63,6 +63,8 @@ export interface Project {
   visibilityPercentage: number;
   visibileAmount: number;
   projectProgress: number;
+  advanceAmount: number;
+  deductionPercentage: number;
   projectManager: ProjectManager[];
   projectAssignees: ProjectAssignee[];
   startDate: string;

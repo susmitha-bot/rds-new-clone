@@ -114,10 +114,14 @@ const initialState: InvoiceState = {
 // GET /api/v1/users/{userId}/invoice
 export const fetchIssuedInvoices = createAsyncThunk(
   "invoice/fetchIssued",
-  async ({ page = 1, limit = 50 }: { page?: number; limit?: number } = {}, { rejectWithValue }) => {
+  async ({ page = 1, limit = 50, projectId, status }: { page?: number; limit?: number; projectId?: string | number; status?: string } = {}, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
-      const response = await api.getEvents(`/api/v1/users/${userId}/invoice?page=${page}&limit=${limit}`);
+      let url = `/api/v1/users/${userId}/invoice?page=${page}&limit=${limit}`;
+      if (projectId) url += `&projectId=${projectId}`;
+      if (status) url += `&status=${status}`;
+      
+      const response = await api.getEvents(url);
       const res = response.data?.response ?? response.data;
       return {
         data: res?.data ?? res?.invoices ?? (Array.isArray(res) ? res : []),

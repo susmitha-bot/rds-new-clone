@@ -1121,8 +1121,8 @@ const ProjectDetails = () => {
             </div> */}
               {/* </section> */}
               {
-                admin &&
-                <MemoizedInvoiceTable />
+                admin && id &&
+                <MemoizedInvoiceTable projectId={id} />
               }
 
               <MemoizedProjectStatusPanel tasks={scopeTasks} admin={admin} projectId={id} projectAssignees={projectDetail?.projectAssignees ?? []} />

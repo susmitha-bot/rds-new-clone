@@ -190,6 +190,22 @@ export const updateProjectStatus = createAsyncThunk(
   }
 );
 
+export const updateProjectFinancials = createAsyncThunk(
+  "project/updateFinancials",
+  async (
+    { projectId, payload }: { projectId: string | number; payload: { advanceAmount?: number; deductionPercentage?: number } },
+    { rejectWithValue }
+  ) => {
+    try {
+      const userId = localStorage.getItem("userId");
+      const response = await api.patchEvent(`/api/v1/users/${userId}/project/${projectId}/financials`, payload);
+      return response.data;
+    } catch (err: any) {
+      return rejectWithValue(err.response?.data?.error || "Failed to update project financials");
+    }
+  }
+);
+
 export const fetchIndustryTypes = createAsyncThunk(
   "project/fetchIndustryTypes",
   async (_, { rejectWithValue }) => {
@@ -351,6 +367,21 @@ const projectSlice = createSlice({
         }
       })
       .addCase(updateProjectStatus.rejected, (state, action) => {
+        state.error = action.payload as string;
+      })
+      // ── updateProjectFinancials ─────────────────────────────────────────────
+      .addCase(updateProjectFinancials.pending, (state) => {
+        state.error = null;
+        state.success = false;
+      })
+      .addCase(updateProjectFinancials.fulfilled, (state, action) => {
+        state.success = true;
+        if (state.project && action.payload?.data) {
+          state.project.advanceAmount = action.payload.data.advanceAmount;
+          state.project.deductionPercentage = action.payload.data.deductionPercentage;
+        }
+      })
+      .addCase(updateProjectFinancials.rejected, (state, action) => {
         state.error = action.payload as string;
       });
   },
