@@ -13,7 +13,7 @@ import { toast } from "sonner"
 import { buildInvoicePdf, downloadBlob } from "@/lib/poToPdf"
 import UaeInvoicePreview from "@/components/invoices/UaeInvoicePreview"
 import IndiaInvoicePreview from "@/components/invoices/IndiaInvoicePreview"
-import { formatCurrency, getCurrencySymbol } from "@/utils/currencyUtils"
+import { formatCurrency } from "@/utils/currencyUtils"
 
 // --- Types ---
 

@@ -15,7 +15,7 @@ import { fetchProjectDetail } from "@/store/slices/projectSlice"
 import { createInvoice, fetchNextInvoiceId, fetchProgressByProject } from "@/store/slices/invoiceSlice"
 import MonthlyInvoiceCalculation, { type InvoiceCalculationRow } from "@/components/invoices/MonthlyInvoiceCalculation"
 import { toast } from "sonner"
-import { getCurrencySymbol, formatCurrency } from "@/utils/currencyUtils"
+import { formatCurrency } from "@/utils/currencyUtils"
 
 interface InvoiceItem {
   id: number
@@ -248,7 +248,6 @@ const InvoiceCreatePage = () => {
   }))
 
   const total = items.reduce((s, i) => s + Number(i.amount), 0)
-  const sym = getCurrencySymbol(meta.currency)
 
   const handleSave = async () => {
     setAttempted(true)

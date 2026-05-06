@@ -544,7 +544,7 @@ export default function AnalyticsPage() {
                           <p className="text-[13px] font-medium text-slate-700 truncate max-w-[160px]">{vendor.name}</p>
                           <p className="text-[10px] text-slate-400">{vendor.pos ?? vendor.po_count ?? 0} POs</p>
                         </div>
-                        <span className="text-xs font-bold text-slate-600 tabular-nums">{fmt(vendorSpend.find((v: any) => (v.name ?? v.vendor_id) === vendor.name ?? vendor.vendor_id)?.spend ?? 0)}</span>
+                        <span className="text-xs font-bold text-slate-600 tabular-nums">{fmt(vendorSpend.find((v: any) => (v.name ?? v.vendor_id) === (vendor.name || vendor.vendor_id))?.spend ?? 0)}</span>
                       </div>
                       <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
                         <div
