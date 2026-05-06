@@ -1,28 +1,60 @@
-import { Navigate, Outlet } from "react-router-dom";
-import { usePermission, usePermissionsLoaded } from "@/hooks/use-permission";
+import { Outlet } from "react-router-dom";
+import { usePermissionsLoaded } from "@/hooks/use-permission";
+import { useAppSelector } from "@/store/hooks";
+import { ShieldOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
+
+interface PermissionCheck {
+    module: string;
+    permissionKey: string;
+}
 
 interface PermissionRouteProps {
-    permission: string;
-    /** Where to redirect if access is denied. Defaults to /403. */
-    redirectTo?: string;
+    module?: string;
+    permissionKey?: string;
+    /** Grant access if ANY of these module+key pairs is true (OR logic). */
+    anyOf?: PermissionCheck[];
+}
+
+function NoPermissionPage() {
+    const navigate = useNavigate();
+    return (
+        <div className="flex h-screen w-full flex-col items-center justify-center gap-6 bg-slate-50">
+            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-rose-50 border border-rose-100">
+                <ShieldOff className="h-9 w-9 text-rose-400" />
+            </div>
+            <div className="text-center">
+                <h1 className="text-2xl font-bold text-slate-900">Access Denied</h1>
+                <p className="mt-2 text-sm text-slate-500 max-w-xs">
+                    You don't have permission to view this page. Contact your administrator to request access.
+                </p>
+            </div>
+            <Button variant="outline" onClick={() => navigate(-1)}>
+                Go Back
+            </Button>
+        </div>
+    );
 }
 
 /**
- * Route-level permission guard. Wraps a <Route> to redirect if the user
- * lacks the required permission. Must only be used inside an authed route.
+ * Route-level permission guard using the module-based permission system.
  *
- * Usage in App.tsx:
- *   <Route element={<PermissionRoute permission="can list invoice" />}>
- *     <Route path="/invoices" element={<InvoicesPage />} />
- *   </Route>
+ * Single check:  <PermissionRoute module="Invoice_Management" permissionKey="can_view_invoice" />
+ * OR check:      <PermissionRoute anyOf={[{ module: "Role_Management", permissionKey: "can_view_role_and_permission" }, ...]} />
  */
-export function PermissionRoute({ permission, redirectTo = "/403" }: PermissionRouteProps) {
+export function PermissionRoute({ module, permissionKey, anyOf }: PermissionRouteProps) {
     const loaded = usePermissionsLoaded();
-    const granted = usePermission(permission);
+    const permissions = useAppSelector((s) => s.auth.permissions);
 
-    // While permissions are loading (first-time API fetch), render nothing.
-    // sessionStorage rehydration means this state is almost never visible on refresh.
     if (!loaded) return null;
 
-    return granted ? <Outlet /> : <Navigate to={redirectTo} replace />;
+    let granted: boolean;
+    if (anyOf && anyOf.length > 0) {
+        granted = anyOf.some((c) => permissions?.[c.module]?.[c.permissionKey] === true);
+    } else {
+        granted = permissions?.[module!]?.[permissionKey!] === true;
+    }
+
+    return granted ? <Outlet /> : <NoPermissionPage />;
 }

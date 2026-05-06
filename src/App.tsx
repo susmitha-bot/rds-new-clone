@@ -4,8 +4,8 @@ import SidebarLayout from "@/components/layout/SidebarLayout";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import { PermissionRoute } from "@/components/auth/PermissionRoute";
 import ActivityPage from "./pages/activity/ActivityPage.tsx";
-import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { fetchUserPermissions, retryPermissions } from "@/store/slices/authSlice";
+import { useAppDispatch } from "@/store/hooks";
+import { fetchEmployeePermissions } from "@/store/slices/authSlice";
 
 // ---------- Lazy-loaded pages (code-split) ----------
 
@@ -41,7 +41,6 @@ const InvoiceRdsToRdsPage = React.lazy(() => import("./pages/invoices/InvoiceRds
 const InvoiceDetailPage = React.lazy(() => import("./pages/invoices/InvoiceDetailPage"));
 const IndianInvoiceDetailPage = React.lazy(() => import("./pages/invoices/IndianInvoiceDetailPage"));
 const ReceivedInvoiceDetailPage = React.lazy(() => import("./pages/invoices/ReceivedInvoiceDetailPage"));
-
 
 // Staff
 const StaffDashboardPage = React.lazy(() => import("./pages/staff/StaffDashboardPage"));
@@ -114,30 +113,15 @@ function PageLoader() {
 
 export function App() {
   const dispatch = useAppDispatch();
-  const permissionsLoaded = useAppSelector((s) => s.auth.permissionsLoaded);
-  const permissionsFetchFailed = useAppSelector((s) => s.auth.permissionsFetchFailed);
   const token = localStorage.getItem("token");
   const isStaff = localStorage.getItem("access_control") === "staff";
 
-  // On app boot: fetch permissions for admin/non-staff users only.
+  // Fetch employee permissions on every app mount (page refresh included).
   useEffect(() => {
-    if (token && !isStaff && !permissionsLoaded) {
-      dispatch(fetchUserPermissions());
+    if (token && !isStaff) {
+      dispatch(fetchEmployeePermissions());
     }
   }, [token]);
-
-  // Re-fetch permissions on window focus when the previous fetch failed (admin only).
-  useEffect(() => {
-    if (!token || isStaff) return;
-    const handleFocus = () => {
-      if (permissionsFetchFailed) {
-        dispatch(retryPermissions());
-        dispatch(fetchUserPermissions());
-      }
-    };
-    window.addEventListener("focus", handleFocus);
-    return () => window.removeEventListener("focus", handleFocus);
-  }, [token, permissionsFetchFailed, dispatch]);
 
   return (
     <Suspense fallback={<PageLoader />}>
@@ -150,48 +134,48 @@ export function App() {
         <Route path="/verify-email" element={<ProtectedRoute accessBY="non-authed"><VerifyEmailPage /></ProtectedRoute>} />
         <Route path="/reset-password" element={<ProtectedRoute accessBY="non-authed"><ChangePasswordPage /></ProtectedRoute>} />
 
-
         <Route element={<ProtectedRoute accessBY="authed" />}>
           <Route path="/" element={<DashboardPage />} />
 
-          {/* Scope & project sub-routes (guarded by project permission) */}
-          <Route element={<PermissionRoute permission="can list project" />}>
+          {/* Project mutation sub-routes (create/edit gated; view is open) */}
+          <Route element={<PermissionRoute module="Project_Management" permissionKey="can_change_project" />}>
             <Route path='/create/newproject' element={<ProjectCreatePage />} />
+          </Route>
+          <Route element={<PermissionRoute module="Scope_Management" permissionKey="can_change_scope" />}>
             <Route path='/project/:projectId/scope/create' element={<CreateScopePage />} />
             <Route path="/project/:projectId/scope/:scopeId/edit" element={<EditScopePage />} />
+          </Route>
+          <Route element={<PermissionRoute module="Subscope_Management" permissionKey="can_change_subscope" />}>
             <Route path="/project/:projectId/scope/:scopeId/subscope/create" element={<CreateSubscopePage />} />
             <Route path="/project/:projectId/scope/:scopeId/subscope/:subscopeId/edit" element={<EditSubscopePage />} />
-            <Route path="/project/:projectId/scope/:scopeId/subscope/:subscopeId" element={<SubscopeDetailPage />} />
-            <Route path="/project/:projectId/scope/:scopeId" element={<ScopeDetailPage />} />
-            <Route path="/project/:id/workdiary" element={<WorkDairyPage />} />
-            <Route path="/project/:id/scope/:scopeId/screenshots" element={<WorkDairyScreenshotsPage />} />
           </Route>
+          {/* Project read-only sub-routes — open to everyone (no can_view_project in API) */}
+          <Route path="/project/:projectId/scope/:scopeId/subscope/:subscopeId" element={<SubscopeDetailPage />} />
+          <Route path="/project/:projectId/scope/:scopeId" element={<ScopeDetailPage />} />
+          <Route path="/project/:id/workdiary" element={<WorkDairyPage />} />
+          <Route path="/project/:id/scope/:scopeId/screenshots" element={<WorkDairyScreenshotsPage />} />
 
-          {/* Team — has its own SidebarProvider so must stay outside SidebarLayout */}
-          <Route element={<PermissionRoute permission="can list employee" />}>
-            <Route path="/team" element={<TeamPage />} />
-          </Route>
+          {/* Team — open (no can_view_employee in API) */}
+          <Route path="/team" element={<TeamPage />} />
 
           {/* Roles & Permissions settings */}
-          <Route element={<PermissionRoute permission="can list role" />}>
+          <Route element={<PermissionRoute module="Role_Management" permissionKey="can_view_role_and_permission" />}>
             <Route path="/role" element={<RolePermissionPage />} />
           </Route>
 
-          {/* Customers */}
-          <Route element={<PermissionRoute permission="can list customer" />}>
-            <Route path="/customers" element={<CustomersPage />} />
-            <Route path="/customers/add" element={<CustomerCreatePage />} />
-            <Route path="/customers/:id" element={<CustomerDetailPage />} />
-          </Route>
+          {/* Customers — open (no can_view_customer in API) */}
+          <Route path="/customers" element={<CustomersPage />} />
+          <Route path="/customers/add" element={<CustomerCreatePage />} />
+          <Route path="/customers/:id" element={<CustomerDetailPage />} />
 
-          {/* Invoice detail views (guarded by view permission) */}
-          <Route element={<PermissionRoute permission="can list invoice" />}>
+          {/* Invoice detail views */}
+          <Route element={<PermissionRoute module="Invoice_Management" permissionKey="can_view_invoice" />}>
             <Route path="/invoice/:id" element={<InvoiceDetailPage />} />
           </Route>
-          <Route element={<PermissionRoute permission="can list indian invoices" />}>
+          <Route element={<PermissionRoute module="Invoice_Management" permissionKey="can_view_invoice" />}>
             <Route path="/indian-invoice/:id" element={<IndianInvoiceDetailPage />} />
           </Route>
-          <Route element={<PermissionRoute permission="can list received invoices" />}>
+          <Route element={<PermissionRoute module="Invoice_Management" permissionKey="can_view_invoice" />}>
             <Route path="/received-invoice/:id" element={<ReceivedInvoiceDetailPage />} />
           </Route>
         </Route>
@@ -199,41 +183,45 @@ export function App() {
         <Route element={<ProtectedRoute accessBY="authed"><SidebarLayout /></ProtectedRoute>}>
           {/* Unguarded — available to all authenticated users */}
           <Route path="/profile" element={<ProfilePage />} />
-          <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/settings/po-approval" element={<POApprovalSettingsPage />} />
+
+          {/* Settings — visible only if user has access to at least one settings section */}
+          <Route element={<PermissionRoute anyOf={[
+            { module: "Role_Management",          permissionKey: "can_view_role_and_permission" },
+            { module: "Currency_Management",       permissionKey: "can_view_currency" },
+            { module: "Purchase_Order_Management", permissionKey: "can_view_purchase_order" },
+          ]} />}>
+            <Route path="/settings" element={<SettingsPage />} />
+          </Route>
+          <Route element={<PermissionRoute module="Purchase_Order_Management" permissionKey="can_view_purchase_order" />}>
+            <Route path="/settings/po-approval" element={<POApprovalSettingsPage />} />
+          </Route>
           <Route path="/reports" element={<ReportsPage />} />
 
-          {/* Projects */}
-          <Route element={<PermissionRoute permission="can list project" />}>
-            <Route path="/projects" element={<ProjectsPage />} />
-            <Route path="/project/:id" element={<ProjectDetailPage />} />
-          </Route>
+          {/* Projects — open (no can_view_project in API) */}
+          <Route path="/projects" element={<ProjectsPage />} />
+          <Route path="/project/:id" element={<ProjectDetailPage />} />
 
-          {/* Employees */}
-          <Route element={<PermissionRoute permission="can list employee" />}>
-            <Route path="/employees" element={<EmployeesPage />} />
-            <Route path="/employees/add" element={<EmployeeCreatePage />} />
-            <Route path="/employees/:id" element={<EmployeeDetailPage />} />
-            <Route path="/employees/:id/edit" element={<EmployeeEditPage />} />
-          </Route>
+          {/* Employees — open (no can_view_employee in API) */}
+          <Route path="/employees" element={<EmployeesPage />} />
+          <Route path="/employees/add" element={<EmployeeCreatePage />} />
+          <Route path="/employees/:id" element={<EmployeeDetailPage />} />
+          <Route path="/employees/:id/edit" element={<EmployeeEditPage />} />
 
           {/* Assets */}
-          <Route element={<PermissionRoute permission="can list asset" />}>
+          <Route element={<PermissionRoute module="Asset_Management" permissionKey="can_view_asset" />}>
             <Route path="/asset-registry" element={<AssetsPage />} />
             <Route path="/asset-registry/add" element={<AssetCreatePage />} />
             <Route path="/asset-registry/:id/edit" element={<AssetCreatePage />} />
             <Route path="/assets/hr/*" element={<HrAssetDetailPage />} />
           </Route>
 
-          {/* Vendors */}
-          <Route element={<PermissionRoute permission="can list vendor" />}>
-            <Route path="/vendors" element={<VendorsPage />} />
-            <Route path="/vendor-create" element={<VendorCreatePage />} />
-            <Route path="/vendors/:id" element={<VendorDetailPage />} />
-          </Route>
+          {/* Vendors — open (no can_view_vendor in API) */}
+          <Route path="/vendors" element={<VendorsPage />} />
+          <Route path="/vendor-create" element={<VendorCreatePage />} />
+          <Route path="/vendors/:id" element={<VendorDetailPage />} />
 
           {/* Purchase Orders */}
-          <Route element={<PermissionRoute permission="can list purchase order" />}>
+          <Route element={<PermissionRoute module="Purchase_Order_Management" permissionKey="can_view_purchase_order" />}>
             <Route path="/purchase-orders" element={<PurchaseOrdersPage />} />
             <Route path="/purchase-orders/create" element={<PurchaseOrderCreatePage />} />
             <Route path="/purchase-orders/create/:vendorId" element={<PurchaseOrderCreatePage />} />
@@ -243,31 +231,27 @@ export function App() {
           </Route>
 
           {/* Banks */}
-          <Route element={<PermissionRoute permission="can list bank" />}>
+          <Route element={<PermissionRoute module="Bank_Management" permissionKey="can_view_bank" />}>
             <Route path="/banks" element={<BanksPage />} />
             <Route path="/banks/:id" element={<BankDetailPage />} />
           </Route>
 
-          {/* Companies */}
-          <Route element={<PermissionRoute permission="can list company" />}>
-            <Route path="/companies" element={<CompaniesPage />} />
-            <Route path="/companies/:id" element={<CompanyDetailPage />} />
-            <Route path="/companies/:id/edit" element={<CompanyEditPage />} />
-            <Route path="/create-company" element={<CompanyCreatePage />} />
-          </Route>
+          {/* Companies — open (no can_view_company in API) */}
+          <Route path="/companies" element={<CompaniesPage />} />
+          <Route path="/companies/:id" element={<CompanyDetailPage />} />
+          <Route path="/companies/:id/edit" element={<CompanyEditPage />} />
+          <Route path="/create-company" element={<CompanyCreatePage />} />
 
           {/* Currency Settings */}
-          <Route element={<PermissionRoute permission="can list currency" />}>
+          <Route element={<PermissionRoute module="Currency_Management" permissionKey="can_view_currency" />}>
             <Route path="/currency-settings" element={<CurrencySettingsPage />} />
           </Route>
 
           {/* Analytics */}
-          <Route element={<PermissionRoute permission="can view analytics dashboard" />}>
-            <Route path="/analytics" element={<AnalyticsPage />} />
-          </Route>
+          <Route path="/analytics" element={<AnalyticsPage />} />
 
           {/* Activity Log */}
-          <Route element={<PermissionRoute permission="can list activity logs" />}>
+          <Route element={<PermissionRoute module="Activity_Log" permissionKey="can_view_activity_log" />}>
             <Route path="/activity" element={<ActivityPage />} />
           </Route>
         </Route>
@@ -280,16 +264,17 @@ export function App() {
         <Route path="/staff/scope/:id" element={<StaffScopeDetailPage />} />
         <Route path="/staff/scope/:scopeId/subscope/:id" element={<StaffSubscopeDetailPage />} />
         <Route path="/staff/profile" element={<StaffProfilePage />} />
+
         {/* Invoices — guarded per action */}
-        <Route element={<PermissionRoute permission="can list invoice" />}>
+        <Route element={<PermissionRoute module="Invoice_Management" permissionKey="can_view_invoice" />}>
           <Route path="/invoices" element={<InvoicesPage />} />
         </Route>
-        <Route element={<PermissionRoute permission="can create invoice" />}>
+        <Route element={<PermissionRoute module="Invoice_Management" permissionKey="can_change_invoice" />}>
           <Route path="/invoice/create" element={<InvoiceCreatePage />} />
           <Route path="/invoice/create/:project_id" element={<InvoiceCreatePage />} />
           <Route path="/invoice/direct-create" element={<InvoiceDirectCreatePage />} />
         </Route>
-        <Route element={<PermissionRoute permission="can create rds to rds invoice" />}>
+        <Route element={<PermissionRoute module="Invoice_Management" permissionKey="can_change_invoice" />}>
           <Route path="/invoice/create-rds-to-rds" element={<InvoiceRdsToRdsPage />} />
         </Route>
 

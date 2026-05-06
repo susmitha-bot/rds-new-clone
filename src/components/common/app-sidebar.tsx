@@ -97,11 +97,6 @@ const data = {
       url: "/activity",
       icon: IconActivity,
     },
-    {
-      title: "Roles & Permissions",
-      url: "/role",
-      icon: IconUser,
-    }
   ],
   navClouds: [
     {
