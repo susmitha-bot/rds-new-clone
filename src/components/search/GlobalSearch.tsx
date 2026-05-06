@@ -98,26 +98,6 @@ function buildSearchUrl(query: string): string {
     return `${base}?q=${encodeURIComponent(query)}&limit=5`
 }
 
-function getNavigationPath(catType: string, result: SearchResultItem): string | null {
-    switch (catType) {
-        case "PROJECTS":
-            return `/project/${result.id}`
-        case "SCOPES":
-            return result.projectId ? `/project/${result.projectId}/scope/${result.id}` : null
-        case "SUBSCOPES":
-            return result.projectId && result.scopeId
-                ? `/project/${result.projectId}/scope/${result.scopeId}/subscope/${result.id}`
-                : null
-        case "INVOICES":
-            return `/invoice/${result.id}`
-        case "VENDORS":
-            return `/vendors/${result.id}`
-        case "CUSTOMERS":
-            return `/customers/${result.id}`
-        default:
-            return null
-    }
-}
 
 export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
     const navigate = useNavigate()
