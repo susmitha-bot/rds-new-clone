@@ -62,6 +62,7 @@ export interface Project {
   indianBudget: number;
   visibilityPercentage: number;
   visibileAmount: number;
+  projectProgress: number;
   projectManager: ProjectManager[];
   projectAssignees: ProjectAssignee[];
   startDate: string;

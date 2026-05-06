@@ -23,6 +23,7 @@ const ProjectsPage = React.lazy(() => import("./pages/projects/ProjectsPage"));
 const ProjectDetailPage = React.lazy(() => import("./pages/projects/ProjectDetailPage"));
 const ProjectCreatePage = React.lazy(() => import("./pages/projects/ProjectCreatePage"));
 const WorkDairyPage = React.lazy(() => import("./pages/projects/WorkDairyPage"));
+const WorkDairyScreenshotsPage = React.lazy(() => import("./pages/projects/WorkDairyScreenshotsPage"));
 const CreateScopePage = React.lazy(() => import("./pages/projects/CreateScopePage"));
 const EditScopePage = React.lazy(() => import("./pages/projects/EditScopePage"));
 

@@ -80,6 +80,7 @@ export interface Scope {
   variation: number;
   pm_visibility: number;
   visible_amount: number;
+  total_progress_percentage: number;
   description?: string;
   start_date?: string;
   end_date?: string;
@@ -834,7 +835,10 @@ const scopeSlice = createSlice({
       })
 
       .addCase(fetchScopeById.pending, (state, action) => {
-        if (!action.meta.arg.silent) state.scopeDetailLoading = true;
+        if (!action.meta.arg.silent) {
+          state.scopeDetailLoading = true;
+          state.selectedScope = null;
+        }
         state.error = null;
       })
       .addCase(fetchScopeById.fulfilled, (state, action) => {

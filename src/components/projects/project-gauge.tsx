@@ -37,7 +37,7 @@ export const ProjectGauge = ({ value = 75 }) => {
         
         <div className="absolute inset-0 flex flex-col items-center justify-end pb-2">
           <div className="flex items-baseline ">
-            <span className="text-3xl font-bold tracking-tighter text-slate-600">{value}%</span>
+            <span className="text-3xl font-bold tracking-tighter text-slate-600">{Number(value.toFixed(1))}%</span>
   
           </div>
           <div className="flex justify-between w-[85%] text-[10px] font-bold text-slate-400">
@@ -53,7 +53,7 @@ export const ProjectGauge = ({ value = 75 }) => {
         <div className="flex justify-between items-end">
           <div className="flex flex-col">
             <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Progress</span>
-            <span className="text-2xl font-black text-slate-600 leading-none">{value}%</span>
+            <span className="text-2xl font-black text-slate-600 leading-none">{Number(value.toFixed(1))}%</span>
           </div>
           <span className="text-[10px] font-bold text-slate-400">Target: 100%</span>
         </div>
