@@ -51,7 +51,7 @@ import {
     IconTrash,
     IconBox,
 } from "@tabler/icons-react"
-import { X, Loader2 } from "lucide-react"
+import { Loader2 } from "lucide-react"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Separator } from "@/components/ui/separator"
 import { useNavigate } from "react-router-dom"
@@ -288,12 +288,15 @@ export function DynamicAssetTable({
         const vendorCol: ColumnDef<any> = {
             id: "vendor",
             header: "Vendor",
-            size: 90,
+            size: 140,
             cell: ({ row }) => {
                 const r = row.original;
                 const name = r.client_details?.name || r.ClientDetails?.name || r.ClientDetails?.Name || r.vendor?.name;
                 return (
-                    <span className="text-[11px] text-slate-600 wrap-break-word leading-snug">
+                    <span
+                        className="text-[11px] text-slate-600 block truncate max-w-32"
+                        title={name || undefined}
+                    >
                         {name || <span className="text-slate-400 italic">N/A</span>}
                     </span>
                 );
@@ -307,7 +310,11 @@ export function DynamicAssetTable({
             filterFn: (row, id, value) => value.includes(row.getValue(id)),
             cell: ({ row }) => {
                 const val = customVal(row.original, fieldTitle, filterCategories);
-                return <span className="text-[11px] text-slate-600 whitespace-nowrap">{val || <span className="text-slate-400 italic">N/A</span>}</span>;
+                return (
+                    <span className="text-[11px] text-slate-600 block truncate max-w-40" title={val || undefined}>
+                        {val || <span className="text-slate-400 italic">N/A</span>}
+                    </span>
+                );
             },
         });
 
@@ -537,8 +544,6 @@ export function DynamicAssetTable({
         },
     })
 
-    const isFiltered = columnFilters.length > 0;
-
     return (
         <div className="space-y-4 w-full">
             {/* Toolbar */}
@@ -591,47 +596,6 @@ export function DynamicAssetTable({
                 </div>
             </div>
 
-            {/* Active Filter Badges — below toolbar, near filter button */}
-            {isFiltered && (
-                <div className="flex flex-wrap items-center gap-2 px-1">
-                    <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide mr-1">Filters:</span>
-                    {columnFilters.map((filter) => {
-                        const category = filterCategoryItems.find(c => c.id === filter.id);
-                        const values = filter.value as string[];
-                        return values.map(val => (
-                            <Badge
-                                key={`${filter.id}-${val}`}
-                                variant="secondary"
-                                className="pl-2 pr-1 py-1 gap-1 border border-primary/20 bg-primary/5 hover:bg-primary/10 transition-colors shadow-none"
-                            >
-                                <span className="text-muted-foreground font-normal text-[10px]">{category?.title}:</span>
-                                <span className="text-[10px]">{val}</span>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-4 w-4 rounded-full hover:bg-destructive hover:text-destructive-foreground p-0 ml-1"
-                                    onClick={() => {
-                                        const col = table.getColumn(filter.id);
-                                        const current = new Set(col?.getFilterValue() as string[]);
-                                        current.delete(val);
-                                        col?.setFilterValue(current.size ? Array.from(current) : undefined);
-                                    }}
-                                >
-                                    <X className="h-3 w-3" />
-                                </Button>
-                            </Badge>
-                        ));
-                    })}
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => table.resetColumnFilters()}
-                        className="h-7 px-2 text-[11px] font-bold text-primary hover:text-primary/80"
-                    >
-                        Reset All
-                    </Button>
-                </div>
-            )}
             </div>
 
             {/* Table */}

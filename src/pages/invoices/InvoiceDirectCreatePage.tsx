@@ -19,7 +19,7 @@ import { toast } from "sonner"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { cn } from "@/lib/utils"
-import { getCurrencySymbol, formatCurrency } from "@/utils/currencyUtils"
+import { getCurrencySymbol } from "@/utils/currencyUtils"
 
 interface InvoiceItem {
   id: number
