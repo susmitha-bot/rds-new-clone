@@ -15,6 +15,7 @@ export interface Subscope {
   reference_links: Array<{ label: string; url: string }>;
   status?: string;
   progress?: number;
+  total_progress_percentage: number;
   assignees?: any[];
   [key: string]: unknown;
 }

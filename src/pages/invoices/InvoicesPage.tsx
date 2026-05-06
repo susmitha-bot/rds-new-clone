@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react"
 import { toast } from "sonner"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { PermissionGate } from "@/components/auth/PermissionGate"
 import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, fetchIndianInvoices, fetchRdsToRdsInvoices, fetchReceivedInvoices, fetchInvoiceDetail, fetchIndianInvoiceDetail, fetchRdsToRdsInvoiceDetail, uploadReceivedInvoice, fetchReceivedInvoiceDetail } from "@/store/slices/invoiceSlice"
 import { api } from "@/services/EventService"
 import { fetchCurrencyList } from "@/store/slices/currencyslice"
@@ -156,6 +157,41 @@ const InvoiceDashboard = () => {
   const [pdfPrinting, setPdfPrinting] = useState(false);
   const invoicePreviewRef = useRef<HTMLDivElement>(null);
 
+  // Offscreen download state
+  const [pendingDownload, setPendingDownload] = useState<{ id: string; type: "issued" | "indian" } | null>(null)
+  const offscreenInvoiceRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!pendingDownload) return
+    const isLoading =
+      pendingDownload.type === "issued" ? invoiceDetailLoading : indianInvoiceDetailLoading
+    if (isLoading) return
+    // Detail has loaded — wait two animation frames so the offscreen element paints
+    const id = pendingDownload.id
+    const type = pendingDownload.type
+    const detail = type === "issued" ? invoiceDetail : indianInvoiceDetail
+    if (!detail) { setPendingDownload(null); return }
+    const raf = requestAnimationFrame(() => {
+      setTimeout(async () => {
+        if (!offscreenInvoiceRef.current) { setPendingDownload(null); return }
+        try {
+          const blob = await buildInvoicePdf(offscreenInvoiceRef.current)
+          const invoiceNo =
+            type === "issued"
+              ? (invoiceDetail?.invoiceNo || invoiceDetail?.invoice_no || id)
+              : (indianInvoiceDetail?.invoiceNo || indianInvoiceDetail?.invoice_no || id)
+          downloadBlob(blob, `Invoice-${invoiceNo}.pdf`)
+        } catch (err) {
+          console.error("Offscreen invoice PDF failed:", err)
+          toast.error("Failed to generate PDF. Please try again.")
+        } finally {
+          setPendingDownload(null)
+        }
+      }, 400)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [pendingDownload, invoiceDetailLoading, indianInvoiceDetailLoading])
+
   const zoomIn = () => setZoom((z) => Math.min(z + 0.1, 1.5));
   const zoomOut = () => setZoom((z) => Math.max(z - 0.1, 0.4));
 
@@ -166,6 +202,16 @@ const InvoiceDashboard = () => {
       viewInvoiceType === "issued" ? (invoiceDetail?.invoiceNo || invoiceDetail?.invoice_no || viewInvoice?.id) :
       (viewInvoice?.id || "Document")
     return `Invoice-${id}.pdf`
+  }
+
+  const handleRowDownloadInvoice = (id: string, type: "issued" | "indian") => {
+    setOpenMenuId(null)
+    if (type === "issued") {
+      dispatch(fetchInvoiceDetail(id))
+    } else {
+      dispatch(fetchIndianInvoiceDetail(id))
+    }
+    setPendingDownload({ id, type })
   }
 
   const handleDownloadInvoice = async () => {
@@ -883,15 +929,17 @@ const InvoiceDashboard = () => {
         const inv = row.original
         return (
           <div className="flex items-center justify-end gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={inv.status === 'Paid' || inv.status === 'Rejected'}
-              onClick={() => openPaymentModal(inv.id, 'Fully Paid')}
-              className="text-[11px] font-bold text-emerald-600/80 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
-            >
-              Mark as Paid
-            </Button>
+            <PermissionGate permission="can record invoice payment">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={inv.status === 'Paid' || inv.status === 'Rejected' || inv.status === 'Fully Paid'}
+                onClick={() => openPaymentModal(inv.id, 'Fully Paid')}
+                className="text-[11px] font-bold text-emerald-600/80 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+              >
+                Mark as Paid
+              </Button>
+            </PermissionGate>
             <div className="relative">
               <Popover
                 open={openMenuId === inv.id}
@@ -904,8 +952,15 @@ const InvoiceDashboard = () => {
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-48 p-0 overflow-hidden rounded-xl shadow-xl z-50 border-slate-200">
                   <div className="px-3 py-2 text-[9px] font-black uppercase text-slate-400 tracking-widest border-b border-slate-100">Actions</div>
-                  <button className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
-                    <Download className="h-3.5 w-3.5" /> Download Invoice
+                  <button
+                    onClick={() => handleRowDownloadInvoice(inv.id, "issued")}
+                    disabled={pendingDownload?.id === inv.id}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
+                  >
+                    {pendingDownload?.id === inv.id
+                      ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      : <Download className="h-3.5 w-3.5" />}
+                    {pendingDownload?.id === inv.id ? "Generating…" : "Download Invoice"}
                   </button>
                   <div className="border-t border-slate-100" />
                   <button
@@ -967,15 +1022,17 @@ const InvoiceDashboard = () => {
           const inv = row.original
           return (
             <div className="flex items-center justify-end gap-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={inv.status === 'Paid' || inv.status === 'Rejected' || inv.status === 'Fully Paid'}
-                onClick={() => openPaymentModal(inv.id, 'Fully Paid', 'indian')}
-                className="text-[11px] font-bold text-emerald-600/80 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
-              >
-                Mark as Paid
-              </Button>
+              <PermissionGate permission="can record invoice payment">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={inv.status === 'Paid' || inv.status === 'Rejected' || inv.status === 'Fully Paid'}
+                  onClick={() => openPaymentModal(inv.id, 'Fully Paid', 'indian')}
+                  className="text-[11px] font-bold text-emerald-600/80 hover:text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+                >
+                  Mark as Paid
+                </Button>
+              </PermissionGate>
               <div className="relative">
                 <Popover
                   open={openMenuId === inv.id}
@@ -988,8 +1045,15 @@ const InvoiceDashboard = () => {
                   </PopoverTrigger>
                   <PopoverContent align="end" className="w-48 p-0 overflow-hidden rounded-xl shadow-xl z-50 border-slate-200">
                     <div className="px-3 py-2 text-[9px] font-black uppercase text-slate-400 tracking-widest border-b border-slate-100">Actions</div>
-                    <button className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors">
-                      <Download className="h-3.5 w-3.5" /> Download Invoice
+                    <button
+                      onClick={() => handleRowDownloadInvoice(inv.id, "indian")}
+                      disabled={pendingDownload?.id === inv.id}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
+                    >
+                      {pendingDownload?.id === inv.id
+                        ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        : <Download className="h-3.5 w-3.5" />}
+                      {pendingDownload?.id === inv.id ? "Generating…" : "Download Invoice"}
                     </button>
                     <button
                       disabled={inv.status === 'Rejected'}
@@ -1327,21 +1391,27 @@ const InvoiceDashboard = () => {
             {!isSelectingInvoices && (
               <div className="flex gap-3">
                 {activeTab === "received" ? (
-                  <Button onClick={openUploadModal} className="bg-slate-900 text-white font-bold text-xs shadow-sm">
-                    <Upload className="h-4 w-4 mr-2" /> Upload Invoice
-                  </Button>
+                  <PermissionGate permission="can create received invoice">
+                    <Button onClick={openUploadModal} className="bg-slate-900 text-white font-bold text-xs shadow-sm">
+                      <Upload className="h-4 w-4 mr-2" /> Upload Invoice
+                    </Button>
+                  </PermissionGate>
                 ) : activeTab === "rds-to-rds" ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => { setIsSelectingInvoices(true); setActiveTab("indian-invoices") }}
-                    className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm"
-                  >
-                    <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create Invoice
-                  </Button>
+                  <PermissionGate permission="can create rds to rds invoice">
+                    <Button
+                      variant="outline"
+                      onClick={() => { setIsSelectingInvoices(true); setActiveTab("indian-invoices") }}
+                      className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm"
+                    >
+                      <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create Invoice
+                    </Button>
+                  </PermissionGate>
                 ) : (
-                  <Button variant="outline" onClick={openCreateDialog} className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm">
-                    <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create Invoice
-                  </Button>
+                  <PermissionGate permission="can create invoice">
+                    <Button variant="outline" onClick={openCreateDialog} className="bg-white border-slate-200 text-slate-600 font-bold text-xs shadow-sm">
+                      <FileSpreadsheet className="h-4 w-4 mr-2 text-emerald-600" /> Create Invoice
+                    </Button>
+                  </PermissionGate>
                 )}
               </div>
             )}
@@ -1383,33 +1453,40 @@ const InvoiceDashboard = () => {
             </TabsContent>
 
             <TabsContent value="issued" className="mt-4 flex-1 flex flex-col min-h-0">
-              {issuedLoading ? (
+              {issuedLoading && issuedInvoices.length === 0 ? (
                 <div className="flex flex-1 items-center justify-center py-20">
                   <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
                 </div>
               ) : (
-                <InvoiceDataTable
-                  columns={issuedColumns}
-                  data={issuedInvoices}
-                  filterCategories={statusFilterCategories}
-                  placeholder="No issued invoices found."
-                  enableRowSelection={true}
-                  onPrint={(rows) => console.log('Print', rows)}
-                  serverSide={true}
-                  serverPage={issuedMeta.page}
-                  serverPageSize={issuedMeta.limit}
-                  serverPageCount={issuedMeta.total_pages}
-                  serverTotalCount={issuedMeta.total_count}
-                  onServerPageChange={(page, limit) => {
-                    setIssuedPage(page)
-                    setIssuedLimit(limit)
-                  }}
-                />
+                <div className="relative flex-1 flex flex-col min-h-0">
+                  {issuedLoading && (
+                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/60 rounded-xl">
+                      <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+                    </div>
+                  )}
+                  <InvoiceDataTable
+                    columns={issuedColumns}
+                    data={issuedInvoices}
+                    filterCategories={statusFilterCategories}
+                    placeholder="No issued invoices found."
+                    enableRowSelection={true}
+                    onPrint={(rows) => console.log('Print', rows)}
+                    serverSide={true}
+                    serverPage={issuedMeta.page}
+                    serverPageSize={issuedMeta.limit}
+                    serverPageCount={issuedMeta.total_pages}
+                    serverTotalCount={issuedMeta.total_count}
+                    onServerPageChange={(page, limit) => {
+                      setIssuedPage(page)
+                      setIssuedLimit(limit)
+                    }}
+                  />
+                </div>
               )}
             </TabsContent>
 
             <TabsContent value="indian-invoices" className="mt-4 flex-1 flex flex-col min-h-0">
-              {indianInvoicesLoading ? (
+              {indianInvoicesLoading && indianInvoices.length === 0 ? (
                 <div className="flex flex-1 items-center justify-center py-20">
                   <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
                 </div>
@@ -1442,26 +1519,33 @@ const InvoiceDashboard = () => {
                   </div>
                 </div>
               )}
-              {!indianInvoicesLoading && (
-                <InvoiceDataTable
-                  columns={indianInvoicesColumns}
-                  data={indianInvoices}
-                  filterCategories={statusFilterCategories}
-                  placeholder="No Indian invoices found."
-                  enableRowSelection={isSelectingInvoices}
-                  onPrint={isSelectingInvoices ? handleContinueToCreateRds : undefined}
-                  customActionLabel={isSelectingInvoices ? "Continue with Selected" : undefined}
-                  serverSide={true}
-                  serverPage={indianInvoicesMeta.page}
-                  serverPageSize={indianInvoicesMeta.limit}
-                  serverPageCount={indianInvoicesMeta.total_pages}
-                  serverTotalCount={indianInvoicesMeta.total_count}
-                  onServerPageChange={(page, limit) => {
-                    setIndianPage(page)
-                    setIndianLimit(limit)
-                  }}
-                />
-              )}
+              {indianInvoices.length > 0 || !indianInvoicesLoading ? (
+                <div className="relative flex-1 flex flex-col min-h-0">
+                  {indianInvoicesLoading && (
+                    <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/60 rounded-xl">
+                      <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+                    </div>
+                  )}
+                  <InvoiceDataTable
+                    columns={indianInvoicesColumns}
+                    data={indianInvoices}
+                    filterCategories={statusFilterCategories}
+                    placeholder="No Indian invoices found."
+                    enableRowSelection={isSelectingInvoices}
+                    onPrint={isSelectingInvoices ? handleContinueToCreateRds : undefined}
+                    customActionLabel={isSelectingInvoices ? "Continue with Selected" : undefined}
+                    serverSide={true}
+                    serverPage={indianInvoicesMeta.page}
+                    serverPageSize={indianInvoicesMeta.limit}
+                    serverPageCount={indianInvoicesMeta.total_pages}
+                    serverTotalCount={indianInvoicesMeta.total_count}
+                    onServerPageChange={(page, limit) => {
+                      setIndianPage(page)
+                      setIndianLimit(limit)
+                    }}
+                  />
+                </div>
+              ) : null}
             </TabsContent>
 
             <TabsContent value="rds-to-rds" className="mt-4 flex-1 flex flex-col min-h-0">
@@ -2030,6 +2114,32 @@ const InvoiceDashboard = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* OFFSCREEN INVOICE RENDERER — used for row-level PDF download */}
+      {pendingDownload && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            left: "-9999px",
+            top: 0,
+            pointerEvents: "none",
+            visibility: "hidden",
+            zIndex: -1,
+          }}
+        >
+          <div ref={offscreenInvoiceRef}>
+            {pendingDownload.type === "issued" && !invoiceDetailLoading && invoiceDetail && (
+              invoiceDetail.currency === "INR" || viewInvoice?.currency === "INR"
+                ? <IndiaInvoicePreview data={invoiceDetail} companyDetail={modalCompanyDetail} />
+                : <UaeInvoicePreview data={invoiceDetail} companyDetail={modalCompanyDetail} />
+            )}
+            {pendingDownload.type === "indian" && !indianInvoiceDetailLoading && indianInvoiceDetail && (
+              <IndiaInvoicePreview data={indianInvoiceDetail} companyDetail={modalCompanyDetail} />
+            )}
+          </div>
+        </div>
+      )}
     </SidebarProvider>
   )
 }

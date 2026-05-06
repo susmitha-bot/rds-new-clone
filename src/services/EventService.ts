@@ -43,7 +43,14 @@ ApiClient.interceptors.response.use(
     }
 
     if (error.response?.status === 403) {
-      console.log('Error: 403 Forbidden');
+      // The permissions-bootstrap endpoint (/users/:id/permissions?role_id=...) is
+      // expected to 403 for roles that lack "can list role permissions". authSlice
+      // handles that failure gracefully, so we skip the redirect for that URL only.
+      const url: string = error.config?.url ?? "";
+      const isPermissionsBootstrap = /\/api\/v1\/users\/\d+\/permissions(\?|$)/.test(url);
+      if (!isPermissionsBootstrap) {
+        window.location.href = "/403";
+      }
     }
 
     if (error.code === 'ERR_NETWORK' || error.message?.includes('Network Error')) {

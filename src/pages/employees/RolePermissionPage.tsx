@@ -96,6 +96,15 @@ interface Role {
   permissions?: string[];
 }
 
+/**
+ * Permissions that must always remain enabled for the app to function correctly.
+ * The session-bootstrap endpoint requires "can list role permissions" — a role
+ * without it will receive a 403 on login and see an empty sidebar.
+ */
+const SYSTEM_REQUIRED_PERMISSIONS = new Set([
+  "can list role permissions",
+]);
+
 const PERMISSION_DEFS: PermissionDef[] = [
   { id: "ana_proj_all", label: "Show All Projects", description: "View all projects regardless of assignment.", dashboard: "Analytic Dashboard" },
   { id: "proj_create", label: "Project Creation", description: "Create and initialize new projects.", dashboard: "Analytic Dashboard" },
@@ -271,18 +280,36 @@ export default function RolePermissionPage() {
 
   const handleToggleAll = () => {
     if (!selectedRole || selectedRole.isSystem) return;
+    const newState = !allEnabled;
     const snapshot = apiPermissions.map((p) => ({ id: p.id, isEnabled: p.isEnabled }));
-    dispatch(toggleAllPermissions({ roleId: Number(selectedRole.id), newState: !allEnabled, snapshot }))
+    const lockedAndEnabled = newState
+      ? []
+      : apiPermissions.filter((p) => p.isEnabled && SYSTEM_REQUIRED_PERMISSIONS.has(p.name));
+
+    dispatch(toggleAllPermissions({ roleId: Number(selectedRole.id), newState, snapshot }))
       .unwrap()
       .then((res) => {
         toast.success(res);
         triggerSaveIndicator();
+        // Revoke All must not disable system-required permissions — re-enable them individually
+        lockedAndEnabled.forEach((p) => {
+          dispatch(togglePermission({
+            assignmentId: p.id,
+            permissionId: p.permissionId,
+            roleId: Number(selectedRole.id),
+            currentIsEnabled: false,
+          }));
+        });
       })
       .catch(() => toast.error("Failed to update permissions"));
   };
 
-  const handleTogglePermission = (assignmentId: number, permissionId: number, currentIsEnabled: boolean) => {
+  const handleTogglePermission = (assignmentId: number, permissionId: number, currentIsEnabled: boolean, permName: string) => {
     if (!selectedRole || selectedRole.isSystem) return;
+    if (currentIsEnabled && SYSTEM_REQUIRED_PERMISSIONS.has(permName)) {
+      toast.error(`"${permName}" is required for the app to function and cannot be disabled.`);
+      return;
+    }
     dispatch(togglePermission({ assignmentId, permissionId, roleId: Number(selectedRole.id), currentIsEnabled }))
       .unwrap()
       .then((res) => {
@@ -900,26 +927,34 @@ export default function RolePermissionPage() {
                               </span>
                             </div>
                             <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden divide-y divide-slate-50">
-                              {perms.map((perm) => (
-                                <div key={perm.id} className="flex items-center justify-between px-5 py-3.5 hover:bg-slate-50/50 transition-colors">
-                                  <div className="flex flex-col">
-                                    <span className="text-sm font-semibold text-slate-900">{perm.name}</span>
-                                    {perm.description && (
-                                      <span className="text-xs text-slate-400">{perm.description}</span>
+                              {perms.map((perm) => {
+                                const isSystemRequired = SYSTEM_REQUIRED_PERMISSIONS.has(perm.name);
+                                return (
+                                  <div key={perm.id} className="flex items-center justify-between px-5 py-3.5 hover:bg-slate-50/50 transition-colors">
+                                    <div className="flex flex-col">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="text-sm font-semibold text-slate-900">{perm.name}</span>
+                                        {isSystemRequired && (
+                                          <Lock className="h-3 w-3 text-slate-400 shrink-0" aria-label="System required" />
+                                        )}
+                                      </div>
+                                      {perm.description && (
+                                        <span className="text-xs text-slate-400">{perm.description}</span>
+                                      )}
+                                    </div>
+                                    {selectedRole.dashboard === "Analytic Dashboard" ? (
+                                      <Switch
+                                        checked={isSystemRequired ? true : perm.isEnabled}
+                                        onCheckedChange={() => handleTogglePermission(perm.id, perm.permissionId, perm.isEnabled, perm.name)}
+                                        disabled={selectedRole.isSystem || togglingId === perm.id || isSystemRequired}
+                                        className="data-[state=checked]:bg-slate-900 cursor-pointer disabled:opacity-60"
+                                      />
+                                    ) : (
+                                      perm.isEnabled ? <CheckCircle2 className="h-4 w-4 text-slate-300 shrink-0" /> : null
                                     )}
                                   </div>
-                                  {selectedRole.dashboard === "Analytic Dashboard" ? (
-                                    <Switch
-                                      checked={perm.isEnabled}
-                                      onCheckedChange={() => handleTogglePermission(perm.id, perm.permissionId, perm.isEnabled)}
-                                      disabled={selectedRole.isSystem || togglingId === perm.id}
-                                      className="data-[state=checked]:bg-slate-900 cursor-pointer"
-                                    />
-                                  ) : (
-                                    <span className={`h-2 w-2 rounded-full shrink-0 ${perm.isEnabled ? "bg-emerald-400" : "bg-slate-200"}`} />
-                                  )}
-                                </div>
-                              ))}
+                                );
+                              })}
                             </div>
                           </div>
                         ))}

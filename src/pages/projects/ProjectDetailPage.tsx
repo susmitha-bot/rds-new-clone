@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
-import { useNavigate, useParams, useSearchParams } from "react-router-dom"
+import { useNavigate, useParams } from "react-router-dom"
 import {
   Calendar,
   Target,
@@ -22,6 +22,7 @@ import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { ProjectGauge } from "@/components/projects/project-gauge"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { useIsAdmin } from "@/hooks/use-permission"
 import {
   fetchProjectDetail,
   deleteAssignee,
@@ -393,26 +394,25 @@ const AssigneesCard = React.memo(({ onAddClick, projectId }: AssigneesCardProps)
 
   return (
     <div className="border border-slate-100 shadow-sm rounded-2xl p-5 h-full flex flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-be  tween">
-        <div>
-          <h3 className="text-xl font-semibold text-slate-900">Project Assignees</h3>
-          <p className="mt-1 text-xs text-slate-500">Add/remove assignees</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={onAddClick}
-            className="h-8 bg-slate-900 text-white hover:bg-slate-800 px-3 rounded-lg cursor-pointer text-[10px] font-bold gap-1.5 inline-flex items-center transition-colors shadow-sm"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Add Assignee
-          </button>
-          <button
-            onClick={() => navigate(`/project/${id}/workdiary`)}
-            className="h-8 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-3 rounded-lg cursor-pointer text-[10px] font-bold transition-colors shadow-sm"
-          >
-            View Work Diary
-          </button>
+      <div className="flex flex-col gap-2 border-b pb-4">
+        <h3 className="font-bold text-sm uppercase tracking-wider text-slate-900">Project Assignees</h3>
+        <div className="flex items-center justify-between">
+          <p className="text-[10px] text-slate-400 uppercase tracking-widest font-medium">Add/remove assignees</p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onAddClick}
+              className="h-8 bg-slate-900 text-white hover:bg-slate-800 px-3 rounded-lg cursor-pointer text-[10px] font-bold gap-1.5 inline-flex items-center transition-colors shadow-sm"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Assignee
+            </button>
+            <button
+              onClick={() => navigate(`/project/${id}/workdiary`)}
+              className="h-8 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-3 rounded-lg cursor-pointer text-[10px] font-bold transition-colors shadow-sm"
+            >
+              View Work Diary
+            </button>
+          </div>
         </div>
       </div>
 
@@ -522,9 +522,9 @@ const AssigneesCard = React.memo(({ onAddClick, projectId }: AssigneesCardProps)
 
 const statusConfig = {
   "in progress": { container: "bg-emerald-50 text-emerald-600", dot: "bg-emerald-400", label: "In Progress" },
-  "completed":   { container: "bg-blue-50 text-blue-600",       dot: "bg-blue-400",     label: "Completed"   },
-  "need review": { container: "bg-amber-50 text-amber-600",     dot: "bg-amber-400",    label: "Need Review" },
-  "on hold":     { container: "bg-slate-100 text-slate-600",    dot: "bg-slate-400",    label: "On Hold"     },
+  "completed": { container: "bg-blue-50 text-blue-600", dot: "bg-blue-400", label: "Completed" },
+  "need review": { container: "bg-amber-50 text-amber-600", dot: "bg-amber-400", label: "Need Review" },
+  "on hold": { container: "bg-slate-100 text-slate-600", dot: "bg-slate-400", label: "On Hold" },
 }
 
 const ProjectDetails = () => {
@@ -544,8 +544,7 @@ const ProjectDetails = () => {
 
   const [isAddAssigneeModalOpen, setIsAddAssigneeModalOpen] = useState(false)
   const [showFullDesc, setShowFullDesc] = React.useState(false)
-  const [searchParams] = useSearchParams();
-  const admin = searchParams.get("admin") === "true";
+  const admin = useIsAdmin();
   const [_isFinancial, setIsFinancial] = useState(true)
   const [zoomLevel, setZoomLevel] = useState(1)
   const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false)
@@ -598,7 +597,7 @@ const ProjectDetails = () => {
     variationAmount: s.variation ?? 0,
     dueDate: s.end_date || "",
     priority: "Medium" as const,
-    progress: s.pm_visibility ?? 0,
+    total_progress_percentage: s.total_progress_percentage ?? 0,
     type: s.scope_type || "N/A",
   })), [scopes])
 
@@ -652,7 +651,7 @@ const ProjectDetails = () => {
     assigneeStrength: projectDetail.projectAssignees?.length || 0,
     shortCode: projectDetail.projectShortWord,
     image: projectDetail.projectImage && projectDetail.projectImage !== 'erp.png' ? projectDetail.projectImage : null,
-    progress: projectDetail.visibilityPercentage || 0,
+    progress: projectDetail.projectProgress || 0,
     priority: projectDetail.priority,
     status: projectDetail.status,
     totalBudget: projectDetail.contractAmount
@@ -1122,8 +1121,8 @@ const ProjectDetails = () => {
             </div> */}
               {/* </section> */}
               {
-                admin &&
-                <MemoizedInvoiceTable />
+                admin && id &&
+                <MemoizedInvoiceTable projectId={id} />
               }
 
               <MemoizedProjectStatusPanel tasks={scopeTasks} admin={admin} projectId={id} projectAssignees={projectDetail?.projectAssignees ?? []} />

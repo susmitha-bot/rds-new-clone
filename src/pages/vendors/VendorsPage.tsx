@@ -37,19 +37,17 @@ export default function VendorsPage() {
                 <div className="flex w-full items-center gap-2">
                     <SidebarTrigger className="-ml-1" />
                     <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
-                    <h1 className="text-base font-semibold">Vendors Management</h1>
+                    <span className="font-semibold text-foreground text-sm">Vendors</span>
                 </div>
             </header>
 
-            <div className="flex flex-col gap-4 p-6 pb-0 max-w-400 mx-auto w-full h-[calc(100vh-3rem)] overflow-y-auto">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b pb-4 shrink-0">
-                    <div className="flex items-center gap-4">
-                        <div>
-                            <h1 className="text-2xl font-bold tracking-tight text-primary">Vendors</h1>
-                            <p className="text-muted-foreground text-sm hidden sm:block">Manage partner organizations, address details, and contact profiles.</p>
-                        </div>
+            <div className="flex flex-col gap-2 p-6 pb-0 max-w-400 mx-auto w-full h-[calc(100vh-3rem)] overflow-y-auto scrollbar-hide">
+                <div className="flex flex-col pb-2 sm:flex-row items-center justify-between gap-2 border-b shrink-0">
+                    <div>
+                        <h1 className="text-2xl font-bold tracking-tight text-primary">Vendors</h1>
+                        <p className="text-muted-foreground text-sm hidden sm:block">Manage partner organizations, address details, and contact profiles.</p>
                     </div>
-                    <Button size={'sm'} onClick={handleAdd} className="gap-2 bg-primary hover:bg-primary/90 shadow-md font-bold h-10 px-5">
+                    <Button size="sm" onClick={handleAdd} className="gap-2 font-bold shadow-sm">
                         <Plus className="h-4 w-4" />
                         Create Vendor
                     </Button>
