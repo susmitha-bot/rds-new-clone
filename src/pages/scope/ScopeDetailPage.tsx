@@ -566,7 +566,8 @@ const ScopeDetailpage = () => {
               </div>
             </section>
 
-            {/* SHEETS BREAKDOWN */}
+            {/* SHEETS BREAKDOWN — hidden for 3D model scopes */}
+            {selectedScope?.scope_type !== "3d_model" && (
             <section className="px-4 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -927,6 +928,7 @@ const ScopeDetailpage = () => {
                 </div>
               </div>
             </section>
+            )}
 
             {/* --- INVOICING & PROGRESS SECTION --- */}
             <section className="px-4 space-y-4  ">
