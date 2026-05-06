@@ -10,7 +10,7 @@ import {
     Maximize,
     Download
 } from "lucide-react"
-import { useSearchParams } from "react-router-dom"
+import { useIsAdmin } from "@/hooks/use-permission"
 import { IconCheck, IconX } from "@tabler/icons-react"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -30,7 +30,7 @@ interface PurchaseOrderPreviewModalProps {
 const PurchaseOrderPreviewModal = ({ isOpen, onOpenChange, po, onStatusChange }: PurchaseOrderPreviewModalProps) => {
     const [zoom, setZoom] = React.useState(0.8)
     const [isBusy, setIsBusy] = React.useState(false)
-    const [searchParams] = useSearchParams()
+    const isAdmin = useIsAdmin()
     const poRootRef = React.useRef<HTMLDivElement | null>(null)
 
     React.useEffect(() => {
@@ -72,8 +72,6 @@ const PurchaseOrderPreviewModal = ({ isOpen, onOpenChange, po, onStatusChange }:
 
     const handlePrint = () => withPdf("print")
     const handleDownload = () => withPdf("download")
-
-    const isAdmin = searchParams.get('admin') === 'true';
 
     return (
         <div className="fixed inset-0 z-100 flex flex-col bg-slate-900/90 backdrop-blur-sm animate-in fade-in duration-200 overflow-hidden no-print">

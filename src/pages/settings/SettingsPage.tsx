@@ -1,8 +1,10 @@
 import { useNavigate } from "react-router-dom"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
-import { ChevronRight } from "lucide-react"
+import { ChevronRight, Lock } from "lucide-react"
 import { IconClipboardCheck, IconUser, IconCoins } from "@tabler/icons-react"
+import { useAppSelector } from "@/store/hooks"
+import { cn } from "@/lib/utils"
 
 const SETTINGS_SECTIONS = [
     {
@@ -13,6 +15,7 @@ const SETTINGS_SECTIONS = [
                 title: "PO Approval",
                 description: "Configure multi-stage approval workflows for purchase orders.",
                 href: "/settings/po-approval",
+                permission: "can list approval config",
             },
         ],
     },
@@ -24,6 +27,7 @@ const SETTINGS_SECTIONS = [
                 title: "Roles & Permissions",
                 description: "Manage user roles and control access across the system.",
                 href: "/role",
+                permission: "can list role",
             },
         ],
     },
@@ -35,6 +39,7 @@ const SETTINGS_SECTIONS = [
                 title: "Currency Settings",
                 description: "Set default currency and manage exchange rate preferences.",
                 href: "/currency-settings",
+                permission: "can list currency",
             },
         ],
     },
@@ -42,6 +47,8 @@ const SETTINGS_SECTIONS = [
 
 export default function SettingsPage() {
     const navigate = useNavigate()
+    const userPermissions = useAppSelector((s) => s.auth.userPermissions)
+    const canAccess = (perm: string) => userPermissions[perm] === true
 
     return (
         <SidebarInset className="bg-white max-h-[95vh] overflow-hidden">
@@ -72,20 +79,33 @@ export default function SettingsPage() {
                             <div className="flex flex-col gap-1.5">
                                 {section.items.map((item) => {
                                     const Icon = item.icon
+                                    const allowed = canAccess(item.permission)
                                     return (
                                         <button
                                             key={item.href}
-                                            onClick={() => navigate(item.href)}
-                                            className="group flex items-center gap-4 w-full px-4 py-3.5 bg-white border border-slate-100 rounded-xl shadow-sm hover:shadow-md hover:border-primary/20 transition-all text-left cursor-pointer"
+                                            onClick={() => allowed && navigate(item.href)}
+                                            disabled={!allowed}
+                                            className={cn(
+                                                "group flex items-center gap-4 w-full px-4 py-3.5 border rounded-xl shadow-sm transition-all text-left",
+                                                allowed
+                                                    ? "bg-white border-slate-100 hover:shadow-md hover:border-primary/20 cursor-pointer"
+                                                    : "bg-slate-50 border-slate-100 cursor-not-allowed opacity-60"
+                                            )}
                                         >
-                                            <div className="h-9 w-9 rounded-xl bg-primary/5 flex items-center justify-center shrink-0 group-hover:bg-primary/10 transition-colors">
-                                                <Icon className="h-[18px] w-[18px] text-primary" />
+                                            <div className={cn(
+                                                "h-9 w-9 rounded-xl flex items-center justify-center shrink-0 transition-colors",
+                                                allowed ? "bg-primary/5 group-hover:bg-primary/10" : "bg-slate-100"
+                                            )}>
+                                                <Icon className={cn("h-4 w-4", allowed ? "text-primary" : "text-slate-400")} />
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-bold text-slate-900">{item.title}</p>
+                                                <p className={cn("text-sm font-bold", allowed ? "text-slate-900" : "text-slate-400")}>{item.title}</p>
                                                 <p className="text-[11px] text-muted-foreground mt-0.5">{item.description}</p>
                                             </div>
-                                            <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
+                                            {allowed
+                                                ? <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors shrink-0" />
+                                                : <Lock className="h-3.5 w-3.5 text-slate-300 shrink-0" />
+                                            }
                                         </button>
                                     )
                                 })}

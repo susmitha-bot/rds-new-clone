@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useEffect, useMemo } from "react"
-import { useParams, useSearchParams, useNavigate } from "react-router-dom"
+import { useParams, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchStaffProjectById } from "@/store/slices/staffProjectSlice"
 import { fetchStaffScopes } from "@/store/slices/staffScopeSlice"
@@ -10,7 +10,6 @@ import { Building2, Calendar, Maximize, Maximize2, Target, X, ZoomIn, ZoomOut } 
 
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
-import InvoiceTable from "@/components/invoices/InvoiceTable"
 import CreateScopeModal from "@/components/projects/CreateScopeModal"
 import { StaffSidebar } from "@/components/staff/staff-sidebar"
 import StaffProjectTaskTable from "@/components/staff/projects/ProjectTaskTable"
@@ -280,8 +279,6 @@ const StaffProjectDetails = () => {
   }, [selectedProject])
 
   const [showFullDesc, setShowFullDesc] = React.useState(false)
-  const [searchParams] = useSearchParams();
-  const admin = searchParams.get("admin") === "true";
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false)
   const [imageError, setImageError] = useState(false)
@@ -584,12 +581,7 @@ const StaffProjectDetails = () => {
               </div>
             </div> */}
             {/* </section> */}
-            {
-              admin &&
-              <InvoiceTable />
-            }
-
-            <StaffProjectTaskTable setIsOpen={setIsModalOpen} tasks={projectTasks as any} admin={admin} projectId={id} />
+            <StaffProjectTaskTable setIsOpen={setIsModalOpen} tasks={projectTasks as any} admin={false} projectId={id} />
             {/* <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2">
             </div>

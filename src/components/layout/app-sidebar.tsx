@@ -1,5 +1,6 @@
 import * as React from "react"
-import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { useAppDispatch, useAppSelector,  } from "@/store/hooks"
+import { retryPermissions, fetchUserPermissions } from "@/store/slices/authSlice"
 import { fetchCurrentUser } from "@/store/slices/authSlice"
 import {
   IconActivity,
@@ -25,6 +26,7 @@ import { NavSecondary } from "@/components/layout/nav-secondary"
 import { NavUser } from "@/components/layout/nav-user"
 import { GlobalSearch } from "@/components/search/GlobalSearch"
 import Logo from "@/assets/images/RDSLogo.png"
+import { RefreshCw } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -35,79 +37,33 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 
+const navMainItems = [
+  { title: "Dashboard",   url: "/",           icon: IconDashboard,    permission: null },
+  { title: "Analytics",   url: "/analytics",  icon: IconChartLine,    permission: "can view analytics dashboard" },
+  { title: "Projects",    url: "/projects",   icon: IconFolder,       permission: "can list project",  matchPrefixes: ["/projects", "/project", "/create/newproject"] },
+  { title: "Customers",   url: "/customers",  icon: IconUser,         permission: "can list customer" },
+  { title: "Vendors",     url: "/vendors",    icon: IconBuildingStore,permission: "can list vendor",   matchPrefixes: ["/vendors", "/vendor-create"] },
+  { title: "Banks",       url: "/banks",      icon: IconBuildingBank, permission: "can list bank" },
+  { title: "Companies",   url: "/companies",  icon: IconBuilding,     permission: "can list company",  matchPrefixes: ["/companies", "/create-company"] },
+  { title: "Team",        url: "/team",       icon: IconHierarchy,    permission: "can list employee", matchPrefixes: ["/team", "/employees"] },
+  { title: "Activity",    url: "/activity",   icon: IconActivity,     permission: "can list activity logs" },
+  { title: "Roles & Permissions", url: "/role", icon: IconUser,       permission: "can list role" },
+  { title: "Currency Settings",   url: "/currency-settings", icon: IconUser, permission: "can list currency" },
+] as const;
+
+const documentsItems = [
+  { name: "Invoices",        url: "/invoices",       icon: IconInvoice,  permission: "can list invoice",         matchPrefixes: ["/invoices", "/invoice"] },
+  { name: "Assets",          url: "/asset-registry", icon: IconBox,      permission: "can list asset",            matchPrefixes: ["/asset-registry", "/assets"] },
+  { name: "Purchase Orders", url: "/purchase-orders",icon: IconReceipt,  permission: "can list purchase order" },
+] as const;
+
 const data = {
   user: {
     name: "UserName",
     email: "User@rdsind.co",
     avatar: "https://i.pravatar.cc/100?img=21",
   },
-  navMain: [
-    {
-      title: "Dashboard",
-      url: "/",
-      icon: IconDashboard,
-    },
-    {
-      title: "Analytics",
-      url: "/analytics",
-      icon: IconChartLine,
-    },
-    {
-      title: "Projects",
-      url: "/projects",
-      icon: IconFolder,
-      matchPrefixes: ["/projects", "/project", "/create/newproject"]
-    },
-    {
-      title: "Customers",
-      url: "/customers",
-      icon: IconUser,
-    },
-    {
-      title: "Vendors",
-      url: "/vendors",
-      icon: IconBuildingStore,
-      matchPrefixes: ["/vendors", "/vendor-create"]
-    },
-    {
-      title: "Banks",
-      url: "/banks",
-      icon: IconBuildingBank,
-    },
-    {
-      title: "Companies",
-      url: "/companies",
-      icon: IconBuilding,
-      matchPrefixes: ["/companies", "/create-company"]
-    },
-
-    // {
-    //   title: "Employees",
-    //   url: "/employees",
-    //   icon: IconUsers,
-    // },
-    {
-      title: "Team",
-      url: "/team",
-      icon: IconHierarchy,
-      matchPrefixes: ["/team", "/employees"],
-    },
-    {
-      title: "Activity",
-      url: "/activity",
-      icon: IconActivity,
-    },
-    // {
-    //   title: "Roles & Permissions",
-    //   url: "/role",
-    //   icon: IconUser,
-    // },
-    // {
-    //   title: "Currency Settings",
-    //   url: "/currency-settings",
-    //   icon: IconCoins,
-    // }
-  ],
+  navMain: navMainItems,
   navClouds: [
     {
       title: "Capture",
@@ -173,30 +129,32 @@ const data = {
       icon: IconSearch,
     },
   ],
-  documents: [
-    {
-      name: "Invoices",
-      url: "/invoices",
-      icon: IconInvoice,
-      matchPrefixes: ["/invoices", "/invoice"]
-    },
-    {
-      name: "Assets",
-      url: "/asset-registry",
-      icon: IconBox,
-      matchPrefixes: ["/asset-registry", "/assets"]
-    },
-    {
-      name: "Purchase Orders",
-      url: "/purchase-orders",
-      icon: IconReceipt,
-    },
-  ],
+  documents: documentsItems,
 }
+// Hooks can only be called at the top level, so we filter nav items in the component body.
+function useFilteredNav() {
+  // Build a permissions lookup once — avoids calling hooks inside .filter()
+  const permissions = useAppSelector((s) => s.auth.userPermissions);
+  const canSee = (permission: string | null) =>
+    permission === null || permissions[permission] === true;
+
+  const navMain = navMainItems.filter((item) => canSee(item.permission)).map((item) => {
+    const i = item as any
+    return { ...i, matchPrefixes: i.matchPrefixes ? [...i.matchPrefixes] : undefined }
+  });
+  const documents = documentsItems.filter((item) => canSee(item.permission)).map((item) => {
+    const i = item as any
+    return { ...i, matchPrefixes: i.matchPrefixes ? [...i.matchPrefixes] : undefined }
+  });
+  return { navMain, documents };
+}
+
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const [isSearchOpen, setIsSearchOpen] = React.useState(false)
   const dispatch = useAppDispatch()
   const authUser = useAppSelector((state) => state.auth.user)
+  const permissionsFetchFailed = useAppSelector((s) => s.auth.permissionsFetchFailed)
+  const { navMain, documents } = useFilteredNav()
 
   React.useEffect(() => {
     const userId = localStorage.getItem("userId")
@@ -212,6 +170,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     avatar: authUser?.profilePic || "",
   }
 
+  const handleRetryPermissions = () => {
+    dispatch(retryPermissions())
+    dispatch(fetchUserPermissions())
+  }
+
   return (
     <>
       <Sidebar collapsible="offcanvas" {...props}>
@@ -223,8 +186,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 className="data-[slot=sidebar-menu-button]:p-1.5! mt-6"
               >
                 <a href="/">
-                  {/* <IconInnerShadowTop className="size-5!" />
-                <span className="text-base font-semibold">Acme Inc.</span> */}
                   <img
                     src={Logo}
                     alt="RDS Logo"
@@ -236,8 +197,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           </SidebarMenu>
         </SidebarHeader>
         <SidebarContent>
-          <NavMain items={data.navMain} />
-          <NavDocuments items={data.documents} />
+          <NavMain items={navMain} />
+          <NavDocuments items={documents} />
           <NavSecondary
             items={data.navSecondary}
             className="mt-auto"
@@ -245,6 +206,17 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           />
         </SidebarContent>
         <SidebarFooter>
+          {permissionsFetchFailed && (
+            <button
+              onClick={handleRetryPermissions}
+              className="mx-2 mb-1 flex items-center gap-2.5 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-left text-xs text-indigo-600 font-medium transition-colors hover:bg-indigo-100"
+            >
+              <RefreshCw className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+              <span className="flex-1 leading-snug">
+                Permissions couldn't load. Tap to retry.
+              </span>
+            </button>
+          )}
           <NavUser user={sidebarUser} />
         </SidebarFooter>
       </Sidebar>

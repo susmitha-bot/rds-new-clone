@@ -5,7 +5,7 @@ import {
   IconUserCircle,
 } from "@tabler/icons-react"
 import { useNavigate } from "react-router-dom"
-import { useAppDispatch } from "@/store/hooks"
+import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { logout } from "@/store/slices/authSlice"
 
 import {
@@ -42,8 +42,12 @@ export function NavUser({
   const { isMobile } = useSidebar()
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
+  const userPermissions = useAppSelector((s) => s.auth.userPermissions)
 
   const isStaff = localStorage.getItem("access_control") === "staff"
+
+  const SETTINGS_PERMISSIONS = ["can list approval config", "can list role", "can list currency"]
+  const hasAnySettingsAccess = SETTINGS_PERMISSIONS.some((p) => userPermissions[p] === true)
 
   const handleLogout = () => {
     dispatch(logout())
@@ -98,7 +102,7 @@ export function NavUser({
                 <IconUserCircle />
                 Account
               </DropdownMenuItem>
-              {!isStaff && (
+              {!isStaff && hasAnySettingsAccess && (
                 <DropdownMenuItem onClick={() => navigate('/settings')} className="cursor-pointer">
                   <IconSettings />
                   Settings

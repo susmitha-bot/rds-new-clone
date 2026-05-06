@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
-import { useNavigate, useParams, useSearchParams } from "react-router-dom"
+import { useNavigate, useParams } from "react-router-dom"
 import {
   Calendar,
   Target,
@@ -22,6 +22,7 @@ import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { ProjectGauge } from "@/components/projects/project-gauge"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { useIsAdmin } from "@/hooks/use-permission"
 import {
   fetchProjectDetail,
   deleteAssignee,
@@ -394,7 +395,7 @@ const AssigneesCard = React.memo(({ onAddClick, projectId }: AssigneesCardProps)
   return (
     <div className="border border-slate-100 shadow-sm rounded-2xl p-5 h-full flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-be  tween">
+      <div className="flex items-center justify-between">
         <div>
           <h3 className="text-xl font-semibold text-slate-900">Project Assignees</h3>
           <p className="mt-1 text-xs text-slate-500">Add/remove assignees</p>
@@ -544,8 +545,7 @@ const ProjectDetails = () => {
 
   const [isAddAssigneeModalOpen, setIsAddAssigneeModalOpen] = useState(false)
   const [showFullDesc, setShowFullDesc] = React.useState(false)
-  const [searchParams] = useSearchParams();
-  const admin = searchParams.get("admin") === "true";
+  const admin = useIsAdmin();
   const [_isFinancial, setIsFinancial] = useState(true)
   const [zoomLevel, setZoomLevel] = useState(1)
   const [isImagePreviewOpen, setIsImagePreviewOpen] = useState(false)
