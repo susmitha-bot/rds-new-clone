@@ -195,6 +195,7 @@ const companySlice = createSlice({
 
       .addCase(fetchCompanyDetail.pending, (state) => {
         state.loading = true;
+        state.companyDetail = null;
         state.error = null;
       })
       .addCase(fetchCompanyDetail.fulfilled, (state, action) => {
