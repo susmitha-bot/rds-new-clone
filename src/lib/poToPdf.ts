@@ -194,7 +194,7 @@ export async function buildMergedPurchaseOrderPdf(
     // Each A4 "page" in the PO form has the classes: w-[210mm] min-h-[297mm]
     // We prefer those if found; otherwise fall back to the root node itself.
     const pageNodes = Array.from(
-        poRoot.querySelectorAll<HTMLElement>(".w-\\[210mm\\].min-h-\\[297mm\\], .po-print-page"),
+        poRoot.querySelectorAll<HTMLElement>(".w-\\[210mm\\].h-\\[297mm\\], .w-\\[210mm\\].min-h-\\[297mm\\], .po-print-page"),
     )
     const pages: HTMLElement[] = pageNodes.length > 0 ? pageNodes : [poRoot]
 
@@ -231,7 +231,7 @@ export async function buildMergedPurchaseOrderPdf(
  */
 export async function buildInvoicePdf(invoiceRoot: HTMLElement): Promise<Blob> {
     const pageNodes = Array.from(
-        invoiceRoot.querySelectorAll<HTMLElement>(".w-\\[210mm\\].min-h-\\[297mm\\]"),
+        invoiceRoot.querySelectorAll<HTMLElement>(".w-\\[210mm\\].h-\\[297mm\\], .w-\\[210mm\\].min-h-\\[297mm\\]"),
     )
     const pages: HTMLElement[] = pageNodes.length > 0 ? pageNodes : [invoiceRoot]
     return renderPagesToPdfBlob(pages)
