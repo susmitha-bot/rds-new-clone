@@ -43,12 +43,10 @@ ApiClient.interceptors.response.use(
     }
 
     if (error.response?.status === 403) {
-      // The permissions-bootstrap endpoint (/users/:id/permissions?role_id=...) is
-      // expected to 403 for roles that lack "can list role permissions". authSlice
-      // handles that failure gracefully, so we skip the redirect for that URL only.
+      const isStaff = localStorage.getItem("access_control") === "staff";
       const url: string = error.config?.url ?? "";
       const isPermissionsBootstrap = /\/api\/v1\/users\/\d+\/permissions(\?|$)/.test(url);
-      if (!isPermissionsBootstrap) {
+      if (!isPermissionsBootstrap && !isStaff) {
         window.location.href = "/403";
       }
     }

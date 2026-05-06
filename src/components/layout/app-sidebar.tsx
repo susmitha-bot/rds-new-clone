@@ -154,6 +154,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const dispatch = useAppDispatch()
   const authUser = useAppSelector((state) => state.auth.user)
   const permissionsFetchFailed = useAppSelector((s) => s.auth.permissionsFetchFailed)
+  const isStaff = localStorage.getItem("access_control") === "staff"
   const { navMain, documents } = useFilteredNav()
 
   React.useEffect(() => {
@@ -206,7 +207,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           />
         </SidebarContent>
         <SidebarFooter>
-          {permissionsFetchFailed && (
+          {permissionsFetchFailed && !isStaff && (
             <button
               onClick={handleRetryPermissions}
               className="mx-2 mb-1 flex items-center gap-2.5 rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-left text-xs text-indigo-600 font-medium transition-colors hover:bg-indigo-100"
