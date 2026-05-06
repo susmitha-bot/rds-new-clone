@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import { Save, X, Plus, Trash2, Loader2, Check, ChevronsUpDown } from 'lucide-react'
 // @ts-ignore
 import Logo from "@/assets/images/RDSLogo.png"
@@ -19,6 +19,7 @@ import { toast } from "sonner"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { cn } from "@/lib/utils"
+import { getCurrencySymbol, formatCurrency } from "@/utils/currencyUtils"
 
 interface InvoiceItem {
   id: number
@@ -27,10 +28,46 @@ interface InvoiceItem {
   amount: number
 }
 
-const getCurrencySymbol = (c: string) => {
-  const map: Record<string, string> = { INR: '₹', AED: 'AED', AUD: 'A$', EUR: '€', GBP: '£', USD: '$' }
-  return map[c] ?? c
+// A4 = 297mm at 96 dpi
+const A4_PX = Math.round(297 * (96 / 25.4))
+
+const PAPER = "bg-white w-[210mm] p-12 shadow-[0_2px_16px_rgba(0,0,0,0.18)] text-sm leading-snug text-black"
+
+// ── Pagination heights (px) — A4 inner = ~1027px after p-12 padding ────────
+const PAGE_PADDING_PX = 96
+const PAGE_INNER_PX = A4_PX - PAGE_PADDING_PX
+const PAGE1_HEADER_PX = 510
+const SUBPAGE_HEADER_PX = 56
+const COL_HEADER_PX = 32
+const ITEM_ROW_PX = 96
+const TOTALS_PX = 96
+const BANK_PX = 240
+const ADD_BTN_PX = 36
+
+const paginateItems = (items: InvoiceItem[]): InvoiceItem[][] => {
+  if (items.length === 0) return [[]]
+  const pages: InvoiceItem[][] = []
+  let i = 0
+  let firstPage = true
+  while (i < items.length) {
+    const headerPx = (firstPage ? PAGE1_HEADER_PX : SUBPAGE_HEADER_PX) + COL_HEADER_PX
+    const remaining = items.length - i
+    const lastBudget = PAGE_INNER_PX - headerPx - TOTALS_PX - BANK_PX - ADD_BTN_PX
+    const fitsAsLast = Math.max(1, Math.floor(lastBudget / ITEM_ROW_PX))
+    if (remaining <= fitsAsLast) {
+      pages.push(items.slice(i, i + remaining))
+      break
+    }
+    const continueBudget = PAGE_INNER_PX - headerPx
+    const fits = Math.max(1, Math.floor(continueBudget / ITEM_ROW_PX))
+    pages.push(items.slice(i, i + fits))
+    i += fits
+    firstPage = false
+  }
+  return pages
 }
+
+// Local getCurrencySymbol removed in favor of global utility from currencyUtils
 
 const InvoiceDirectCreatePage = () => {
   const navigate = useNavigate()
@@ -73,6 +110,9 @@ const InvoiceDirectCreatePage = () => {
 
   const [attempted, setAttempted] = useState(false)
   const [markedIds, setMarkedIds] = useState<Set<number | string>>(new Set())
+  const [bankOnNewPage, setBankOnNewPage] = useState(false)
+  const lastPageRef = useRef<HTMLDivElement>(null)
+  const bankRef = useRef<HTMLDivElement>(null)
 
   const [sender, setSender] = useState({
     companyName: '', legalName: '', addressLine1: '', addressLine2: '',
@@ -213,6 +253,21 @@ const InvoiceDirectCreatePage = () => {
     if (nextInvoiceId) setMeta(prev => ({ ...prev, invoiceNo: nextInvoiceId }))
   }, [nextInvoiceId])
 
+  // Detect if the bank section overflows the last page's A4 boundary.
+  useEffect(() => {
+    setBankOnNewPage(false)
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const lastPage = lastPageRef.current
+        const bank = bankRef.current
+        if (!lastPage || !bank) return
+        const lastPageTop = lastPage.getBoundingClientRect().top
+        const bankBottom = bank.getBoundingClientRect().bottom
+        if (bankBottom > lastPageTop + A4_PX) setBankOnNewPage(true)
+      })
+    })
+  }, [items])
+
   const addItem = () => setItems(prev => [...prev, { id: Date.now(), description: '', sac: '', amount: 0 }])
   const removeItem = (id: number) => setItems(prev => prev.filter(i => i.id !== id))
   const updateItem = (id: number, field: keyof InvoiceItem, value: any) =>
@@ -349,11 +404,88 @@ const InvoiceDirectCreatePage = () => {
     )
   }
 
-  return sidebarShell(
-    <main className="py-10 flex flex-col items-center font-sans overflow-y-auto pb-32">
+  const pages = paginateItems(items)
 
-      {/* ── A4 SHEET ── */}
-      <div className="bg-white w-[210mm] min-h-[297mm] p-12 shadow-2xl relative text-sm leading-snug text-black">
+  const BankSection = () => (
+    <div className="mt-8">
+      <div className="flex justify-between items-end">
+        <div className="text-xs font-bold leading-relaxed w-1/2 space-y-0.5">
+          <p className="mb-1">BANK DETAILS:</p>
+          <p className="font-normal">Please make all payments to:</p>
+          <input className={`${inputBase} font-bold`} value={bank.accountName} onChange={e => setBank({ ...bank, accountName: e.target.value })} placeholder="Account Name" />
+          <input className={inputBase} value={bank.accountNumber} onChange={e => setBank({ ...bank, accountNumber: e.target.value })} placeholder="Account Number" />
+          <input className={inputBase} value={bank.bankName} onChange={e => setBank({ ...bank, bankName: e.target.value })} placeholder="Bank Name" />
+          <input className={inputBase} value={bank.branch} onChange={e => setBank({ ...bank, branch: e.target.value })} placeholder="Branch" />
+          <input className={inputBase} value={bank.ifsc} onChange={e => setBank({ ...bank, ifsc: e.target.value })} placeholder="IFSC / IBAN" />
+          <input className={inputBase} value={bank.swift} onChange={e => setBank({ ...bank, swift: e.target.value })} placeholder="Swift Code" />
+        </div>
+        <div className="text-xs italic font-bold">
+          This is an electronically generated invoice<br />and needs no signature
+        </div>
+      </div>
+    </div>
+  )
+
+  const ColumnHeaders = () => (
+    <div className="flex border-b border-black font-bold text-xs">
+      <div className="w-[60%] border-r border-black p-2">Description</div>
+      <div className="w-[20%] border-r border-black p-2 text-center">SAC</div>
+      <div className="w-[20%] p-2 text-right">Amount ({meta.currency})</div>
+    </div>
+  )
+
+  const ItemColumns = ({ pageItems, showAdd }: { pageItems: InvoiceItem[]; showAdd: boolean }) => (
+    <div className="flex min-h-40">
+      <div className="w-[60%] border-r border-black p-2 relative">
+        {pageItems.map(item => (
+          <div key={item.id} className="mb-4 group relative">
+            <textarea
+              value={item.description}
+              onChange={e => updateItem(item.id, 'description', e.target.value)}
+              className={`${inputBase} h-20 resize-none`}
+              placeholder="Item description..."
+            />
+            {items.length > 1 && (
+              <button onClick={() => removeItem(item.id)} className="absolute -right-1 bottom-0 text-red-500 opacity-0 group-hover:opacity-100 p-1">
+                <Trash2 size={14} />
+              </button>
+            )}
+          </div>
+        ))}
+        {showAdd && (
+          <button onClick={addItem} className="flex items-center text-xs text-gray-400 hover:text-black mt-2">
+            <Plus size={13} className="mr-1" /> Add Item
+          </button>
+        )}
+      </div>
+      <div className="w-[20%] border-r border-black p-2">
+        {pageItems.map(item => (
+          <div key={item.id} className="mb-4 h-20">
+            <input value={item.sac} onChange={e => updateItem(item.id, 'sac', e.target.value)} className={`${inputBase} text-center`} placeholder="998391" />
+          </div>
+        ))}
+      </div>
+      <div className="w-[20%] p-2">
+        {pageItems.map(item => (
+          <div key={item.id} className="mb-4 h-20">
+            <input type="number" value={item.amount || ''} onChange={e => updateItem(item.id, 'amount', Number(e.target.value))} className={`${inputBase} text-right`} placeholder="0.00" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+
+  return sidebarShell(
+    <main className="py-10 flex flex-col items-center font-sans overflow-y-auto pb-32 bg-[#e8e8e8]">
+
+      {/* ── PAGE 1 ── */}
+      <div ref={pages.length === 1 ? lastPageRef : undefined} className={`${PAPER} min-h-[297mm] flex flex-col relative`}>
+
+        {pages.length > 1 && (
+          <div className="absolute top-3 right-5 text-[10px] uppercase tracking-[0.2em] text-slate-400 font-semibold">
+            Page 1 / {pages.length}
+          </div>
+        )}
 
         {/* HEADER: Sender + Logo */}
         <div className="flex justify-between items-start mb-6">
@@ -608,84 +740,107 @@ const InvoiceDirectCreatePage = () => {
             <div className="w-[20%] p-2 text-right">Amount ({meta.currency})</div>
           </div>
 
-          {/* ROW 4: Line Items */}
-          <div className="flex min-h-40">
-            <div className="w-[60%] border-r border-black p-2 relative">
-              {items.map(item => (
-                <div key={item.id} className="mb-4 group relative">
-                  <textarea
-                    value={item.description}
-                    onChange={e => updateItem(item.id, 'description', e.target.value)}
-                    className={`${inputBase} h-20 resize-none`}
-                    placeholder="Item description..."
-                  />
-                  {items.length > 1 && (
-                    <button onClick={() => removeItem(item.id)} className="absolute -right-1 bottom-0 text-red-500 opacity-0 group-hover:opacity-100 p-1">
-                      <Trash2 size={14} />
-                    </button>
-                  )}
-                </div>
-              ))}
-              <button onClick={addItem} className="flex items-center text-xs text-gray-400 hover:text-black mt-2">
-                <Plus size={13} className="mr-1" /> Add Item
-              </button>
-            </div>
+          {/* ROW 4: Line Items — only the items that fit on page 1 */}
+          <ItemColumns pageItems={pages[0]} showAdd={pages.length === 1} />
 
-            <div className="w-[20%] border-r border-black p-2">
-              {items.map(item => (
-                <div key={item.id} className="mb-4 h-20">
-                  <input value={item.sac} onChange={e => updateItem(item.id, 'sac', e.target.value)} className={`${inputBase} text-center`} placeholder="998391" />
-                </div>
-              ))}
+          {pages.length === 1 && (
+            <div className="flex border-t border-black">
+              <div className="w-[60%] border-r border-black p-2 flex items-center justify-end font-bold">Total</div>
+              <div className="w-[20%] border-r border-black p-2" />
+              <div className="w-[20%] p-2 text-right font-bold">
+                {sym} {total.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+              </div>
             </div>
-
-            <div className="w-[20%] p-2">
-              {items.map(item => (
-                <div key={item.id} className="mb-4 h-20">
-                  <input type="number" value={item.amount || ''} onChange={e => updateItem(item.id, 'amount', Number(e.target.value))} className={`${inputBase} text-right`} placeholder="0.00" />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* ROW 5: Total */}
-          <div className="flex border-t border-black">
-            <div className="w-[60%] border-r border-black p-2 flex items-center justify-end font-bold">Total</div>
-            <div className="w-[20%] border-r border-black p-2" />
-            <div className="w-[20%] p-2 text-right font-bold">
-              {sym} {total.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-            </div>
-          </div>
+          )}
         </div>
 
-        {/* TOTAL IN WORDS */}
-        <div className="border border-black border-t-0 flex">
-          <div className="w-[60%] border-r border-black p-2 font-bold text-xs">Total invoice amount</div>
-          <div className="w-[20%] border-r border-black bg-gray-100" />
-          <div className="w-[20%] p-2 text-right font-bold text-xs">
-            {sym} {total.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-          </div>
-        </div>
+        {pages.length === 1 && (
+          <>
+            <div className="border border-black border-t-0 flex">
+              <div className="w-[60%] border-r border-black p-2 font-bold text-xs">Total invoice amount</div>
+              <div className="w-[20%] border-r border-black bg-gray-100" />
+              <div className="w-[20%] p-2 text-right font-bold text-xs">
+                {sym} {total.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+              </div>
+            </div>
+            {!bankOnNewPage && <div ref={bankRef}><BankSection /></div>}
+          </>
+        )}
 
-        {/* FOOTER */}
-        <div className="mt-8">
-          <div className="flex justify-between items-end">
-            <div className="text-xs font-bold leading-relaxed w-1/2 space-y-0.5">
-              <p className="mb-1">BANK DETAILS:</p>
-              <p className="font-normal">Please make all payments to:</p>
-              <input className={`${inputBase} font-bold`} value={bank.accountName} onChange={e => setBank({ ...bank, accountName: e.target.value })} placeholder="Account Name" />
-              <input className={inputBase} value={bank.accountNumber} onChange={e => setBank({ ...bank, accountNumber: e.target.value })} placeholder="Account Number" />
-              <input className={inputBase} value={bank.bankName} onChange={e => setBank({ ...bank, bankName: e.target.value })} placeholder="Bank Name" />
-              <input className={inputBase} value={bank.branch} onChange={e => setBank({ ...bank, branch: e.target.value })} placeholder="Branch" />
-              <input className={inputBase} value={bank.ifsc} onChange={e => setBank({ ...bank, ifsc: e.target.value })} placeholder="IFSC / IBAN" />
-              <input className={inputBase} value={bank.swift} onChange={e => setBank({ ...bank, swift: e.target.value })} placeholder="Swift Code" />
-            </div>
-            <div className="text-xs italic font-bold">
-              This is an electronically generated invoice<br />and needs no signature
-            </div>
+        {pages.length > 1 && (
+          <div className="mt-auto pt-6 text-center text-[10px] uppercase tracking-[0.25em] text-slate-400 font-semibold">
+            Continued on next page →
           </div>
-        </div>
+        )}
       </div>
+
+      {/* ── Continuation pages 2..N ── */}
+      {pages.slice(1).map((pageItems, idx) => {
+        const pageIdx = idx + 1
+        const isLast = pageIdx === pages.length - 1
+        return (
+          <React.Fragment key={pageIdx}>
+            <div className="h-8 w-full bg-[#e8e8e8] shrink-0" />
+            <div ref={isLast ? lastPageRef : undefined} className={`${PAPER} min-h-[297mm] flex flex-col relative`}>
+              <div className="absolute top-3 right-5 text-[10px] uppercase tracking-[0.2em] text-slate-400 font-semibold">
+                Page {pageIdx + 1} / {pages.length}
+              </div>
+
+              <div className="border border-black">
+                <div className="flex items-center justify-between border-b border-black px-3 py-2 bg-slate-50 text-[11px]">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-slate-700">{sender.companyName || 'Invoice'}</span>
+                    <span className="text-slate-300">|</span>
+                    <span className="text-slate-500">Invoice No.</span>
+                    <span className="font-bold text-black">{meta.invoiceNo || '—'}</span>
+                  </div>
+                  <span className="italic text-slate-400">continued from page {pageIdx}</span>
+                </div>
+
+                <ColumnHeaders />
+                <ItemColumns pageItems={pageItems} showAdd={isLast} />
+
+                {isLast && (
+                  <div className="flex border-t border-black">
+                    <div className="w-[60%] border-r border-black p-2 flex items-center justify-end font-bold">Total</div>
+                    <div className="w-[20%] border-r border-black p-2" />
+                    <div className="w-[20%] p-2 text-right font-bold">
+                      {sym} {total.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {isLast ? (
+                <>
+                  <div className="border border-black border-t-0 flex">
+                    <div className="w-[60%] border-r border-black p-2 font-bold text-xs">Total invoice amount</div>
+                    <div className="w-[20%] border-r border-black bg-gray-100" />
+                    <div className="w-[20%] p-2 text-right font-bold text-xs">
+                      {sym} {total.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    </div>
+                  </div>
+                  {!bankOnNewPage && <div ref={bankRef}><BankSection /></div>}
+                </>
+              ) : (
+                <div className="mt-auto pt-6 text-center text-[10px] uppercase tracking-[0.25em] text-slate-400 font-semibold">
+                  Continued on next page →
+                </div>
+              )}
+            </div>
+          </React.Fragment>
+        )
+      })}
+
+      {/* ── Bank details page (only when bank overflows the last items page) ── */}
+      {bankOnNewPage && (
+        <>
+          <div className="h-8 w-full bg-[#e8e8e8] shrink-0" />
+          <div className={`${PAPER} min-h-[297mm] flex flex-col relative`}>
+            <BankSection />
+          </div>
+        </>
+      )}
 
       {/* CALCULATION TABLE */}
       <div className="w-[210mm] mt-2">

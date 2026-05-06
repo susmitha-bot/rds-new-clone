@@ -22,6 +22,7 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from "@/components/ui/popover"
+import { formatCurrency } from "@/utils/currencyUtils"
 
 /**
  * A specialized TextArea component that auto-adjusts its height based on content.
@@ -630,7 +631,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                             )}
                         </div>
                         <div className="w-[15%] py-4 px-1 text-center flex items-center justify-center font-bold relative">
-                            {item.id === -1 ? "" : `₹${item.total.toLocaleString()}`}
+                            {item.id === -1 ? "" : formatCurrency(item.total, 'INR')}
 
                         </div>
                     </div>
@@ -652,7 +653,7 @@ const PurchaseOrderForm: React.FC<PurchaseOrderFormProps> = ({ po, onPoChange, r
                         <div className="w-[50%] border-r-[0.5px] border-black py-2 px-3 text-lg tracking-wider">Total</div>
                         <div className="w-[10%] border-r-[0.5px] border-black py-2"></div>
                         <div className="w-[15%] border-r-[0.5px] border-black py-2"></div>
-                        <div className="w-[15%] py-2 text-center text-sm">₹{(po.total_amount ?? 0).toLocaleString()}</div>
+                        <div className="w-[15%] py-2 text-center text-sm">{formatCurrency(po.total_amount ?? 0, 'INR')}</div>
                     </div>
                     <div className=" border-t-[0.5px] border-black py-1.5 px-3 flex justify-end">
                         <span className="text-[10px] font-bold"><span className="text-slate-400 italic font-medium lowercase">In Words:</span> {numberToWords(po.total_amount ?? 0)}</span>

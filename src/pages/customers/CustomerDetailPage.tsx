@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { useNavigate, useParams, useLocation } from "react-router-dom"
 import { Download, FileText, Globe, Mail, Phone, UserPlus, Trash2, Star, Loader2, User } from "lucide-react"
 
@@ -24,7 +24,11 @@ import CustomerEditBank from "@/components/customer/CustomerEditBank"
 import CustomerContactEdit from "@/components/customer/CustomerContactEdit"
 import { IconPencil, IconChevronLeft, IconChevronRight } from "@tabler/icons-react"
 import { fetchProjects } from "@/store/slices/projectSlice"
-import { fetchIssuedInvoices, fetchCustomerInvoiceSummary } from "@/store/slices/invoiceSlice"
+import { fetchIssuedInvoices, fetchCustomerInvoiceSummary, fetchInvoiceDetail } from "@/store/slices/invoiceSlice"
+import { fetchCompanyDetail } from "@/store/slices/companyslice"
+import { buildInvoicePdf, downloadBlob } from "@/lib/poToPdf"
+import IndiaInvoicePreview from "@/components/invoices/IndiaInvoicePreview"
+import UaeInvoicePreview from "@/components/invoices/UaeInvoicePreview"
 
 
 export default function CustomerDetailPage() {
@@ -40,6 +44,12 @@ export default function CustomerDetailPage() {
     }
   }, [])
   const { selectedCustomer, isInitialLoading, isContactsLoading, isActionLoading } = useAppSelector((state) => state.customer)
+  const { invoiceDetail, invoiceDetailLoading } = useAppSelector((state) => state.invoice)
+  const { companyDetail: modalCompanyDetail } = useAppSelector((s) => s.company)
+
+  // Offscreen download state
+  const [pendingDownload, setPendingDownload] = useState<string | null>(null)
+  const offscreenInvoiceRef = useRef<HTMLDivElement>(null)
 
   const { id } = useParams()
   const customerId = Number(id)
@@ -130,6 +140,40 @@ export default function CustomerDetailPage() {
       fetchSummary()
     }
   }, [customerId, projectPage, invoicePage])
+
+  // Fetch company detail when invoice detail loads (needed for offscreen PDF render)
+  useEffect(() => {
+    const compId = invoiceDetail?.companyId
+    if (compId) dispatch(fetchCompanyDetail(String(compId)))
+  }, [invoiceDetail])
+
+  // Offscreen PDF generation
+  useEffect(() => {
+    if (!pendingDownload) return
+    if (invoiceDetailLoading) return
+    if (!invoiceDetail) { setPendingDownload(null); return }
+    const raf = requestAnimationFrame(() => {
+      setTimeout(async () => {
+        if (!offscreenInvoiceRef.current) { setPendingDownload(null); return }
+        try {
+          const blob = await buildInvoicePdf(offscreenInvoiceRef.current)
+          const invoiceNo = invoiceDetail?.invoiceNo || invoiceDetail?.invoice_no || pendingDownload
+          downloadBlob(blob, `Invoice-${invoiceNo}.pdf`)
+        } catch (err) {
+          console.error("Offscreen invoice PDF failed:", err)
+          toast.error("Failed to generate PDF. Please try again.")
+        } finally {
+          setPendingDownload(null)
+        }
+      }, 400)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [pendingDownload, invoiceDetailLoading])
+
+  const handleDownloadInvoice = (id: string) => {
+    dispatch(fetchInvoiceDetail(id))
+    setPendingDownload(id)
+  }
 
   const contacts = selectedCustomer?.contacts ?? []
 
@@ -710,16 +754,20 @@ const fmt = (val: number) => new Intl.NumberFormat('en-AU', { style: 'currency',
                             </span>
                           </TableCell>
                           <TableCell className="pr-6 text-center">
-                            <Button 
-                              variant="ghost" 
-                              size="icon" 
+                            <Button
+                              variant="ghost"
+                              size="icon"
                               className="h-8 w-8 text-slate-400 hover:text-slate-900 hover:bg-slate-100"
+                              disabled={pendingDownload === String(invoice.id)}
                               onClick={(e) => {
-                                e.stopPropagation();
-                                window.open(`${import.meta.env.VITE_API_BASE_URL}/api/v1/invoice/download/${invoice.id}`, '_blank');
+                                e.stopPropagation()
+                                handleDownloadInvoice(String(invoice.id))
                               }}
                             >
-                              <Download size={14} />
+                              {pendingDownload === String(invoice.id)
+                                ? <Loader2 size={14} className="animate-spin" />
+                                : <Download size={14} />
+                              }
                             </Button>
                           </TableCell>
                         </TableRow>
@@ -729,6 +777,29 @@ const fmt = (val: number) => new Intl.NumberFormat('en-AU', { style: 'currency',
                 </Table>
               </div>
             </section>
+
+            {/* OFFSCREEN INVOICE RENDERER — for PDF download */}
+            {pendingDownload && (
+              <div
+                aria-hidden="true"
+                style={{
+                  position: "fixed",
+                  left: "-9999px",
+                  top: 0,
+                  pointerEvents: "none",
+                  visibility: "hidden",
+                  zIndex: -1,
+                }}
+              >
+                <div ref={offscreenInvoiceRef}>
+                  {!invoiceDetailLoading && invoiceDetail && (
+                    invoiceDetail.currency === "INR"
+                      ? <IndiaInvoicePreview data={invoiceDetail} companyDetail={modalCompanyDetail} />
+                      : <UaeInvoicePreview data={invoiceDetail} companyDetail={modalCompanyDetail} />
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* --- ADD CONTACT MODAL --- */}
             <CustomerAddContact

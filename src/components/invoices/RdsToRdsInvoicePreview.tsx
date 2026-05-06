@@ -1,4 +1,5 @@
 
+import { useState, useEffect, useRef } from 'react';
 // @ts-ignore
 import Logo from "@/assets/images/RDSLogo.png";
 import RdsToRdsCalculationTable from "./RdsToRdsCalculationTable";
@@ -8,6 +9,8 @@ interface RdsToRdsInvoicePreviewProps {
     data?: any;
     companyDetail?: any;
 }
+
+const PAGE_CLS = "bg-white w-[210mm] h-[297mm] p-12 shadow-2xl print:shadow-none text-sm leading-snug text-black border border-gray-300 print:border-none"
 
 const RdsToRdsInvoicePreview = ({ data, companyDetail: cd }: RdsToRdsInvoicePreviewProps) => {
     // --- MAPPED DATA ---
@@ -67,13 +70,54 @@ const RdsToRdsInvoicePreview = ({ data, companyDetail: cd }: RdsToRdsInvoicePrev
 
     const totalAmount = data?.totalAmount || data?.amount || 0;
 
+    // ── Overflow detection ────────────────────────────────────────────────────
+    const pageRef = useRef<HTMLDivElement>(null)
+    const footerRef = useRef<HTMLDivElement>(null)
+    const [needsPage2, setNeedsPage2] = useState(false)
+
+    useEffect(() => {
+        setNeedsPage2(false)
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                const page = pageRef.current
+                const footer = footerRef.current
+                if (!page || !footer) return
+                const pageBottom = page.getBoundingClientRect().bottom
+                const footerBottom = footer.getBoundingClientRect().bottom
+                if (footerBottom > pageBottom + 2) setNeedsPage2(true)
+            })
+        })
+    }, [data])
+
+    // ── Footer block (bank + signatory) ───────────────────────────────────────
+    const FooterBlock = () => (
+        <div className="mt-auto shrink-0">
+            <div className="flex justify-between items-end">
+                <div className="text-[10px] font-bold leading-relaxed w-1/2">
+                    <p className="mb-1 underline text-gray-500">BANK DETAILS:</p>
+                    <p className="text-xs">{bankDetails.name}</p>
+                    <p>{bankDetails.account}</p>
+                    <p>{bankDetails.bank}</p>
+                    <p>{bankDetails.location}</p>
+                    <p>{bankDetails.ifsc}</p>
+                    {bankDetails.swift && <p>{bankDetails.swift}</p>}
+                </div>
+
+                <div className="text-[10px] italic font-bold border-t border-black pt-2 w-48 text-center text-gray-600">
+                    Authorized Signatory
+                    <p className="font-normal text-[9px] mt-1 text-gray-400">(Electronically Generated)</p>
+                </div>
+            </div>
+        </div>
+    )
+
     return (
         <>
-            {/* A4 PAPER SHEET */}
-            <div className="bg-white w-[210mm] min-h-[297mm] p-12 shadow-2xl print:shadow-none text-sm leading-snug text-black border border-gray-300 print:border-none mx-auto my-10">
+            {/* ── PAGE 1 ── */}
+            <div ref={pageRef} className={`${PAGE_CLS} mx-auto my-10 flex flex-col overflow-hidden`}>
 
                 {/* HEADER */}
-                <div className="flex justify-between items-start mb-6">
+                <div className="flex justify-between items-start mb-4 shrink-0">
                     <div className="w-1/2 space-y-0.5">
                         <div className="font-bold text-base">{senderDetails.companyName}</div>
                         <div className="text-xs">
@@ -90,14 +134,14 @@ const RdsToRdsInvoicePreview = ({ data, companyDetail: cd }: RdsToRdsInvoicePrev
                 </div>
 
                 {/* INVOICE TITLE */}
-                <div className="text-center mb-4">
+                <div className="text-center mb-3 shrink-0">
                     <h1 className="text-2xl font-normal">Invoice</h1>
                 </div>
 
-                {/* MAIN TABLE CONTAINER */}
-                <div className="border border-black">
+                {/* MAIN TABLE CONTAINER — flex-1 fills remaining height */}
+                <div className="border border-black flex-1 min-h-0 flex flex-col">
                     {/* ROW 1: CLIENT & META */}
-                    <div className="flex border-b border-black">
+                    <div className="flex border-b border-black shrink-0">
                         <div className="w-1/2 border-r border-black p-3">
                             <span className="block mb-1 text-xs text-gray-500">To:</span>
                             <div className="font-bold">{clientDetails.name}</div>
@@ -116,18 +160,18 @@ const RdsToRdsInvoicePreview = ({ data, companyDetail: cd }: RdsToRdsInvoicePrev
                     </div>
 
                     {/* ROW 2: PROJECT */}
-                    <div className="flex border-b border-black font-bold bg-gray-50/50">
+                    <div className="flex border-b border-black font-bold bg-gray-50/50 shrink-0">
                         <div className="w-full p-2 text-xs uppercase tracking-wider">Project Name: {invoiceMeta.projectName}</div>
                     </div>
 
                     {/* ROW 3: HEADERS */}
-                    <div className="flex border-b border-black font-bold bg-gray-100">
+                    <div className="flex border-b border-black font-bold bg-gray-100 shrink-0">
                         <div className="w-[80%] border-r border-black p-2 text-center text-xs uppercase">Description</div>
                         <div className="w-[20%] p-2 text-right text-xs uppercase">Amount (RDS IND)</div>
                     </div>
 
                     {/* ROW 4: CONTENT */}
-                    <div className="flex min-h-60">
+                    <div className="flex flex-1 min-h-0 overflow-hidden">
                         <div className="w-[80%] border-r border-black p-3">
                             <div className="mb-4 text-xs whitespace-pre-line">
                                 {data?.notes}
@@ -139,8 +183,8 @@ const RdsToRdsInvoicePreview = ({ data, companyDetail: cd }: RdsToRdsInvoicePrev
                         </div>
                     </div>
 
-                    {/* ROW 5: TOTAL */}
-                    <div className="flex border-t border-black bg-gray-50 font-bold">
+                    {/* ROW 5: TOTAL — always on page 1 */}
+                    <div className="flex border-t border-black bg-gray-50 font-bold shrink-0">
                         <div className="w-[80%] border-r border-black p-2 text-right text-xs uppercase">Total</div>
                         <div className="w-[20%] p-2 text-right text-sm">
                             {totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}
@@ -148,26 +192,17 @@ const RdsToRdsInvoicePreview = ({ data, companyDetail: cd }: RdsToRdsInvoicePrev
                     </div>
                 </div>
 
-                {/* FOOTER */}
-                <div className="mt-8">
-                    <div className="flex justify-between items-end">
-                        <div className="text-[10px] font-bold leading-relaxed w-1/2">
-                            <p className="mb-1 underline text-gray-500">BANK DETAILS:</p>
-                            <p className="text-xs">{bankDetails.name}</p>
-                            <p>{bankDetails.account}</p>
-                            <p>{bankDetails.bank}</p>
-                            <p>{bankDetails.location}</p>
-                            <p>{bankDetails.ifsc}</p>
-                            {bankDetails.swift && <p>{bankDetails.swift}</p>}
-                        </div>
-
-                        <div className="text-[10px] italic font-bold border-t border-black pt-2 w-48 text-center text-gray-600">
-                            Authorized Signatory
-                            <p className="font-normal text-[9px] mt-1 text-gray-400">(Electronically Generated)</p>
-                        </div>
-                    </div>
-                </div>
+                {/* Footer block — page 1 only when content fits */}
+                {!needsPage2 && <div ref={footerRef}><FooterBlock /></div>}
             </div>
+
+            {/* ── PAGE 2 (only when content overflows page 1) ── */}
+            {needsPage2 && (
+                <div className={`${PAGE_CLS} mx-auto my-6 flex flex-col`}>
+                    <FooterBlock />
+                </div>
+            )}
+
             <RdsToRdsCalculationTable initialInvoices={data?.indianInvoices} />
         </>
     );

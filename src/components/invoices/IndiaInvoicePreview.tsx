@@ -1,4 +1,5 @@
 
+import { useState, useEffect, useRef } from 'react';
 // @ts-ignore
 import Logo from "@/assets/images/RDSLogo.png";
 import MonthlyInvoiceCalculation from "./MonthlyInvoiceCalculation";
@@ -49,6 +50,8 @@ const fmtDate = (v: any) => {
   if (isNaN(d.getTime())) return String(v)
   return d.toISOString().split("T")[0]
 }
+
+const PAGE_CLS = "bg-white w-[210mm] h-[297mm] p-12 shadow-2xl print:shadow-none text-sm leading-snug text-black border border-gray-300 print:border-none"
 
 const IndiaInvoicePreview = ({ data, companyDetail: cd }: Props) => {
   const bd = cd ? (Array.isArray(cd.banks) ? (cd.banks.find((b: any) => b.isPrimary) ?? cd.banks[0]) : null) : null
@@ -103,13 +106,62 @@ const IndiaInvoicePreview = ({ data, companyDetail: cd }: Props) => {
 
   const totalAmount = items.reduce((sum, item) => sum + item.amount, 0)
 
+  // ── Overflow detection ────────────────────────────────────────────────────
+  // scrollHeight vs clientHeight is unreliable inside flex+overflow:hidden.
+  // getBoundingClientRect gives the true rendered position regardless of clipping.
+  const pageRef = useRef<HTMLDivElement>(null)
+  const footerRef = useRef<HTMLDivElement>(null)
+  const [needsPage2, setNeedsPage2] = useState(false)
+
+  useEffect(() => {
+    setNeedsPage2(false)
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const page = pageRef.current
+        const footer = footerRef.current
+        if (!page || !footer) return
+        const pageBottom = page.getBoundingClientRect().bottom
+        const footerBottom = footer.getBoundingClientRect().bottom
+        if (footerBottom > pageBottom + 2) setNeedsPage2(true)
+      })
+    })
+  }, [data])
+
+  // ── Footer block (bank + signature) — shown on page 1 or page 2 ──────────
+  const FooterBlock = () => (
+    <div className="mt-auto shrink-0 space-y-3">
+      <div className="font-bold text-[10px] uppercase text-left border-b border-gray-200 pb-1">
+        SUPPLY MEANT FOR EXPORT UNDER LETTER OF UNDERTAKING WITHOUT PAYMENT OF IGST
+      </div>
+      <p className="text-xs italic">Payment terms: Monthly payment</p>
+      <div className="flex justify-between items-end">
+        <div className="text-[11px] font-bold leading-relaxed w-1/2">
+          <p className="mb-1 underline">BANK DETAILS:</p>
+          <p>Please make all cheques payable to:</p>
+          {bd?.accountName && <p>{bd.accountName}</p>}
+          {bd?.accountNumber && <p>A/c {bd.accountNumber}</p>}
+          {bd?.name && <p>{bd.name}</p>}
+          {bd?.branch && <p>{bd.branch}</p>}
+          {bd?.ifscCode && <p>IFSC: {bd.ifscCode}{bd?.ibsRoutingCode ? ` / MICR ${bd.ibsRoutingCode}` : ""}</p>}
+          {bd?.swiftCode && <p>Swift Code: {bd.swiftCode}</p>}
+          {!bd && <p>{senderDetails.companyName}</p>}
+        </div>
+        <div className="text-xs italic font-bold">
+          This is an electronically generated invoice and needs no signature
+        </div>
+      </div>
+    </div>
+  )
+
   return (
     <>
       <div className="min-h-screen bg-gray-100 py-10 flex flex-col items-center font-sans">
-        <div className="bg-white w-[210mm] min-h-[297mm] p-12 shadow-2xl print:shadow-none text-sm leading-snug text-black border border-gray-300 print:border-none">
+
+        {/* ── PAGE 1 ── */}
+        <div ref={pageRef} className={`${PAGE_CLS} flex flex-col overflow-hidden`}>
 
           {/* HEADER */}
-          <div className="flex justify-between items-start mb-6">
+          <div className="flex justify-between items-start mb-4 shrink-0">
             <div className="w-1/2 space-y-0.5">
               <div className="font-bold text-base">{senderDetails.companyName}</div>
               <div className="text-xs">
@@ -128,14 +180,14 @@ const IndiaInvoicePreview = ({ data, companyDetail: cd }: Props) => {
           </div>
 
           {/* INVOICE TITLE */}
-          <div className="text-center mb-4">
+          <div className="text-center mb-3 shrink-0">
             <h1 className="text-2xl font-normal">Invoice</h1>
           </div>
 
-          {/* MAIN TABLE CONTAINER */}
-          <div className="border border-black">
+          {/* MAIN TABLE CONTAINER — flex-1 so it fills remaining height */}
+          <div className="border border-black flex-1 min-h-0 flex flex-col">
             {/* ROW 1: CLIENT & META */}
-            <div className="flex border-b border-black">
+            <div className="flex border-b border-black shrink-0">
               <div className="w-1/2 border-r border-black p-3">
                 <span className="block mb-1">To:</span>
                 <div className="font-bold">{clientDetails.name}</div>
@@ -153,20 +205,20 @@ const IndiaInvoicePreview = ({ data, companyDetail: cd }: Props) => {
             </div>
 
             {/* ROW 2: ATTN & PROJECT */}
-            <div className="flex border-b border-black font-bold bg-gray-50">
+            <div className="flex border-b border-black font-bold bg-gray-50 shrink-0">
               <div className="w-1/2 border-r border-black p-2">{clientDetails.attn}</div>
               <div className="w-1/2 p-2">{invoiceMeta.projectName && `Project Name: ${invoiceMeta.projectName}`}</div>
             </div>
 
             {/* ROW 3: HEADERS */}
-            <div className="flex border-b border-black font-bold bg-gray-100">
+            <div className="flex border-b border-black font-bold bg-gray-100 shrink-0">
               <div className="w-[60%] border-r border-black p-2 text-center">Description</div>
               <div className="w-[20%] border-r border-black p-2 text-center">SAC</div>
               <div className="w-[20%] p-2 text-right">Amount ({currencyCode})</div>
             </div>
 
             {/* ROW 4: ITEMS */}
-            <div className="flex min-h-80">
+            <div className="flex flex-1 min-h-0 overflow-hidden">
               <div className="w-[60%] border-r border-black p-3 whitespace-pre-wrap">
                 {items.map((item) => <div key={item.id} className="mb-6">{item.description}</div>)}
               </div>
@@ -178,8 +230,8 @@ const IndiaInvoicePreview = ({ data, companyDetail: cd }: Props) => {
               </div>
             </div>
 
-            {/* ROW 5: TOTAL */}
-            <div className="flex border-t border-black bg-gray-50 font-bold">
+            {/* ROW 5: TOTAL — always on page 1 */}
+            <div className="flex border-t border-black bg-gray-50 font-bold shrink-0">
               <div className="w-[60%] border-r border-black p-2 text-right">Total</div>
               <div className="w-[20%] border-r border-black p-2"></div>
               <div className="w-[20%] p-2 text-right">
@@ -188,8 +240,8 @@ const IndiaInvoicePreview = ({ data, companyDetail: cd }: Props) => {
             </div>
           </div>
 
-          {/* TOTAL IN WORDS BOX */}
-          <div className="border border-black border-t-0 flex">
+          {/* TOTAL IN WORDS BOX — always on page 1 */}
+          <div className="border border-black border-t-0 flex shrink-0">
             <div className="w-[60%] border-r border-black p-3 font-bold">
               Total invoice amount<br />
               <span className="uppercase text-xs italic">({currencyCode} {totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })})</span>
@@ -200,31 +252,18 @@ const IndiaInvoicePreview = ({ data, companyDetail: cd }: Props) => {
             </div>
           </div>
 
-          {/* FOOTER */}
-          <div className="mt-8 space-y-6">
-            <div className="font-bold text-[10px] uppercase text-left border-b border-gray-200 pb-1">
-              SUPPLY MEANT FOR EXPORT UNDER LETTER OF UNDERTAKING WITHOUT PAYMENT OF IGST
-            </div>
-            <p className="text-xs italic">Payment terms: Monthly payment</p>
-            <div className="flex justify-between items-end">
-              <div className="text-[11px] font-bold leading-relaxed w-1/2">
-                <p className="mb-1 underline">BANK DETAILS:</p>
-                <p>Please make all cheques payable to:</p>
-                {bd?.accountName && <p>{bd.accountName}</p>}
-                {bd?.accountNumber && <p>A/c {bd.accountNumber}</p>}
-                {bd?.name && <p>{bd.name}</p>}
-                {bd?.branch && <p>{bd.branch}</p>}
-                {bd?.ifscCode && <p>IFSC: {bd.ifscCode}{bd?.ibsRoutingCode ? ` / MICR ${bd.ibsRoutingCode}` : ""}</p>}
-                {bd?.swiftCode && <p>Swift Code: {bd.swiftCode}</p>}
-                {!bd && <p>{senderDetails.companyName}</p>}
-              </div>
-              <div className="text-xs italic font-bold">
-                This is an electronically generated invoice and needs no signature
-              </div>
-            </div>
-          </div>
+          {/* Footer block — page 1 only when content fits */}
+          {!needsPage2 && <div ref={footerRef}><FooterBlock /></div>}
 
         </div>
+
+        {/* ── PAGE 2 (only when items overflow page 1) ── */}
+        {needsPage2 && (
+          <div className={`${PAGE_CLS} flex flex-col mt-8`}>
+            <FooterBlock />
+          </div>
+        )}
+
       </div>
       <MonthlyInvoiceCalculation initialRows={buildCalcRows(data)} />
     </>

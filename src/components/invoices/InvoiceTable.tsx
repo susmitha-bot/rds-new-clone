@@ -13,6 +13,7 @@ import { toast } from "sonner"
 import { buildInvoicePdf, downloadBlob } from "@/lib/poToPdf"
 import UaeInvoicePreview from "@/components/invoices/UaeInvoicePreview"
 import IndiaInvoicePreview from "@/components/invoices/IndiaInvoicePreview"
+import { formatCurrency, getCurrencySymbol } from "@/utils/currencyUtils"
 
 // --- Types ---
 
@@ -207,12 +208,8 @@ export default function GrayscaleInvoiceTable({ projectId }: InvoiceTableProps) 
   }
 
   const fmt = (val: number) => {
-    const symbol = issuedInvoices?.[0]?.currency?.symbol || "$"
-    return new Intl.NumberFormat("en-AU", {
-      style: "currency",
-      currency: issuedInvoices?.[0]?.currency?.code || "AUD",
-      maximumFractionDigits: 0,
-    }).format(val).replace(/^[A-Z$]+/, symbol)
+    const currencyCode = issuedInvoices?.[0]?.currency?.code || "AUD"
+    return formatCurrency(val, currencyCode)
   }
 
   // Totals Calculations based on all invoices (mocking for now as we don't have all-time totals in meta)
