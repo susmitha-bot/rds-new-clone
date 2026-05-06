@@ -19,6 +19,7 @@ import { toast } from "sonner"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { cn } from "@/lib/utils"
+import { getCurrencySymbol, formatCurrency } from "@/utils/currencyUtils"
 
 interface InvoiceItem {
   id: number
@@ -66,10 +67,7 @@ const paginateItems = (items: InvoiceItem[]): InvoiceItem[][] => {
   return pages
 }
 
-const getCurrencySymbol = (c: string) => {
-  const map: Record<string, string> = { INR: '₹', AED: 'AED', AUD: 'A$', EUR: '€', GBP: '£', USD: '$' }
-  return map[c] ?? c
-}
+// Local getCurrencySymbol removed in favor of global utility from currencyUtils
 
 const InvoiceDirectCreatePage = () => {
   const navigate = useNavigate()

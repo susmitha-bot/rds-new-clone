@@ -277,6 +277,7 @@ export function DynamicAssetTable({
             accessorKey: "id",
             header: "Asset ID",
             enableHiding: false,
+            size: 130,
             cell: ({ row }) => (
                 <span className="font-mono font-bold text-[11px] text-slate-900 tracking-tight whitespace-nowrap">
                     {row.getValue("id")}
@@ -450,6 +451,7 @@ export function DynamicAssetTable({
                 id: "assignee",
                 accessorKey: "assignee_name",
                 header: "Assignee",
+                size: 150,
                 filterFn: (row, _, value) => value.includes(row.original.assignee_name),
                 cell: ({ row }) => (
                     <span className="text-[11px] font-medium text-slate-700">
@@ -462,6 +464,7 @@ export function DynamicAssetTable({
                 id: "no_of_items",
                 accessorKey: "no_of_items",
                 header: "Qty",
+                size: 70,
                 cell: ({ row }) => (
                     <span className="text-[11px] font-medium text-slate-700">{row.getValue("no_of_items")}</span>
                 ),
@@ -469,6 +472,7 @@ export function DynamicAssetTable({
             ...filterCategories.map((cat): ColumnDef<any> => ({
                 id: cat.field_title,
                 header: cat.field_title,
+                size: 150,
                 accessorFn: (row) => customVal(row, cat.field_title, filterCategories),
                 filterFn: (row, id, value) => value.includes(row.getValue(id)),
                 cell: ({ row }) => {
@@ -585,6 +589,49 @@ export function DynamicAssetTable({
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
+            </div>
+
+            {/* Active Filter Badges — below toolbar, near filter button */}
+            {isFiltered && (
+                <div className="flex flex-wrap items-center gap-2 px-1">
+                    <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wide mr-1">Filters:</span>
+                    {columnFilters.map((filter) => {
+                        const category = filterCategoryItems.find(c => c.id === filter.id);
+                        const values = filter.value as string[];
+                        return values.map(val => (
+                            <Badge
+                                key={`${filter.id}-${val}`}
+                                variant="secondary"
+                                className="pl-2 pr-1 py-1 gap-1 border border-primary/20 bg-primary/5 hover:bg-primary/10 transition-colors shadow-none"
+                            >
+                                <span className="text-muted-foreground font-normal text-[10px]">{category?.title}:</span>
+                                <span className="text-[10px]">{val}</span>
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-4 w-4 rounded-full hover:bg-destructive hover:text-destructive-foreground p-0 ml-1"
+                                    onClick={() => {
+                                        const col = table.getColumn(filter.id);
+                                        const current = new Set(col?.getFilterValue() as string[]);
+                                        current.delete(val);
+                                        col?.setFilterValue(current.size ? Array.from(current) : undefined);
+                                    }}
+                                >
+                                    <X className="h-3 w-3" />
+                                </Button>
+                            </Badge>
+                        ));
+                    })}
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => table.resetColumnFilters()}
+                        className="h-7 px-2 text-[11px] font-bold text-primary hover:text-primary/80"
+                    >
+                        Reset All
+                    </Button>
+                </div>
+            )}
             </div>
 
             {/* Table */}

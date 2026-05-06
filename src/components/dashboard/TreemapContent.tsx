@@ -1,4 +1,5 @@
 import React from "react"
+import { getCurrencySymbol } from "@/utils/currencyUtils"
 
 interface TreemapContentProps {
   x?: number
@@ -43,7 +44,7 @@ const TreemapContent: React.FC<TreemapContentProps> = ({
         fill="#e5e7eb"
         fontSize={11}
       >
-        ₹{(value / 1_00_00_000).toFixed(1)} Cr
+        {getCurrencySymbol('INR')}{(value / 1_00_00_000).toFixed(1)} Cr
       </text>
     </g>
   )

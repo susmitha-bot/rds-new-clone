@@ -38,6 +38,7 @@ import IndiaInvoicePreview from "@/components/invoices/IndiaInvoicePreview"
 import { StatusBadge } from "@/components/ui/status-badge"
 import RdsToRdsInvoicePreview from "@/components/invoices/RdsToRdsInvoicePreview"
 import { InvoiceDataTable } from "@/components/invoices/InvoiceDataTable"
+import { getCurrencySymbol, formatCurrency } from "@/utils/currencyUtils"
 import type { ColumnDef } from "@tanstack/react-table"
 
 import { buildInvoicePdf, downloadBlob, printPdfBlob } from "@/lib/poToPdf"
@@ -46,15 +47,7 @@ import { buildInvoicePdf, downloadBlob, printPdfBlob } from "@/lib/poToPdf"
 pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`
 
 
-const fmtCurrencyBase = (val: number, currency: string) => {
-  const cur = currency === "AED" ? "AED" : currency === "AUD" ? "AUD" : currency === "INR" ? "INR" : "USD";
-  const locale = cur === 'AUD' ? 'en-AU' : cur === 'INR' ? 'en-IN' : cur === 'USD' ? 'en-US' : 'en-AE';
-  return new Intl.NumberFormat(locale, {
-    style: "currency",
-    currency: cur,
-    maximumFractionDigits: 0,
-  }).format(val).replace('A$', '$')
-}
+// Removed local fmtCurrencyBase in favor of formatCurrency from @/utils/currencyUtils
 
 const InvoiceDashboard = () => {
   const navigate = useNavigate()
@@ -417,7 +410,7 @@ const InvoiceDashboard = () => {
     // last resort: try nested object fields
     for (const candidate of [v, ...fallbacks]) {
       if (candidate && typeof candidate === 'object') {
-        const pick = candidate.orgName ?? candidate.name ?? candidate.title ?? candidate.projectTitle ?? candidate.label
+        const pick = candidate.currencyCode ?? candidate.code ?? candidate.orgName ?? candidate.name ?? candidate.title ?? candidate.projectTitle ?? candidate.label
         if (pick !== undefined) return String(pick)
       }
     }
@@ -475,7 +468,7 @@ const InvoiceDashboard = () => {
       amount: Number(inv.totalAmount ?? inv.amount ?? 0),
       receivedAmount: Number(inv.receivedAmount ?? inv.received_amount ?? 0) || 0,
       outstanding: Number(inv.receivedOutstanding ?? inv.outstanding ?? 0),
-      currency: str(inv.currency?.currencyCode ?? inv.currencyType) || 'INR',
+      currency: str(inv.currency, inv.currencyType) || 'INR',
       issuedDate: fmtDate(inv.issuedDate ?? inv.issued_date),
       dueDate: fmtDate(inv.dueDate ?? inv.due_date),
     }
@@ -911,7 +904,7 @@ const InvoiceDashboard = () => {
     {
       accessorKey: "claimedAmount",
       header: "Claimed Amount",
-      cell: ({ row }) => <span className="text-xs font-bold text-slate-900">{fmtCurrencyBase(row.original.claimedAmount, row.original.currency)}</span>,
+      cell: ({ row }) => <span className="text-xs font-bold text-slate-900">{formatCurrency(row.original.claimedAmount, row.original.currency)}</span>,
       filterFn: amountFilterFn,
     },
     {
@@ -920,7 +913,7 @@ const InvoiceDashboard = () => {
       cell: ({ row }) => (
         <span className="text-xs font-semibold text-slate-600">
           {row.original.deductionAmount > 0
-            ? `${fmtCurrencyBase(row.original.deductionAmount, row.original.currency)} (${row.original.deductionPercent}%)`
+            ? `${formatCurrency(row.original.deductionAmount, row.original.currency)} (${row.original.deductionPercent}%)`
             : "N/A"}
         </span>
       ),
@@ -931,14 +924,14 @@ const InvoiceDashboard = () => {
       header: "Net Receivable",
       cell: ({ row }) => {
         const net = row.original.claimedAmount - row.original.deductionAmount
-        return <span className="text-xs font-bold text-slate-900">{fmtCurrencyBase(net, row.original.currency)}</span>
+        return <span className="text-xs font-bold text-slate-900">{formatCurrency(net, row.original.currency)}</span>
       },
       filterFn: amountFilterFn,
     },
     {
       accessorKey: "receivedAmount",
       header: "Received",
-      cell: ({ row }) => <span className="text-xs font-semibold text-slate-600">{fmtCurrencyBase(row.original.receivedAmount, row.original.currency)}</span>,
+      cell: ({ row }) => <span className="text-xs font-semibold text-slate-600">{formatCurrency(row.original.receivedAmount, row.original.currency)}</span>,
       filterFn: amountFilterFn,
     },
     {
@@ -948,7 +941,7 @@ const InvoiceDashboard = () => {
       cell: ({ row }) => {
         const net = row.original.claimedAmount - row.original.deductionAmount
         const outstanding = Math.max(net - row.original.receivedAmount, 0)
-        return <span className="text-xs font-black text-slate-900 underline decoration-slate-200">{fmtCurrencyBase(outstanding, row.original.currency)}</span>
+        return <span className="text-xs font-black text-slate-900 underline decoration-slate-200">{formatCurrency(outstanding, row.original.currency)}</span>
       },
       filterFn: amountFilterFn,
     },
@@ -1140,7 +1133,7 @@ const InvoiceDashboard = () => {
       header: "Amount",
       cell: ({ row }) => (
         <span className="text-xs font-bold text-slate-900">
-          {Number(row.original.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          {formatCurrency(Number(row.original.amount), row.original.currency)}
         </span>
       ),
       filterFn: amountFilterFn,
@@ -1159,7 +1152,7 @@ const InvoiceDashboard = () => {
     {
       accessorKey: "receivedAmount",
       header: "Received",
-      cell: ({ row }) => <span className="text-xs font-semibold text-slate-600">{fmtCurrencyBase(row.original.receivedAmount, row.original.currency)}</span>,
+      cell: ({ row }) => <span className="text-xs font-semibold text-slate-600">{formatCurrency(row.original.receivedAmount, row.original.currency)}</span>,
       filterFn: amountFilterFn,
     },
     {
@@ -1264,7 +1257,7 @@ const InvoiceDashboard = () => {
     {
       accessorKey: "amount",
       header: "Amount",
-      cell: ({ row }) => <span className="text-xs font-bold text-slate-900">{fmtCurrencyBase(row.original.amount, row.original.currency)}</span>,
+      cell: ({ row }) => <span className="text-xs font-bold text-slate-900">{formatCurrency(row.original.amount, row.original.currency)}</span>,
       filterFn: amountFilterFn,
     },
     {
@@ -1812,7 +1805,7 @@ const InvoiceDashboard = () => {
                     >
                       <option value="">Select currency</option>
                       {currencies.map((c: any) => (
-                        <option key={String(c.id)} value={String(c.id)}>{c.currencyCode}</option>
+                        <option key={String(c.id)} value={String(c.id)}>{getCurrencySymbol(c.currencyCode)} {c.currencyCode}</option>
                       ))}
                     </select>
                   </div>
@@ -1907,13 +1900,7 @@ const InvoiceDashboard = () => {
                           }
                         }
 
-                        const cur = currency === "AED" ? "AED" : currency === "AUD" ? "AUD" : currency === "INR" ? "INR" : "USD";
-                        const locale = cur === 'AUD' ? 'en-AU' : cur === 'INR' ? 'en-IN' : cur === 'USD' ? 'en-US' : 'en-AE';
-                        return new Intl.NumberFormat(locale, {
-                          style: "currency",
-                          currency: cur,
-                          maximumFractionDigits: 0,
-                        }).format(outstanding).replace('A$', '$');
+                        return formatCurrency(outstanding, currency);
                       })()
                     }
                   </p>
@@ -1993,11 +1980,11 @@ const InvoiceDashboard = () => {
                         onChange={(e) => setPaymentForm({ ...paymentForm, currency: e.target.value })}
                         className="w-[68px] shrink-0 text-xs font-bold bg-transparent border-none outline-none border-r border-slate-200 px-2 cursor-pointer"
                       >
-                        <option value="AUD">AUD</option>
-                        <option value="USD">USD</option>
-                        <option value="EUR">EUR</option>
-                        <option value="AED">AED</option>
-                        <option value="INR">INR</option>
+                        {currencies.map((c: any) => (
+                          <option key={c.id} value={c.currencyCode}>
+                            {getCurrencySymbol(c.currencyCode)} {c.currencyCode}
+                          </option>
+                        ))}
                       </select>
                       <input
                         type="number"

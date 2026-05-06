@@ -15,6 +15,7 @@ import { fetchProjectDetail } from "@/store/slices/projectSlice"
 import { createInvoice, fetchNextInvoiceId, fetchProgressByProject } from "@/store/slices/invoiceSlice"
 import MonthlyInvoiceCalculation, { type InvoiceCalculationRow } from "@/components/invoices/MonthlyInvoiceCalculation"
 import { toast } from "sonner"
+import { getCurrencySymbol, formatCurrency } from "@/utils/currencyUtils"
 
 interface InvoiceItem {
   id: number
@@ -24,10 +25,7 @@ interface InvoiceItem {
   progressUpdateId?: number | string
 }
 
-const getCurrencySymbol = (c: string) => {
-  const map: Record<string, string> = { INR: '₹', AED: 'AED', AUD: 'A$', EUR: '€', GBP: '£', USD: '$' }
-  return map[c] ?? c
-}
+// Local getCurrencySymbol removed in favor of global utility from currencyUtils
 
 // A4 = 297mm at 96 dpi
 const A4_PX = Math.round(297 * (96 / 25.4))
@@ -483,7 +481,7 @@ const InvoiceCreatePage = () => {
                     <div className="w-[60%] border-r border-black p-2 flex items-center justify-end font-bold">Total</div>
                     <div className="w-[20%] border-r border-black p-2" />
                     <div className="w-[20%] p-2 text-right font-bold">
-                      {sym} {total.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      {formatCurrency(total, meta.currency)}
                     </div>
                   </div>
                 )}
@@ -495,7 +493,7 @@ const InvoiceCreatePage = () => {
                     <div className="w-[60%] border-r border-black p-2 font-bold text-xs">Total invoice amount</div>
                     <div className="w-[20%] border-r border-black bg-gray-100" />
                     <div className="w-[20%] p-2 text-right font-bold text-xs">
-                      {sym} {total.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                      {formatCurrency(total, meta.currency)}
                     </div>
                   </div>
                   {!bankOnNewPage && <div ref={bankRef}><BankSection /></div>}

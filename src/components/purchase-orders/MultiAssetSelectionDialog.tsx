@@ -7,6 +7,7 @@ import { type Asset, type SoftwareAsset } from "../assets/asset-types";
 import { Plus, Trash2, ArrowRight, Package, Pencil } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { formatCurrency } from "@/utils/currencyUtils";
 
 interface MultiAssetSelectionDialogProps {
     isOpen: boolean;
@@ -132,7 +133,7 @@ export function MultiAssetSelectionDialog({ isOpen, onOpenChange, onProceed, exi
                                                             />
                                                         </div>
                                                         <span className="text-muted-foreground">
-                                                            Rate: ₹{item.poRate.toLocaleString()} • Total: ₹{(item.poQty * item.poRate).toLocaleString()}
+                                                            Rate: {formatCurrency(item.poRate, 'INR')} • Total: {formatCurrency(item.poQty * item.poRate, 'INR')}
                                                         </span>
                                                     </div>
                                                 </div>
