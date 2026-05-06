@@ -94,7 +94,7 @@ export default function GrayscaleInvoiceTable({ projectId }: InvoiceTableProps) 
   // Offscreen download state
   const [pendingDownload, setPendingDownload] = useState<{ id: string; type: "issued" } | null>(null)
   const offscreenInvoiceRef = useRef<HTMLDivElement>(null)
-  const [downloadQueue, setDownloadQueue] = useState<string[]>([])
+  const [, setDownloadQueue] = useState<string[]>([])
   const [isDownloadingAll, setIsDownloadingAll] = useState(false)
 
   // Filter & Pagination State
