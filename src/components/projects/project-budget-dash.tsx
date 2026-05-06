@@ -37,17 +37,25 @@ const CustomTooltip = ({ active, payload }: any) => {
 }
 
 const ProjectBudgetDash = ({ data }: { data: any[] }) => {
-  // Calculate a reasonable min-width based on data length to ensure bars are readable
-  // Each bar + gap is roughly 60px
   const minWidth = Math.max(100, data.length * 60)
+
+  // Compute a floor so bars with tiny/zero budgets are still visible.
+  // The tooltip reads baseBudget directly, so this only affects bar height.
+  const maxBudget = Math.max(...data.map((d) => Number(d.baseBudget) || 0), 1)
+  const floor = maxBudget * 0.03
+  const chartData = data.map((d) => ({
+    ...d,
+    baseBudget: Number(d.baseBudget) || 0,
+    usedBudget: Number(d.usedBudget) || 0,
+    _displayBudget: Math.max(Number(d.baseBudget) || 0, floor),
+  }))
 
   return (
     <div className="h-[300px] w-full" style={{ minWidth: `${minWidth}px` }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart
-          data={data}
+          data={chartData}
           margin={{ top: 20, right: 10, left: 0, bottom: 0 }}
-          // This negative gap pulls the Used bar ON TOP of the Background bars
           barGap={-23.5}
         >
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#edf2f7" />
@@ -56,17 +64,14 @@ const ProjectBudgetDash = ({ data }: { data: any[] }) => {
           <Tooltip content={<CustomTooltip />} cursor={{ fill: 'transparent' }} />
 
           {/* --- LAYER 1: BACKGROUND --- */}
-          <Bar dataKey="baseBudget" fill="#E5E7EB" barSize={32} isAnimationActive={false} strokeLinecap="square" />
+          <Bar dataKey="_displayBudget" fill="#E5E7EB" barSize={32} isAnimationActive={false} />
 
           {/* --- LAYER 2: FOREGROUND --- */}
-          <Bar dataKey="usedBudget" barSize={15} >
-            {data.map((entry, index) => {
+          <Bar dataKey="usedBudget" barSize={15}>
+            {chartData.map((entry, index) => {
               const totalCap = entry.baseBudget
               const percentUsed = totalCap > 0 ? (entry.usedBudget / totalCap) * 100 : 0
-
-              // Color Logic: > 70%: Red (#EF4444), Else: Teal (#14B8A6)
               const fillColor = percentUsed > 70 ? "#EF4444" : "#14B8A6"
-
               return (
                 <Cell
                   key={`cell-${index}`}

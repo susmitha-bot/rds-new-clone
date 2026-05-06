@@ -11,7 +11,8 @@ import {
   Maximize,
   X,
   Building2,
-  Plus
+  Plus,
+  Pencil,
 } from "lucide-react"
 
 
@@ -670,12 +671,10 @@ const ProjectDetails = () => {
               orientation="vertical"
               className="mx-2 data-[orientation=vertical]:h-4"
             />
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <div className="flex flex-1 items-center gap-2 text-sm text-muted-foreground">
               <span className="cursor-pointer hover:text-primary transition-colors" onClick={() => navigate("/projects")}>Projects</span>
               <Separator orientation="vertical" className="h-3">/</Separator>
-
               <span className="font-semibold text-foreground">{project?.title || "Loading..."}</span>
-
             </div>
           </div>
         </header>
@@ -855,7 +854,7 @@ const ProjectDetails = () => {
                       </div>
 
                       <div className="flex-1">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           {project.category && (
                             <span className="rounded-md bg-teal-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#2f7d78] border border-teal-100">
                               {project.category}
@@ -904,6 +903,15 @@ const ProjectDetails = () => {
                               </DropdownMenu>
                             )
                           })()}
+                          {admin && (
+                            <button
+                              onClick={() => navigate(`/create/newproject?editProject=${id}`)}
+                              className="flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 text-[10px] font-bold transition-colors shadow-sm"
+                            >
+                              <Pencil className="h-3 w-3" />
+                              Edit
+                            </button>
+                          )}
                         </div>
 
 
@@ -1230,6 +1238,7 @@ const ProjectDetails = () => {
           existingAssigneeIds={(projectDetail.projectAssignees ?? []).map((a: ProjectAssignee) => a.employee_id)}
         />
       )}
+
     </>
   )
 }

@@ -54,7 +54,7 @@ const ProjectAnalyticsChart = ({ data }: { data: any[] }) => {
 
           {/* --- LAYER 1: BACKGROUND (The Container) --- */}
           {/* Base Budget: Gray */}
-          <Bar dataKey="baseBudget" stackId="bg" fill="#E5E7EB" barSize={32} isAnimationActive={false} strokeLinecap="square" />
+          <Bar dataKey="baseBudget" stackId="bg" fill="#E5E7EB" barSize={32} isAnimationActive={false} strokeLinecap="square" minPointSize={6} />
           <Bar dataKey="variationAmount" stackId="bg" fill="#F5F5F5" strokeLinecap="square" barSize={32} isAnimationActive={false} />
           {/* Variation: Light Pink (as you requested) */}
 
