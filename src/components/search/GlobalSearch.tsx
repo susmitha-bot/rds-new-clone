@@ -1,5 +1,6 @@
 "use client"
 import * as React from "react"
+import { useNavigate } from "react-router-dom"
 import { cn } from "@/lib/utils"
 import { IconSearch, IconLoader2 } from "@tabler/icons-react"
 import {
@@ -21,6 +22,8 @@ interface SearchResultItem {
     id: string
     title: string
     subtitle: string
+    projectId?: string
+    scopeId?: string
 }
 
 type SearchResults = Record<string, SearchResultItem[]>
@@ -40,6 +43,7 @@ function formatResults(apiResults: Record<string, any[]>): SearchResults {
             id: String(s.id),
             title: (s.title ?? "").toUpperCase(),
             subtitle: [s.status, s.scopeType].filter(Boolean).join(" • ").toUpperCase(),
+            projectId: String(s.projectId ?? ""),
         }))
     }
     if (apiResults.subscopes?.length) {
@@ -47,6 +51,8 @@ function formatResults(apiResults: Record<string, any[]>): SearchResults {
             id: String(s.id),
             title: (s.title ?? "").toUpperCase(),
             subtitle: [s.status, s.subtaskType].filter(Boolean).join(" • ").toUpperCase(),
+            projectId: String(s.projectId ?? ""),
+            scopeId: String(s.scopeId ?? ""),
         }))
     }
     if (apiResults.invoices?.length) {
@@ -86,11 +92,41 @@ function buildSearchUrl(query: string): string {
     return `${base}?q=${encodeURIComponent(query)}&limit=5`
 }
 
+function getNavigationPath(catType: string, result: SearchResultItem): string | null {
+    switch (catType) {
+        case "PROJECTS":
+            return `/project/${result.id}`
+        case "SCOPES":
+            return result.projectId ? `/project/${result.projectId}/scope/${result.id}` : null
+        case "SUBSCOPES":
+            return result.projectId && result.scopeId
+                ? `/project/${result.projectId}/scope/${result.scopeId}/subscope/${result.id}`
+                : null
+        case "INVOICES":
+            return `/invoice/${result.id}`
+        case "VENDORS":
+            return `/vendors/${result.id}`
+        case "CUSTOMERS":
+            return `/customers/${result.id}`
+        default:
+            return null
+    }
+}
+
 export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
+    const navigate = useNavigate()
     const [category, setCategory] = React.useState<Category>("ALL")
     const [searchQuery, setSearchQuery] = React.useState("")
     const [results, setResults] = React.useState<SearchResults>({})
     const [loading, setLoading] = React.useState(false)
+
+    const handleResultClick = React.useCallback((catType: string, result: SearchResultItem) => {
+        const path = getNavigationPath(catType, result)
+        if (path) {
+            onOpenChange(false)
+            navigate(path)
+        }
+    }, [navigate, onOpenChange])
 
     // Keyboard shortcut Ctrl/Cmd+K
     React.useEffect(() => {
@@ -215,6 +251,7 @@ export function GlobalSearch({ open, onOpenChange }: GlobalSearchProps) {
                                         {items.map((result) => (
                                             <button
                                                 key={result.id}
+                                                onClick={() => handleResultClick(catType, result)}
                                                 className="group flex flex-col px-3 py-2.5 hover:bg-black/1 transition-all text-left"
                                             >
                                                 <div className="text-[11px] font-bold text-black/85 group-hover:text-black transition-colors truncate uppercase tracking-tight">
