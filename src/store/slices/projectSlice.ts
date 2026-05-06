@@ -290,6 +290,7 @@ const projectSlice = createSlice({
       .addCase(fetchProjectDetail.pending, (state, action) => {
         if (!action.meta.arg.silent) {
           state.loading.project = true;
+          state.project = null;
         }
         state.error = null;
       })

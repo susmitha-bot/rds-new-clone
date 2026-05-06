@@ -86,7 +86,10 @@ const staffSubscopeSlice = createSlice({
       })
 
       .addCase(fetchStaffSubscopeById.pending, (state, action) => {
-        if (!action.meta.arg.silent) state.subscopeDetailLoading = true;
+        if (!action.meta.arg.silent) {
+          state.subscopeDetailLoading = true;
+          state.selectedSubscope = null;
+        }
         state.error = null;
       })
       .addCase(fetchStaffSubscopeById.fulfilled, (state, action) => {
