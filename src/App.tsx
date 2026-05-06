@@ -117,19 +117,18 @@ export function App() {
   const permissionsLoaded = useAppSelector((s) => s.auth.permissionsLoaded);
   const permissionsFetchFailed = useAppSelector((s) => s.auth.permissionsFetchFailed);
   const token = localStorage.getItem("token");
+  const isStaff = localStorage.getItem("access_control") === "staff";
 
-  // On app boot: fetch permissions if not yet loaded for this session.
+  // On app boot: fetch permissions for admin/non-staff users only.
   useEffect(() => {
-    if (token && !permissionsLoaded) {
+    if (token && !isStaff && !permissionsLoaded) {
       dispatch(fetchUserPermissions());
     }
   }, [token]);
 
-  // Re-fetch permissions on window focus when the previous fetch failed.
-  // This handles the common case: admin grants permissions in another tab,
-  // user switches back — permissions load automatically without a logout.
+  // Re-fetch permissions on window focus when the previous fetch failed (admin only).
   useEffect(() => {
-    if (!token) return;
+    if (!token || isStaff) return;
     const handleFocus = () => {
       if (permissionsFetchFailed) {
         dispatch(retryPermissions());
