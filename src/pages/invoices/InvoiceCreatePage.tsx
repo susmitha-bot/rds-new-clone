@@ -160,20 +160,21 @@ const InvoiceCreatePage = () => {
             currency: companyDetail.currencyType || "INR",
         }));
 
-        // Items: Seed from progressDetail
-        if (progressDetail.length > 0) {
-            const newItems = progressDetail.map((r: any, idx: number) => ({
-                id: idx + 1,
-                description: r.note || r.description || (projectDetail.projectTitle ? `Consultancy services for ${projectDetail.projectTitle}` : ""),
-                sac: r.sac || "",
-                amount: Number(r.claim_amount ?? r.claimAmount ?? 0),
-                progressUpdateId: r.id,
-            }));
-            setItems(newItems);
-        }
-
         setPopulatedFor(projectId ?? null);
     }, [companyDetail, customerDetail, projectDetail, progressDetail]);
+
+  // Always re-seed line items from fresh progressDetail — runs independently so stale
+  // Redux cache in the population effect above never locks in old notes.
+  useEffect(() => {
+    if (!Array.isArray(progressDetail) || progressDetail.length === 0) return
+    setItems(progressDetail.map((r: any, idx: number) => ({
+      id: idx + 1,
+      description: r.note || r.description || (projectDetail?.projectTitle ? `Consultancy services for ${projectDetail.projectTitle}` : ""),
+      sac: r.sac || "",
+      amount: Number(r.claim_amount ?? r.claimAmount ?? 0),
+      progressUpdateId: r.id,
+    })))
+  }, [progressDetail])
 
   // Populate invoice number from backend once fetched
   useEffect(() => {
