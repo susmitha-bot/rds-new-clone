@@ -417,7 +417,7 @@ const InvoiceDashboard = () => {
     // last resort: try nested object fields
     for (const candidate of [v, ...fallbacks]) {
       if (candidate && typeof candidate === 'object') {
-        const pick = candidate.orgName ?? candidate.name ?? candidate.title ?? candidate.projectTitle ?? candidate.label
+        const pick = candidate.orgName ?? candidate.name ?? candidate.title ?? candidate.projectTitle ?? candidate.label ?? candidate.currencyCode ?? candidate.code
         if (pick !== undefined) return String(pick)
       }
     }
@@ -792,7 +792,7 @@ const InvoiceDashboard = () => {
       cell: ({ row }) => {
         const r = row.original
         const amount = r.total_claim_amount ?? r.amount ?? r.claim_amount ?? r.claimed_amount ?? 0
-        const currency = r.currency ?? r.currency_code ?? "AED"
+        const currency = (typeof r.currency === 'object' ? r.currency?.currencyCode : r.currency) ?? r.currency_code ?? "AED"
         const progress = r.total_progress_percentage ?? r.progress ?? r.progress_percentage ?? r.progress_percent ?? null
         return (
           <div className="text-right">
