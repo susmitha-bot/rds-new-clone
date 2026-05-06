@@ -6,9 +6,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Button } from "@/components/ui/button"
 import { useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
-import { fetchIssuedInvoices } from "@/store/slices/invoiceSlice"
+import { fetchIssuedInvoices, fetchInvoiceDetail } from "@/store/slices/invoiceSlice"
 import { updateProjectFinancials } from "@/store/slices/projectSlice"
+import { fetchCompanyDetail } from "@/store/slices/companyslice"
 import { toast } from "sonner"
+import { buildInvoicePdf, downloadBlob } from "@/lib/poToPdf"
+import UaeInvoicePreview from "@/components/invoices/UaeInvoicePreview"
+import IndiaInvoicePreview from "@/components/invoices/IndiaInvoicePreview"
 
 // --- Types ---
 
@@ -76,15 +80,22 @@ export default function GrayscaleInvoiceTable({ projectId }: InvoiceTableProps) 
   const dispatch = useAppDispatch()
   
   // Redux State
-  const { issuedInvoices: rawIssuedInvoices, issuedLoading, issuedMeta } = useAppSelector((state) => state.invoice)
+  const { issuedInvoices: rawIssuedInvoices, issuedLoading, issuedMeta, invoiceDetail, invoiceDetailLoading } = useAppSelector((state) => state.invoice)
   const issuedInvoices = rawIssuedInvoices as Invoice[]
   const { project } = useAppSelector((state) => state.project)
-  
+  const { companyDetail: modalCompanyDetail } = useAppSelector((s) => s.company)
+
   // Local State
   const [advanceAmount, setAdvanceAmount] = useState<number>(0)
   const [currentDeductionPercent, setCurrentDeductionPercent] = useState<number>(0)
   const [editing, setEditing] = useState(false)
   const [isUpdating, setIsUpdating] = useState(false)
+
+  // Offscreen download state
+  const [pendingDownload, setPendingDownload] = useState<{ id: string; type: "issued" } | null>(null)
+  const offscreenInvoiceRef = useRef<HTMLDivElement>(null)
+  const [downloadQueue, setDownloadQueue] = useState<string[]>([])
+  const [isDownloadingAll, setIsDownloadingAll] = useState(false)
 
   // Filter & Pagination State
   const [selectedStatus, setSelectedStatus] = useState<string>("")
@@ -120,6 +131,61 @@ export default function GrayscaleInvoiceTable({ projectId }: InvoiceTableProps) 
     document.addEventListener("mousedown", handleClickOutside)
     return () => document.removeEventListener("mousedown", handleClickOutside)
   }, [])
+
+  // Fetch company detail when invoice detail loads (needed for offscreen PDF render)
+  useEffect(() => {
+    const compId = invoiceDetail?.companyId
+    if (compId) dispatch(fetchCompanyDetail(String(compId)))
+  }, [invoiceDetail])
+
+  // Offscreen PDF generation — also advances the queue for Download All
+  useEffect(() => {
+    if (!pendingDownload) return
+    if (invoiceDetailLoading) return
+    if (!invoiceDetail) { setPendingDownload(null); return }
+    const { id } = pendingDownload
+    const raf = requestAnimationFrame(() => {
+      setTimeout(async () => {
+        if (!offscreenInvoiceRef.current) { setPendingDownload(null); return }
+        try {
+          const blob = await buildInvoicePdf(offscreenInvoiceRef.current)
+          const invoiceNo = invoiceDetail?.invoiceNo || invoiceDetail?.invoice_no || id
+          downloadBlob(blob, `Invoice-${invoiceNo}.pdf`)
+        } catch (err) {
+          console.error("Offscreen invoice PDF failed:", err)
+          toast.error("Failed to generate PDF. Please try again.")
+        } finally {
+          setDownloadQueue((prev) => {
+            const [next, ...rest] = prev
+            if (next) {
+              dispatch(fetchInvoiceDetail(next))
+              setPendingDownload({ id: next, type: "issued" })
+            } else {
+              setIsDownloadingAll(false)
+              setPendingDownload(null)
+            }
+            return rest
+          })
+        }
+      }, 400)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [pendingDownload, invoiceDetailLoading])
+
+  const handleRowDownloadInvoice = (id: string) => {
+    dispatch(fetchInvoiceDetail(id))
+    setPendingDownload({ id, type: "issued" })
+  }
+
+  const handleDownloadAll = () => {
+    if (issuedInvoices.length === 0 || isDownloadingAll) return
+    const ids = issuedInvoices.map((inv) => String(inv.id))
+    const [first, ...rest] = ids
+    setDownloadQueue(rest)
+    setIsDownloadingAll(true)
+    dispatch(fetchInvoiceDetail(first))
+    setPendingDownload({ id: first, type: "issued" })
+  }
 
   const handleSaveFinancials = async () => {
     setIsUpdating(true)
@@ -169,6 +235,7 @@ export default function GrayscaleInvoiceTable({ projectId }: InvoiceTableProps) 
   const statuses = ["Issued", "Paid", "Partially Paid"]
 
   return (
+    <>
     <div className="w-full bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden mb-6">
       {/* Header */}
       <div className="px-6 py-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -231,9 +298,16 @@ export default function GrayscaleInvoiceTable({ projectId }: InvoiceTableProps) 
         
         {/* Left Side Buttons */}
         <div className="flex items-center gap-3">
-          <button className="flex items-center gap-2 bg-white border border-slate-200 text-slate-600 px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-50 transition-colors shadow-sm">
-            <Download size={14} />
-            Download All
+          <button
+            onClick={handleDownloadAll}
+            disabled={isDownloadingAll || issuedInvoices.length === 0}
+            className="flex items-center gap-2 bg-white border border-slate-200 text-slate-600 px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-40"
+          >
+            {isDownloadingAll
+              ? <Loader2 size={14} className="animate-spin" />
+              : <Download size={14} />
+            }
+            {isDownloadingAll ? `Downloading...` : "Download All"}
           </button>
 
           {/* Filter Popover */}
@@ -416,8 +490,15 @@ export default function GrayscaleInvoiceTable({ projectId }: InvoiceTableProps) 
                     </td>
 
                     <td className="px-6 py-4 text-right">
-                      <button className="p-2 hover:bg-slate-900 hover:text-white rounded transition-all text-slate-400 ">
-                        <Download size={14} />
+                      <button
+                        onClick={() => handleRowDownloadInvoice(String(inv.id))}
+                        disabled={pendingDownload?.id === String(inv.id)}
+                        className="p-2 hover:bg-slate-900 hover:text-white rounded transition-all text-slate-400 disabled:opacity-40"
+                      >
+                        {pendingDownload?.id === String(inv.id)
+                          ? <Loader2 size={14} className="animate-spin" />
+                          : <Download size={14} />
+                        }
                       </button>
                     </td>
                   </tr>
@@ -491,5 +572,29 @@ export default function GrayscaleInvoiceTable({ projectId }: InvoiceTableProps) 
         )}
       </div>
     </div>
+
+    {/* OFFSCREEN INVOICE RENDERER — used for row-level PDF download */}
+    {pendingDownload && (
+      <div
+        aria-hidden="true"
+        style={{
+          position: "fixed",
+          left: "-9999px",
+          top: 0,
+          pointerEvents: "none",
+          visibility: "hidden",
+          zIndex: -1,
+        }}
+      >
+        <div ref={offscreenInvoiceRef}>
+          {!invoiceDetailLoading && invoiceDetail && (
+            invoiceDetail.currency === "INR"
+              ? <IndiaInvoicePreview data={invoiceDetail} companyDetail={modalCompanyDetail} />
+              : <UaeInvoicePreview data={invoiceDetail} companyDetail={modalCompanyDetail} />
+          )}
+        </div>
+      </div>
+    )}
+    </>
   )
 }

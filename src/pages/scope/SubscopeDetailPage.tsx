@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState, useMemo, useEffect } from "react"
-import { useParams } from "react-router-dom"
+import { useParams, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchScopeById, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus, submitProgressUpdate, fetchSubtaskProgressUpdates } from "@/store/slices/scopeSlice"
 import { fetchSubscopeById, addSubscopeAssignees, removeSubscopeAssignees, fetchSubscopeSheets, deleteSubscopeSheet, updateSubscopeSheetStatus, fetchSubscopeSheetStatuses, addSubscopeSheetAssignees, removeSubscopeSheetAssignees } from "@/store/slices/subscopeSlice"
@@ -84,6 +84,7 @@ const formatSheetDate = (date: string | null | undefined) => {
 
 export default function SubscopeDetailPage() {
   const { projectId, scopeId, subscopeId } = useParams()
+  const navigate = useNavigate()
   const dispatch = useAppDispatch()
 
   const [activeTab, setActiveTab] = useState("Pending")
@@ -382,7 +383,7 @@ export default function SubscopeDetailPage() {
           <div className="flex w-full items-center gap-2">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mx-2 data-[orientation=vertical]:h-4" />
-            <h1 className="text-base font-semibold">Subscope Details</h1>
+            <h1 className="text-base font-semibold flex-1">Subscope Details</h1>
           </div>
         </header>
 
@@ -401,6 +402,15 @@ export default function SubscopeDetailPage() {
                       <span className="rounded-md bg-slate-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 border border-slate-200">
                         {subscope.status}
                       </span>
+                    )}
+                    {projectId && scopeId && subscopeId && (
+                      <button
+                        onClick={() => navigate(`/project/${projectId}/scope/${scopeId}/subscope/${subscopeId}/edit`)}
+                        className="flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 text-[10px] font-bold transition-colors shadow-sm"
+                      >
+                        <IconPencil className="h-3 w-3" />
+                        Edit
+                      </button>
                     )}
                   </div>
                   {selectedScope && (

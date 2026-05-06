@@ -21,6 +21,7 @@ interface InvoiceItem {
   description: string
   sac: string
   amount: number
+  progressUpdateId?: number | string
 }
 
 const getCurrencySymbol = (c: string) => {
@@ -165,7 +166,8 @@ const InvoiceCreatePage = () => {
                 id: idx + 1,
                 description: r.note || r.description || (projectDetail.projectTitle ? `Consultancy services for ${projectDetail.projectTitle}` : ""),
                 sac: r.sac || "",
-                amount: Number(r.claim_amount ?? r.claimAmount ?? 0)
+                amount: Number(r.claim_amount ?? r.claimAmount ?? 0),
+                progressUpdateId: r.id,
             }));
             setItems(newItems);
         }
@@ -217,7 +219,7 @@ const InvoiceCreatePage = () => {
       issueDate: toISO(meta.issueDate),
       dueDate: toISO(meta.dueDate),
       notes: meta.ref || '',
-      items: items.map(({ description, sac, amount }) => ({ description, sac, amount: Number(amount) })),
+      items: items.map(({ description, sac, amount, progressUpdateId }) => ({ description, sac, amount: Number(amount), progressUpdateId })),
       historyEntries: (Array.isArray(progressDetail) ? progressDetail : []).map((r: any) => ({
         ...r,
         marked: markedIds.has(r.id),

@@ -27,8 +27,8 @@ export default function DashboardPage() {
     (dashboardData?.budget_utilization ?? []).map((p: any) => ({
       name: (p.project_name as string).split(" ")[0],
       fullname: p.project_name,
-      baseBudget: p.total_budget,
-      usedBudget: p.used_amount,
+      baseBudget: Number(p.total_budget) || 0,
+      usedBudget: Number(p.used_amount) || 0,
     })),
     [dashboardData]
   )

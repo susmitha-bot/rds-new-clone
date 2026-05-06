@@ -48,7 +48,6 @@ const navMainItems = [
   { title: "Team",        url: "/team",       icon: IconHierarchy,    permission: "can list employee", matchPrefixes: ["/team", "/employees"] },
   { title: "Activity",    url: "/activity",   icon: IconActivity,     permission: "can list activity logs" },
   { title: "Roles & Permissions", url: "/role", icon: IconUser,       permission: "can list role" },
-  { title: "Currency Settings",   url: "/currency-settings", icon: IconUser, permission: "can list currency" },
 ] as const;
 
 const documentsItems = [

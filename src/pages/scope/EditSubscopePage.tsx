@@ -163,7 +163,7 @@ export default function EditSubscopePage() {
       setLoading(true)
       await dispatch(updateSubscope({ scopeId, subscopeId, payload })).unwrap()
       toast.success("Subscope updated successfully")
-      navigate(`/project/${projectId}/scope/${scopeId}`)
+      navigate(-1)
     } catch (error) {
       toast.error(error as string)
     } finally {
