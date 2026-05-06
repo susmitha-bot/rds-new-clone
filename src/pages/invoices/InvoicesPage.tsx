@@ -1,10 +1,11 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
+import { useDebounce } from "@/hooks/use-debounce"
 import { toast } from "sonner"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { PermissionGate } from "@/components/auth/PermissionGate"
-import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, recordRdsToRdsInvoicePayment, fetchIndianInvoices, fetchRdsToRdsInvoices, fetchReceivedInvoices, fetchInvoiceDetail, fetchIndianInvoiceDetail, fetchRdsToRdsInvoiceDetail, uploadReceivedInvoice, fetchReceivedInvoiceDetail } from "@/store/slices/invoiceSlice"
+import { fetchProgressInvoices, fetchIssuedInvoices, recordInvoicePayment, recordRdsToRdsInvoicePayment, fetchIndianInvoices, fetchRdsToRdsInvoices, fetchReceivedInvoices, fetchInvoiceDetail, fetchIndianInvoiceDetail, fetchRdsToRdsInvoiceDetail, uploadReceivedInvoice, fetchReceivedInvoiceDetail, rejectInvoice } from "@/store/slices/invoiceSlice"
 import { api } from "@/services/EventService"
 import { fetchCurrencyList } from "@/store/slices/currencyslice"
 import { getVendors } from "@/store/slices/vendorslice"
@@ -62,17 +63,26 @@ const InvoiceDashboard = () => {
   const [issuedLimit, setIssuedLimit] = useState(10)
   const [indianPage, setIndianPage] = useState(1)
   const [indianLimit, setIndianLimit] = useState(10)
+  const [issuedSearch, setIssuedSearch] = useState("")
+  const [indianSearch, setIndianSearch] = useState("")
+  const debouncedIssuedSearch = useDebounce(issuedSearch, 400)
+  const debouncedIndianSearch = useDebounce(indianSearch, 400)
+
   useEffect(() => {
     dispatch(fetchProgressInvoices({ page: requestsPage, limit: requestsLimit }))
   }, [dispatch, requestsPage, requestsLimit])
 
   useEffect(() => {
-    dispatch(fetchIssuedInvoices({ page: issuedPage, limit: issuedLimit }))
-  }, [dispatch, issuedPage, issuedLimit])
+    dispatch(fetchIssuedInvoices({ page: issuedPage, limit: issuedLimit, search: debouncedIssuedSearch || undefined }))
+  }, [dispatch, issuedPage, issuedLimit, debouncedIssuedSearch])
 
   useEffect(() => {
-    dispatch(fetchIndianInvoices({ page: indianPage, limit: indianLimit }))
-  }, [dispatch, indianPage, indianLimit])
+    dispatch(fetchIndianInvoices({ page: indianPage, limit: indianLimit, search: debouncedIndianSearch || undefined }))
+  }, [dispatch, indianPage, indianLimit, debouncedIndianSearch])
+
+  // Reset to page 1 when search changes
+  useEffect(() => { setIssuedPage(1) }, [debouncedIssuedSearch])
+  useEffect(() => { setIndianPage(1) }, [debouncedIndianSearch])
 
   // ── Company detail for invoice modal bank section ────────────────────────
   const { companyDetail: modalCompanyDetail } = useAppSelector((s) => s.company)
@@ -410,7 +420,7 @@ const InvoiceDashboard = () => {
     // last resort: try nested object fields
     for (const candidate of [v, ...fallbacks]) {
       if (candidate && typeof candidate === 'object') {
-        const pick = candidate.currencyCode ?? candidate.code ?? candidate.orgName ?? candidate.name ?? candidate.title ?? candidate.projectTitle ?? candidate.label
+        const pick = candidate.orgName ?? candidate.name ?? candidate.title ?? candidate.projectTitle ?? candidate.label ?? candidate.currencyCode ?? candidate.code
         if (pick !== undefined) return String(pick)
       }
     }
@@ -503,10 +513,9 @@ const InvoiceDashboard = () => {
     paymentDate: new Date().toISOString().split('T')[0],
   })
 
-  // ── Cancel Modal ──────────────────────────────────────────────────────────
-  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false)
-  const [cancelTargetId, setCancelTargetId] = useState<string | null>(null)
-  const [cancelReason, setCancelReason] = useState("")
+  // ── Reject / Cancel ───────────────────────────────────────────────────────
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null)
+  const [rejectLoading, setRejectLoading] = useState(false)
 
   const openPaymentModal = (id: string, type: "Fully Paid" | "Partially Paid", source: "issued" | "indian" | "rds-to-rds" = "issued") => {
     setPaymentTargetId(id)
@@ -525,11 +534,23 @@ const InvoiceDashboard = () => {
     setOpenMenuId(null)
   }
 
-  const openCancelModal = (id: string) => {
-    setCancelTargetId(id)
-    setCancelReason("")
-    setIsCancelModalOpen(true)
-    setOpenMenuId(null)
+  const handleRejectInvoice = async (id: string, source: "issued" | "indian") => {
+    try {
+      setRejectLoading(true)
+      await dispatch(rejectInvoice(id)).unwrap()
+      toast.success("Invoice rejected successfully")
+      setConfirmCancelId(null)
+      setOpenMenuId(null)
+      if (source === "indian") {
+        dispatch(fetchIndianInvoices({ page: indianPage, limit: indianLimit, search: debouncedIndianSearch || undefined }))
+      } else {
+        dispatch(fetchIssuedInvoices({ page: issuedPage, limit: issuedLimit, search: debouncedIssuedSearch || undefined }))
+      }
+    } catch (err: any) {
+      toast.error(err || "Failed to reject invoice")
+    } finally {
+      setRejectLoading(false)
+    }
   }
 
   const handlePaymentSubmit = async () => {
@@ -594,14 +615,6 @@ const InvoiceDashboard = () => {
     }
   }
 
-  const handleCancelSubmit = () => {
-    if (!cancelTargetId) return
-    setIssuedOverrides(prev => ({
-      ...prev,
-      [cancelTargetId]: { ...prev[cancelTargetId], status: "Rejected" },
-    }))
-    setIsCancelModalOpen(false)
-  }
 
   // Upload Modal State
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false)
@@ -816,7 +829,7 @@ const InvoiceDashboard = () => {
       cell: ({ row }) => {
         const r = row.original
         const amount = r.total_claim_amount ?? r.amount ?? r.claim_amount ?? r.claimed_amount ?? 0
-        const currency = r.currency ?? r.currency_code ?? "AED"
+        const currency = (typeof r.currency === 'object' ? r.currency?.currencyCode : r.currency) ?? r.currency_code ?? "AED"
         const progress = r.total_progress_percentage ?? r.progress ?? r.progress_percentage ?? r.progress_percent ?? null
         return (
           <div className="text-right">
@@ -967,7 +980,11 @@ const InvoiceDashboard = () => {
             <div className="relative">
               <Popover
                 open={openMenuId === inv.id}
-                onOpenChange={(open) => setOpenMenuId(open ? inv.id : null)}
+                onOpenChange={(open) => {
+                  if (!open && confirmCancelId === inv.id) return
+                  setOpenMenuId(open ? inv.id : null)
+                  if (!open) setConfirmCancelId(null)
+                }}
               >
                 <PopoverTrigger asChild>
                   <button className="p-2 hover:bg-slate-100 rounded transition-all text-slate-400">
@@ -987,13 +1004,42 @@ const InvoiceDashboard = () => {
                     {pendingDownload?.id === inv.id ? "Generating…" : "Download Invoice"}
                   </button>
                   <div className="border-t border-slate-100" />
-                  <button
-                    disabled={inv.status === 'Rejected'}
-                    onClick={() => openCancelModal(inv.id)}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-40"
+                  <Popover
+                    open={confirmCancelId === inv.id}
+                    onOpenChange={(open) => {
+                      setConfirmCancelId(open ? inv.id : null)
+                      if (!open) setOpenMenuId(null)
+                    }}
                   >
-                    <XCircle className="h-3.5 w-3.5" /> Cancel (Rejected)
-                  </button>
+                    <PopoverTrigger asChild>
+                      <button
+                        disabled={inv.status === 'Rejected'}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        onClick={(e) => { e.preventDefault(); setConfirmCancelId(inv.id) }}
+                      >
+                        <XCircle className="h-3.5 w-3.5" /> Cancel (Rejected)
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent side="left" align="start" className="w-56 p-4 shadow-xl border-muted-foreground/10 z-50" onInteractOutside={(e) => e.preventDefault()}>
+                      <div className="space-y-3">
+                        <div className="space-y-1">
+                          <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Reject Invoice</h4>
+                          <p className="text-[11px] text-muted-foreground leading-normal font-medium">This will mark the invoice as Rejected. This cannot be undone.</p>
+                        </div>
+                        <div className="flex items-center gap-2 pt-1 justify-end">
+                          <Button variant="outline" size="sm" className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                            onClick={() => { setConfirmCancelId(null); setOpenMenuId(null) }}>
+                            Cancel
+                          </Button>
+                          <Button variant="destructive" size="sm" className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
+                            disabled={rejectLoading}
+                            onClick={() => handleRejectInvoice(inv.id, "issued")}>
+                            Reject
+                          </Button>
+                        </div>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
                 </PopoverContent>
               </Popover>
             </div>
@@ -1051,7 +1097,11 @@ const InvoiceDashboard = () => {
               <div className="relative">
                 <Popover
                   open={openMenuId === inv.id}
-                  onOpenChange={(open) => setOpenMenuId(open ? inv.id : null)}
+                  onOpenChange={(open) => {
+                    if (!open && confirmCancelId === inv.id) return
+                    setOpenMenuId(open ? inv.id : null)
+                    if (!open) setConfirmCancelId(null)
+                  }}
                 >
                   <PopoverTrigger asChild>
                     <button className="p-2 hover:bg-slate-100 rounded transition-all text-slate-400">
@@ -1070,13 +1120,43 @@ const InvoiceDashboard = () => {
                         : <Download className="h-3.5 w-3.5" />}
                       {pendingDownload?.id === inv.id ? "Generating…" : "Download Invoice"}
                     </button>
-                    <button
-                      disabled={inv.status === 'Rejected'}
-                      onClick={() => { setOpenMenuId(null); openCancelModal(inv.id) }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-rose-500 hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    <div className="border-t border-slate-100" />
+                    <Popover
+                      open={confirmCancelId === inv.id}
+                      onOpenChange={(open) => {
+                        setConfirmCancelId(open ? inv.id : null)
+                        if (!open) setOpenMenuId(null)
+                      }}
                     >
-                      <XCircle className="h-3.5 w-3.5" /> Cancel (Rejected)
-                    </button>
+                      <PopoverTrigger asChild>
+                        <button
+                          disabled={inv.status === 'Rejected'}
+                          className="w-full flex items-center gap-2.5 px-3 py-2.5 text-xs font-semibold text-rose-500 hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          onClick={(e) => { e.preventDefault(); setConfirmCancelId(inv.id) }}
+                        >
+                          <XCircle className="h-3.5 w-3.5" /> Cancel (Rejected)
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent side="left" align="start" className="w-56 p-4 shadow-xl border-muted-foreground/10 z-50" onInteractOutside={(e) => e.preventDefault()}>
+                        <div className="space-y-3">
+                          <div className="space-y-1">
+                            <h4 className="text-[12px] font-bold leading-none tracking-tight text-foreground/90">Reject Invoice</h4>
+                            <p className="text-[11px] text-muted-foreground leading-normal font-medium">This will mark the invoice as Rejected. This cannot be undone.</p>
+                          </div>
+                          <div className="flex items-center gap-2 pt-1 justify-end">
+                            <Button variant="outline" size="sm" className="h-7 text-[10px] text-gray-600 font-bold px-3 border-muted-foreground/10"
+                              onClick={() => { setConfirmCancelId(null); setOpenMenuId(null) }}>
+                              Cancel
+                            </Button>
+                            <Button variant="destructive" size="sm" className="h-7 text-[10px] bg-[#EA9697]! font-bold px-3 shadow-sm"
+                              disabled={rejectLoading}
+                              onClick={() => handleRejectInvoice(inv.id, "indian")}>
+                              Reject
+                            </Button>
+                          </div>
+                        </div>
+                      </PopoverContent>
+                    </Popover>
                   </PopoverContent>
                 </Popover>
               </div>
@@ -1512,6 +1592,8 @@ const InvoiceDashboard = () => {
                       setIssuedPage(page)
                       setIssuedLimit(limit)
                     }}
+                    search={issuedSearch}
+                    onSearchChange={setIssuedSearch}
                   />
                 </div>
               )}
@@ -1575,6 +1657,8 @@ const InvoiceDashboard = () => {
                       setIndianPage(page)
                       setIndianLimit(limit)
                     }}
+                    search={indianSearch}
+                    onSearchChange={setIndianSearch}
                   />
                 </div>
               ) : null}
@@ -2030,42 +2114,6 @@ const InvoiceDashboard = () => {
         )
       }
 
-      {/* ── CANCEL / REJECTED MODAL ──────────────────────────────────── */}
-      {
-        isCancelModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm" onClick={() => setIsCancelModalOpen(false)}>
-            <div className="bg-white rounded-2xl shadow-2xl w-[440px] overflow-hidden animate-in fade-in zoom-in-95 duration-200" onClick={(e) => e.stopPropagation()}>
-              <div className="px-6 py-4 border-b border-rose-100 flex justify-between items-center bg-rose-50">
-                <div>
-                  <h3 className="font-bold text-[#e05757] text-sm">Cancel Invoice</h3>
-                  <p className="text-[10px] text-[#e05757]/70 mt-0.5 font-bold uppercase tracking-widest leading-none">Status → Rejected</p>
-                </div>
-                <button onClick={() => setIsCancelModalOpen(false)} className="h-8 w-8 flex items-center justify-center rounded-full hover:bg-rose-100 text-[#e05757]/50 transition-colors">
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="p-6 space-y-3">
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase text-slate-500 tracking-wider">Reason for Cancellation</label>
-                  <textarea
-                    rows={4}
-                    placeholder="Describe why this invoice is being cancelled / rejected…"
-                    className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 outline-none focus:border-slate-400 focus:bg-white transition-colors resize-none"
-                    value={cancelReason}
-                    onChange={(e) => setCancelReason(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="px-6 py-4 bg-slate-50 flex justify-end gap-2 border-t border-slate-100">
-                <Button variant="outline" size="sm" onClick={() => setIsCancelModalOpen(false)}>Go Back</Button>
-                <Button size="sm" className="bg-[#F06569] hover:bg-[#e05757] text-white font-bold text-xs shadow-sm" onClick={handleCancelSubmit}>
-                  Confirm Rejection
-                </Button>
-              </div>
-            </div>
-          </div>
-        )
-      }
       {/* ── CREATE INVOICE DIALOG ─────────────────────────────────────────── */}
       <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
         <DialogContent className="sm:max-w-md bg-white" onClick={(e) => e.stopPropagation()}>

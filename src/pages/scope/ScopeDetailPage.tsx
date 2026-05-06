@@ -4,7 +4,7 @@ import React, { useState, useMemo, useEffect } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchScopeById, fetchSheets, deleteSheet, fetchSheetStatuses, updateSheetStatus, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus, addScopeAssignees, removeScopeAssignees, submitProgressUpdate, fetchScopeProgressUpdates, type ScopeAssignee, addScopeSheetAssignees, removeScopeSheetAssignees } from "@/store/slices/scopeSlice"
-import { fetchProjectDetail } from "@/store/slices/projectSlice"
+import { fetchProjectDetail, updateProgressUpdate, deleteProgressUpdate } from "@/store/slices/projectSlice"
 import { fetchSubscopes } from "@/store/slices/subscopeSlice"
 import CreateSheetModal from "@/components/scope/CreateSheetModal"
 import ScopeStatusPanel from "@/components/scope/ScopeStatusPanel"
@@ -25,6 +25,8 @@ import {
   Upload,
   ChevronDown,
   Search,
+  Star,
+  Trash2,
 } from "lucide-react"
 
 import { AppSidebar } from "@/components/layout/app-sidebar"
@@ -223,6 +225,7 @@ const ScopeDetailpage = () => {
     sheetList: "",
     addedPercentage: 0
   })
+  const [editingProgress, setEditingProgress] = useState<any>(null)
 
   // 4. New Calculations (Auto-calculate Amount based on %)
   const totalClaimed = useMemo(() => progressUpdates.reduce((sum, c) => sum + (c.claim_amount ?? c.amount ?? 0), 0), [progressUpdates])
@@ -243,21 +246,46 @@ const ScopeDetailpage = () => {
 
     setIsSubmittingUpdate(true)
     try {
-      await dispatch(submitProgressUpdate({
-        projectId: projectId!,
-        scopeId: scopeId!,
-        progress: updateData.addedPercentage,
-        notes: updateData.sheetList,
-      })).unwrap()
-      toast.success("Progress update submitted successfully")
+      if (editingProgress) {
+        await dispatch(updateProgressUpdate({
+          id: editingProgress.id,
+          payload: {
+            progress_percentage: updateData.addedPercentage,
+            note: updateData.sheetList
+          }
+        })).unwrap()
+        toast.success("Progress update updated successfully")
+      } else {
+        await dispatch(submitProgressUpdate({
+          projectId: projectId!,
+          scopeId: scopeId!,
+          progress: updateData.addedPercentage,
+          notes: updateData.sheetList,
+        })).unwrap()
+        toast.success("Progress update submitted successfully")
+      }
       setUpdateData({ sheetList: "", addedPercentage: 0 })
+      setEditingProgress(null)
       setIsUpdateModalOpen(false)
       dispatch(fetchScopeById({ projectId: projectId!, scopeId: scopeId!, silent: true }))
       dispatch(fetchScopeProgressUpdates({ projectId: projectId!, scopeId: scopeId!, page: progressPage, limit: progressLimit }))
     } catch (err: any) {
-      toast.error(err || "Failed to submit progress update")
+      toast.error(err || "Failed to process progress update")
     } finally {
       setIsSubmittingUpdate(false)
+    }
+  }
+
+  const handleDeleteProgress = async (id: number) => {
+    if (!window.confirm("Are you sure you want to delete this progress update? This will revert the project progress percentage.")) return
+
+    try {
+      await dispatch(deleteProgressUpdate(id)).unwrap()
+      toast.success("Progress update deleted")
+      dispatch(fetchScopeById({ projectId: projectId!, scopeId: scopeId!, silent: true }))
+      dispatch(fetchScopeProgressUpdates({ projectId: projectId!, scopeId: scopeId!, page: progressPage, limit: progressLimit }))
+    } catch (err: any) {
+      toast.error(err || "Failed to delete progress update")
     }
   }
 
@@ -979,6 +1007,7 @@ const ScopeDetailpage = () => {
                 </div>
                 <Button
                   onClick={() => {
+                    setEditingProgress(null);
                     setUpdateData({ sheetList: "", addedPercentage: 0 });
                     setIsUpdateModalOpen(true);
                   }}
@@ -997,7 +1026,8 @@ const ScopeDetailpage = () => {
                       <TableHead className="text-[10px] font-black uppercase text-slate-400">Sheets / Description</TableHead>
                       <TableHead className="text-[10px] font-black uppercase text-slate-400 w-30">Added Progress</TableHead>
                       <TableHead className="text-[10px] font-black uppercase text-slate-400 w-37.5">Invoice ID</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-35 text-right ">Status</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-35 text-center ">Status</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase text-slate-400 w-20 text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1019,7 +1049,6 @@ const ScopeDetailpage = () => {
                       const date = claim.created_at ?? claim.date
                       const note = claim.note ?? claim.description ?? "—"
                       const addedPct = claim.progress_percentage ?? claim.addedProgress ?? 0
-                      const totalPct = claim.total_progress ?? claim.totalProgressSnapshot
                       const invoiceId = claim.invoice_id ?? claim.invoiceId
                       const status = claim.status
                       return (
@@ -1039,12 +1068,34 @@ const ScopeDetailpage = () => {
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-100 px-2 py-1 rounded">
-                                +{addedPct}%
-                              </span>
-                              {totalPct != null && (
+                              <div className="relative inline-flex">
+                                <span className="text-xs font-bold text-teal-700 bg-teal-50 border border-teal-100 px-2 py-1 rounded">
+                                  +{addedPct}%
+                                </span>
+                                {claim.logs && (
+                                  <Popover>
+                                    <PopoverTrigger asChild>
+                                      <button className="absolute -top-1 -right-1 flex h-3 w-3 items-center justify-center rounded-full bg-amber-500 text-[8px] text-white shadow-sm hover:bg-amber-600 transition-colors cursor-pointer border border-white">
+                                        <Star className="h-2 w-2 fill-current" />
+                                      </button>
+                                    </PopoverTrigger>
+                                    <PopoverContent side="top" className="w-64 p-3 bg-white shadow-xl border border-slate-200 rounded-lg z-[100]">
+                                      <div className="flex flex-col gap-1">
+                                        <div className="flex items-center gap-1.5 mb-1">
+                                          <AlertCircle className="h-3 w-3 text-amber-500" />
+                                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Adjustment Log</span>
+                                        </div>
+                                        <span className="text-xs text-slate-600 font-medium leading-relaxed italic">
+                                          "{claim.logs}"
+                                        </span>
+                                      </div>
+                                    </PopoverContent>
+                                  </Popover>
+                                )}
+                              </div>
+                              {/* {totalPct != null && (
                                 <span className="text-[10px] text-slate-400">(Total: {totalPct}%)</span>
-                              )}
+                              )} */}
                             </div>
                           </TableCell>
                           <TableCell>
@@ -1056,7 +1107,7 @@ const ScopeDetailpage = () => {
                               <span className="text-[11px] text-slate-400 italic pl-1">--</span>
                             )}
                           </TableCell>
-                          <TableCell className="flex justify-end">
+                          <TableCell className="text-center">
                             {status === "Invoice Cleared" ? (
                               <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold uppercase text-teal-700 border border-teal-200">
                                 <CheckCircle2 className="h-3 w-3 text-teal-600" /> Invoice Cleared
@@ -1065,10 +1116,41 @@ const ScopeDetailpage = () => {
                               <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 border border-slate-200">
                                 <FileText className="h-3 w-3 text-blue-600" /> Invoiced
                               </span>
+                            ) : status === "Partially Cleared" || status === "Invoice Partially Cleared" ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase text-blue-700 border border-blue-200">
+                                <Clock className="h-3 w-3 text-blue-600" /> Partially Cleared
+                              </span>
                             ) : (
                               <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-700 border border-amber-100">
                                 <Clock className="h-3 w-3" /> Pending Finance
                               </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            {!claim.invoice_generated && (
+                              <div className="flex justify-end gap-1">
+                                <Button
+                                  variant="ghost"
+                                  className="h-7 w-7 p-0 text-slate-400 hover:text-slate-900"
+                                  onClick={() => {
+                                    setEditingProgress(claim);
+                                    setUpdateData({
+                                      sheetList: claim.note || "",
+                                      addedPercentage: claim.progress_percentage || 0
+                                    });
+                                    setIsUpdateModalOpen(true);
+                                  }}
+                                >
+                                  <IconPencil className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  className="h-7 w-7 p-0 text-red-400 hover:text-red-600"
+                                  onClick={() => handleDeleteProgress(claim.id)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
                             )}
                           </TableCell>
                         </TableRow>
@@ -1597,7 +1679,9 @@ const ScopeDetailpage = () => {
               <DialogContent className="sm:max-w-200 p-0 border-none shadow-2xl">
                 <div className="p-8">
                   <DialogHeader className="mb-6">
-                    <DialogTitle className="text-2xl font-semibold text-slate-800">New Progress Update</DialogTitle>
+                    <DialogTitle className="text-2xl font-semibold text-slate-800">
+                      {editingProgress ? "Edit Progress Update" : "New Progress Update"}
+                    </DialogTitle>
                     <DialogDescription className="text-slate-500">
                       Update the project completion and list the deliverables for this period.
                     </DialogDescription>
@@ -1624,7 +1708,7 @@ const ScopeDetailpage = () => {
                           <span className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-300 text-xl">%</span>
                         </div>
                         <p className="text-[11px] text-slate-400">
-                          Current project status is <b>{Number(scope.progress.toFixed(1))}%</b>
+                          Current project status is <b>{Number((scope.progress - (editingProgress?.progress_percentage || 0)).toFixed(1))}%</b>
                         </p>
                       </div>
 
@@ -1632,7 +1716,7 @@ const ScopeDetailpage = () => {
                       <div className="p-6 rounded-2xl bg-slate-50 border border-slate-100 space-y-4">
                         <div className="flex justify-between items-center">
                           <span className="text-sm text-slate-500">New Total Progress</span>
-                          <span className="text-sm font-bold text-slate-900">{Number(projectedTotalProgress.toFixed(1))}%</span>
+                          <span className="text-sm font-bold text-slate-900">{Number((scope.progress - (editingProgress?.progress_percentage || 0) + (updateData.addedPercentage || 0)).toFixed(1))}%</span>
                         </div>
                         <Separator className="bg-slate-200/60" />
                         <div className="flex justify-between items-center">
@@ -1678,7 +1762,7 @@ const ScopeDetailpage = () => {
                     </Button>
                     <Button
                       onClick={handleSubmitUpdate}
-                      disabled={!updateData.sheetList || updateData.addedPercentage <= 0 || projectedTotalProgress > 100 || isSubmittingUpdate}
+                      disabled={!updateData.sheetList || updateData.addedPercentage <= 0 || (scope.progress - (editingProgress?.progress_percentage || 0) + (updateData.addedPercentage || 0)) > 100 || isSubmittingUpdate}
                       className="bg-slate-600 hover:bg-slate-700 text-white px-10 h-12 rounded-xl font-bold shadow-lg shadow-slate-100"
                     >
                       {isSubmittingUpdate ? (
@@ -1686,7 +1770,7 @@ const ScopeDetailpage = () => {
                           <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white inline-block" />
                           Submitting...
                         </span>
-                      ) : "Submit Update"}
+                      ) : editingProgress ? "Update Progress" : "Submit Update"}
                     </Button>
                   </div>
                 </div>
