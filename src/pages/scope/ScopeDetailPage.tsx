@@ -343,7 +343,9 @@ const ScopeDetailpage = () => {
           employee_ids: [Number(newAssignee)]
         })).unwrap()
       }
-      await dispatch(fetchScopeById({ projectId: projectId!, scopeId: scopeId!, silent: true }))
+      // Reducer has patched state.sheets directly — clear the optimistic override
+      // so the display falls through to the now-correct Redux state.
+      setOptimisticAssignees(prev => { const next = { ...prev }; delete next[sheetId]; return next })
     } catch (err: any) {
       setOptimisticAssignees(prev => ({ ...prev, [sheetId]: prevAssignee ?? "unassigned" }))
       toast.error(err || "Failed to update assignee")
@@ -687,9 +689,11 @@ const ScopeDetailpage = () => {
                           </TableCell>
                           <TableCell onClick={(e) => e.stopPropagation()}>
                             {(() => {
-                              const displayAssignee = optimisticAssignees[sheet.id ?? idx] !== undefined 
-                                ? optimisticAssignees[sheet.id ?? idx] 
-                                : (sheet.assignee_id ? String(sheet.assignee_id) : "unassigned")
+                              const sheetAssignees = (sheet.assignees as any[]) ?? []
+                              const firstAssigneeId = sheetAssignees[0]?.employee_id
+                              const displayAssignee = optimisticAssignees[sheet.id ?? idx] !== undefined
+                                ? optimisticAssignees[sheet.id ?? idx]
+                                : (firstAssigneeId ? String(firstAssigneeId) : "unassigned")
                               const isUpdatingAssignee = updatingAssigneeId === (sheet.id ?? idx)
                               
                               if (displayAssignee !== "unassigned" && displayAssignee !== null) {
