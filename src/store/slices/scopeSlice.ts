@@ -77,10 +77,14 @@ export interface Scope {
   scope_type: string;
   custom_type_name?: string;
   initial_fund: number;
+  india_budget?: number;
   variation: number;
   pm_visibility: number;
   visible_amount: number;
   total_progress_percentage: number;
+  section_type?: string;
+  estimated_hours?: number;
+  proposal_estimated_hours?: number;
   description?: string;
   start_date?: string;
   end_date?: string;
@@ -403,11 +407,23 @@ export const updateSheetStatus = createAsyncThunk(
 
 export const importScopes = createAsyncThunk(
   "scope/importScopes",
-  async ({ projectId, file }: { projectId: string | number; file: File }, { rejectWithValue }) => {
+  async (
+    { projectId, file, scopeType, customTypeName, pmVisibility }: {
+      projectId: string | number;
+      file: File;
+      scopeType?: string;
+      customTypeName?: string;
+      pmVisibility?: number;
+    },
+    { rejectWithValue }
+  ) => {
     const userId = localStorage.getItem("userId");
     try {
       const formData = new FormData();
       formData.append("file", file);
+      if (scopeType) formData.append("scope_type", scopeType);
+      if (customTypeName) formData.append("custom_type_name", customTypeName);
+      if (pmVisibility !== undefined) formData.append("pm_visibility", String(pmVisibility));
       const response = await api.postEvents(`/api/v1/users/${userId}/project/${projectId}/scope/import`, formData);
       return response.data?.response?.data ?? response.data?.data ?? response.data;
     } catch (err: any) {

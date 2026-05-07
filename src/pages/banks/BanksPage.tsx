@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button"
 import { Plus, Loader2 } from "lucide-react"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
+import { PermissionGate } from "@/components/auth/PermissionGate"
 import type { Bank } from "@/components/banks/bank-types"
 import { BankTable } from "@/components/banks/BankTable"
 import { BankDialog } from "@/components/banks/BankDialog"
@@ -93,10 +94,12 @@ export default function BanksPage() {
                             <p className="text-muted-foreground text-sm hidden sm:block">Manage different bank accounts and their details.</p>
                         </div>
                     </div>
-                    <Button size={'sm'} onClick={handleAdd} className="gap-2 bg-primary hover:bg-primary/90 shadow-md font-bold h-10 px-5">
-                        <Plus className="h-4 w-4" />
-                        Add Bank
-                    </Button>
+                    <PermissionGate module="Bank_Management" permissionKey="can_change_bank">
+                        <Button size={'sm'} onClick={handleAdd} className="gap-2 bg-primary hover:bg-primary/90 shadow-md font-bold h-10 px-5">
+                            <Plus className="h-4 w-4" />
+                            Add Bank
+                        </Button>
+                    </PermissionGate>
                 </div>
 
                 <main className="flex-1 min-h-0 overflow-hidden pt-2 relative">

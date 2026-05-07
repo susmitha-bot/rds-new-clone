@@ -246,17 +246,17 @@ export function CompanyTable({ data, onEdit, onStatusChange, pageCount, rowCount
         {
             id: "status",
             title: "Status",
-            options: filterOptions.status.map(s => ({ label: s, value: s }))
+            options: (filterOptions.status ?? []).map(s => ({ label: s, value: s }))
         },
         {
             id: "currencyType",
             title: "Currency",
-            options: filterOptions.currencyType.map(s => ({ label: s, value: s }))
+            options: (filterOptions.currencyType ?? []).map(s => ({ label: s, value: s }))
         },
         {
             id: "taxType",
             title: "Tax Type",
-            options: filterOptions.taxType.map(s => ({ label: s, value: s }))
+            options: (filterOptions.taxType ?? []).map(s => ({ label: s, value: s }))
         }
     ]
 

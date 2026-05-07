@@ -29,6 +29,7 @@ import { Slider } from "@/components/ui/slider"
 import { toast } from "sonner"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchScopeById, updateScope } from "@/store/slices/scopeSlice"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 export default function EditScopePage() {
   const navigate = useNavigate()
@@ -62,8 +63,12 @@ export default function EditScopePage() {
 
   // Financial fields
   const [baseAmount, setBaseAmount] = useState<number>(0)
+  const [indiaBudget, setIndiaBudget] = useState<number>(0)
   const [variation, setVariation] = useState<number>(0)
   const [visibilityPercent, setVisibilityPercent] = useState<number>(100)
+
+  // Section type
+  const [sectionType, setSectionType] = useState<string>("main")
 
   // Links
   const [links, setLinks] = useState<{ label: string; url: string }[]>([])
@@ -80,8 +85,10 @@ export default function EditScopePage() {
     setTitle(String(s.scope_title ?? ""))
     setDescription(String(s.description ?? ""))
     setBaseAmount(Number(s.initial_fund ?? 0))
+    setIndiaBudget(Number(s.india_budget ?? 0))
     setVariation(Number(s.variation ?? 0))
     setVisibilityPercent(Number(s.pm_visibility ?? 100))
+    setSectionType(String(s.section_type ?? "main"))
 
     if (s.start_date && !String(s.start_date).startsWith("0001-01-01")) {
       setStartDate(new Date(s.start_date as string).toISOString().split("T")[0])
@@ -205,7 +212,9 @@ export default function EditScopePage() {
       start_date: startDate ? new Date(startDate).toISOString() : undefined,
       end_date: endDate ? new Date(endDate).toISOString() : undefined,
       initial_fund: baseAmount,
+      india_budget: indiaBudget > 0 ? indiaBudget : undefined,
       variation,
+      section_type: sectionType,
       pm_visibility: visibilityPercent,
       visible_amount: Math.round((visibilityPercent / 100) * baseAmount),
       reference_links: links.filter((l) => l.label.trim() && l.url.trim()),
@@ -314,38 +323,56 @@ export default function EditScopePage() {
                 />
               </div>
 
-              {/* SCOPE TYPE — read-only, shown as selected button */}
+              {/* SCOPE TYPE — editable */}
               <div className="space-y-3">
                 <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Scope Type</Label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-                  {scopeType === "3d_model" && (
-                    <div className="flex items-center justify-between p-4 rounded-lg border border-slate-900 bg-slate-50 text-slate-900">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {[
+                    { value: "3d_model", label: "3D Model", Icon: Layers },
+                    { value: "2d_model", label: "2D Model", Icon: FileText },
+                    { value: "custom",   label: customTypeName || "Custom", Icon: Pencil },
+                  ].map(({ value, label, Icon }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setScopeType(value)}
+                      className={`flex items-center justify-between p-4 rounded-lg border transition-all text-sm font-medium ${
+                        scopeType === value
+                          ? "border-slate-900 bg-slate-50 text-slate-900"
+                          : "border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:text-slate-600"
+                      }`}
+                    >
                       <div className="flex items-center gap-3">
-                        <Layers size={18} />
-                        <span className="text-sm font-medium">3D Model</span>
+                        <Icon size={18} />
+                        <span>{label}</span>
                       </div>
-                      <Check size={16} className="text-slate-900" />
-                    </div>
-                  )}
-                  {scopeType === "2d_model" && (
-                    <div className="flex items-center justify-between p-4 rounded-lg border border-slate-900 bg-slate-50 text-slate-900">
-                      <div className="flex items-center gap-3">
-                        <FileText size={18} />
-                        <span className="text-sm font-medium">2D Model</span>
-                      </div>
-                      <Check size={16} className="text-slate-900" />
-                    </div>
-                  )}
-                  {scopeType === "custom" && (
-                    <div className="flex items-center justify-between p-4 rounded-lg border border-slate-900 bg-slate-50 text-slate-900">
-                      <div className="flex items-center gap-3">
-                        <Pencil size={18} />
-                        <span className="text-sm font-medium">{customTypeName || "Custom"}</span>
-                      </div>
-                      <Check size={16} className="text-slate-900" />
-                    </div>
-                  )}
+                      {scopeType === value && <Check size={16} className="text-slate-900" />}
+                    </button>
+                  ))}
                 </div>
+                {scopeType === "custom" && (
+                  <Input
+                    placeholder="Custom type name"
+                    value={customTypeName}
+                    onChange={(e) => setCustomTypeName(e.target.value)}
+                    className="h-9"
+                  />
+                )}
+              </div>
+
+              {/* SECTION TYPE */}
+              <div className="space-y-3">
+                <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Section</Label>
+                <Select value={sectionType} onValueChange={setSectionType}>
+                  <SelectTrigger className="h-10">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="main">Main Scope</SelectItem>
+                    <SelectItem value="lod500">LOD 500</SelectItem>
+                    <SelectItem value="variation">Variation (Optional)</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               {/* PRICING MODE */}
@@ -557,13 +584,26 @@ export default function EditScopePage() {
 
               <div className="space-y-5">
                 <div className="space-y-2">
-                  <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Base Fund</Label>
+                  <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Base Fund (AUS $)</Label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">$</span>
                     <Input
                       type="number"
                       value={baseAmount || ""}
                       onChange={(e) => setBaseAmount(Number(e.target.value))}
+                      className="pl-7 h-12 bg-white font-bold text-lg border-slate-200 shadow-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wider">India Budget (₹)</Label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold">₹</span>
+                    <Input
+                      type="number"
+                      value={indiaBudget || ""}
+                      onChange={(e) => setIndiaBudget(Number(e.target.value))}
                       className="pl-7 h-12 bg-white font-bold text-lg border-slate-200 shadow-sm"
                     />
                   </div>

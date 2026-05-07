@@ -589,7 +589,7 @@ const ProjectDetails = () => {
   }
 
   // Must be declared before any early returns — Rules of Hooks
-  const scopeTasks = React.useMemo(() => scopes.map((s) => ({
+  const toScopeTaskList = (list: typeof scopes) => list.map((s) => ({
     id: s.id as number,
     title: s.scope_title,
     status: s.status || "N/A",
@@ -600,7 +600,15 @@ const ProjectDetails = () => {
     priority: "Medium" as const,
     total_progress_percentage: s.total_progress_percentage ?? 0,
     type: s.scope_type || "N/A",
-  })), [scopes])
+  }))
+
+  const scopesBySection = React.useMemo(() => ({
+    main:      scopes.filter((s: any) => !s.section_type || s.section_type === "main"),
+    lod500:    scopes.filter((s: any) => s.section_type === "lod500"),
+    variation: scopes.filter((s: any) => s.section_type === "variation"),
+  }), [scopes])
+
+  // scopeTasks is referenced via toScopeTaskList in the JSX section panels
 
   const subProjectsData = React.useMemo(() => scopes.map((s: any) => ({
     name: s.scope_title ?? "—",
@@ -1133,7 +1141,24 @@ const ProjectDetails = () => {
                 <MemoizedInvoiceTable projectId={id} />
               }
 
-              <MemoizedProjectStatusPanel tasks={scopeTasks} admin={admin} projectId={id} projectAssignees={projectDetail?.projectAssignees ?? []} />
+              {scopesBySection.main.length > 0 && (
+                <MemoizedProjectStatusPanel tasks={toScopeTaskList(scopesBySection.main)} admin={admin} projectId={id} projectAssignees={projectDetail?.projectAssignees ?? []} />
+              )}
+              {scopesBySection.lod500.length > 0 && (
+                <div>
+                  <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider px-1 mb-2 mt-4">LOD 500</h3>
+                  <MemoizedProjectStatusPanel tasks={toScopeTaskList(scopesBySection.lod500)} admin={admin} projectId={id} projectAssignees={projectDetail?.projectAssignees ?? []} />
+                </div>
+              )}
+              {scopesBySection.variation.length > 0 && (
+                <div>
+                  <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider px-1 mb-2 mt-4">Variation (Optional)</h3>
+                  <MemoizedProjectStatusPanel tasks={toScopeTaskList(scopesBySection.variation)} admin={admin} projectId={id} projectAssignees={projectDetail?.projectAssignees ?? []} />
+                </div>
+              )}
+              {scopes.length === 0 && (
+                <MemoizedProjectStatusPanel tasks={[]} admin={admin} projectId={id} projectAssignees={projectDetail?.projectAssignees ?? []} />
+              )}
               {/* <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="lg:col-span-2">
             </div>

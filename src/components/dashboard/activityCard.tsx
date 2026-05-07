@@ -10,6 +10,7 @@ interface ActivityItem {
   module: string
   resource_id: string
   resource_name: string
+  description: string
   created_at: string
   employee: { id: number; name: string; role: string; profile_pic: string }
 }
@@ -101,7 +102,9 @@ export default function ActivityCard({ activities = [] }: ActivityCardProps) {
                         <p className="text-[13px] text-gray-900 leading-snug">
                           <span className="font-bold">{item.employee.name}</span>{" "}
                           <span className="text-gray-500 font-medium">
-                            {item.action.replace("_", " ").toLowerCase()} {item.module}{item.resource_id ? ` ${item.resource_id}` : ""}
+                            {item.description
+                              ? item.description.charAt(0).toLowerCase() + item.description.slice(1)
+                              : `${item.action.replace("_", " ").toLowerCase()} ${item.module}${item.resource_name ? ` — ${item.resource_name}` : ""}`}
                           </span>
                         </p>
                         <div className="flex items-center gap-2">

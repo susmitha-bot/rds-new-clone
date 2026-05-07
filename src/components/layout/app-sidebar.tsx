@@ -32,20 +32,20 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 
-// Each item maps to a module + permissionKey from the by-employee API.
-// null means always visible — used for modules where the API has no can_view_* key
-// (Project, Customer, Vendor, Company, Employee), which the backend treats as
-// readable by everyone.
+// module: null  → always visible (Dashboard has no permission; Analytics has no backend key yet)
+// module set + permissionKey set   → show only if that specific permission is true
+// module set + permissionKey null  → show if ANY permission in that module is true
+//   (used for modules that have only can_change_* — toggling it shows/hides the item)
 const navMainItems = [
-  { title: "Dashboard",   url: "/",           icon: IconDashboard,    module: null,                    permissionKey: null },
-  { title: "Analytics",   url: "/analytics",  icon: IconChartLine,    module: null,                    permissionKey: null },
-  { title: "Projects",    url: "/projects",   icon: IconFolder,       module: null,                    permissionKey: null,                     matchPrefixes: ["/projects", "/project", "/create/newproject"] },
-  { title: "Customers",   url: "/customers",  icon: IconUser,         module: null,                    permissionKey: null },
-  { title: "Vendors",     url: "/vendors",    icon: IconBuildingStore,module: null,                    permissionKey: null,                     matchPrefixes: ["/vendors", "/vendor-create"] },
-  { title: "Banks",       url: "/banks",      icon: IconBuildingBank, module: "Bank_Management",       permissionKey: "can_view_bank" },
-  { title: "Companies",   url: "/companies",  icon: IconBuilding,     module: null,                    permissionKey: null,                     matchPrefixes: ["/companies", "/create-company"] },
-  { title: "Team",        url: "/team",       icon: IconHierarchy,    module: null,                    permissionKey: null,                     matchPrefixes: ["/team", "/employees"] },
-  { title: "Activity",    url: "/activity",   icon: IconActivity,     module: "Activity_Log",          permissionKey: "can_view_activity_log" },
+  { title: "Dashboard",   url: "/",           icon: IconDashboard,    module: null,                      permissionKey: null },
+  { title: "Analytics",   url: "/analytics",  icon: IconChartLine,    module: null,                      permissionKey: null },
+  { title: "Projects",    url: "/projects",   icon: IconFolder,       module: "Project_Management",      permissionKey: null,                      matchPrefixes: ["/projects", "/project", "/create/newproject"] },
+  { title: "Customers",   url: "/customers",  icon: IconUser,         module: "Customer_Management",     permissionKey: null },
+  { title: "Vendors",     url: "/vendors",    icon: IconBuildingStore,module: "Vendor_Management",       permissionKey: null,                      matchPrefixes: ["/vendors", "/vendor-create"] },
+  { title: "Banks",       url: "/banks",      icon: IconBuildingBank, module: "Bank_Management",         permissionKey: "can_view_bank" },
+  { title: "Companies",   url: "/companies",  icon: IconBuilding,     module: "Company_Management",      permissionKey: null,                      matchPrefixes: ["/companies", "/create-company"] },
+  { title: "Team",        url: "/team",       icon: IconHierarchy,    module: "Employee_Management",     permissionKey: null,                      matchPrefixes: ["/team", "/employees"] },
+  { title: "Activity",    url: "/activity",   icon: IconActivity,     module: "Activity_Log",            permissionKey: "can_view_activity_log" },
 ] as const;
 
 const documentsItems = [
@@ -62,8 +62,12 @@ function useFilteredNav() {
   const permissions = useAppSelector((s) => s.auth.permissions);
 
   const canSee = (module: string | null, key: string | null) => {
-    if (module === null || key === null) return true;
-    return permissions?.[module]?.[key] === true;
+    if (module === null) return true;
+    const modulePerms = permissions?.[module];
+    if (!modulePerms) return false;
+    if (key !== null) return modulePerms[key] === true;
+    // No specific key: visible if any permission in this module is enabled
+    return Object.values(modulePerms).some(v => v === true);
   };
 
   const navMain = navMainItems

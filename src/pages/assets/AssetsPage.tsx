@@ -7,6 +7,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
+import { PermissionGate } from "@/components/auth/PermissionGate"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { getSpecifications } from "@/store/slices/specificationSlice"
 import { IconBox } from "@tabler/icons-react"
@@ -127,14 +128,16 @@ export default function AssetsPage() {
                         <h1 className="text-2xl font-bold tracking-tight text-primary">Assets Inventory</h1>
                         <p className="text-muted-foreground text-sm hidden sm:block">Manage company assets and equipment.</p>
                     </div>
-                    <Button
-                        size="sm"
-                        onClick={() => navigate('/asset-registry/add')}
-                        className="gap-2 font-bold shadow-sm"
-                    >
-                        <Plus className="h-4 w-4" />
-                        Add New Asset
-                    </Button>
+                    <PermissionGate module="Asset_Management" permissionKey="can_change_asset">
+                        <Button
+                            size="sm"
+                            onClick={() => navigate('/asset-registry/add')}
+                            className="gap-2 font-bold shadow-sm"
+                        >
+                            <Plus className="h-4 w-4" />
+                            Add New Asset
+                        </Button>
+                    </PermissionGate>
                 </div>
 
                 {specsLoading ? (

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Loader2, Plus } from "lucide-react"
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
+import { PermissionGate } from "@/components/auth/PermissionGate"
 // import type { Vendor } from "@/components/vendors/vendor-types"
 import { VendorTable } from "@/components/vendors/VendorTable"
 // import { VendorDialog } from "@/components/vendors/VendorDialog"
@@ -47,10 +48,12 @@ export default function VendorsPage() {
                         <h1 className="text-2xl font-bold tracking-tight text-primary">Vendors</h1>
                         <p className="text-muted-foreground text-sm hidden sm:block">Manage partner organizations, address details, and contact profiles.</p>
                     </div>
-                    <Button size="sm" onClick={handleAdd} className="gap-2 font-bold shadow-sm">
-                        <Plus className="h-4 w-4" />
-                        Create Vendor
-                    </Button>
+                    <PermissionGate module="Vendor_Management" permissionKey="can_change_vendor">
+                        <Button size="sm" onClick={handleAdd} className="gap-2 font-bold shadow-sm">
+                            <Plus className="h-4 w-4" />
+                            Create Vendor
+                        </Button>
+                    </PermissionGate>
                 </div>
 
                 <main className="flex-1 min-h-0 pt-1 overflow-hidden relative">

@@ -120,6 +120,17 @@ const PERMISSION_DEFS: PermissionDef[] = [
   { id: "log_hours", label: "Timesheet Logging", description: "Log daily work hours and task progress.", dashboard: "Staff Dashboard" },
 ];
 
+// "can change customer" → "Can change customer"
+function toSentenceCase(str: string) {
+  if (!str) return str
+  return str.charAt(0).toUpperCase() + str.slice(1)
+}
+
+// "RolePermissions" → "Role Permissions"
+function formatModule(name: string) {
+  return name.replace(/([a-z])([A-Z])/g, "$1 $2")
+}
+
 /* -------------------------------------------------------------------------- */
 /* MAIN COMPONENT                                                             */
 /* -------------------------------------------------------------------------- */
@@ -233,25 +244,33 @@ export default function RolePermissionPage() {
     }
   }, [dispatch, roleId]);
 
-  // Merge and Sort Roles: "Administrator" goes first, then follow backend order
+  // Roles that cannot have their permissions modified (protected by backend too)
+  const PROTECTED_ROLES = new Set(["administrator", "admin", "director"]);
+
+  // Merge and Sort Roles: system roles first, then backend order
   const roles = useMemo(() => {
     const sorted = [...fetchedRoles].sort((a, b) => {
       const aName = a.name.toLowerCase();
       const bName = b.name.toLowerCase();
-      if (aName === "administrator") return -1;
-      if (bName === "administrator") return 1;
-      return 0; // Keep backend order for others
+      const aProtected = PROTECTED_ROLES.has(aName);
+      const bProtected = PROTECTED_ROLES.has(bName);
+      if (aProtected && !bProtected) return -1;
+      if (!aProtected && bProtected) return 1;
+      if (aName === "administrator" || aName === "admin") return -1;
+      if (bName === "administrator" || bName === "admin") return 1;
+      return 0;
     });
 
     // Decorate roles with UI-specific defaults if missing
     return sorted.map(r => {
       const role = r as any;
+      const isSystem = PROTECTED_ROLES.has(r.name.toLowerCase());
       return {
         ...r,
-        isSystem: r.name.toLowerCase() === "administrator",
-        dashboard: r.name.toLowerCase() === "administrator" ? "Analytic Dashboard" : (role.access_control === "staff" ? "Staff Dashboard" : "Analytic Dashboard"),
+        isSystem,
+        dashboard: isSystem ? "Analytic Dashboard" : (role.access_control === "staff" ? "Staff Dashboard" : "Analytic Dashboard"),
         usersCount: role.usersCount || 0,
-        permissions: role.permissions || (r.name.toLowerCase() === "administrator" 
+        permissions: role.permissions || (isSystem
           ? PERMISSION_DEFS.filter(p => p.dashboard === "Analytic Dashboard").map(p => p.id)
           : [])
       };
@@ -363,7 +382,7 @@ export default function RolePermissionPage() {
 
   const handleToggleStatus = (role: Role) => {
     if (role.isSystem) {
-      toast.error("Global Administrator cannot be deactivated");
+      toast.error(`${role.name} role cannot be deactivated`);
       return;
     }
 
@@ -560,8 +579,10 @@ export default function RolePermissionPage() {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 overflow-y-auto gap-4 pt-4">
                     {roles.map((role) => {
-                      const rolePermsCount = PERMISSION_DEFS.filter(p => p.dashboard === role.dashboard).length;
-                      const hasFullAccess = (role.permissions?.length || 0) === rolePermsCount && rolePermsCount > 0;
+                      const enabledPerms = (role as any).enabledPerms ?? 0;
+                      const totalPerms = (role as any).totalPerms ?? 0;
+                      const hasFullAccess = totalPerms > 0 && enabledPerms === totalPerms;
+                      const pct = totalPerms > 0 ? Math.round((enabledPerms / totalPerms) * 100) : 0;
 
                       return (
                         <div 
@@ -668,37 +689,39 @@ export default function RolePermissionPage() {
                           </div>
 
                           <div className="flex-1">
-                            <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Permissions</p>
-                            <div className="flex flex-wrap gap-1.5">
-                              {hasFullAccess ? (
-                                <Badge className="bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-50 shadow-none flex items-center gap-1 text-[10px]">
-                                  <IconShieldCheck className="h-3 w-3" /> Full {role.dashboard} Access
+                            <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-3">Permissions</p>
+                            {totalPerms === 0 ? (
+                              <span className="text-[11px] text-slate-300 italic">Not configured</span>
+                            ) : hasFullAccess ? (
+                              <div className="space-y-2">
+                                <Badge className="bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-50 shadow-none flex items-center gap-1 text-[10px] w-fit">
+                                  <IconShieldCheck className="h-3 w-3" /> Full Access — All {totalPerms} enabled
                                 </Badge>
-                              ) : (
-                                <>
-                                  {role.permissions?.slice(0, 4).map((permId) => {
-                                    const label = PERMISSION_DEFS.find(p => p.id === permId)?.label;
-                                    return (
-                                      <Badge 
-                                        key={permId} 
-                                        variant="outline" 
-                                        className="text-[10px] font-medium px-2 py-0 border-slate-200 text-slate-600 bg-slate-50/30"
-                                      >
-                                        {label}
-                                      </Badge>
-                                    );
-                                  })}
-                                  {(role.permissions?.length || 0) > 4 && (
-                                    <span className="text-[10px] text-slate-400 font-medium self-center ml-0.5">
-                                      +{(role.permissions?.length || 0) - 4} more
-                                    </span>
-                                  )}
-                                  {(role.permissions?.length || 0) === 0 && (
-                                    <span className="text-[10px] text-slate-400 italic">No permissions assigned</span>
-                                  )}
-                                </>
-                              )}
-                            </div>
+                                <div className="h-1.5 w-full bg-emerald-100 rounded-full overflow-hidden">
+                                  <div className="h-full bg-emerald-500 rounded-full w-full" />
+                                </div>
+                              </div>
+                            ) : enabledPerms === 0 ? (
+                              <div className="space-y-2">
+                                <span className="text-[11px] text-slate-400 italic">No permissions enabled</span>
+                                <div className="h-1.5 w-full bg-slate-100 rounded-full" />
+                              </div>
+                            ) : (
+                              <div className="space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[11px] text-slate-600 font-medium">
+                                    {enabledPerms} of {totalPerms} enabled
+                                  </span>
+                                  <span className="text-[11px] font-bold text-slate-500">{pct}%</span>
+                                </div>
+                                <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full bg-slate-800 rounded-full transition-all"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              </div>
+                            )}
                           </div>
 
                           <div className={`mt-6 pt-4 border-t flex items-center text-xs font-medium ${!role.isActive ? 'text-slate-300' : 'text-slate-500'}`}>
@@ -898,7 +921,7 @@ export default function RolePermissionPage() {
                           className="h-9 w-52 pl-9 text-xs border-muted-foreground/10 bg-muted/5 focus-visible:ring-1 focus-visible:ring-primary/20 rounded-lg"
                         />
                       </div>
-                      {!permissionsLoading && apiPermissions.length > 0 && !selectedRole.isSystem && selectedRole.dashboard === "Analytic Dashboard" && (
+                      {!permissionsLoading && apiPermissions.length > 0 && !selectedRole.isSystem && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -941,7 +964,7 @@ export default function RolePermissionPage() {
                           <div key={moduleName}>
                             <div className="flex items-center gap-3 mb-3">
                               <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                                {moduleName}
+                                {formatModule(moduleName)}
                               </h4>
                               <div className="flex-1 h-px bg-slate-100" />
                               <span className="text-[10px] font-medium text-slate-300">
@@ -955,25 +978,21 @@ export default function RolePermissionPage() {
                                   <div key={perm.id} className="flex items-center justify-between px-5 py-3.5 hover:bg-slate-50/50 transition-colors">
                                     <div className="flex flex-col">
                                       <div className="flex items-center gap-1.5">
-                                        <span className="text-sm font-semibold text-slate-900">{perm.name}</span>
+                                        <span className="text-sm font-semibold text-slate-900">{toSentenceCase(perm.name)}</span>
                                         {isSystemRequired && (
                                           <Lock className="h-3 w-3 text-slate-400 shrink-0" aria-label="System required" />
                                         )}
                                       </div>
                                       {perm.description && (
-                                        <span className="text-xs text-slate-400">{perm.description}</span>
+                                        <span className="text-xs text-slate-400">{toSentenceCase(perm.description)}</span>
                                       )}
                                     </div>
-                                    {selectedRole.dashboard === "Analytic Dashboard" ? (
-                                      <Switch
-                                        checked={isSystemRequired ? true : perm.isEnabled}
-                                        onCheckedChange={() => handleTogglePermission(perm.id, perm.permissionId, perm.isEnabled, perm.name)}
-                                        disabled={selectedRole.isSystem || togglingId === perm.id || isSystemRequired}
-                                        className="data-[state=checked]:bg-slate-900 cursor-pointer disabled:opacity-60"
-                                      />
-                                    ) : (
-                                      perm.isEnabled ? <CheckCircle2 className="h-4 w-4 text-slate-300 shrink-0" /> : null
-                                    )}
+                                    <Switch
+                                      checked={isSystemRequired ? true : perm.isEnabled}
+                                      onCheckedChange={() => handleTogglePermission(perm.id, perm.permissionId, perm.isEnabled, perm.name)}
+                                      disabled={selectedRole.isSystem || togglingId === perm.id || isSystemRequired}
+                                      className="data-[state=checked]:bg-slate-900 cursor-pointer disabled:opacity-60"
+                                    />
                                   </div>
                                 );
                               })}

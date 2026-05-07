@@ -8,6 +8,7 @@ import CustomersList from "@/components/customer/CustomersList"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
 import { useNavigate } from "react-router-dom"
+import { PermissionGate } from "@/components/auth/PermissionGate"
 
 export default function CustomersPage() {
     const navigate = useNavigate();
@@ -39,10 +40,12 @@ export default function CustomersPage() {
                                 <p className="text-muted-foreground text-sm hidden sm:block">Manage your client relationships and contact details.</p>
                             </div>
                         </div>
-                        <Button size="sm" onClick={() => navigate("/customers/add")} className="gap-2 bg-primary hover:bg-primary/90 shadow-md font-bold h-10 px-5">
-                            <Plus className="h-4 w-4" />
-                            Add Customer
-                        </Button>
+                        <PermissionGate module="Customer_Management" permissionKey="can_change_customer">
+                            <Button size="sm" onClick={() => navigate("/customers/add")} className="gap-2 bg-primary hover:bg-primary/90 shadow-md font-bold h-10 px-5">
+                                <Plus className="h-4 w-4" />
+                                Add Customer
+                            </Button>
+                        </PermissionGate>
                     </div>
 
                     <main className="flex-1 min-h-0 pt-2 overflow-hidden relative">

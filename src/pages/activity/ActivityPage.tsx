@@ -27,6 +27,22 @@ const ACTION_VERB: Record<string, string> = {
     CREATE: "Created",
     UPDATE: "Updated",
     DELETE: "Deleted",
+    UPDATE_STATUS: "Updated status of",
+    UPDATE_DISTRIBUTION: "Updated distribution of",
+    CONVERT_TO_ASSET: "Converted to asset",
+    approved: "Approved",
+    rejected: "Rejected",
+}
+
+// "RolePermissions" → "Role Permissions", "PurchaseOrder" → "Purchase Order", etc.
+function formatModule(module: string) {
+    return module.replace(/([a-z])([A-Z])/g, "$1 $2")
+}
+
+// Capitalize first letter of a sentence
+function toSentenceCase(str: string) {
+    if (!str) return str
+    return str.charAt(0).toUpperCase() + str.slice(1)
 }
 
 function getInitials(name: string) {
@@ -130,7 +146,12 @@ export default function ActivityPage() {
                         ) : (
                             <div className="divide-y divide-slate-100 rounded-xl">
                                 {logs.map((item) => {
-                                    const actionText = `${ACTION_VERB[item.action] ?? item.action} ${item.module} '${item.resource_name}'`
+                                    const actionVerb = ACTION_VERB[item.action] ?? toSentenceCase(item.action)
+                                    const moduleFmt = formatModule(item.module)
+                                    // Use the human-readable description if available, else construct a fallback
+                                    const actionText = item.description
+                                        ? toSentenceCase(item.description)
+                                        : `${actionVerb} ${moduleFmt}${item.resource_name ? ` — ${item.resource_name}` : ""}`
                                     const avatarColor = AVATAR_COLORS[item.employee.id % AVATAR_COLORS.length]
                                     return (
                                         <div key={item.id} className="p-4 flex items-start gap-4 hover:bg-slate-50/50 transition-colors">
@@ -162,7 +183,7 @@ export default function ActivityPage() {
                                                 <p className="text-sm text-slate-600 mt-0.5">{actionText}</p>
                                                 <div className="flex items-center gap-3 mt-2">
                                                     <span className="inline-flex items-center rounded-sm bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
-                                                        {item.module}
+                                                        {moduleFmt}
                                                     </span>
                                                     <span className="text-xs text-slate-400 flex items-center gap-1">
                                                         <span className="w-1 h-1 rounded-full bg-slate-300" />

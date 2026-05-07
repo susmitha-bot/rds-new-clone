@@ -1,11 +1,14 @@
 import { useState, useEffect } from "react"
-import { Loader2 } from "lucide-react"
+import { Loader2, CalendarIcon } from "lucide-react"
+import { format } from "date-fns"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Calendar } from "@/components/ui/calendar"
 import { useAppDispatch } from "@/store/hooks"
 import { updateProject, fetchProjectDetail } from "@/store/slices/projectSlice"
 import { toast } from "sonner"
@@ -33,9 +36,15 @@ export default function EditProjectModal({ open, onClose, project }: Props) {
     contractAmount: 0,
     indianBudget: 0,
     visibilityPercentage: 0,
-    startDate: "",
-    endDate: "",
   })
+  const [startDate, setStartDate] = useState<Date | undefined>(undefined)
+  const [endDate, setEndDate] = useState<Date | undefined>(undefined)
+
+  const parseProjectDate = (d: string | null | undefined): Date | undefined => {
+    if (!d || d.startsWith("0001-01-01")) return undefined
+    const parsed = new Date(d)
+    return isNaN(parsed.getTime()) ? undefined : parsed
+  }
 
   useEffect(() => {
     if (!project || !open) return
@@ -49,9 +58,9 @@ export default function EditProjectModal({ open, onClose, project }: Props) {
       contractAmount: project.contractAmount || 0,
       indianBudget: project.indianBudget || 0,
       visibilityPercentage: project.visibilityPercentage || 0,
-      startDate: project.startDate ? project.startDate.split("T")[0] : "",
-      endDate: project.endDate ? project.endDate.split("T")[0] : "",
     })
+    setStartDate(parseProjectDate(project.startDate))
+    setEndDate(parseProjectDate(project.endDate))
   }, [project, open])
 
   const set = (key: keyof typeof form) =>
@@ -75,8 +84,8 @@ export default function EditProjectModal({ open, onClose, project }: Props) {
         contractAmount: Number(form.contractAmount),
         indianBudget: Number(form.indianBudget),
         visibilityPercentage: Number(form.visibilityPercentage),
-        startDate: form.startDate ? new Date(form.startDate).toISOString() : undefined,
-        endDate: form.endDate ? new Date(form.endDate).toISOString() : undefined,
+        startDate: startDate ? startDate.toISOString() : undefined,
+        endDate: endDate ? endDate.toISOString() : undefined,
       }
       const formData = new FormData()
       formData.append("data", JSON.stringify(payload))
@@ -155,11 +164,47 @@ export default function EditProjectModal({ open, onClose, project }: Props) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <Label className={FIELD_LABEL}>Start Date</Label>
-              <Input type="date" className="h-11 rounded-xl" value={form.startDate} onChange={set("startDate")} />
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className="w-full h-11 rounded-xl justify-start text-left font-normal">
+                    <CalendarIcon className="mr-2 h-4 w-4 text-slate-400" />
+                    {startDate ? format(startDate, "dd MMM yyyy") : <span className="text-slate-400">Pick a date</span>}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={startDate}
+                    onSelect={setStartDate}
+                    defaultMonth={startDate ?? new Date(2026, 2)}
+                    captionLayout="dropdown"
+                    fromYear={2020}
+                    toYear={2035}
+                  />
+                </PopoverContent>
+              </Popover>
             </div>
             <div>
               <Label className={FIELD_LABEL}>End Date</Label>
-              <Input type="date" className="h-11 rounded-xl" value={form.endDate} onChange={set("endDate")} />
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" className="w-full h-11 rounded-xl justify-start text-left font-normal">
+                    <CalendarIcon className="mr-2 h-4 w-4 text-slate-400" />
+                    {endDate ? format(endDate, "dd MMM yyyy") : <span className="text-slate-400">Pick a date</span>}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={endDate}
+                    onSelect={setEndDate}
+                    defaultMonth={endDate ?? new Date(2026, 2)}
+                    captionLayout="dropdown"
+                    fromYear={2020}
+                    toYear={2035}
+                  />
+                </PopoverContent>
+              </Popover>
             </div>
           </div>
 

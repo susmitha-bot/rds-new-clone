@@ -68,7 +68,7 @@ export const fetchManagerList = createAsyncThunk(
   async (_, { rejectWithValue }) => {
     try {
       const userId = localStorage.getItem("userId");
-      const response = await api.getEvents(`/api/v1/users/${userId}/employee?limit=1000&type=permanent`);
+      const response = await api.getEvents(`/api/v1/users/${userId}/employee?page=1&limit=1000&type=permanent`);
       return response.data.response.employees || [];
     } catch (err: any) {
       return rejectWithValue(err.response?.data?.error || "failed");

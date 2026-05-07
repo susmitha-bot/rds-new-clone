@@ -6,6 +6,8 @@ export interface Role {
   name: string;
   description: string;
   isActive: boolean;
+  usersCount?: number;
+  access_control?: string;
 }
 
 interface RolesState {

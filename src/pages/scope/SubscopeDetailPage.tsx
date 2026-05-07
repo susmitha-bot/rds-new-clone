@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { PermissionGate } from "@/components/auth/PermissionGate"
 import { fetchScopeById, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus, submitProgressUpdate, fetchSubtaskProgressUpdates } from "@/store/slices/scopeSlice"
 import { fetchProjectDetail, updateProgressUpdate, deleteProgressUpdate } from "@/store/slices/projectSlice"
 import { fetchSubscopeById, addSubscopeAssignees, removeSubscopeAssignees, fetchSubscopeSheets, deleteSubscopeSheet, updateSubscopeSheetStatus, fetchSubscopeSheetStatuses, addSubscopeSheetAssignees, removeSubscopeSheetAssignees } from "@/store/slices/subscopeSlice"
@@ -470,13 +471,15 @@ export default function SubscopeDetailPage() {
                       </span>
                     )}
                     {projectId && scopeId && subscopeId && (
-                      <button
-                        onClick={() => navigate(`/project/${projectId}/scope/${scopeId}/subscope/${subscopeId}/edit`)}
-                        className="flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 text-[10px] font-bold transition-colors shadow-sm"
-                      >
-                        <IconPencil className="h-3 w-3" />
-                        Edit
-                      </button>
+                      <PermissionGate module="Subscope_Management" permissionKey="can_change_subscope">
+                        <button
+                          onClick={() => navigate(`/project/${projectId}/scope/${scopeId}/subscope/${subscopeId}/edit`)}
+                          className="flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 text-[10px] font-bold transition-colors shadow-sm"
+                        >
+                          <IconPencil className="h-3 w-3" />
+                          Edit
+                        </button>
+                      </PermissionGate>
                     )}
                   </div>
                   {selectedScope && (
@@ -716,22 +719,24 @@ export default function SubscopeDetailPage() {
                       </b>
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      className="flex items-center cursor-pointer gap-2 bg-white border border-slate-200 text-slate-700 px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-50 transition-colors shadow-sm"
-                      onClick={() => setIsImportSheetOpen(true)}
-                    >
-                      <Upload size={14} />
-                      Import Sheets
-                    </button>
-                    <button
-                      className="flex items-center cursor-pointer gap-2 bg-slate-900 text-white px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-800 transition-colors shadow-sm"
-                      onClick={() => setIsCreateSheetOpen(true)}
-                    >
-                      <Plus size={14} />
-                      Create Sheet
-                    </button>
-                  </div>
+                  <PermissionGate module="Subscope_Management" permissionKey="can_change_subscope">
+                    <div className="flex items-center gap-2">
+                      <button
+                        className="flex items-center cursor-pointer gap-2 bg-white border border-slate-200 text-slate-700 px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-50 transition-colors shadow-sm"
+                        onClick={() => setIsImportSheetOpen(true)}
+                      >
+                        <Upload size={14} />
+                        Import Sheets
+                      </button>
+                      <button
+                        className="flex items-center cursor-pointer gap-2 bg-slate-900 text-white px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-800 transition-colors shadow-sm"
+                        onClick={() => setIsCreateSheetOpen(true)}
+                      >
+                        <Plus size={14} />
+                        Create Sheet
+                      </button>
+                    </div>
+                  </PermissionGate>
                 </div>
 
                 <div className="border border-slate-200 rounded-lg overflow-x-auto bg-white shadow-sm">
@@ -1082,16 +1087,18 @@ export default function SubscopeDetailPage() {
                   <h3 className="text-lg font-bold text-slate-900">Progress History & Invoices</h3>
                   <p className="text-xs text-slate-500">Track incremental updates and sheet submissions</p>
                 </div>
-                <Button
-                  onClick={() => {
-                    setEditingProgress(null);
-                    setUpdateData({ sheetList: "", addedPercentage: 0 });
-                    setIsUpdateModalOpen(true);
-                  }}
-                  className="bg-slate-900 text-white font-bold text-xs uppercase tracking-wider h-9 shadow-lg shadow-slate-200 hover:bg-slate-800"
-                >
-                  <Plus className="h-3.5 w-3.5 mr-2" /> Add Progress Update
-                </Button>
+                <PermissionGate module="Project_Management" permissionKey="can_change_progress_update">
+                  <Button
+                    onClick={() => {
+                      setEditingProgress(null);
+                      setUpdateData({ sheetList: "", addedPercentage: 0 });
+                      setIsUpdateModalOpen(true);
+                    }}
+                    className="bg-slate-900 text-white font-bold text-xs uppercase tracking-wider h-9 shadow-lg shadow-slate-200 hover:bg-slate-800"
+                  >
+                    <Plus className="h-3.5 w-3.5 mr-2" /> Add Progress Update
+                  </Button>
+                </PermissionGate>
               </div>
 
               <div className="border border-slate-200 rounded-lg bg-white shadow-sm flex flex-col h-[380px]">
@@ -1184,29 +1191,31 @@ export default function SubscopeDetailPage() {
                             </TableCell>
                             <TableCell className="text-right">
                               {!claim.invoice_generated && (
-                                <div className="flex justify-end gap-1">
-                                  <Button
-                                    variant="ghost"
-                                    className="h-7 w-7 p-0 text-slate-400 hover:text-slate-900"
-                                    onClick={() => {
-                                      setEditingProgress(claim);
-                                      setUpdateData({
-                                        sheetList: claim.note || "",
-                                        addedPercentage: claim.progress_percentage || 0
-                                      });
-                                      setIsUpdateModalOpen(true);
-                                    }}
-                                  >
-                                    <IconPencil className="h-3.5 w-3.5" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    className="h-7 w-7 p-0 text-red-400 hover:text-red-600"
-                                    onClick={() => handleDeleteProgress(claim.id)}
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                </div>
+                                <PermissionGate module="Project_Management" permissionKey="can_change_progress_update">
+                                  <div className="flex justify-end gap-1">
+                                    <Button
+                                      variant="ghost"
+                                      className="h-7 w-7 p-0 text-slate-400 hover:text-slate-900"
+                                      onClick={() => {
+                                        setEditingProgress(claim);
+                                        setUpdateData({
+                                          sheetList: claim.note || "",
+                                          addedPercentage: claim.progress_percentage || 0
+                                        });
+                                        setIsUpdateModalOpen(true);
+                                      }}
+                                    >
+                                      <IconPencil className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      className="h-7 w-7 p-0 text-red-400 hover:text-red-600"
+                                      onClick={() => handleDeleteProgress(claim.id)}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </PermissionGate>
                               )}
                             </TableCell>
                           </TableRow>
@@ -1394,39 +1403,50 @@ export default function SubscopeDetailPage() {
                                   pending: "bg-amber-400",
                                 }
                                 return (
-                                  <Popover
-                                    open={claimStatusPopoverId === (claim.id ?? idx)}
-                                    onOpenChange={(open) => setClaimStatusPopoverId(open ? (claim.id ?? idx) : null)}
-                                  >
-                                    <PopoverTrigger asChild>
-                                      <button
-                                        disabled={isUpdating}
-                                        className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap transition-colors ${colorMap[displayStatus] ?? "bg-slate-50 text-slate-500"} ${isUpdating ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:opacity-80"}`}
-                                      >
+                                  <PermissionGate
+                                    module="Employee_Management"
+                                    permissionKey="can_approve_reject_claim"
+                                    fallback={
+                                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap ${colorMap[displayStatus] ?? "bg-slate-50 text-slate-500"}`}>
                                         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotMap[displayStatus] ?? "bg-slate-400"}`} />
                                         {displayStatus}
-                                        <ChevronDown className="h-3 w-3 opacity-0 group-hover:opacity-60 transition-opacity shrink-0 -mr-0.5" />
-                                      </button>
-                                    </PopoverTrigger>
-                                    <PopoverContent side="bottom" align="start" className="w-40 p-1.5 shadow-2xl">
-                                      <div className="flex flex-col gap-0.5">
-                                        {claimStatusOptions.map((opt) => {
-                                          const isCurrent = displayStatus === opt
-                                          return (
-                                            <button
-                                              key={opt}
-                                              onClick={() => handleClaimStatusChange(claim.id!, displayStatus, opt)}
-                                              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium transition-colors w-full text-left capitalize cursor-pointer ${isCurrent ? "bg-slate-50 text-slate-900" : "text-slate-600 hover:bg-slate-50"}`}
-                                            >
-                                              <span className={`h-2 w-2 rounded-full shrink-0 ${isCurrent ? "bg-slate-800" : "border border-slate-300 bg-transparent"}`} />
-                                              {opt}
-                                              {isCurrent && <Check className="h-3 w-3 ml-auto" />}
-                                            </button>
-                                          )
-                                        })}
-                                      </div>
-                                    </PopoverContent>
-                                  </Popover>
+                                      </span>
+                                    }
+                                  >
+                                    <Popover
+                                      open={claimStatusPopoverId === (claim.id ?? idx)}
+                                      onOpenChange={(open) => setClaimStatusPopoverId(open ? (claim.id ?? idx) : null)}
+                                    >
+                                      <PopoverTrigger asChild>
+                                        <button
+                                          disabled={isUpdating}
+                                          className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap transition-colors ${colorMap[displayStatus] ?? "bg-slate-50 text-slate-500"} ${isUpdating ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:opacity-80"}`}
+                                        >
+                                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotMap[displayStatus] ?? "bg-slate-400"}`} />
+                                          {displayStatus}
+                                          <ChevronDown className="h-3 w-3 opacity-0 group-hover:opacity-60 transition-opacity shrink-0 -mr-0.5" />
+                                        </button>
+                                      </PopoverTrigger>
+                                      <PopoverContent side="bottom" align="start" className="w-40 p-1.5 shadow-2xl">
+                                        <div className="flex flex-col gap-0.5">
+                                          {claimStatusOptions.map((opt) => {
+                                            const isCurrent = displayStatus === opt
+                                            return (
+                                              <button
+                                                key={opt}
+                                                onClick={() => handleClaimStatusChange(claim.id!, displayStatus, opt)}
+                                                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium transition-colors w-full text-left capitalize cursor-pointer ${isCurrent ? "bg-slate-50 text-slate-900" : "text-slate-600 hover:bg-slate-50"}`}
+                                              >
+                                                <span className={`h-2 w-2 rounded-full shrink-0 ${isCurrent ? "bg-slate-800" : "border border-slate-300 bg-transparent"}`} />
+                                                {opt}
+                                                {isCurrent && <Check className="h-3 w-3 ml-auto" />}
+                                              </button>
+                                            )
+                                          })}
+                                        </div>
+                                      </PopoverContent>
+                                    </Popover>
+                                  </PermissionGate>
                                 )
                               })()}
                             </TableCell>
@@ -1438,18 +1458,20 @@ export default function SubscopeDetailPage() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="w-42">
-                                  <DropdownMenuItem
-                                    className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
-                                    onClick={() => handleClaimStatusChange(claim.id!, optimisticClaimStatuses[claim.id!] ?? claim.status ?? "pending", "approved")}
-                                  >
-                                    Approve Claim
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
-                                    onClick={() => handleClaimStatusChange(claim.id!, optimisticClaimStatuses[claim.id!] ?? claim.status ?? "pending", "rejected")}
-                                  >
-                                    Reject Claim
-                                  </DropdownMenuItem>
+                                  <PermissionGate module="Employee_Management" permissionKey="can_approve_reject_claim">
+                                    <DropdownMenuItem
+                                      className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
+                                      onClick={() => handleClaimStatusChange(claim.id!, optimisticClaimStatuses[claim.id!] ?? claim.status ?? "pending", "approved")}
+                                    >
+                                      Approve Claim
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
+                                      onClick={() => handleClaimStatusChange(claim.id!, optimisticClaimStatuses[claim.id!] ?? claim.status ?? "pending", "rejected")}
+                                    >
+                                      Reject Claim
+                                    </DropdownMenuItem>
+                                  </PermissionGate>
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </TableCell>

@@ -240,7 +240,7 @@ const companySlice = createSlice({
         const { category, data } = action.payload;
 
         if (category in state.filterOptions) {
-          (state.filterOptions as any)[category] = data;
+          (state.filterOptions as any)[category] = data ?? [];
         }
       });
   },

@@ -6,6 +6,7 @@ import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { Plus, Loader2 } from "lucide-react"
+import { PermissionGate } from "@/components/auth/PermissionGate"
 import type { Company } from "./company-types"
 import { CompanyTable } from "@/components/companies/CompanyTable"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
@@ -71,10 +72,12 @@ export default function CompaniesPage() {
                             <p className="text-muted-foreground text-sm hidden sm:block">Manage registered companies, tax details, and banking information.</p>
                         </div>
                     </div>
-                    <Button onClick={() => navigate("/create-company")} className="gap-2 bg-slate-900 text-white hover:bg-slate-800">
-                        <Plus className="h-4 w-4" />
-                        Add Company
-                    </Button>
+                    <PermissionGate module="Company_Management" permissionKey="can_change_company">
+                        <Button onClick={() => navigate("/create-company")} className="gap-2 bg-slate-900 text-white hover:bg-slate-800">
+                            <Plus className="h-4 w-4" />
+                            Add Company
+                        </Button>
+                    </PermissionGate>
                 </div>
 
                 <main className="flex-1 min-h-0 pt-1 overflow-hidden relative">

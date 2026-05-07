@@ -129,7 +129,7 @@ export function PhoneInput({ value, onChange, onBlur, placeholder, className, co
 
   const handleNumberChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const newNumber = e.target.value.replace(/[^0-9]/g, "")
-    onChange(parsedValue.dialCode + newNumber)
+    onChange(newNumber ? parsedValue.dialCode + newNumber : "")
   }
 
   return (

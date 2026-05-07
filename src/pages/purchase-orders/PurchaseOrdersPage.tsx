@@ -11,6 +11,7 @@ import {
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
+import { PermissionGate } from "@/components/auth/PermissionGate"
 import {
     Dialog,
     DialogContent,
@@ -306,13 +307,15 @@ const PurchaseOrderPage = () => {
                             <p className="text-muted-foreground text-sm hidden sm:block">Manage and track your official purchase orders.</p>
                         </div>
                     </div>
-                    <Button size={'sm'} onClick={() => {
-                        localStorage.removeItem('temp_po_vendor_details')
-                        setIsAssetSelectionOpen(true)
-                    }} className="gap-2 font-bold shadow-sm">
-                        <Plus className="h-5 w-5" />
-                        Create Purchase Order
-                    </Button>
+                    <PermissionGate module="Purchase_Order_Management" permissionKey="can_change_purchase_order">
+                        <Button size={'sm'} onClick={() => {
+                            localStorage.removeItem('temp_po_vendor_details')
+                            setIsAssetSelectionOpen(true)
+                        }} className="gap-2 font-bold shadow-sm">
+                            <Plus className="h-5 w-5" />
+                            Create Purchase Order
+                        </Button>
+                    </PermissionGate>
                 </div>
 
                 <main className="flex-1 min-h-0 pt-1 overflow-hidden relative">

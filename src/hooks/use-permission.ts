@@ -16,3 +16,8 @@ export function useEmployeePermission(module: string, permissionKey: string): bo
 export function usePermissionsLoaded(): boolean {
     return useAppSelector((s) => s.auth.permissionsLoaded);
 }
+
+/** Returns true if the user is an admin (access_control !== "staff"). */
+export function useIsAdmin(): boolean {
+    return localStorage.getItem("access_control") !== "staff";
+}

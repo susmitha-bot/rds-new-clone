@@ -6,6 +6,7 @@ import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar"
 import { Separator } from "@/components/ui/separator"
 import { Button } from "@/components/ui/button"
 import { Plus, Loader2 } from "lucide-react"
+import { PermissionGate } from "@/components/auth/PermissionGate"
 
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
 import { fetchEmployeeList, deleteEmployee } from "@/store/slices/employeeslice"
@@ -102,10 +103,12 @@ export default function EmployeesPage() {
                             <p className="text-muted-foreground text-sm hidden sm:block">Manage registered employees, their roles, and status.</p>
                         </div>
                     </div>
-                    <Button onClick={() => navigate("/employees/add")} className="gap-2 bg-slate-900 text-white hover:bg-slate-800">
-                        <Plus className="h-4 w-4" />
-                        Add Member
-                    </Button>
+                    <PermissionGate module="Employee_Management" permissionKey="can_change_employee">
+                        <Button onClick={() => navigate("/employees/add")} className="gap-2 bg-slate-900 text-white hover:bg-slate-800">
+                            <Plus className="h-4 w-4" />
+                            Add Member
+                        </Button>
+                    </PermissionGate>
                 </div>
 
                 <main className="flex-1 min-h-0 pt-1 overflow-hidden relative">

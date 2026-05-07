@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { PermissionGate } from "@/components/auth/PermissionGate"
 import {
     fetchCurrencyList,
     createCurrency,
@@ -251,12 +252,14 @@ export default function CurrencySettingsPage() {
                                     <Dialog open={isModalOpen} onOpenChange={(open) => {
                                         if (!open) setIsModalOpen(false)
                                     }}>
+                                        <PermissionGate module="Currency_Management" permissionKey="can_change_currency">
                                         <DialogTrigger asChild>
                                             <Button className="h-9 gap-2 bg-slate-900 text-white hover:bg-slate-800" onClick={openAddModal}>
                                                 <Plus className="h-4 w-4" />
                                                 Add Currency
                                             </Button>
                                         </DialogTrigger>
+                                        </PermissionGate>
                                         <DialogContent className="sm:max-w-[425px]">
                                             <DialogHeader>
                                                 <DialogTitle>{modalMode === 'add' ? 'Add New Currency' : 'Edit Currency Details'}</DialogTitle>

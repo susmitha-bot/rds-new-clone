@@ -1252,7 +1252,7 @@ const InvoiceDashboard = () => {
         const inv = row.original
         return (
           <div className="flex items-center justify-end gap-1">
-            <PermissionGate permission="can record invoice payment">
+            <PermissionGate module="Invoice_Management" permissionKey="can_change_invoice">
               <Button
                 variant="ghost"
                 size="sm"

@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react"
 import { useParams, useNavigate } from "react-router-dom"
 import { useAppDispatch, useAppSelector } from "@/store/hooks"
+import { PermissionGate } from "@/components/auth/PermissionGate"
 import { fetchScopeById, fetchSheets, deleteSheet, fetchSheetStatuses, updateSheetStatus, fetchTechnicalUpdates, fetchActivityClaims, updateActivityClaimStatus, addScopeAssignees, removeScopeAssignees, submitProgressUpdate, fetchScopeProgressUpdates, type ScopeAssignee, addScopeSheetAssignees, removeScopeSheetAssignees } from "@/store/slices/scopeSlice"
 import { fetchProjectDetail, updateProgressUpdate, deleteProgressUpdate } from "@/store/slices/projectSlice"
 import { fetchSubscopes } from "@/store/slices/subscopeSlice"
@@ -446,13 +447,15 @@ const ScopeDetailpage = () => {
                       {scope.category || "—"}
                     </span>
                     {projectId && scopeId && (
-                      <button
-                        onClick={() => navigate(`/project/${projectId}/scope/${scopeId}/edit`)}
-                        className="flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 text-[10px] font-bold transition-colors shadow-sm"
-                      >
-                        <IconPencil className="h-3 w-3" />
-                        Edit
-                      </button>
+                      <PermissionGate module="Scope_Management" permissionKey="can_change_scope">
+                        <button
+                          onClick={() => navigate(`/project/${projectId}/scope/${scopeId}/edit`)}
+                          className="flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 text-[10px] font-bold transition-colors shadow-sm"
+                        >
+                          <IconPencil className="h-3 w-3" />
+                          Edit
+                        </button>
+                      </PermissionGate>
                     )}
                   </div>
                   <h2 className="text-2xl font-bold mt-4 tracking-tight text-slate-900 leading-tight">{scope.title || "—"}</h2>
@@ -462,7 +465,7 @@ const ScopeDetailpage = () => {
                     <div className="flex items-center gap-2"><Target className="h-4 w-4 opacity-70" /><span>Due: <b className="text-slate-700">{scope.deliveryDate}</b></span></div>
                   </div>
                 </div>
-                <div className="flex items-center gap-10 pr-4">
+                <div className="flex items-center gap-10 pr-4 flex-wrap">
                   <div>
                     <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Allowed Fund</p>
                     <p className="text-xl font-bold text-slate-900">${scope.allowedFund.toLocaleString()}</p>
@@ -472,6 +475,26 @@ const ScopeDetailpage = () => {
                     <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Available</p>
                     <p className="text-xl font-bold text-teal-600">${availableToClaim.toLocaleString()}</p>
                   </div>
+                  {(selectedScope?.india_budget as number) > 0 && (
+                    <>
+                      <div className="h-10 w-px bg-slate-200 self-center" />
+                      <div>
+                        <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">India Budget</p>
+                        <p className="text-xl font-bold text-indigo-600">₹{(selectedScope?.india_budget as number).toLocaleString()}</p>
+                      </div>
+                    </>
+                  )}
+                  {((selectedScope?.estimated_hours as number) > 0 || (selectedScope?.proposal_estimated_hours as number) > 0) && (
+                    <>
+                      <div className="h-10 w-px bg-slate-200 self-center" />
+                      <div>
+                        <p className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-1">Est. Hours</p>
+                        <p className="text-xl font-bold text-slate-700">
+                          {(selectedScope?.estimated_hours as number) || (selectedScope?.proposal_estimated_hours as number)}h
+                        </p>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
               {scope.description && (
@@ -645,20 +668,22 @@ const ScopeDetailpage = () => {
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <button
-                    className="flex items-center cursor-pointer gap-2 bg-white border border-slate-200 text-slate-700 px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-50 transition-colors shadow-sm"
-                    onClick={() => setIsImportSheetOpen(true)}
-                  >
-                    <Upload size={14} />
-                    Import Sheets
-                  </button>
-                  <button
-                    className="flex items-center cursor-pointer gap-2 bg-slate-900 text-white px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-800 transition-colors shadow-sm"
-                    onClick={() => setIsCreateSheetOpen(true)}
-                  >
-                    <Plus size={14} />
-                    Create Sheet
-                  </button>
+                  <PermissionGate module="Scope_Management" permissionKey="can_change_scope">
+                    <button
+                      className="flex items-center cursor-pointer gap-2 bg-white border border-slate-200 text-slate-700 px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-50 transition-colors shadow-sm"
+                      onClick={() => setIsImportSheetOpen(true)}
+                    >
+                      <Upload size={14} />
+                      Import Sheets
+                    </button>
+                    <button
+                      className="flex items-center cursor-pointer gap-2 bg-slate-900 text-white px-3 py-1.5 rounded text-[11px] font-bold hover:bg-slate-800 transition-colors shadow-sm"
+                      onClick={() => setIsCreateSheetOpen(true)}
+                    >
+                      <Plus size={14} />
+                      Create Sheet
+                    </button>
+                  </PermissionGate>
                 </div>
               </div>
 
@@ -1005,16 +1030,18 @@ const ScopeDetailpage = () => {
                   <h3 className="text-lg font-bold text-slate-900">Progress History & Invoices</h3>
                   <p className="text-xs text-slate-500">Track incremental updates and sheet submissions</p>
                 </div>
-                <Button
-                  onClick={() => {
-                    setEditingProgress(null);
-                    setUpdateData({ sheetList: "", addedPercentage: 0 });
-                    setIsUpdateModalOpen(true);
-                  }}
-                  className="bg-slate-900 text-white font-bold text-xs uppercase tracking-wider h-9 shadow-lg shadow-slate-200 hover:bg-slate-800"
-                >
-                  <Plus className="h-3.5 w-3.5 mr-2" /> Add Progress Update
-                </Button>
+                <PermissionGate module="Project_Management" permissionKey="can_change_progress_update">
+                  <Button
+                    onClick={() => {
+                      setEditingProgress(null);
+                      setUpdateData({ sheetList: "", addedPercentage: 0 });
+                      setIsUpdateModalOpen(true);
+                    }}
+                    className="bg-slate-900 text-white font-bold text-xs uppercase tracking-wider h-9 shadow-lg shadow-slate-200 hover:bg-slate-800"
+                  >
+                    <Plus className="h-3.5 w-3.5 mr-2" /> Add Progress Update
+                  </Button>
+                </PermissionGate>
               </div>
 
               <div className="border border-slate-200 rounded-lg bg-white shadow-sm flex flex-col h-[380px]">
@@ -1128,29 +1155,31 @@ const ScopeDetailpage = () => {
                           </TableCell>
                           <TableCell className="text-right">
                             {!claim.invoice_generated && (
-                              <div className="flex justify-end gap-1">
-                                <Button
-                                  variant="ghost"
-                                  className="h-7 w-7 p-0 text-slate-400 hover:text-slate-900"
-                                  onClick={() => {
-                                    setEditingProgress(claim);
-                                    setUpdateData({
-                                      sheetList: claim.note || "",
-                                      addedPercentage: claim.progress_percentage || 0
-                                    });
-                                    setIsUpdateModalOpen(true);
-                                  }}
-                                >
-                                  <IconPencil className="h-3.5 w-3.5" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  className="h-7 w-7 p-0 text-red-400 hover:text-red-600"
-                                  onClick={() => handleDeleteProgress(claim.id)}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              </div>
+                              <PermissionGate module="Project_Management" permissionKey="can_change_progress_update">
+                                <div className="flex justify-end gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    className="h-7 w-7 p-0 text-slate-400 hover:text-slate-900"
+                                    onClick={() => {
+                                      setEditingProgress(claim);
+                                      setUpdateData({
+                                        sheetList: claim.note || "",
+                                        addedPercentage: claim.progress_percentage || 0
+                                      });
+                                      setIsUpdateModalOpen(true);
+                                    }}
+                                  >
+                                    <IconPencil className="h-3.5 w-3.5" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    className="h-7 w-7 p-0 text-red-400 hover:text-red-600"
+                                    onClick={() => handleDeleteProgress(claim.id)}
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </Button>
+                                </div>
+                              </PermissionGate>
                             )}
                           </TableCell>
                         </TableRow>
@@ -1340,39 +1369,50 @@ const ScopeDetailpage = () => {
                                   pending: "bg-amber-400",
                                 }
                                 return (
-                                  <Popover
-                                    open={claimStatusPopoverId === (claim.id ?? idx)}
-                                    onOpenChange={(open) => setClaimStatusPopoverId(open ? (claim.id ?? idx) : null)}
-                                  >
-                                    <PopoverTrigger asChild>
-                                      <button
-                                        disabled={isUpdating}
-                                        className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap transition-colors ${colorMap[displayStatus] ?? "bg-slate-50 text-slate-500"} ${isUpdating ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:opacity-80"}`}
-                                      >
+                                  <PermissionGate
+                                    module="Employee_Management"
+                                    permissionKey="can_approve_reject_claim"
+                                    fallback={
+                                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap ${colorMap[displayStatus] ?? "bg-slate-50 text-slate-500"}`}>
                                         <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotMap[displayStatus] ?? "bg-slate-400"}`} />
                                         {displayStatus}
-                                        <ChevronDown className="h-3 w-3 opacity-0 group-hover:opacity-60 transition-opacity shrink-0 -mr-0.5" />
-                                      </button>
-                                    </PopoverTrigger>
-                                    <PopoverContent side="bottom" align="start" className="w-40 p-1.5 shadow-2xl">
-                                      <div className="flex flex-col gap-0.5">
-                                        {claimStatusOptions.map((opt) => {
-                                          const isCurrent = displayStatus === opt
-                                          return (
-                                            <button
-                                              key={opt}
-                                              onClick={() => handleClaimStatusChange(claim.id!, displayStatus, opt)}
-                                              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium transition-colors w-full text-left capitalize cursor-pointer ${isCurrent ? "bg-slate-50 text-slate-900" : "text-slate-600 hover:bg-slate-50"}`}
-                                            >
-                                              <span className={`h-2 w-2 rounded-full shrink-0 ${isCurrent ? "bg-slate-800" : "border border-slate-300 bg-transparent"}`} />
-                                              {opt}
-                                              {isCurrent && <Check className="h-3 w-3 ml-auto" />}
-                                            </button>
-                                          )
-                                        })}
-                                      </div>
-                                    </PopoverContent>
-                                  </Popover>
+                                      </span>
+                                    }
+                                  >
+                                    <Popover
+                                      open={claimStatusPopoverId === (claim.id ?? idx)}
+                                      onOpenChange={(open) => setClaimStatusPopoverId(open ? (claim.id ?? idx) : null)}
+                                    >
+                                      <PopoverTrigger asChild>
+                                        <button
+                                          disabled={isUpdating}
+                                          className={`group inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase whitespace-nowrap transition-colors ${colorMap[displayStatus] ?? "bg-slate-50 text-slate-500"} ${isUpdating ? "opacity-50 cursor-not-allowed" : "cursor-pointer hover:opacity-80"}`}
+                                        >
+                                          <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotMap[displayStatus] ?? "bg-slate-400"}`} />
+                                          {displayStatus}
+                                          <ChevronDown className="h-3 w-3 opacity-0 group-hover:opacity-60 transition-opacity shrink-0 -mr-0.5" />
+                                        </button>
+                                      </PopoverTrigger>
+                                      <PopoverContent side="bottom" align="start" className="w-40 p-1.5 shadow-2xl">
+                                        <div className="flex flex-col gap-0.5">
+                                          {claimStatusOptions.map((opt) => {
+                                            const isCurrent = displayStatus === opt
+                                            return (
+                                              <button
+                                                key={opt}
+                                                onClick={() => handleClaimStatusChange(claim.id!, displayStatus, opt)}
+                                                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-[11px] font-medium transition-colors w-full text-left capitalize cursor-pointer ${isCurrent ? "bg-slate-50 text-slate-900" : "text-slate-600 hover:bg-slate-50"}`}
+                                              >
+                                                <span className={`h-2 w-2 rounded-full shrink-0 ${isCurrent ? "bg-slate-800" : "border border-slate-300 bg-transparent"}`} />
+                                                {opt}
+                                                {isCurrent && <Check className="h-3 w-3 ml-auto" />}
+                                              </button>
+                                            )
+                                          })}
+                                        </div>
+                                      </PopoverContent>
+                                    </Popover>
+                                  </PermissionGate>
                                 )
                               })()}
                             </TableCell>
@@ -1384,18 +1424,20 @@ const ScopeDetailpage = () => {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="w-42">
-                                  <DropdownMenuItem
-                                    className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
-                                    onClick={() => handleClaimStatusChange(claim.id!, optimisticClaimStatuses[claim.id!] ?? claim.status ?? "pending", "approved")}
-                                  >
-                                    Approve Claim
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
-                                    onClick={() => handleClaimStatusChange(claim.id!, optimisticClaimStatuses[claim.id!] ?? claim.status ?? "pending", "rejected")}
-                                  >
-                                    Reject Claim
-                                  </DropdownMenuItem>
+                                  <PermissionGate module="Employee_Management" permissionKey="can_approve_reject_claim">
+                                    <DropdownMenuItem
+                                      className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
+                                      onClick={() => handleClaimStatusChange(claim.id!, optimisticClaimStatuses[claim.id!] ?? claim.status ?? "pending", "approved")}
+                                    >
+                                      Approve Claim
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                      className="gap-2.5 text-xs font-medium text-foreground/80 cursor-pointer"
+                                      onClick={() => handleClaimStatusChange(claim.id!, optimisticClaimStatuses[claim.id!] ?? claim.status ?? "pending", "rejected")}
+                                    >
+                                      Reject Claim
+                                    </DropdownMenuItem>
+                                  </PermissionGate>
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </TableCell>

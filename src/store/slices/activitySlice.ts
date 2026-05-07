@@ -15,6 +15,7 @@ export interface ActivityLog {
     module: string;
     resource_id: string;
     resource_name: string;
+    description: string;
     created_at: string;
     employee: Employee;
 }
